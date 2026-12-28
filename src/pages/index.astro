@@ -35,10 +35,10 @@ const close: Mark[] = names.flatMap((label, fret) => (label ? [{ string: 0, fret
       <span class="stack wrap" aria-hidden="true"><Letters set="stack" word="KNOW" /><Letters set="stack" word="EVERY" /><Letters set="stack" word="NOTE" /></span>
     </h1>
     <div class="lede wrap">
-      <p>From the open strings to the 12th fret, a guitar has 78 places to play a note. Hear them all here, then learn them for good.</p>
+      <p>From the open strings to the 12th fret, a guitar has 78 places to play a note. Hear every one on the fretboard, then learn them for good.</p>
       <p class="doors"><a class="btn go" href={to('/tools/fretboard-trainer/')}>Start the trainer</a> <a class="btn" href={to('/tools/guitar-fretboard/')}>Open the fretboard</a></p>
     </div>
-    <NeckBand id="hero-neck" label="Guitar neck. Press a note to hear it." short options={{ across: 244 }} />
+    <NeckBand id="hero-neck" label="Guitar neck. Press a note to hear it." short options={{ across: 222 }} />
     <p class="wrap say" id="hero-say" aria-live="polite">Press any note to hear it.</p>
   </section>
 
@@ -51,17 +51,17 @@ const close: Mark[] = names.flatMap((label, fret) => (label ? [{ string: 0, fret
     <h2 id="less-title">There is less to learn than it looks</h2>
     <div class="facts">
       <article>
-        <NeckBand still id="fact-12" label="The open strings E, A, D, G, B, E and the same six names at fret 12" options={{ width: 440, across: 136, marks: open }} />
+        <NeckBand still id="fact-12" label="The open strings E, A, D, G, B, E and the same six names at fret 12" options={{ width: 360, across: 126, marks: open }} />
         <h3>Fret 12 repeats the open strings</h3>
         <p>Every note at the 12th fret has the name of its open string, one octave higher. From there the whole neck starts again.</p>
       </article>
       <article>
-        <NeckBand still id="fact-e" label="The low E and high E strings with the same note names at every fret" options={{ width: 440, across: 136, marks: outer }} />
+        <NeckBand still id="fact-e" label="The low E and high E strings with the same note names at every fret" options={{ width: 360, across: 126, marks: outer }} />
         <h3>The two E strings match</h3>
         <p>Learn the low E string and you already know the high one. Same names, same frets, two octaves apart.</p>
       </article>
       <article>
-        <NeckBand still id="fact-close" label="The natural notes on the low E string. E and F are neighbors, and so are B and C." options={{ width: 440, across: 136, marks: close, litString: 0 }} />
+        <NeckBand still id="fact-close" label="The natural notes on the low E string. E and F are neighbors, and so are B and C." options={{ width: 360, across: 126, marks: close, litString: 0 }} />
         <h3>Only two pairs sit side by side</h3>
         <p>E to F and B to C are one fret apart. Every other step from one natural note to the next is two frets, with a sharp or flat in between.</p>
       </article>
@@ -88,12 +88,19 @@ const close: Mark[] = names.flatMap((label, fret) => (label ? [{ string: 0, fret
   .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px clamp(24px, 3.4vw, 56px); }
   .facts h3 { margin: 20px 0 8px; }
   .facts :global(.neck) { height: auto; }
+  .facts :global(.nk-num) { font-size: 12px; }
+  @media (min-width: 1680px) { .lede { left: calc((min(100vw, 1760px) - 1680px) / 2); width: calc(38.6% - (min(100vw, 1760px) - 1680px) / 2); } }
   @media (min-width: 1760px) { .lede { top: 232px; } }
   @media (max-width: 980px) {
     .run { display: none; }
     .stack { display: grid; gap: 10px; padding-top: 10px; }
     .lede { position: static; width: 100%; background: none; padding-block: 24px 28px; }
-    .facts { grid-template-columns: 1fr; max-width: 680px; }
+    .facts { grid-template-columns: 1fr; }
+  }
+  @media (min-width: 620px) and (max-width: 980px) {
+    .facts article { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 1fr; gap: 0 32px; }
+    .facts :global(.neck) { grid-row: 1 / 3; }
+    .facts h3 { margin-top: 4px; }
   }
   @media (min-width: 620px) and (max-width: 980px) { .stack { grid-template-columns: 1fr 1fr 1fr; gap: 22px; } }
 </style>

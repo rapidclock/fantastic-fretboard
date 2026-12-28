@@ -128,6 +128,7 @@ a:hover { text-decoration-thickness: 2px; }
 .nk-w1 { stop-color: var(--wood-1); } .nk-w2 { stop-color: var(--wood-2); } .nk-w3 { stop-color: var(--wood-3); }
 .nk-grain { fill: none; stroke: var(--grain); stroke-width: 0.7; opacity: var(--grain-strength); }
 .nk-grain-bold { stroke-width: 1.1; }
+.nk-grain-tall { opacity: calc(var(--grain-strength) * 0.6); }
 .nk-head { fill: var(--head); }
 .nk-fret { fill: var(--fret); } .nk-fret-shine { fill: var(--fret-shine); }
 .nk-nut { fill: var(--nut); }
@@ -155,6 +156,7 @@ rect.nk-press { fill: transparent; }
 .nk-mark[role='button']:hover .nk-dot { stroke: var(--accent); stroke-width: 4; }
 .nk-mark:focus, rect.nk-press:focus { outline: none; }
 .nk-mark:focus-visible .nk-dot { stroke: var(--accent); stroke-width: 5; paint-order: stroke; }
+.nk-mark.is-on:focus-visible .nk-dot { stroke: var(--ink); }
 rect.nk-press:focus-visible { stroke: var(--accent); stroke-width: 4; }
 @media (hover: hover) { rect.nk-press:hover { fill: #ffffff1f; } }
 

@@ -290,6 +290,7 @@ export class Engine {
 
   /** The Learn button: today's new spots, or a further day's worth. */
   startLesson(): void {
+    this.refreshDay();
     if (!this.newLeft()) {
       const { x, set } = this.state;
       this.state.x = { d: this.today, n: (x && x.d === this.today ? x.n : 0) + set.per };

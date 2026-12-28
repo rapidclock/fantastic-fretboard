@@ -8,7 +8,7 @@ export function swing(svg: SVGSVGElement, g: NeckGeometry, string: number, fret:
   if (!line || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   cancelAnimationFrame(running.get(line) ?? 0);
   const c = g.strings[string];
-  const end = g.edges[g.edges.length - 1];
+  const end = g.length;
   // the string is free from the fret wire it is pressed against, or from the nut
   const from = fret ? g.edges[fret - firstFret + 1] : g.edges[1];
   const stop = fret ? Math.min(from, end - 1) : from;

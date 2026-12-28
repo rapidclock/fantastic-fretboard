@@ -39,10 +39,11 @@ export interface Listener {
  * `onNote` returns true the note counts as dealt with, and isn't offered again
  * until it is played again.
  */
-export async function listen(context: AudioContext, onNote: (midi: number) => boolean): Promise<Listener> {
+export async function listen(context: AudioContext, onNote: (midi: number) => boolean, onEnd: () => void): Promise<Listener> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   });
+  for (const track of stream.getTracks()) track.addEventListener('ended', onEnd); // not sent for our own stop()
   const analyser = context.createAnalyser();
   analyser.fftSize = 4096;
   const source = context.createMediaStreamSource(stream);

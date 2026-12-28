@@ -42,6 +42,8 @@ export interface NeckOptions {
 export interface NeckGeometry {
   width: number;
   height: number;
+  /** From the open strings to where the drawing ends. */
+  length: number;
   /** Edge positions along the neck; cell i lies between edges[i] and edges[i + 1]. */
   edges: number[];
   strings: number[];
@@ -61,7 +63,10 @@ export function geometry(o: NeckOptions): NeckGeometry {
   const tall = !!o.tall;
   const taper = o.taper ?? 12;
   const gutter = o.numbers === false ? 0 : GUTTER;
-  const length = tall ? (o.length ?? 560) : o.width;
+  // on a small screen, a little wood past the 12th fret keeps its notes off the edge of the page
+  const tail = !tall && first === 0 && last === 12 && o.width < 1000 ? 10 : 0;
+  const full = tall ? (o.length ?? 560) : o.width;
+  const length = full - tail;
   const across = o.across ?? (tall ? o.width - gutter : Math.min(290, Math.max(214, o.width * 0.19)));
   const widths = Array.from({ length: last - first + 1 }, (_, i) => 2 ** (-i / taper));
   const total = widths.reduce((a, b) => a + b, 0);
@@ -71,11 +76,12 @@ export function geometry(o: NeckOptions): NeckGeometry {
   const pad = (across - 5 * gap) / 2;
   const strings = Array.from({ length: 6 }, (_, s) => pad + (tall ? s : 5 - s) * gap);
   const toPoint = (along: number, c: number): [number, number] =>
-    tall ? [gutter + (o.lefty ? across - c : c), along] : [o.lefty ? length - along : along, c];
+    tall ? [gutter + (o.lefty ? across - c : c), along] : [o.lefty ? full - along : along, c];
   const smallest = Math.min(...edges.slice(1).map((e, i) => e - edges[i]));
   return {
     width: o.width,
-    height: tall ? length : across + gutter,
+    height: tall ? full : across + gutter,
+    length: full,
     edges,
     strings,
     toPoint,
@@ -108,7 +114,8 @@ function grain(length: number, across: number, tall: boolean): string {
     if (i % 3) fine += d;
     else bold += d;
   }
-  return `<path class="nk-grain" d="${fine}"/><path class="nk-grain nk-grain-bold" d="${bold}"/>`;
+  const soft = tall ? ' nk-grain-tall' : '';
+  return `<path class="nk-grain${soft}" d="${fine}"/><path class="nk-grain nk-grain-bold${soft}" d="${bold}"/>`;
 }
 
 export function markLabel(m: Mark): string {
@@ -121,7 +128,7 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
   const tall = !!o.tall;
   const first = o.firstFret ?? 0;
   const last = o.lastFret ?? 12;
-  const end = g.edges[g.edges.length - 1];
+  const end = g.length;
   const across = tall ? g.width - (o.numbers === false ? 0 : GUTTER) : g.height - (o.numbers === false ? 0 : GUTTER);
   const nut = first === 0 ? g.edges[1] : 0;
 
@@ -173,8 +180,9 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
     const X = n1(x);
     const Y = n1(y);
     const size = r < 12 ? 12 : r < 16 ? 13 : 16;
+    const two = r < 13 ? 10 : r < 15 ? 10.75 : 12;
     const text = Array.isArray(m.label)
-      ? `<text class="nk-two" x="${X}" y="${n1(y - 1.5)}" text-anchor="middle" font-size="${r < 15 ? 10 : 12}">${m.label[0]}</text><text class="nk-two" x="${X}" y="${n1(y + (r < 15 ? 8.5 : 11))}" text-anchor="middle" font-size="${r < 15 ? 10 : 12}">${m.label[1]}</text>`
+      ? `<text class="nk-two" x="${X}" y="${n1(y - 1.5)}" text-anchor="middle" font-size="${two}">${m.label[0]}</text><text class="nk-two" x="${X}" y="${n1(y + (two === 12 ? 11 : 8.5))}" text-anchor="middle" font-size="${two}">${m.label[1]}</text>`
       : `<text x="${X}" y="${n1(y + size * 0.35)}" text-anchor="middle" font-size="${size}">${m.label}</text>`;
     const pressable = o.press === 'marks' ? ` role="button" tabindex="-1" data-s="${m.string}" data-f="${m.fret}" aria-label="${markLabel(m)}"` : '';
     // the invisible circle gives small dots a finger-sized target
@@ -185,7 +193,7 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
 
   if (o.press === 'frets')
     for (let f = first; f <= last; f++)
-      h += rect(g.edges[f - first], g.edges[f - first + 1], 0, across, `class="nk-press" role="button" tabindex="0" data-f="${f}" aria-label="${f ? `Fret ${f}` : 'Open string'}"`);
+      h += rect(g.edges[f - first], g.edges[f - first + 1], 0, across, `class="nk-press" role="button" tabindex="${f === first ? 0 : -1}" data-f="${f}" aria-label="${f ? `Fret ${f}` : 'Open string'}"`);
   if (o.press === 'spots') {
     const half = (g.strings[tall ? 1 : 0] - g.strings[tall ? 0 : 1]) / 2;
     for (let s = 0; s < 6; s++)

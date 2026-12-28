@@ -64,14 +64,15 @@ test('teaches a first day from the first spot to done, and picks up tomorrow', a
 
   await page.clock.setFixedTime(new Date('2027-01-05T10:00:00'));
   await page.reload();
-  await expect(page.locator('#ask')).not.toHaveText('Done for today');
+  await expect(page.locator('#ask')).toHaveText('Ready for today?');
+  await expect(page.locator('#sub')).toHaveText('4 spots to bring back and 4 new.');
   await expect(page.locator('#count-met')).toHaveText('4');
 });
 
 test('shows the right answer after a miss and asks again', async ({ page }) => {
   await firstQuestion(page);
   await answer(page, false);
-  await expect(page.locator('#sub')).toContainText('E is the open string.');
+  await expect(page.locator('#sub')).toHaveText('Not C. This is E, the open string.');
   await page.locator('#actions [data-act="next"]').click();
   expect((await saved(page)).it['0-0']).toMatchObject({ n: 1, k: 0, need: 3, miss: 1 });
 });
@@ -88,12 +89,12 @@ test('can ask to find a note, or to play it on a guitar', async ({ page }) => {
 });
 
 test('keeps settings and draws the neck for left-handers', async ({ page }) => {
-  const nut = () => page.locator('#board .nk-head').evaluate((e) => +e.getAttribute('x')!);
-  const wide = await page.evaluate(() => innerWidth > 760);
-  const before = await nut();
+  // the first spot is the open low E: at the nut when the neck lies flat, on the outer edge when it stands up
+  const dot = () => page.locator('#board .nk-mark .nk-dot').evaluate((e) => +e.getAttribute('cx')! / (e as SVGCircleElement).ownerSVGElement!.viewBox.baseVal.width);
+  expect(await dot()).toBeLessThan(0.3);
   await page.getByLabel('Neck drawn for').selectOption('l');
   await page.getByLabel('New spots a day').selectOption('10');
-  if (wide) expect(await nut()).toBeGreaterThan(before);
+  expect(await dot()).toBeGreaterThan(0.7);
   await page.reload();
   await expect(page.getByLabel('Neck drawn for')).toHaveValue('l');
   await expect(page.locator('#pace')).toContainText('10 new spots a day');
@@ -120,11 +121,186 @@ test('saves a backup and brings it back after everything was erased', async ({ p
   expect((await saved(page)).it).toEqual(before);
 });
 
-test('works from the keyboard, letters included', async ({ page, isMobile }) => {
+test('works from the keyboard alone', async ({ page, isMobile }) => {
   test.skip(isMobile, 'phones have no keyboard');
-  await firstQuestion(page);
+  await page.keyboard.press('Enter'); // Got it, test me
+  await page.keyboard.press('Enter'); // the second new spot
   await expect(page.locator('#ask')).toHaveText('Which note is this?');
-  await page.locator('#answers [data-pc="4"]').focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('e');
   await expect(page.locator('#sub')).toContainText('Right, E');
+
+  await page.getByRole('radio', { name: 'Find it' }).check({ force: true });
+  const fret = page.locator('#board .nk-press[data-f="0"]');
+  while (!(await page.locator('#ask').textContent())!.startsWith('Find')) await step(page);
+  await expect(page.locator('#board .nk-press[tabindex="0"]')).toHaveCount(1);
+  await fret.focus();
+  const target = ((PC[(await page.locator('#ask').textContent())!.slice(5, 6)] - OPEN[(await page.locator('#sub').textContent())!.match(/On the (.+?) string/)![1]]) + 12) % 12;
+  for (let i = 0; i < target; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#sub')).toContainText('Right,');
+  await page.clock.runFor(2000);
+  // the next thing to press has the focus, not the top of the page
+  expect(await page.evaluate(() => document.activeElement?.closest('#practice') !== null)).toBe(true);
+});
+
+test('keeps the focus on the neck and redraws the map when the window changes', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'phones have no keyboard');
+  await page.evaluate((k) => {
+    const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
+    localStorage.setItem(k, JSON.stringify({ v: 1, rs: 0, it: Object.fromEntries(['1-3', '1-5', '1-7', '1-0'].map((id) => [id, spot])), set: { per: 4, snd: 'off', hand: 'r', mode: 'find', u: 1 }, x: null }));
+  }, KEY);
+  await page.reload();
+  const map = () => page.locator('#map').getAttribute('viewBox');
+  await expect(page.locator('#ask')).toHaveText('Ready for today?');
+  expect(await map()).toMatch(/^0 0 1280 /);
+  await page.setViewportSize({ width: 700, height: 900 });
+  await expect.poll(map).toMatch(/^0 0 6\d\d 560$/); // tall, at the new width
+
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  await page.getByRole('button', { name: 'Start today' }).press('Enter');
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await focused()).toBe('Open string');
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect.poll(() => page.locator('#board').getAttribute('viewBox')).toMatch(/^0 0 1100 /);
+  expect(await focused()).toBe('Open string');
+});
+
+test('makes no sound before the first press, and none left over after it', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { made: 0, begun: 0 });
+    const w = window as unknown as { made: number; begun: number };
+    const Real = AudioContext;
+    window.AudioContext = class extends Real {
+      constructor() {
+        super();
+        w.made++;
+      }
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a: Parameters<typeof start>) {
+      w.begun++;
+      return start.apply(this, a);
+    };
+  });
+  await page.reload();
+  await expect(page.locator('#ask')).toHaveText('New spot: E');
+  const sound = () => page.evaluate(() => [(window as unknown as { made: number }).made, (window as unknown as { begun: number }).begun]);
+  expect(await sound()).toEqual([0, 0]);
+  await page.locator('#map .nk-press[data-s="4"][data-f="1"]').click();
+  await expect.poll(sound).toEqual([1, 1]);
+});
+
+test.describe('with a microphone', () => {
+  /** A pretend microphone that plays a steady A string, C at fret 3, and waits to be allowed. */
+  const microphone = async (page: Page, answer: 'allow' | 'refuse') => {
+    await page.addInitScript((answer) => {
+      const w = window as unknown as { tracks: MediaStreamTrack[]; decide: () => void };
+      w.tracks = [];
+      navigator.mediaDevices.getUserMedia = () =>
+        new Promise((yes, no) => {
+          w.decide = () => {
+            if (answer === 'refuse') return no(new DOMException('no', 'NotAllowedError'));
+            const context = new AudioContext();
+            const tone = context.createOscillator();
+            const out = context.createMediaStreamDestination();
+            tone.type = 'sawtooth';
+            tone.frequency.value = 130.813;
+            tone.connect(out);
+            tone.start();
+            w.tracks.push(...out.stream.getTracks());
+            yes(out.stream);
+          };
+        });
+    }, answer);
+    await page.addInitScript((k) => {
+      const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
+      if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: '2027-01-09' }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd: 'off', hand: 'r', mode: 'play', u: 1 }, x: null }));
+    }, KEY);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.getByRole('button', { name: 'Start today' }).click();
+    await expect(page.locator('#ask')).toHaveText('Play C');
+  };
+  const live = (page: Page) => page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.map((t) => t.readyState));
+  const decide = (page: Page) => page.evaluate(() => (window as unknown as { decide: () => void }).decide());
+  const use = (page: Page) => page.getByRole('button', { name: 'Use microphone' });
+
+  test('hears the right note and moves on', async ({ page }) => {
+    await microphone(page, 'allow');
+    await use(page).click();
+    await expect(use(page)).toBeHidden(); // it can't be asked for twice
+    await decide(page);
+    await expect(page.locator('#sub')).toContainText('Listening.');
+    await expect(async () => {
+      await page.clock.runFor(200);
+      expect((await saved(page)).it['1-3']).toMatchObject({ n: 4, k: 4, need: 0 });
+    }).toPass({ timeout: 8000 });
+  });
+
+  test('turns off when the learner stopped or changed mode before allowing it', async ({ page }) => {
+    await microphone(page, 'allow');
+    await use(page).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await decide(page);
+    await expect.poll(() => live(page)).toEqual(['ended']);
+    await expect(page.locator('#sub')).not.toContainText('Listening');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await use(page).click();
+    await page.getByRole('radio', { name: 'Name it' }).check({ force: true });
+    await decide(page);
+    await expect.poll(() => live(page)).toEqual(['ended', 'ended']);
+    await expect(page.locator('#sub')).toContainText('On the A string.');
+  });
+
+  test('offers another way when it is refused', async ({ page }) => {
+    await microphone(page, 'refuse');
+    await use(page).click();
+    await decide(page);
+    await expect(page.locator('#tip')).toContainText('The microphone is not available.');
+    await expect(page.getByRole('button', { name: 'Show me' })).toBeVisible();
+  });
+});
+
+test.describe('in two tabs', () => {
+  test('erasing in one ends the round in the other', async ({ page, context }) => {
+    for (let i = 0; i < 6; i++) await step(page);
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page.getByRole('button', { name: 'Keep mixing' }).click();
+    await page.getByRole('button', { name: '10', exact: true }).click();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const other = await context.newPage();
+    await other.goto('tools/fretboard-trainer/');
+    await other.getByRole('button', { name: 'Start over' }).click();
+    await other.getByRole('button', { name: 'Yes, erase my progress' }).click();
+    await expect(page.locator('#ask')).toHaveText('New spot: E');
+    await expect(page.locator('#count-unmet')).toHaveText('72');
+    expect(errors).toEqual([]);
+  });
+
+  test('a spot met in one is not started again by the other', async ({ page, context }) => {
+    const other = await context.newPage();
+    await other.goto('tools/fretboard-trainer/');
+    await other.getByRole('button', { name: 'Got it, test me' }).click();
+    await expect(page.locator('#ask')).toHaveText('Ready for today?');
+    expect(Object.keys((await saved(page)).it)).toEqual(['0-0']);
+  });
+});
+
+test('fits every question on a phone without scrolling', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  for (const [width, height] of [[390, 664], [375, 553], [667, 331], [740, 360]]) {
+    await page.setViewportSize({ width, height });
+    for (const [mode, sharps] of [['name', false], ['name', true], ['find', true], ['play', true]] as const) {
+      const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
+      const ids = ['1-3', '1-5', '1-7', '1-0', ...(sharps ? ['1-4'] : [])];
+      await page.evaluate(([k, s]) => localStorage.setItem(k, s), [KEY, JSON.stringify({ v: 1, rs: 0, it: Object.fromEntries(ids.map((id) => [id, spot])), set: { per: 4, snd: 'off', hand: 'r', mode, u: 1 }, x: null })]);
+      await page.reload();
+      await page.getByRole('button', { name: 'Start today' }).click();
+      const lowest = await page.evaluate(() => Math.max(...[...document.querySelectorAll<HTMLElement>('#low button, #board')].filter((e) => e.getBoundingClientRect().height).map((e) => e.getBoundingClientRect().bottom)));
+      expect(lowest, `${mode}${sharps ? ' with sharps' : ''} at ${width} by ${height}`).toBeLessThanOrEqual(height);
+      await page.getByRole('button', { name: 'Stop', exact: true }).click();
+      await expect(page.getByRole('link', { name: 'Tools' }).first()).toBeVisible(); // the menu is back
+    }
+  }
 });

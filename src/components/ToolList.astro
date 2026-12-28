@@ -5,8 +5,8 @@ import { to } from '../lib/url';
 import { noteMarks, type Mark } from '../lib/neck';
 const asked: Mark[] = [{ string: 2, fret: 3, kind: 'hit', label: '?' }];
 const views = {
-  'guitar-fretboard': { marks: noteMarks(false, false, 5, 1), firstFret: 1, lastFret: 5, width: 760, across: 330, numbers: false },
-  'fretboard-trainer': { marks: asked, firstFret: 1, lastFret: 5, width: 760, across: 330, numbers: false, litString: 2 },
+  'guitar-fretboard': { marks: noteMarks(false, false, 5, 1), firstFret: 1, lastFret: 5, width: 400, across: 174, numbers: false },
+  'fretboard-trainer': { marks: asked, firstFret: 1, lastFret: 5, width: 400, across: 174, numbers: false, litString: 2 },
 } as const;
 ---
 <ul class="tools">

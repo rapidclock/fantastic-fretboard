@@ -1,9 +1,11 @@
 /** Saving progress in the browser, and moving it with a backup file. */
-import { freshState, ORDER, type Saved, type Spot } from './engine';
+import { freshState, GAPS, ORDER, type Saved, type Spot } from './engine';
 
 export const STORAGE_KEY = 'fantastic-fretboard.trainer';
 const known = new Set(ORDER);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(v));
+const LONGEST_GAP = Math.max(...GAPS) * 864e5;
 
 const whole = (v: unknown, min: number, max: number): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : null;
@@ -17,7 +19,10 @@ function readSpot(v: unknown): Spot | null {
   const k = whole(o.k, 0, 1e7);
   const need = whole(o.need, 0, 3);
   const days = [o.born, o.d, o.due];
-  if (lv == null || n == null || k == null || need == null || !days.every((d) => typeof d === 'string' && DAY.test(d))) return null;
+  if (lv == null || n == null || k == null || need == null || !days.every(isDay)) return null;
+  // a date this far off would keep the spot away for good
+  const last = Date.parse(o.d as string);
+  if (Date.parse(o.due as string) - last > LONGEST_GAP || last > Date.now() + 2 * 864e5) return null;
   return {
     lv, n, k: Math.min(k, n), need,
     rt: whole(o.rt, 0, 20000) ?? 0,
@@ -49,7 +54,7 @@ export function readState(raw: unknown): Saved | null {
   };
   const x = o.x as Record<string, unknown> | null | undefined;
   const extra = x ? whole(x.n, 0, 72) : null;
-  if (x && extra != null && typeof x.d === 'string' && DAY.test(x.d)) s.x = { d: x.d, n: extra };
+  if (x && extra != null && isDay(x.d)) s.x = { d: x.d, n: extra };
   return s;
 }
 

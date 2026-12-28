@@ -7,7 +7,7 @@ export function hint(string: number, fret: number): string {
   const below = (n: number) => fullName((pc + 12 - n) % 12);
   const lines: string[] = [];
   if (!fret) lines.push('The open string. Thick to thin, the six are E, A, D, G, B, E.');
-  else if (string < 5 && midi === OPEN_STRINGS[string + 1]) lines.push(`Same pitch as the open ${STRING_NAMES[string + 1]} string, the pair you tune with.`);
+  else if (string < 5 && midi === OPEN_STRINGS[string + 1]) lines.push(`Same pitch as the open ${STRING_NAMES[string + 1]} string, the match used for tuning by ear.`);
   else if (!isNatural(pc)) lines.push(`One fret above ${below(1)} and one below ${fullName((pc + 1) % 12)}, so it has two names.`);
   else if (isNatural((pc + 11) % 12)) lines.push(`One fret above ${below(1)}. E to F and B to C are the only neighbors with no fret between.`);
   else lines.push(`Two frets above ${below(2)}.`);

@@ -10,11 +10,14 @@ export type Voice = 'acoustic' | 'clean' | 'crunch' | 'off';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
+const files = new Map<string, Promise<ArrayBuffer | null>>();
 const clips = new Map<string, Promise<AudioBuffer | null>>();
 const ready = new Map<string, AudioBuffer>();
 /** What each string is sounding, so that a new note on it stops the old one. */
 const sounding = new Map<number, { gain: GainNode; source: AudioBufferSourceNode }>();
-let request = 0;
+/** The latest press on each string: a clip that arrives after a newer one stays silent. */
+const latest = new Map<number, number>();
+let presses = 0;
 
 /** Call from a click or key press: browsers only allow sound to start there. */
 export function wakeAudio(): AudioContext | null {
@@ -39,18 +42,32 @@ export function wakeAudio(): AudioContext | null {
 
 const key = (string: number, fret: number) => `${string}-${fret}`;
 
+function file(k: string): Promise<ArrayBuffer | null> {
+  let p = files.get(k);
+  if (!p) {
+    p = fetch(`${base}/audio/notes/${k}.mp3`)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .catch(() => null)
+      .then((bytes) => {
+        if (!bytes) files.delete(k); // try again next time
+        return bytes;
+      });
+    files.set(k, p);
+  }
+  return p;
+}
+
 function clip(string: number, fret: number): Promise<AudioBuffer | null> {
   const k = key(string, fret);
   let p = clips.get(k);
   if (!p) {
     p = (async () => {
       try {
-        const res = await fetch(`${base}/audio/notes/${k}.mp3`);
-        if (!res.ok) throw new Error(String(res.status));
-        const bytes = await res.arrayBuffer();
+        const bytes = await file(k);
+        if (!bytes) throw new Error('not loaded');
         // decoding works in an offline context, before any press has allowed sound
         const decoder = context ?? new OfflineAudioContext(1, 1, 44100);
-        const buffer = await decoder.decodeAudioData(bytes);
+        const buffer = await decoder.decodeAudioData(bytes.slice(0));
         ready.set(k, buffer);
         return buffer;
       } catch {
@@ -66,6 +83,15 @@ function clip(string: number, fret: number): Promise<AudioBuffer | null> {
 /** Fetch a clip early, for example when the pointer reaches its dot. */
 export function preload(string: number, fret: number): void {
   void clip(string, fret);
+}
+
+/** After the first press, fetch the rest (2 MB in all) so that later ones answer at once. */
+let fetchedAll = false;
+export async function preloadAll(): Promise<void> {
+  const link = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (fetchedAll || link?.saveData) return;
+  fetchedAll = true;
+  for (let f = 0; f <= 12; f++) await Promise.all([0, 1, 2, 3, 4, 5].map((s) => file(key(s, f))));
 }
 
 /**
@@ -144,10 +170,15 @@ function generate(string: number, fret: number, voice: 'clean' | 'crunch'): void
   else start(string, buffer, 0.45, undefined, 1.1);
 }
 
-/** Play one spot. Resolves to the voice that sounded, for tests. */
+/**
+ * Play one spot. Resolves to the voice that sounded, for tests. Silent until
+ * wakeAudio() has been called from a click or key press, because browsers would
+ * hold the note back and let it out at the next click.
+ */
 export async function play(string: number, fret: number, voice: Voice = 'acoustic'): Promise<Voice> {
-  const mine = ++request;
-  if (voice === 'off' || !wakeAudio()) return 'off';
+  const mine = ++presses;
+  latest.set(string, mine);
+  if (voice === 'off' || !context) return 'off';
   if (voice !== 'acoustic') {
     generate(string, fret, voice);
     return voice;
@@ -160,7 +191,7 @@ export async function play(string: number, fret: number, voice: Voice = 'acousti
   // a slow connection must not leave a press silent
   const late = new Promise<'late'>((done) => setTimeout(() => done('late'), 700));
   const got = await Promise.race([clip(string, fret), late]);
-  if (mine !== request) return 'off'; // something else was pressed meanwhile
+  if (latest.get(string) !== mine) return 'off';
   if (got && got !== 'late') {
     start(string, got, 1);
     return 'acoustic';

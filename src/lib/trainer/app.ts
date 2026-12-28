@@ -6,6 +6,7 @@ import { load, mergeBackup, readState, save, STORAGE_KEY } from './storage';
 import { play, preload, wakeAudio } from '../audio';
 import { drawNeck, geometry, type Mark, type MarkKind, type NeckOptions } from '../neck';
 import { swing } from '../pluck-motion';
+import { isShort, isTall } from '../screen';
 import { fullName, isNatural, midiAt, pitchClassAt, placeName, spokenName, STRING_NAMES } from '../theory';
 
 type View = 'start' | 'intro' | 'question' | 'right' | 'miss' | 'self' | 'length' | 'end' | 'done';
@@ -41,6 +42,9 @@ export function startTrainer(): void {
   let title = '';
   let advance: ReturnType<typeof setTimeout> | undefined;
   let ear: Listener | null = null;
+  /** Counts requests for the microphone, so that one answered too late is turned off again. */
+  let earRequest = 0;
+  let asking = false;
   let earProblem = '';
   let board: Board = {};
 
@@ -56,15 +60,14 @@ export function startTrainer(): void {
   const boardSvg = $<SVGSVGElement>('board');
   const mapSvg = $<SVGSVGElement>('map');
   let room = 0;
-
-  const isTall = () => innerWidth <= 760;
-  const isShort = () => innerHeight <= 500;
+  /** True once the learner has started, until they stop: phones then hide the site header to make room. */
+  let started = false;
 
   function sizeFor(svg: SVGSVGElement): Partial<NeckOptions> {
-    const width = Math.round(svg.parentElement!.getBoundingClientRect().width) || 1100;
-    const forBoard = svg === boardSvg && room > 0;
+    const width = Math.round(svg.getBoundingClientRect().width) || 1100;
+    const forBoard = svg === boardSvg;
     if (!isTall()) return { width, across: forBoard && isShort() ? Math.max(120, room - 28) : undefined };
-    const length = forBoard ? Math.max(300, Math.min(600, room)) : 560;
+    const length = forBoard ? Math.max(board.press ? 300 : 250, Math.min(600, room)) : 560;
     // on a short screen, even the frets out so that the last ones can still be tapped
     const taper = [12, 18, 30, 60].find((t) => {
       const widths = Array.from({ length: 13 }, (_, i) => 2 ** (-i / t));
@@ -77,6 +80,7 @@ export function startTrainer(): void {
     const { inner, width, height } = drawNeck(options);
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.style.height = `${height}px`;
+    noteFocus();
     svg.innerHTML = inner;
     return options;
   }
@@ -91,6 +95,7 @@ export function startTrainer(): void {
   };
   /** On a phone, give the neck whatever height the question and answers leave. */
   function fit() {
+    if ($('practice').classList.contains('resting')) return;
     const small = isTall() || isShort();
     const practice = $('practice');
     const around = practice.offsetHeight - boardSvg.getBoundingClientRect().height + (practice.getBoundingClientRect().top + scrollY);
@@ -99,6 +104,10 @@ export function startTrainer(): void {
       room = next;
       show(board);
     }
+  }
+  /** Between rounds the map below is the neck to look at, so the practice neck is put away. */
+  function rest(on: boolean) {
+    $('practice').classList.toggle('resting', on);
   }
   const markFor: Record<ReturnType<Engine['stateOf']>, MarkKind> = { unmet: 'unmet', met: 'met', locked: 'locked' };
   const allMarks = (): Mark[] => {
@@ -126,7 +135,32 @@ export function startTrainer(): void {
     act: string;
     go?: boolean;
   }
+
+  /* Redrawing removes the button or fret that had the focus. This puts it on the one that takes its place. */
+  let lost: DOMStringMap | null = null;
+  function noteFocus() {
+    const on = document.activeElement as HTMLElement | null;
+    if (on && ($('low').contains(on) || boardSvg.contains(on))) lost = { ...on.dataset };
+  }
+  function giveFocus() {
+    const free = !document.activeElement || document.activeElement === document.body;
+    if (lost && free) {
+      const find = (q: string) => $('practice').querySelector<HTMLElement>(q);
+      const next =
+        view === 'question' && kind === 'find' ? find(`.nk-press[data-f="${lost.f ?? 0}"]`)
+        : view === 'question' && kind === 'name' ? (find(`#answers [data-pc="${lost.pc}"]`) ?? find('#answers button'))
+        : (find('#actions .go') ?? find('#actions button'));
+      if (next?.matches('.nk-press')) {
+        find('.nk-press[tabindex="0"]')?.setAttribute('tabindex', '-1');
+        next.setAttribute('tabindex', '0');
+      }
+      next?.focus({ preventScroll: true });
+    }
+    lost = null;
+  }
+
   function controls(buttons: Button[], notes: number[] = []) {
+    noteFocus();
     const answers = $('answers');
     const all = engine.hasSharpsOrFlats();
     $('practice').classList.toggle('all', all);
@@ -150,7 +184,8 @@ export function startTrainer(): void {
         return b;
       }),
     );
-    fit();
+    status();
+    giveFocus();
   }
   const learnButton = (go = false): Button[] => {
     const { size, isExtra } = engine.lessonSize();
@@ -184,7 +219,7 @@ export function startTrainer(): void {
           const all = engine.hasSharpsOrFlats();
           return controls([unsure], [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8].filter((pc) => all || isNatural(pc)));
         }
-        const canHear = !ear && !earProblem && !!navigator.mediaDevices?.getUserMedia;
+        const canHear = !ear && !asking && !earProblem && !!navigator.mediaDevices?.getUserMedia;
         return controls([
           { text: 'Show me', act: 'show', go: true },
           ...(canHear ? [{ text: 'Use microphone', act: 'listen' }] : ear ? [{ text: 'Stop listening', act: 'hush' }] : []),
@@ -199,6 +234,7 @@ export function startTrainer(): void {
     const stop = $<HTMLButtonElement>('stop');
     stop.hidden = !active;
     stop.textContent = view === 'length' ? 'Back' : 'Stop';
+    document.documentElement.classList.toggle('practicing', active && started && view !== 'length');
     const n = engine.answersLeft();
     const { run } = engine;
     $('left').textContent = run
@@ -208,6 +244,7 @@ export function startTrainer(): void {
       : ['done', 'end', 'length'].includes(view) || !n
         ? ''
         : `${plural(n, 'right answer')} to go${engine.lesson ? '' : ' today'}`;
+    fit();
   }
 
   /* ---------- a round ---------- */
@@ -236,6 +273,7 @@ export function startTrainer(): void {
     view = chosen.view;
     current = chosen.id;
     const [s, f] = parse(current);
+    rest(false);
     if (settings().snd === 'acoustic') preload(s, f);
     if (view === 'intro') {
       ask(`New spot: ${nameAt(s, f)}`);
@@ -254,7 +292,6 @@ export function startTrainer(): void {
       timed = !document.hidden;
     }
     buttons();
-    status();
   }
 
   const elapsed = () => (timed ? performance.now() - askedAt : null);
@@ -273,17 +310,20 @@ export function startTrainer(): void {
     if (ok) {
       view = 'right';
       const goal = kind === 'play' ? PLAY_GOAL_MS / 1000 : 3;
-      sub(`Right, ${nameAt(s, f)}${ms != null && !said?.self ? ` in ${seconds(ms)}` : ''}.${slow && !said?.self ? ` Aim for under ${goal}.` : ''}`);
+      sub(`Right, ${nameAt(s, f)}${ms != null && !said?.self ? ` in ${seconds(ms)}` : ''}.${slow && !said?.self ? ` Aim for under ${goal} s.` : ''}`);
+      noteFocus();
       for (const b of $('low').querySelectorAll('button')) b.disabled = true;
+      status();
       advance = setTimeout(next, kind === 'play' || slow ? 1500 : 950);
     } else {
       view = 'miss';
-      sub(`${said?.name ? `That was ${said.name}. ` : ''}${nameAt(s, f)} is ${f ? `fret ${f}` : 'the open string'}.`);
+      const place = f ? `fret ${f}` : 'the open string';
+      if (kind === 'name') sub(`${said?.name ? `Not ${said.name}. ` : ''}This is ${nameAt(s, f)}, ${place}.`);
+      else sub(`${said?.name ? `That was ${said.name}. ` : ''}${nameAt(s, f)} is ${place}.`);
       tip(hint(s, f));
       buttons();
       $('actions').querySelector('button')?.focus({ preventScroll: true });
     }
-    status();
   }
 
   function choose() {
@@ -291,9 +331,8 @@ export function startTrainer(): void {
     ask('How many?');
     sub("Extra practice on the spots you've met.");
     tip('You can stop at any time. A spot you miss comes back until you get it right.');
-    show({ marks: allMarks() });
+    rest(true);
     buttons();
-    status();
   }
 
   function finish(): void {
@@ -311,12 +350,16 @@ export function startTrainer(): void {
     ask(`${run.ok} of ${run.done} right`);
     sub(n ? `${n} spot${n === 1 ? ' needs' : 's need'} another right answer today.` : missed.length ? 'You got back every spot you missed.' : 'Nothing missed.');
     tip(missed.length ? `To look over: ${missed.slice(0, 3).join(', ')}${missed.length > 3 ? `, and ${missed.length - 3} more` : ''}.` : '');
-    show({ marks: allMarks() });
+    started = false;
+    rest(true);
     buttons();
-    status();
   }
 
   function stop() {
+    if (document.activeElement === $('stop')) {
+      lost = {}; // the button is about to disappear
+      $('stop').blur();
+    }
     if (view === 'length') return home();
     if (engine.run) return finish();
     clearTimeout(advance);
@@ -334,14 +377,16 @@ export function startTrainer(): void {
     ask('Done for today');
     sub(n ? `${plural(n, 'spot')} come${n === 1 ? 's' : ''} back tomorrow.` : 'Nothing is due tomorrow.');
     tip(n ? 'Sleep on it, and let those be the first thing you play.' : 'The next spots come back in a few days.');
-    show({ marks: allMarks() });
+    started = false;
+    rest(true);
     buttons();
-    status();
   }
 
   function home(): void {
     engine.refreshDay();
     clearTimeout(advance);
+    engine.run = null;
+    started = false;
     if (!engine.met().length && !paused) return next();
     const due = engine.owed();
     const fresh = engine.newLeft();
@@ -351,34 +396,58 @@ export function startTrainer(): void {
     ask(title || (paused ? 'Stopped for now' : 'Ready for today?'));
     const line = [due ? `${plural(due, 'spot')} to bring back` : '', fresh ? `${fresh} new` : ''].filter(Boolean).join(' and ');
     sub(`${line}.`);
-    show({ marks: allMarks() });
+    rest(true);
     buttons();
-    status();
   }
 
   /* ---------- hearing the guitar ---------- */
-  async function hear() {
-    const context = wakeAudio();
+  const soundSession = (type: 'playback' | 'play-and-record') => {
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = type;
+  };
+  const waitingToHear = () => view === 'question' && kind === 'play';
+  async function hear() {
+    if (ear || asking) return;
+    const context = wakeAudio();
+    const mine = ++earRequest;
+    asking = true;
+    buttons();
     try {
       if (!context) throw new Error('no audio');
-      if (session) session.type = 'play-and-record';
-      ear = await listen(context, heard);
+      soundSession('play-and-record');
+      const listener = await listen(context, heard, () => {
+        // the browser or the device turned the microphone off
+        if (mine !== earRequest || !ear) return;
+        hush();
+        if (!waitingToHear()) return;
+        sub('The microphone was turned off.');
+        buttons();
+      });
+      // the browser's question can stay open for a while: the learner may have stopped or changed mode since
+      if (mine !== earRequest) return listener.stop();
+      asking = false;
+      ear = listener;
+      if (!waitingToHear()) return;
       sub('Listening. Let the note ring.');
       buttons();
     } catch {
-      if (session) session.type = 'playback';
+      if (mine !== earRequest) return;
+      asking = false;
+      soundSession('playback');
       earProblem = 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.';
+      if (!waitingToHear()) return;
       tip(earProblem);
       buttons();
     }
   }
+  /** Turns the microphone off, and calls off a request that hasn't been answered yet. */
   function hush() {
-    if (!ear) return;
-    ear.stop();
+    earRequest++;
+    if (!ear && !asking) return;
+    ear?.stop();
     ear = null;
-    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = 'playback';
+    asking = false;
+    soundSession('playback');
   }
   /** Returns true once the note has been dealt with. */
   function heard(midi: number): boolean {
@@ -443,6 +512,7 @@ export function startTrainer(): void {
     const b = (e.target as Element).closest('button');
     if (!b || b.disabled) return;
     wakeAudio();
+    if (!b.dataset.act?.match(/^(mix|listen|hush)$/)) started = true;
     if (b.dataset.pc) return answerName(Number(b.dataset.pc));
     act(b.dataset.act ?? '');
   });
@@ -482,8 +552,7 @@ export function startTrainer(): void {
       view = 'self';
       sub(`${nameAt(s, f)} is the ${placeName(s, f)}. Did you play that one?`);
       show({ litString: s, marks: [{ string: s, fret: f, kind: 'hit', label: labelAt(s, f) }] });
-      buttons();
-      return status();
+      return buttons();
     }
     if (what === 'had') return answer(true, { self: true }, selfTime);
     if (what === 'missed') return answer(false, null, selfTime);
@@ -508,7 +577,7 @@ export function startTrainer(): void {
       if (!along && !across) return;
       const left = settings().hand === 'l' ? -1 : 1;
       const [ds, df] = isTall() ? [along * left, -across] : [across, along * left];
-      const f = Number(el.dataset.f) + (el.dataset.s == null && !df ? 0 : df);
+      const f = Number(el.dataset.f) + df;
       const to = svg.querySelector<SVGElement>(el.dataset.s == null ? `.nk-press[data-f="${f}"]` : `.nk-press[data-s="${Number(el.dataset.s) + ds}"][data-f="${f}"]`);
       if (!to) return;
       e.preventDefault();
@@ -520,6 +589,7 @@ export function startTrainer(): void {
   onPress(boardSvg, (el) => {
     if (view !== 'question' || kind !== 'find') return;
     wakeAudio();
+    started = true;
     const tapped = Number(el.dataset.f);
     const [s, f] = parse(current!);
     answer(tapped % 12 === f, tapped === 12 && f === 0 ? { twelfth: true } : { fret: tapped, name: nameAt(s, tapped) });
@@ -542,6 +612,8 @@ export function startTrainer(): void {
     const on = e.target as HTMLElement;
     if (e.metaKey || e.ctrlKey || e.altKey || on.tagName === 'SELECT' || (on.tagName === 'INPUT' && (on as HTMLInputElement).type !== 'radio')) return;
     if (view === 'question' && kind === 'name' && /^[a-g]$/i.test(e.key)) {
+      if (e.repeat) return;
+      wakeAudio();
       const pc = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[e.key.toLowerCase()]!;
       answerName(e.shiftKey ? (pc + 1) % 12 : pc);
     } else if (e.key === 'Enter' && !['BUTTON', 'A'].includes(on.tagName)) {
@@ -595,8 +667,8 @@ export function startTrainer(): void {
     a.href = URL.createObjectURL(file);
     a.download = `fretboard-trainer-${engine.today}.json`;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    $('save-note').textContent = `Backup saved as ${a.download}. On another device, open this page and choose Restore a backup.`;
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // an iPhone asks before it downloads
+    $('save-note').textContent = `Saving your backup as ${a.download}. On another device, open this page and choose Restore a backup.`;
   });
   const file = $<HTMLInputElement>('restore-file');
   $('restore').addEventListener('click', () => file.click());
@@ -628,34 +700,53 @@ export function startTrainer(): void {
     home();
   });
 
+  // a page left open overnight moves on to the new day
+  const checkDay = () => {
+    if (engine.world.day() !== engine.today && ['done', 'start'].includes(view)) {
+      title = '';
+      paused = false;
+      home();
+      paint();
+    }
+  };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) timed = false;
-    else {
-      const before = engine.today;
-      const now = engine.world.day();
-      if (now !== before && (view === 'done' || view === 'start')) home();
-    }
+    else checkDay();
   });
-  // practice in another tab: take its progress unless a question is on screen here
+  addEventListener('focus', checkDay);
+  setInterval(checkDay, 30_000);
+  // practice in another tab: take over its progress, and keep the question on screen here if it still makes sense
   addEventListener('storage', (e) => {
-    if (e.key === null || e.key.startsWith(STORAGE_KEY)) {
-      engine.state = load();
-      fields();
-      paint();
-      if (current && !engine.state.it[current] && view !== 'intro') home();
-      else if (view === 'start' || view === 'done') home();
+    if (e.key !== null && e.key !== STORAGE_KEY) return;
+    engine.state = load();
+    fields();
+    paint();
+    const known = !!current && !!engine.state.it[current];
+    const erased = !engine.met().length;
+    if (erased) {
+      hush();
+      engine.lesson = null;
+      title = '';
+      paused = false;
     }
+    const outOfDate = view === 'intro' ? known : ['question', 'self', 'right', 'miss'].includes(view) ? !known : view === 'start' || view === 'done' || erased;
+    if (outOfDate) home();
+    else status();
   });
 
   let width = 0;
+  const practice = $('practice'); // the necks' own boxes won't do: one of them is put away between rounds
   new ResizeObserver(() => {
-    const w = Math.round(boardSvg.parentElement!.getBoundingClientRect().width);
-    if (w === width) return;
-    width = w;
-    show(board);
+    if (practice.clientWidth === width) return;
+    const first = !width;
+    width = practice.clientWidth;
+    if (first) return; // already drawn at this width
     showMap();
+    if (practice.classList.contains('resting')) return;
+    show(board);
     fit();
-  }).observe(boardSvg.parentElement!);
+    giveFocus();
+  }).observe(practice);
   let height = innerHeight;
   addEventListener('resize', () => {
     // a phone browser's bars sliding in and out don't count

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Engine, freshState, GAPS, LOCKED, ORDER, STEPS, type World } from '../../src/lib/trainer/engine';
 import { mergeBackup, readState } from '../../src/lib/trainer/storage';
 import { isNatural, pitchClassAt } from '../../src/lib/theory';
@@ -19,11 +19,14 @@ function testWorld(seed = 1) {
 let t: ReturnType<typeof testWorld>;
 let e: Engine;
 beforeEach(() => {
+  vi.useFakeTimers({ now: Date.UTC(2027, 0, 5) }); // saved dates are checked against the real clock
   t = testWorld();
   e = new Engine(freshState(), t.world);
 });
 
-/** Practises until nothing is left today. Returns every question asked. */
+afterEach(() => vi.useRealTimers());
+
+/** Practices until nothing is left today. Returns every question asked. */
 function finishDay(answer: (id: string) => [boolean, number] = () => [true, 1500]): string[] {
   const asked: string[] = [];
   for (let i = 0; i < 2000; i++) {
@@ -221,6 +224,15 @@ describe('saved progress', () => {
     expect(Object.keys(s!.it)).toEqual(['0-0']);
     expect(s!.set).toMatchObject({ per: 4, snd: 'acoustic', hand: 'r' });
     expect(s!.x).toBeNull();
+  });
+
+  it('drops a spot that could never come back', () => {
+    const good = only('0-0');
+    const dates = (due: string) => Object.keys(readState({ v: 1, it: { '0-0': { ...good, due } } })!.it);
+    expect(dates('9999-99-99')).toEqual([]);
+    expect(dates('2099-01-01')).toEqual([]);
+    expect(dates(t.world.day(30))).toEqual(['0-0']);
+    expect(Object.keys(readState({ v: 1, it: { '0-0': { ...good, d: '2199-01-01', due: '2199-01-02' } } })!.it)).toEqual([]);
   });
 
   it('keeps the newer record of each spot when a backup is restored', () => {

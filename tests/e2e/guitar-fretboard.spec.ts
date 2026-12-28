@@ -26,12 +26,12 @@ test('shows only natural notes until sharps or flats are switched on', async ({ 
 
 test('plays the recording of the note that was pressed', async ({ page }) => {
   await page.evaluate(() => {
-    const started: number[] = [];
+    const started: { peak: number; seconds: number }[] = [];
     Object.assign(window, { started });
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a: Parameters<typeof start>) {
       const d = this.buffer!.getChannelData(0);
-      started.push(Math.max(...d.slice(0, 40000)));
+      started.push({ peak: Math.max(...d.slice(0, 40000)), seconds: this.buffer!.duration });
       return start.apply(this, a);
     };
   });
@@ -40,7 +40,27 @@ test('plays the recording of the note that was pressed', async ({ page }) => {
   await note.click();
   await clip;
   await expect(page.locator('#say')).toHaveText('G B string, fret 8.');
-  await expect.poll(() => page.evaluate(() => (window as unknown as { started: number[] }).started.at(-1) ?? 0)).toBeGreaterThan(0.1);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { started: unknown[] }).started.length)).toBe(1);
+  const [{ peak, seconds }] = await page.evaluate(() => (window as unknown as { started: { peak: number; seconds: number }[] }).started);
+  expect(peak).toBeGreaterThan(0.1);
+  expect(seconds).toBeGreaterThan(2.5); // the generated stand-in lasts 1.6 s
+});
+
+test('sounds every string of a quick strum, even while the clips load', async ({ page }) => {
+  await page.route('**/audio/notes/**', async (r) => {
+    await new Promise((done) => setTimeout(done, 250));
+    await r.continue();
+  });
+  await page.evaluate(() => {
+    Object.assign(window, { count: 0 });
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a: Parameters<typeof start>) {
+      (window as unknown as { count: number }).count++;
+      return start.apply(this, a);
+    };
+  });
+  for (const string of ['A, open A', 'D, open D', 'G, open G']) await page.getByRole('button', { name: `${string} string` }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { count: number }).count)).toBe(3);
 });
 
 test('works from the keyboard', async ({ page, isMobile }) => {
