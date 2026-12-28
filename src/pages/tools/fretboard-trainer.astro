@@ -1,0 +1,230 @@
+---
+import Base from '../../layouts/Base.astro';
+import NeckBand from '../../components/NeckBand.astro';
+import { STEPS } from '../../lib/trainer/engine';
+import { to } from '../../lib/url';
+
+const strings = ['Low E', 'A', 'D', 'G', 'B', 'High E'];
+const stepNames = [...strings.map((s) => `${s} string, naturals`), ...strings.map((s) => `${s} string, sharps and flats`)];
+const modes = [
+  { value: 'mix', name: 'Mixed' },
+  { value: 'name', name: 'Name it' },
+  { value: 'find', name: 'Find it' },
+  { value: 'play', name: 'On my guitar' },
+];
+const doi = (id: string) => `https://doi.org/${id}`;
+---
+<Base title="Fretboard Trainer: learn every note on the guitar neck | Fantastic Fretboard" description="A free guitar fretboard trainer. Name notes, find them, or play them on your own guitar. Each of the 72 spots comes back on later days until it is locked in.">
+  <div id="practice">
+    <div class="wrap bar">
+      <h1>Fretboard Trainer</h1>
+      <fieldset id="modes" class="modes">
+        <legend class="sr-only">Kind of question</legend>
+        {modes.map((m, i) => <label><input type="radio" name="mode" value={m.value} checked={i === 0} /><span>{m.name}</span></label>)}
+      </fieldset>
+    </div>
+    <div class="wrap prompt">
+      <div aria-live="polite">
+        <h2 id="ask">Which note is this?</h2>
+        <p id="sub">On the D string.</p>
+      </div>
+      <button id="stop" class="btn" type="button" hidden>Stop</button>
+    </div>
+    <div class="band"><NeckBand id="board" label="Guitar neck, open strings to fret 12" options={{ marks: [] }} /></div>
+    <div id="low" class="wrap">
+      <div class="mid">
+        <div id="answers" role="group" aria-label="Answers" hidden></div>
+        <p id="tip" aria-live="polite" hidden></p>
+      </div>
+      <div class="foot"><div id="actions"></div><p id="left" class="small soft"></p></div>
+    </div>
+  </div>
+  <noscript><p class="wrap">The trainer needs JavaScript. Turn it on in your browser and reload this page.</p></noscript>
+
+  <section aria-labelledby="map-title">
+    <div class="wrap">
+      <h2 id="map-title">Your neck so far</h2>
+      <dl class="counts">
+        <div><dd id="count-unmet">72</dd><dt><i class="un"></i>not met yet</dt></div>
+        <div><dd id="count-met">0</dd><dt><i class="met"></i>coming back</dt></div>
+        <div><dd id="count-locked">0</dd><dt><i class="lock"></i>locked in</dt></div>
+        <div><dd id="count-time">–</dd><dt>typical answer</dt></div>
+      </dl>
+    </div>
+    <div class="band"><NeckBand id="map" label="Map of every note, marked by how well you know it" options={{ marks: [] }} /></div>
+    <div class="wrap under">
+      <p id="map-say" aria-live="polite">Tap any spot to hear it and see when it comes back. A spot is locked in once you have recalled it on four separate days (three if you already knew it) and can name or find it in under 3 seconds. From fret 12 up, every note repeats.</p>
+      <div class="options">
+        <label>New spots a day<select id="per"><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="10">10</option></select></label>
+        <label>Sound<select id="snd"><option value="acoustic">Acoustic guitar</option><option value="clean">Clean electric</option><option value="crunch">Crunch electric</option><option value="off">Off</option></select></label>
+        <label>Neck drawn for<select id="hand"><option value="r">Right-handed</option><option value="l">Left-handed</option></select></label>
+        <span class="group"><button class="btn" id="backup" type="button">Save a backup</button><button class="btn" id="restore" type="button">Restore a backup</button><input type="file" id="restore-file" accept="application/json,.json" hidden aria-label="Backup file" /></span>
+        <span class="group"><button class="btn" id="reset" type="button">Start over</button><button class="btn go" id="sure" type="button" hidden>Yes, erase my progress</button></span>
+      </div>
+      <p id="save-note" class="small soft" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="tint" aria-labelledby="path-title">
+    <div class="wrap">
+      <h2 id="path-title">The order you'll meet them</h2>
+      <p>The low E and A strings come first because the most common power chords and barre chords take their names from a note on one of those two. All the natural notes come before any sharps and flats. <span id="pace">At 4 new spots a day, you'll have met all 72 in 18 practice days.</span></p>
+      <ol id="steps">
+        {stepNames.map((name, i) => <li><span>{name}</span><span class="tally">0 of {STEPS[i].length}</span><i><b class="bar-met"></b><b class="bar-locked"></b></i></li>)}
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="why-title">
+    <div class="wrap">
+      <h2 id="why-title">Three spaced sessions beat three times in one</h2>
+      <p>Students practiced until they had recalled each item correctly three times. One week later, this is how much they could still recall.</p>
+      <dl class="bars">
+        <div><dt>Once in each of three spaced sessions</dt><dd style="--v:68%">68%</dd></div>
+        <div><dt>Three times in a single session</dt><dd class="less" style="--v:26%">26%</dd></div>
+      </dl>
+      <p class="small soft">Rawson and colleagues, 2018, as reported in <a href={doi('10.1177/09637214221100484')}>Rawson and Dunlosky, Current Directions in Psychological Science, 2022</a></p>
+      <div class="reasons">
+        <article>
+          <h3>It asks before it tells</h3>
+          <p>Pulling something out of memory tends to teach more than looking at it again. So after its first showing, a spot is always a question.</p>
+          <p class="small soft">Practice testing d = 0.74, re-reading d = 0.47, in an analysis of ten techniques across 242 studies. <a href={doi('10.3389/feduc.2021.581216')}>Donoghue and Hattie, Frontiers in Education, 2021</a></p>
+        </article>
+        <article>
+          <h3>It brings spots back on later days</h3>
+          <p>Three right answers on the first day, then one each time it returns, after roughly 1, 3, 7, 14 and 30 days. A miss brings it back sooner.</p>
+          <p class="small soft">Practice spread over time had the largest effect of the ten techniques, d = 0.85. <a href={doi('10.3389/feduc.2021.581216')}>Donoghue and Hattie, 2021</a></p>
+        </article>
+        <article>
+          <h3>Your speed sets the order</h3>
+          <p>A slow right answer returns sooner than a quick one. In a study of finding African countries on a map, much like finding notes on a neck, this kind of ordering left people with 42% a week later, against about 30% for fixed orders.</p>
+          <p class="small soft"><a href={doi('10.1037/xge0000170')}>Mettler, Massey and Kellman, Journal of Experimental Psychology: General, 2016</a></p>
+        </article>
+        <article>
+          <h3>It keeps you mostly right</h3>
+          <p>Without feedback, self-testing helped most when people were right more than three times in four, and hardly at all below half. If you drop under three in four, new spots wait. You also see the right answer every time, which helped too.</p>
+          <p class="small soft">g = 0.56 above 75% right, 0.03 at 50% or less, 0.73 with feedback. <a href={doi('10.1037/a0037559')}>Rowland, Psychological Bulletin, 2014</a>, 159 effect sizes from 61 studies</p>
+        </article>
+        <article>
+          <h3>It mixes strings and directions</h3>
+          <p>You name a spot one time and find it the next, and strings are shuffled where possible. Mixing helps on average. A small trial with ten clarinet players leaned the same way, without settling it.</p>
+          <p class="small soft">d = 0.47, <a href={doi('10.3389/feduc.2021.581216')}>Donoghue and Hattie, 2021</a>. <a href={doi('10.3389/fpsyg.2016.01251')}>Carter and Grahn, Frontiers in Psychology, 2016</a></p>
+        </article>
+        <article>
+          <h3>You also practice on the real thing</h3>
+          <p>On my guitar asks you to play the note, so the knowledge lands where you need it. That is a design choice here, not a research result.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="tint last" aria-labelledby="not-title">
+    <div class="wrap">
+      <h2 id="not-title">What the research doesn't settle</h2>
+      <ul>
+        <li>A search in December 2026 turned up no trial that compares ways of learning fretboard note names. The findings here come from vocabulary, maps, coursework and other instruments.</li>
+        <li>Gaps of up to 15 minutes made no difference to people learning short piano pieces, most of whom had never played. That is one reason the gaps here are days. <a href={doi('10.1371/journal.pone.0182986')}>Wiseheart, D'Souza and Chae, PLOS ONE, 2017</a></li>
+        <li>Widening the gaps isn't proven better than keeping them equal. In the map study above, the two came out the same. They widen here so that daily rounds stay short.</li>
+        <li>Tiny 10-second rests are often sold as a learning trick. A 2025 study found that the gain fades within seconds, so they aren't used. <a href={doi('10.1073/pnas.2509233122')}>Das and colleagues, PNAS, 2025</a></li>
+        <li>The 3-second target and the number of new spots a day are judgment calls. Change the daily number if it feels too light or too heavy.</li>
+      </ul>
+      <p>Just want to look a note up? <a href={to('/tools/guitar-fretboard/')}>Open the Guitar Fretboard</a>.</p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { startTrainer } from '../../lib/trainer/app';
+  startTrainer();
+</script>
+
+<style>
+  .band { max-width: 1760px; margin-inline: auto; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
+  h1 { font-size: var(--t-7); }
+  .modes { display: grid; grid-template-columns: repeat(4, auto); border: 0; margin: 0; padding: 4px; background: var(--page-2); border-radius: 9px; }
+  .modes label { position: relative; cursor: pointer; }
+  .modes input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .modes span { display: grid; place-items: center; min-height: 42px; padding: 6px 16px; border-radius: 6px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+  .modes input:hover + span { color: var(--ink); }
+  .modes input:checked + span { background: var(--ink); color: var(--page); }
+  .modes input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .prompt { display: flex; align-items: start; justify-content: space-between; gap: 20px; padding-block: clamp(16px, 2.2vw, 34px) clamp(14px, 1.5vw, 24px); }
+  #ask { font-size: clamp(1.75rem, 3.9vw, 3.184rem); }
+  #sub { font-size: var(--t-3); line-height: 1.4; color: var(--soft); margin-top: 6px; min-height: 1.4em; }
+  #low { padding-top: 14px; }
+  .mid { min-height: 60px; }
+  #answers { display: grid; gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .all :global(#answers) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  :global(#answers .note) { min-height: 60px; padding: 4px 2px; font-weight: 750; font-size: var(--t-7); line-height: 1; background: var(--raised); display: flex; flex-wrap: wrap; gap: 3px 9px; }
+  :global(.all #answers .note) { font-size: var(--t-3); }
+  #tip { font-size: var(--t-0); max-width: 74ch; padding-top: 4px; }
+  .foot { display: flex; align-items: center; gap: 10px 20px; padding-top: 12px; min-height: 60px; }
+  #actions { display: flex; gap: 10px; }
+  :global(#actions .btn) { white-space: nowrap; }
+
+  section { padding-block: clamp(56px, 7vw, 104px); }
+  .tint { background: var(--page-2); }
+  #practice + noscript + section, #practice + section { padding-top: clamp(48px, 5vw, 80px); }
+  .last { margin-bottom: calc(-1 * clamp(64px, 9vw, 128px)); border-bottom: 1px solid var(--line); }
+  section h2 { margin-bottom: 16px; }
+  .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 24px 0 26px; }
+  .counts div { display: flex; flex-direction: column; }
+  .counts dd { margin: 0; font: 800 var(--t-19) / 1 var(--display); font-stretch: 100%; }
+  .counts dt { order: 2; display: flex; align-items: center; gap: 8px; color: var(--soft); margin-top: 8px; font-size: var(--t-s); }
+  .counts i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
+  .counts .un { border-style: dashed; border-width: 1.5px; } .counts .met { background: var(--ink); } .counts .lock { background: var(--accent); border-color: var(--accent); }
+  .under { padding-top: 18px; }
+  #map-say { min-height: 3.2em; max-width: 78ch; }
+  .options { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: end; padding-block: 24px 14px; }
+  .options label { display: grid; gap: 6px; font-size: var(--t-s); color: var(--soft); }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; }
+  select { font: 600 var(--t-0) / 1.2 var(--text); color: var(--ink); background-color: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 7px; min-height: 48px; padding: 8px 12px; cursor: pointer; }
+  #save-note { max-width: 78ch; }
+
+  ol { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, auto); grid-auto-flow: column; gap: 18px clamp(28px, 5vw, 80px); }
+  ol li { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; font-weight: 600; }
+  .tally { font-weight: 400; color: var(--soft); }
+  ol i { grid-column: 1 / -1; height: 7px; border-radius: 4px; background: var(--line); position: relative; overflow: hidden; }
+  ol b { position: absolute; inset: 0 auto 0 0; width: 0; transition: width 0.4s; }
+  .bar-met { background: var(--ink); } .bar-locked { background: var(--accent); }
+
+  .bars { display: grid; gap: 12px; margin: 26px 0 14px; }
+  .bars div { display: grid; grid-template-columns: minmax(0, 17em) minmax(0, 1fr); gap: 4px 20px; align-items: center; }
+  .bars dd { margin: 0; width: var(--v); min-width: 4em; padding: 9px 14px; font: 800 var(--t-7) / 1.1 var(--display); background: var(--accent); color: var(--on-accent); border-radius: 3px; }
+  .bars .less { background: var(--ink); color: var(--page); }
+  .reasons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px clamp(28px, 5vw, 80px); margin-top: clamp(40px, 5vw, 64px); }
+  .reasons h3 { margin-bottom: 8px; } .reasons p + p { margin-top: 8px; }
+  ul { margin: 22px 0 30px; padding-left: 1.15em; max-width: 78ch; display: grid; gap: 14px; }
+
+  @media (max-width: 760px) {
+    .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .modes { width: 100%; grid-template-columns: 0.85fr 0.95fr 0.85fr 1.45fr; }
+    .modes span { padding: 4px 2px; font-size: 0.9375rem; min-height: 40px; }
+    .prompt { padding-block: 12px 8px; }
+    #ask { font-size: 1.5rem; } #sub { font-size: 1rem; margin-top: 2px; }
+    #stop { min-height: 40px; padding: 4px 14px; font-size: 0.9375rem; }
+    .band { padding-inline: 8px 14px; }
+    #low { padding-top: 8px; }
+    .mid { min-height: 52px; } .all .mid { min-height: 104px; }
+    #answers { gap: 6px; } .all :global(#answers) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    :global(#answers .note) { min-height: 48px; font-size: var(--t-3); }
+    :global(.all #answers .note) { font-size: 1rem; flex-direction: column; gap: 2px; }
+    #tip { font-size: 0.9375rem; line-height: 1.4; }
+    .foot { padding-top: 8px; min-height: 56px; }
+    :global(#actions .btn) { padding-inline: 12px; font-size: 1rem; }
+    :global(.foot:has(#actions .btn:nth-child(2)) #left) { display: none; }
+    .counts { grid-template-columns: 1fr 1fr; }
+    ol { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
+    .bars div, .reasons { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 400px) { :global(#actions .btn) { padding-inline: 9px; font-size: 0.9375rem; } }
+  @media (min-width: 761px) and (max-height: 500px) {
+    .bar { padding-top: 0; } h1 { font-size: var(--t-3); }
+    .prompt { padding-block: 6px; } .prompt > div { display: flex; align-items: baseline; gap: 16px; } #ask { font-size: 1.4rem; }
+    #low { display: flex; gap: 14px; padding-top: 6px; } .mid { flex: 1; min-height: 48px; } .foot { padding: 0; min-height: 48px; } #left { display: none; }
+    :global(#answers .note) { min-height: 48px; font-size: var(--t-3); }
+  }
+  @media (prefers-reduced-motion: reduce) { ol b { transition: none; } }
+</style>

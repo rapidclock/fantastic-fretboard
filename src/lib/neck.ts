@@ -1,0 +1,218 @@
+/**
+ * Draws a guitar neck as SVG. Pure string building, so the same code runs at
+ * build time (for the first paint) and in the browser (to fit the real width).
+ *
+ * Wide layout: nut on the left, high E on top, the way tablature is written.
+ * Tall layout (phones): nut on top, low E on the left.
+ */
+import { fullName, pitchClassAt, placeName, spokenName } from './theory';
+
+export type MarkKind = 'natural' | 'accidental' | 'hit' | 'bad' | 'unmet' | 'met' | 'locked';
+export interface Mark {
+  string: number;
+  fret: number;
+  kind: MarkKind;
+  /** One line, or two for a note shown under both of its names. */
+  label: string | [string, string];
+  /** Overrides the spoken label of the mark's button. */
+  spoken?: string;
+}
+
+export interface NeckOptions {
+  id: string;
+  width: number;
+  tall?: boolean;
+  /** Size across the strings. */
+  across?: number;
+  /** Tall layout only: length from the open strings to the last fret. */
+  length?: number;
+  firstFret?: number;
+  lastFret?: number;
+  lefty?: boolean;
+  marks?: Mark[];
+  /** Lights one string and dims the others. */
+  litString?: number | null;
+  /** What can be pressed: the marks, whole frets, every spot, or nothing. */
+  press?: 'marks' | 'frets' | 'spots' | null;
+  numbers?: boolean;
+  /** Frets per halving of width. 12 is a real neck; larger is more even. */
+  taper?: number;
+}
+
+export interface NeckGeometry {
+  width: number;
+  height: number;
+  /** Edge positions along the neck; cell i lies between edges[i] and edges[i + 1]. */
+  edges: number[];
+  strings: number[];
+  toPoint: (along: number, across: number) => [number, number];
+  cellCenter: (fret: number) => number;
+  radius: number;
+}
+
+const GAUGES = [5, 4.1, 3.3, 2.6, 2, 1.6];
+const INLAYS = [3, 5, 7, 9];
+const n1 = (v: number) => Math.round(v * 10) / 10;
+const GUTTER = 28;
+
+export function geometry(o: NeckOptions): NeckGeometry {
+  const first = o.firstFret ?? 0;
+  const last = o.lastFret ?? 12;
+  const tall = !!o.tall;
+  const taper = o.taper ?? 12;
+  const gutter = o.numbers === false ? 0 : GUTTER;
+  const length = tall ? (o.length ?? 560) : o.width;
+  const across = o.across ?? (tall ? o.width - gutter : Math.min(290, Math.max(214, o.width * 0.19)));
+  const widths = Array.from({ length: last - first + 1 }, (_, i) => 2 ** (-i / taper));
+  const total = widths.reduce((a, b) => a + b, 0);
+  const edges = [0];
+  for (const w of widths) edges.push(edges[edges.length - 1] + (w / total) * length);
+  const gap = across / 6.2;
+  const pad = (across - 5 * gap) / 2;
+  const strings = Array.from({ length: 6 }, (_, s) => pad + (tall ? s : 5 - s) * gap);
+  const toPoint = (along: number, c: number): [number, number] =>
+    tall ? [gutter + (o.lefty ? across - c : c), along] : [o.lefty ? length - along : along, c];
+  const smallest = Math.min(...edges.slice(1).map((e, i) => e - edges[i]));
+  return {
+    width: o.width,
+    height: tall ? length : across + gutter,
+    edges,
+    strings,
+    toPoint,
+    cellCenter: (fret) => (edges[fret - first] + edges[fret - first + 1]) / 2,
+    radius: Math.min(gap * 0.43, smallest * 0.46, 21),
+  };
+}
+
+/** Deterministic noise, so the wood looks the same on every draw. */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+}
+
+function grain(length: number, across: number, tall: boolean): string {
+  const rnd = seeded(77);
+  let fine = '';
+  let bold = '';
+  const lines = Math.round(across / 7);
+  for (let i = 0; i < lines; i++) {
+    const c = ((i + rnd() * 0.9) / lines) * across;
+    const drift = (rnd() - 0.5) * 9;
+    const start = rnd() < 0.55 ? 0 : rnd() * length * 0.7;
+    const end = rnd() < 0.55 ? length : start + rnd() * (length - start);
+    const at = (a: number, x: number) => (tall ? `${n1(x)} ${n1(a)}` : `${n1(a)} ${n1(x)}`);
+    const span = end - start;
+    const d = `M${at(start, c)}C${at(start + span * 0.3, c + drift)} ${at(start + span * 0.65, c - drift)} ${at(end, c + drift * 0.4)}`;
+    if (i % 3) fine += d;
+    else bold += d;
+  }
+  return `<path class="nk-grain" d="${fine}"/><path class="nk-grain nk-grain-bold" d="${bold}"/>`;
+}
+
+export function markLabel(m: Mark): string {
+  return m.spoken ?? `${spokenName(pitchClassAt(m.string, m.fret))}, ${placeName(m.string, m.fret)}`;
+}
+
+/** The inside of the <svg>, plus the size its viewBox needs. */
+export function drawNeck(o: NeckOptions): { inner: string; width: number; height: number } {
+  const g = geometry(o);
+  const tall = !!o.tall;
+  const first = o.firstFret ?? 0;
+  const last = o.lastFret ?? 12;
+  const end = g.edges[g.edges.length - 1];
+  const across = tall ? g.width - (o.numbers === false ? 0 : GUTTER) : g.height - (o.numbers === false ? 0 : GUTTER);
+  const nut = first === 0 ? g.edges[1] : 0;
+
+  const rect = (a0: number, a1: number, c0: number, c1: number, attrs: string) => {
+    const [x0, y0] = g.toPoint(a0, c0);
+    const [x1, y1] = g.toPoint(a1, c1);
+    return `<rect x="${n1(Math.min(x0, x1))}" y="${n1(Math.min(y0, y1))}" width="${n1(Math.abs(x1 - x0))}" height="${n1(Math.abs(y1 - y0))}" ${attrs}/>`;
+  };
+
+  let h = `<defs><linearGradient id="${o.id}-w" ${tall ? 'x2="1" y2="0"' : 'x2="0" y2="1"'}><stop class="nk-w1"/><stop class="nk-w2" offset=".5"/><stop class="nk-w3" offset="1"/></linearGradient></defs>`;
+  h += rect(0, end, 0, across, `fill="url(#${o.id}-w)"`);
+  h += `<g${tall ? ` transform="translate(${o.numbers === false ? 0 : GUTTER} 0)"` : ''}>${grain(end, across, tall)}</g>`;
+  if (first === 0) h += rect(0, nut, 0, across, 'class="nk-head"');
+
+  // block inlays, wide enough to show behind the notes: one for 3, 5, 7 and 9, a pair for 12
+  for (let f = Math.max(1, first); f <= last; f++) {
+    if (!INLAYS.includes(f) && f !== 12) continue;
+    const c = g.cellCenter(f);
+    const half = (g.edges[f - first + 1] - g.edges[f - first]) * 0.27;
+    const spans = f === 12 ? [[0.13, 0.46], [0.54, 0.87]] : [[0.13, 0.87]];
+    for (const [from, to] of spans) h += rect(c - half, c + half, across * from, across * to, 'class="nk-inlay" rx="3"');
+  }
+  for (let f = Math.max(1, first); f <= last; f++) {
+    const e = Math.min(g.edges[f - first + 1], end - 1.6);
+    h += rect(e - 1.6, e + 1.6, 0, across, 'class="nk-fret"') + rect(e - 0.9, e + 0.1, 0, across, 'class="nk-fret-shine"');
+  }
+  if (first === 0) h += rect(nut - 6, nut + 1, 0, across, 'class="nk-nut"');
+
+  for (let s = 0; s < 6; s++) {
+    const [x0, y0] = g.toPoint(0, g.strings[s]);
+    const [x1, y1] = g.toPoint(end, g.strings[s]);
+    const w = GAUGES[s] * Math.min(1, across / 260 + 0.1);
+    const cls = `nk-string ${s < 4 ? 'nk-wound' : 'nk-plain'}${o.litString == null ? '' : o.litString === s ? ' nk-lit' : ' nk-dim'}`;
+    h += `<path class="nk-shadow" d="M${n1(x0 + (tall ? 2 : 0))} ${n1(y0 + (tall ? 0 : 2.5))}L${n1(x1 + (tall ? 2 : 0))} ${n1(y1 + (tall ? 0 : 2.5))}" stroke-width="${n1(w)}"/>`;
+    h += `<path class="${cls}" data-line="${s}" d="M${n1(x0)} ${n1(y0)}L${n1(x1)} ${n1(y1)}" stroke-width="${n1(w)}"/>`;
+  }
+
+  if (o.numbers !== false)
+    for (let f = first; f <= last; f++) {
+      const c = g.cellCenter(f);
+      const [x, y] = tall ? [11, c + 5] : [g.toPoint(c, 0)[0], across + 20];
+      h += `<text class="nk-num${INLAYS.includes(f) || f === 12 ? ' nk-num-key' : ''}" x="${n1(x)}" y="${n1(y)}" text-anchor="middle">${f}</text>`;
+    }
+
+  const r = g.radius;
+  let marks = '';
+  for (const m of o.marks ?? []) {
+    const [x, y] = g.toPoint(g.cellCenter(m.fret), g.strings[m.string]);
+    const X = n1(x);
+    const Y = n1(y);
+    const size = r < 12 ? 12 : r < 16 ? 13 : 16;
+    const text = Array.isArray(m.label)
+      ? `<text class="nk-two" x="${X}" y="${n1(y - 1.5)}" text-anchor="middle" font-size="${r < 15 ? 10 : 12}">${m.label[0]}</text><text class="nk-two" x="${X}" y="${n1(y + (r < 15 ? 8.5 : 11))}" text-anchor="middle" font-size="${r < 15 ? 10 : 12}">${m.label[1]}</text>`
+      : `<text x="${X}" y="${n1(y + size * 0.35)}" text-anchor="middle" font-size="${size}">${m.label}</text>`;
+    const pressable = o.press === 'marks' ? ` role="button" tabindex="-1" data-s="${m.string}" data-f="${m.fret}" aria-label="${markLabel(m)}"` : '';
+    // the invisible circle gives small dots a finger-sized target
+    const reach = o.press === 'marks' ? `<circle class="nk-reach" cx="${X}" cy="${Y}" r="${n1(Math.min(24, across / 12.4))}"/>` : '';
+    marks += `<g class="nk-mark nk-${m.kind}"${pressable}>${reach}<circle class="nk-dot" cx="${X}" cy="${Y}" r="${n1(r)}"/>${text}</g>`;
+  }
+  h += `<g class="nk-marks">${marks}</g>`;
+
+  if (o.press === 'frets')
+    for (let f = first; f <= last; f++)
+      h += rect(g.edges[f - first], g.edges[f - first + 1], 0, across, `class="nk-press" role="button" tabindex="0" data-f="${f}" aria-label="${f ? `Fret ${f}` : 'Open string'}"`);
+  if (o.press === 'spots') {
+    const half = (g.strings[tall ? 1 : 0] - g.strings[tall ? 0 : 1]) / 2;
+    for (let s = 0; s < 6; s++)
+      for (let f = first; f <= last; f++)
+        h += rect(g.edges[f - first], g.edges[f - first + 1], g.strings[s] - half, g.strings[s] + half, `class="nk-press" role="button" tabindex="${f || s ? -1 : 0}" data-s="${s}" data-f="${f}" aria-label="${spokenName(pitchClassAt(s, f))}, ${placeName(s, f)}"`);
+  }
+  return { inner: h, width: g.width, height: Math.ceil(g.height) };
+}
+
+/** Marks for every spot on the neck, naturals always and the rest as asked. */
+export function noteMarks(sharps: boolean, flats: boolean, lastFret = 12, firstFret = 0): Mark[] {
+  const marks: Mark[] = [];
+  for (let s = 5; s >= 0; s--)
+    for (let f = firstFret; f <= lastFret; f++) {
+      const name = fullName(pitchClassAt(s, f));
+      if (name.length === 1) marks.push({ string: s, fret: f, kind: 'natural', label: name });
+      else if (sharps || flats) {
+        const [sharp, flat] = name.split(' / ') as [string, string];
+        const place = placeName(s, f);
+        marks.push({
+          string: s,
+          fret: f,
+          kind: 'accidental',
+          label: sharps && flats ? [sharp, flat] : sharps ? sharp : flat,
+          spoken: sharps && flats ? undefined : `${sharps ? `${sharp[0]} sharp` : `${flat[0]} flat`}, ${place}`,
+        });
+      }
+    }
+  return marks;
+}

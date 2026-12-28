@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import ToolList from '../../components/ToolList.astro';
+---
+<Base title="Tools | Fantastic Fretboard" description="Interactive tools for learning the guitar fretboard: a neck you can hear, and a trainer that teaches every note.">
+  <div class="wrap page">
+    <h1>Tools</h1>
+    <p>Look a note up on the Guitar Fretboard. Learn it for good with the Fretboard Trainer.</p>
+    <ToolList />
+  </div>
+</Base>
+<style>
+  .page { padding-top: clamp(28px, 5vw, 72px); }
+  p { margin: 16px 0 clamp(32px, 4vw, 56px); font-size: var(--t-3); line-height: 1.45; }
+</style>

@@ -1,0 +1,15 @@
+---
+/** One word of the fretted lettering, sized by its container. */
+import data from '../data/letters.json';
+interface Props { set: 'run' | 'stack' | 'mark'; word: string; class?: string; wires?: boolean }
+const { set, word, class: cls, wires = false } = Astro.props;
+const w = (data as Record<string, Record<string, { width: number; height: number; letters: { d: string; x: number; w: number }[] }>>)[set][word];
+---
+<svg class:list={['letters', cls]} viewBox={`0 0 ${w.width} ${w.height}`} aria-hidden="true" focusable="false">
+  {wires && w.letters.slice(1).map((l) => <path class="wire" d={`M${l.x} -14V${w.height + 14}`} />)}
+  <path fill="currentColor" d={w.letters.map((l) => l.d).join('')} />
+</svg>
+<style>
+  .letters { display: block; width: 100%; height: auto; overflow: visible; }
+  .wire { stroke: var(--line); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+</style>

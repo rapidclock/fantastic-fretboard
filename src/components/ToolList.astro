@@ -1,0 +1,36 @@
+---
+import NeckBand from './NeckBand.astro';
+import { tools } from '../data/tools';
+import { to } from '../lib/url';
+import { noteMarks, type Mark } from '../lib/neck';
+const asked: Mark[] = [{ string: 2, fret: 3, kind: 'hit', label: '?' }];
+const views = {
+  'guitar-fretboard': { marks: noteMarks(false, false, 5, 1), firstFret: 1, lastFret: 5, width: 760, across: 330, numbers: false },
+  'fretboard-trainer': { marks: asked, firstFret: 1, lastFret: 5, width: 760, across: 330, numbers: false, litString: 2 },
+} as const;
+---
+<ul class="tools">
+  {tools.map((t) => (
+    <li>
+      <a href={to(`/tools/${t.slug}/`)}>
+        <span class="view" aria-hidden="true">
+          <NeckBand still id={`view-${t.slug}`} label="" options={{ ...views[t.slug as keyof typeof views], marks: [...views[t.slug as keyof typeof views].marks] }} />
+        </span>
+        <strong>{t.name}</strong>
+      </a>
+      <p>{t.summary}</p>
+    </li>
+  ))}
+</ul>
+<style>
+  .tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 48px clamp(24px, 3.4vw, 56px); }
+  a { display: block; text-decoration: none; }
+  .view { display: block; overflow: hidden; border-radius: 10px; margin-bottom: 20px; }
+  .view :global(.neck) { transition: scale 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  a:hover .view :global(.neck) { scale: 1.035; }
+  strong { font: 800 clamp(1.592rem, 2.7vw, 2.125rem) / 1.1 var(--display); font-stretch: 112%; letter-spacing: -0.012em; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: 0.16em; }
+  a:hover strong { text-decoration-color: var(--accent); }
+  p { margin-top: 10px; color: var(--soft); max-width: 52ch; }
+  @media (max-width: 760px) { .tools { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .view :global(.neck) { transition: none; } a:hover .view :global(.neck) { scale: 1; } }
+</style>

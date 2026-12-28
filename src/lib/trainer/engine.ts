@@ -1,0 +1,315 @@
+/**
+ * The trainer's memory and its choice of what to ask next. No page, sound or
+ * clock in here: the date, the time and chance are passed in, so every rule
+ * can be tested.
+ *
+ * A "spot" is one string and one fret, 0 to 11, written "string-fret". Fret 12
+ * is the open string again, so it is never counted separately.
+ */
+import { isNatural, OPEN_STRINGS, pitchClassAt } from '../theory';
+
+export type SpotId = string;
+export type Mode = 'mix' | 'name' | 'find' | 'play';
+export type Kind = 'name' | 'find' | 'play';
+
+/** What is remembered about one spot. Short names keep the saved file compatible with the original trainer. */
+export interface Spot {
+  /** Level: 0 is still in its first day, LOCKED and up is locked in. */
+  lv: number;
+  /** Times asked, times right. */
+  n: number;
+  k: number;
+  /** Typical answer time in ms; 0 until there is one. */
+  rt: number;
+  /** Day it was first met. */
+  born: string;
+  /** Day the count below belongs to. */
+  d: string;
+  /** Right answers still needed on day `d`. */
+  need: number;
+  /** 1 if it was missed on day `d`. */
+  miss: number;
+  /** Day it comes back. */
+  due: string;
+  /** When it last changed. */
+  u: number;
+  /** 1 if the learner said they already knew it. */
+  kn?: number;
+}
+
+export interface Settings {
+  per: number;
+  snd: 'acoustic' | 'clean' | 'crunch' | 'off';
+  hand: 'r' | 'l';
+  mode: Mode;
+  u: number;
+}
+
+export interface Saved {
+  v: 1;
+  /** When progress was last erased. */
+  rs: number;
+  it: Record<SpotId, Spot>;
+  set: Settings;
+  /** Extra new spots asked for today. */
+  x: { d: string; n: number } | null;
+}
+
+export const LOCKED = 4;
+/** Days until a spot comes back, by level. */
+export const GAPS = [0, 1, 3, 7, 14, 30];
+/** Order of frets within a string: the ones with marks and open strings first. */
+const FRET_ORDER = [0, 5, 7, 3, 9, 10, 8, 2, 1, 4, 6, 11];
+export const NAME_GOAL_MS = 3000;
+export const PLAY_GOAL_MS = 5000;
+
+export const spot = (string: number, fret: number): SpotId => `${string}-${fret % 12}`;
+export const parse = (id: SpotId): [number, number] => id.split('-').map(Number) as [number, number];
+
+/** Twelve steps: each string's naturals, then each string's sharps and flats. */
+export const STEPS: SpotId[][] = [true, false].flatMap((natural) =>
+  OPEN_STRINGS.map((_, s) => FRET_ORDER.filter((f) => isNatural(pitchClassAt(s, f)) === natural).map((f) => spot(s, f))),
+);
+export const ORDER: SpotId[] = STEPS.flat();
+const SHARPS_AND_FLATS = ORDER.slice(42);
+
+export const freshState = (): Saved => ({ v: 1, rs: 0, it: {}, set: { per: 4, snd: 'acoustic', hand: 'r', mode: 'mix', u: 0 }, x: null });
+
+export interface World {
+  now(): number;
+  /** Today in the learner's own time zone, as YYYY-MM-DD, plus some days. */
+  day(plus?: number): string;
+  random(): number;
+}
+
+export const realWorld: World = {
+  now: () => Date.now(),
+  day: (plus = 0) => {
+    const d = new Date();
+    const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus);
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  },
+  random: () => Math.random(),
+};
+
+export type Next = { view: 'intro' | 'question'; id: SpotId } | { view: 'done' };
+export interface Run {
+  /** Length of the set, 0 for no limit. */
+  n: number;
+  done: number;
+  ok: number;
+  miss: SpotId[];
+}
+
+export class Engine {
+  state: Saved;
+  /** Counts questions, to space repeats within a sitting. */
+  turn = 0;
+  last: SpotId | null = null;
+  /** Extra practice, when one is going. */
+  run: Run | null = null;
+  /** A press on Learn: only its new spots are asked, plus known ones in between. */
+  lesson: SpotId[] | null = null;
+  today: string;
+  private trail: SpotId[] = [];
+  private notBefore: Record<SpotId, number> = {};
+  private recent: boolean[] = [];
+  private fills = 0;
+
+  constructor(
+    state: Saved,
+    readonly world: World = realWorld,
+  ) {
+    this.state = state;
+    this.today = world.day();
+  }
+
+  refreshDay(): void {
+    this.today = this.world.day();
+  }
+
+  met(): SpotId[] {
+    return Object.keys(this.state.it);
+  }
+  hasSharpsOrFlats(): boolean {
+    return SHARPS_AND_FLATS.some((id) => this.state.it[id]);
+  }
+  stateOf(id: SpotId): 'unmet' | 'met' | 'locked' {
+    const r = this.state.it[id];
+    return !r ? 'unmet' : r.lv >= LOCKED ? 'locked' : 'met';
+  }
+
+  /** Right answers this spot still needs today. */
+  pending(id: SpotId): number {
+    const r = this.state.it[id];
+    if (!r) return 0;
+    if (r.d === this.today) return r.need;
+    if (r.lv === 0) return 3;
+    return r.due <= this.today ? 1 : 0;
+  }
+  owed(): number {
+    return this.met().filter((id) => this.pending(id) > 0).length;
+  }
+  private firstUnmet(): SpotId | undefined {
+    return ORDER.find((id) => !this.state.it[id]);
+  }
+  unmetCount(): number {
+    return ORDER.filter((id) => !this.state.it[id]).length;
+  }
+  /** New spots still to come today. Ones the learner already knew don't count. */
+  newLeft(): number {
+    const { it, set, x } = this.state;
+    const met = this.met().filter((id) => it[id].born === this.today && !it[id].kn).length;
+    const extra = x && x.d === this.today ? x.n : 0;
+    return Math.min(Math.max(0, set.per + extra - met), this.unmetCount());
+  }
+  /** Right answers still to go today, for the counter under the neck. */
+  answersLeft(): number {
+    let n = this.newLeft() * 3;
+    for (const id of this.met()) if (!this.lesson || this.lesson.includes(id)) n += this.pending(id);
+    return n;
+  }
+  dueTomorrow(): number {
+    const tomorrow = this.world.day(1);
+    return this.met().filter((id) => this.state.it[id].due <= tomorrow).length;
+  }
+
+  private any<T>(list: T[]): T {
+    return list[Math.floor(this.world.random() * list.length)];
+  }
+
+  pick(): Next {
+    this.refreshDay();
+    const { it } = this.state;
+    const wait = (id: SpotId) => this.notBefore[id] ?? 0;
+    const ids = this.met();
+    const candidates = ids.filter((id) => this.pending(id) > 0 && (!this.lesson || this.lesson.includes(id)));
+    const learning = candidates.filter((id) => !it[id].lv);
+    const ready = candidates.filter((id) => wait(id) <= this.turn && id !== this.last);
+    // below three right in four, hold new spots back
+    const holding = this.recent.length >= 12 && this.recent.filter(Boolean).length / this.recent.length < 0.75;
+
+    if (!this.run && this.newLeft() && (!candidates.length || (learning.length < 3 && !holding && (learning.length < 2 || !ready.length))))
+      return { view: 'intro', id: this.firstUnmet()! };
+
+    if (ready.length) {
+      this.fills = 0;
+      ready.sort((a, b) => wait(a) - wait(b));
+      const otherStrings = this.last ? ready.filter((id) => id[0] !== this.last![0]) : ready;
+      return { view: 'question', id: this.any((otherStrings.length ? otherStrings : ready).slice(0, 3)) };
+    }
+    // nothing is ready yet: ask known spots in between, but only three in a row once one or two are left
+    if ((candidates.length || this.run) && !(candidates.length && candidates.length < 3 && this.fills > 2)) {
+      const known = ids.filter((id) => it[id].lv && !this.pending(id) && !this.trail.slice(-3).includes(id));
+      if (known.length) {
+        this.fills++;
+        return { view: 'question', id: this.any(known) };
+      }
+    }
+    this.fills = 0;
+    if (candidates.length) {
+      candidates.sort((a, b) => wait(a) - wait(b));
+      return { view: 'question', id: candidates.find((id) => id !== this.last) ?? candidates[0] };
+    }
+    if (this.run && ids.length) {
+      const others = ids.filter((id) => id !== this.last);
+      return { view: 'question', id: this.any(others.length ? others : ids) };
+    }
+    return { view: 'done' };
+  }
+
+  /** The next question, or an introduction to a new spot. */
+  next(): Next {
+    this.turn++;
+    return this.pick();
+  }
+
+  /** Which way to ask: mixed practice alternates between naming and finding. */
+  kindFor(id: SpotId): Kind {
+    const { mode } = this.state.set;
+    return mode === 'mix' ? (this.state.it[id].n % 2 ? 'find' : 'name') : mode;
+  }
+
+  /** Start remembering a spot after its introduction. */
+  meet(id: SpotId, known: boolean): void {
+    const T = this.today;
+    this.state.it[id] = { lv: 0, n: 0, k: 0, rt: 0, born: T, d: T, need: known ? 1 : 3, miss: 0, due: T, u: this.world.now(), ...(known ? { kn: 1 } : {}) };
+    this.lesson?.push(id);
+    this.notBefore[id] = this.turn + (known ? 1 : 2);
+    this.last = id;
+  }
+
+  /**
+   * Record an answer. `ms` is null when the time can't be trusted, `slips` is
+   * how many wrong notes the microphone heard first. Returns whether it was slow.
+   */
+  grade(id: SpotId, ok: boolean, ms: number | null, kind: Kind, slips = 0): boolean {
+    const r = this.state.it[id];
+    const goal = kind === 'play' ? PLAY_GOAL_MS : NAME_GOAL_MS;
+    const slow = (ms != null && ms > goal) || slips > 0;
+    if (r.d !== this.today) {
+      r.need = this.pending(id);
+      r.d = this.today;
+      r.miss = 0;
+    }
+    r.n++;
+    r.u = this.world.now();
+    this.recent.push(ok);
+    if (this.recent.length > 12) this.recent.shift();
+    if (ok) {
+      r.k++;
+      if (ms != null && kind !== 'play') {
+        const capped = Math.min(ms, 20000);
+        r.rt = Math.round(r.rt ? r.rt * 0.6 + capped * 0.4 : capped);
+      }
+      this.notBefore[id] = this.turn + (slow ? 4 : 7);
+      if (r.need > 0 && --r.need === 0) {
+        if (r.miss && r.lv) r.lv = Math.max(1, r.lv - 1);
+        else if (!r.lv) r.lv = r.kn && !slow && !r.miss ? 2 : 1;
+        else if (slow) r.lv = Math.max(r.lv >= LOCKED ? LOCKED - 1 : 1, Math.min(LOCKED - 1, r.lv + 1));
+        else r.lv = Math.min(5, r.lv + 1);
+        r.due = this.world.day(slow && r.lv > 1 ? GAPS[r.lv - 1] : GAPS[r.lv]);
+      }
+    } else {
+      r.miss = 1;
+      r.need = Math.min(3, r.need + 1);
+      this.notBefore[id] = this.turn + 2;
+    }
+
+    this.last = id;
+    this.trail.push(id);
+    if (this.trail.length > 6) this.trail.shift();
+    if (this.run) {
+      this.run.done++;
+      if (ok) this.run.ok++;
+      else if (!this.run.miss.includes(id)) this.run.miss.push(id);
+    }
+    if (this.lesson && !ok && !this.lesson.includes(id)) this.lesson.push(id);
+    return slow;
+  }
+
+  /** The Learn button: today's new spots, or a further day's worth. */
+  startLesson(): void {
+    if (!this.newLeft()) {
+      const { x, set } = this.state;
+      this.state.x = { d: this.today, n: (x && x.d === this.today ? x.n : 0) + set.per };
+    }
+    this.lesson = [];
+  }
+  lessonSize(): { size: number; isExtra: boolean } {
+    const left = this.newLeft();
+    return { size: left || Math.min(this.state.set.per, this.unmetCount()), isExtra: !left };
+  }
+
+  erase(): void {
+    this.state.it = {};
+    this.state.x = null;
+    this.state.rs = this.world.now();
+    this.notBefore = {};
+    this.recent = [];
+    this.trail = [];
+    this.last = null;
+    this.run = null;
+    this.lesson = null;
+  }
+}

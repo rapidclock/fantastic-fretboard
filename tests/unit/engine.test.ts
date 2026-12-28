@@ -1,0 +1,243 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Engine, freshState, GAPS, LOCKED, ORDER, STEPS, type World } from '../../src/lib/trainer/engine';
+import { mergeBackup, readState } from '../../src/lib/trainer/storage';
+import { isNatural, pitchClassAt } from '../../src/lib/theory';
+
+/** A clock and dice the tests control. */
+function testWorld(seed = 1) {
+  let date = Date.UTC(2027, 0, 4);
+  let clock = 1;
+  let dice = seed;
+  const world: World = {
+    now: () => ++clock,
+    day: (plus = 0) => new Date(date + plus * 864e5).toISOString().slice(0, 10),
+    random: () => (dice = (dice * 48271) % 2147483647) / 2147483647,
+  };
+  return { world, wait: (days: number) => (date += days * 864e5) };
+}
+
+let t: ReturnType<typeof testWorld>;
+let e: Engine;
+beforeEach(() => {
+  t = testWorld();
+  e = new Engine(freshState(), t.world);
+});
+
+/** Practises until nothing is left today. Returns every question asked. */
+function finishDay(answer: (id: string) => [boolean, number] = () => [true, 1500]): string[] {
+  const asked: string[] = [];
+  for (let i = 0; i < 2000; i++) {
+    const n = e.next();
+    if (n.view === 'done') return asked;
+    if (n.view === 'intro') e.meet(n.id, false);
+    else {
+      asked.push(n.id);
+      e.grade(n.id, ...answer(n.id), 'name');
+    }
+  }
+  throw new Error('the day never ended');
+}
+const only = (id: string) => {
+  e.meet(id, false);
+  for (let i = 0; i < 3; i++) e.grade(id, true, 1000, 'name');
+  return e.state.it[id];
+};
+const review = (id: string, ok: boolean, ms: number) => {
+  t.wait(Math.round((Date.parse(e.state.it[id].due) - Date.parse(t.world.day())) / 864e5));
+  e.refreshDay();
+  e.grade(id, ok, ms, 'name');
+  if (!ok) while (e.pending(id)) e.grade(id, true, ms, 'name');
+  return e.state.it[id];
+};
+
+describe('the course', () => {
+  it('covers each of the 72 spots once: 42 naturals string by string, then 30 sharps and flats', () => {
+    expect(ORDER).toHaveLength(72);
+    expect(new Set(ORDER).size).toBe(72);
+    expect(STEPS.map((s) => s.length).slice(0, 6)).toEqual([7, 7, 7, 7, 7, 7]);
+    expect(STEPS.map((s) => s.length).slice(6)).toEqual([5, 5, 5, 5, 5, 5]);
+    STEPS.forEach((ids, i) => ids.forEach((id) => {
+      const [s, f] = id.split('-').map(Number);
+      expect(s).toBe(i % 6);
+      expect(isNatural(pitchClassAt(s, f))).toBe(i < 6);
+    }));
+  });
+});
+
+describe('a first day', () => {
+  it('introduces four spots and asks for three right answers on each', () => {
+    const asked = finishDay();
+    expect(e.met()).toEqual(expect.arrayContaining(ORDER.slice(0, 4)));
+    expect(e.met()).toHaveLength(4);
+    for (const id of e.met()) expect(asked.filter((a) => a === id).length).toBeGreaterThanOrEqual(3); // known ones may fill gaps
+    for (const id of e.met()) expect(e.state.it[id]).toMatchObject({ lv: 1, need: 0, due: t.world.day(1) });
+    expect(e.answersLeft()).toBe(0);
+    expect(e.dueTomorrow()).toBe(4);
+  });
+
+  it('never asks the same spot twice in a row while others are waiting', () => {
+    e.state.set.per = 10;
+    const asked = finishDay();
+    const repeats = asked.filter((id, i) => id === asked[i - 1]);
+    expect(repeats.length).toBeLessThanOrEqual(2); // only at the very end, when one spot is left
+  });
+
+  it('holds new spots back while fewer than three in four answers are right', () => {
+    e.state.set.per = 10;
+    for (let i = 0; i < 200 && (e as unknown as { recent: boolean[] }).recent.length < 12; i++) {
+      const n = e.next();
+      if (n.view === 'intro') e.meet(n.id, false);
+      else if (n.view === 'question') e.grade(n.id, false, 1000, 'name');
+    }
+    const before = e.met().length;
+    for (let i = 0; i < 10; i++) {
+      const n = e.next();
+      expect(n.view).toBe('question');
+      if (n.view === 'question') e.grade(n.id, false, 1000, 'name');
+    }
+    expect(e.met()).toHaveLength(before);
+  });
+});
+
+describe('coming back', () => {
+  it('waits 1, 3, 7, 14 and 30 days as a spot keeps being right and quick', () => {
+    const id = ORDER[0];
+    let r = only(id);
+    const gaps = [];
+    for (let i = 0; i < 6; i++) {
+      gaps.push(Math.round((Date.parse(r.due) - Date.parse(t.world.day())) / 864e5));
+      r = review(id, true, 1500);
+    }
+    expect(gaps).toEqual([1, 3, 7, 14, 30, 30]);
+    expect(GAPS.slice(1)).toEqual([1, 3, 7, 14, 30]);
+  });
+
+  it('counts a spot as locked in at level 4, and only when quick', () => {
+    const id = ORDER[0];
+    only(id);
+    review(id, true, 1500);
+    review(id, true, 1500);
+    expect(e.stateOf(id)).toBe('met');
+    review(id, true, 3001);
+    expect(e.state.it[id].lv).toBe(LOCKED - 1);
+    review(id, true, 2999);
+    expect(e.stateOf(id)).toBe('locked');
+  });
+
+  it('brings a missed spot back sooner, after two right answers the same day', () => {
+    const id = ORDER[0];
+    only(id);
+    review(id, true, 1500);
+    review(id, true, 1500);
+    t.wait(7);
+    e.refreshDay();
+    e.grade(id, false, 1000, 'name');
+    expect(e.pending(id)).toBe(2);
+    e.grade(id, true, 1000, 'name');
+    e.grade(id, true, 1000, 'name');
+    expect(e.state.it[id]).toMatchObject({ lv: 2, due: t.world.day(3) });
+  });
+
+  it('allows five seconds on a real guitar and three on screen', () => {
+    e.meet('0-0', false);
+    expect(e.grade('0-0', true, 4000, 'name')).toBe(true);
+    expect(e.grade('0-0', true, 4000, 'play')).toBe(false);
+    expect(e.grade('0-0', true, 5001, 'play')).toBe(true);
+    expect(e.grade('0-0', true, 2000, 'play', 1)).toBe(true); // wrong notes first
+  });
+
+  it('asks only for spots that are due', () => {
+    finishDay();
+    e.state.set.per = 2;
+    t.wait(1);
+    const asked = finishDay();
+    expect(ORDER.slice(0, 4).every((id) => asked.includes(id))).toBe(true);
+    expect(e.met()).toHaveLength(6);
+  });
+
+  it('gets a steady learner through all 72 spots', () => {
+    for (let day = 0; day < 18; day++) {
+      finishDay();
+      t.wait(1);
+    }
+    expect(e.unmetCount()).toBe(0);
+    for (let day = 0; day < 60; day++) {
+      finishDay();
+      t.wait(1);
+    }
+    expect(ORDER.every((id) => e.stateOf(id) === 'locked')).toBe(true);
+  });
+});
+
+describe('extra practice', () => {
+  it('mixes known spots without introducing new ones', () => {
+    finishDay();
+    e.run = { n: 10, done: 0, ok: 0, miss: [] };
+    for (let i = 0; i < 10; i++) {
+      const n = e.next();
+      expect(n.view).toBe('question');
+      if (n.view === 'question') e.grade(n.id, i !== 3, 1000, 'name');
+    }
+    expect(e.run).toMatchObject({ done: 10, ok: 9 });
+    expect(e.met()).toHaveLength(4);
+  });
+
+  it('adds a further helping of new spots when today is finished', () => {
+    finishDay();
+    e.startLesson();
+    expect(e.newLeft()).toBe(4);
+    finishDay();
+    expect(e.met()).toHaveLength(8);
+  });
+
+  it('asks a spot the learner already knew only once, and does not count it as new', () => {
+    const n = e.next();
+    if (n.view !== 'intro') throw new Error('expected an introduction');
+    e.meet(n.id, true);
+    expect(e.newLeft()).toBe(4);
+    e.grade(n.id, true, 1000, 'name');
+    expect(e.state.it[n.id]).toMatchObject({ lv: 2, need: 0 });
+  });
+});
+
+describe('saved progress', () => {
+  it('survives a round trip', () => {
+    finishDay();
+    expect(readState(JSON.parse(JSON.stringify(e.state)))).toEqual(e.state);
+  });
+
+  it('refuses files that are something else', () => {
+    for (const bad of [null, 1, 'x', [], {}, { v: 2, it: {} }, { v: 1 }, { v: 1, it: [] }]) expect(readState(bad)).toBeNull();
+  });
+
+  it('drops unreadable spots and settings, and keeps the rest', () => {
+    const good = only('0-0');
+    const s = readState({
+      v: 1,
+      it: { '0-0': good, '9-9': good, '0-12': good, '0-5': { ...good, lv: 99 }, '0-7': { ...good, due: '<img>' }, '1-0': null },
+      set: { per: 5000, snd: 'loud', hand: 'x', mode: 'mix' },
+      x: { d: 'soon', n: 4 },
+    });
+    expect(Object.keys(s!.it)).toEqual(['0-0']);
+    expect(s!.set).toMatchObject({ per: 4, snd: 'acoustic', hand: 'r' });
+    expect(s!.x).toBeNull();
+  });
+
+  it('keeps the newer record of each spot when a backup is restored', () => {
+    const here = freshState();
+    const backup = freshState();
+    const r = only('0-0');
+    here.it = { '0-0': { ...r, u: 20, lv: 3 }, '0-5': { ...r, u: 5, lv: 1 } };
+    backup.it = { '0-0': { ...r, u: 10, lv: 1 }, '0-5': { ...r, u: 9, lv: 2 }, '0-7': { ...r, u: 1 } };
+    const { state, restored } = mergeBackup(here, backup);
+    expect(restored).toBe(2);
+    expect([state.it['0-0'].lv, state.it['0-5'].lv, '0-7' in state.it]).toEqual([3, 2, true]);
+  });
+
+  it('starts clean after erasing', () => {
+    finishDay();
+    e.erase();
+    expect(e.met()).toHaveLength(0);
+    expect(e.next()).toEqual({ view: 'intro', id: ORDER[0] });
+  });
+});
