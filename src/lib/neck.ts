@@ -7,7 +7,8 @@
  */
 import { fullName, pitchClassAt, placeName, spokenName } from './theory';
 
-export type MarkKind = 'natural' | 'accidental' | 'hit' | 'bad' | 'unmet' | 'met' | 'locked';
+/** root, tone and ghost are for chords and scales: the root, the other notes, and ones that are only hinted at. */
+export type MarkKind = 'natural' | 'accidental' | 'hit' | 'bad' | 'unmet' | 'met' | 'locked' | 'root' | 'tone' | 'ghost';
 export interface Mark {
   string: number;
   fret: number;
@@ -30,11 +31,19 @@ export interface NeckOptions {
   lastFret?: number;
   lefty?: boolean;
   marks?: Mark[];
+  /** Fingers that lie across several strings, as [fret, first string, last string]. */
+  barres?: [fret: number, from: number, to: number][];
+  /** Strings that aren't played: a cross where the open string would be. */
+  mutes?: number[];
   /** Lights one string and dims the others. */
   litString?: number | null;
   /** What can be pressed: the marks, whole frets, every spot, or nothing. */
   press?: 'marks' | 'frets' | 'spots' | null;
+  /** With press 'spots': the ones that are switched on, as "string-fret". */
+  pressed?: string[];
   numbers?: boolean;
+  /** The marks in the wood. Leave them out for a pattern that belongs to no fret in particular. */
+  inlays?: boolean;
   /** Frets per halving of width. 12 is a real neck; larger is more even. */
   taper?: number;
 }
@@ -53,7 +62,7 @@ export interface NeckGeometry {
 }
 
 const GAUGES = [5, 4.1, 3.3, 2.6, 2, 1.6];
-const INLAYS = [3, 5, 7, 9];
+const INLAYS = [3, 5, 7, 9, 15, 17, 19, 21];
 const n1 = (v: number) => Math.round(v * 10) / 10;
 const GUTTER = 28;
 
@@ -64,7 +73,7 @@ export function geometry(o: NeckOptions): NeckGeometry {
   const taper = o.taper ?? 12;
   const gutter = o.numbers === false ? 0 : GUTTER;
   // on a small screen, a little wood past the 12th fret keeps its notes off the edge of the page
-  const tail = !tall && first === 0 && last === 12 && o.width < 1000 ? 10 : 0;
+  const tail = !tall && first === 0 && last >= 12 && o.width < 1000 ? 10 : 0;
   const full = tall ? (o.length ?? 560) : o.width;
   const length = full - tail;
   const across = o.across ?? (tall ? o.width - gutter : Math.min(290, Math.max(214, o.width * 0.19)));
@@ -143,9 +152,9 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
   h += `<g${tall ? ` transform="translate(${o.numbers === false ? 0 : GUTTER} 0)"` : ''}>${grain(end, across, tall)}</g>`;
   if (first === 0) h += rect(0, nut, 0, across, 'class="nk-head"');
 
-  // block inlays, wide enough to show behind the notes: one for 3, 5, 7 and 9, a pair for 12
+  // block inlays, wide enough to show behind the notes: one each, a pair for 12
   for (let f = Math.max(1, first); f <= last; f++) {
-    if (!INLAYS.includes(f) && f !== 12) continue;
+    if (o.inlays === false || (!INLAYS.includes(f) && f !== 12)) continue;
     const c = g.cellCenter(f);
     const half = (g.edges[f - first + 1] - g.edges[f - first]) * 0.27;
     const spans = f === 12 ? [[0.13, 0.46], [0.54, 0.87]] : [[0.13, 0.87]];
@@ -175,6 +184,17 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
 
   const r = g.radius;
   let marks = '';
+  for (const [fret, from, to] of o.barres ?? []) {
+    const wide = r * 0.62;
+    const c = g.cellCenter(fret);
+    const [c0, c1] = [g.strings[from], g.strings[to]].sort((a, b) => a - b);
+    marks += rect(c - wide, c + wide, c0, c1, 'class="nk-barre"');
+  }
+  for (const s of o.mutes ?? []) {
+    const [x, y] = g.toPoint(g.cellCenter(first), g.strings[s]);
+    const a = n1(r * 0.42);
+    marks += `<path class="nk-mute" d="M${n1(x - a)} ${n1(y - a)}l${2 * a} ${2 * a}m0 ${-2 * a}l${-2 * a} ${2 * a}"/>`;
+  }
   for (const m of o.marks ?? []) {
     const [x, y] = g.toPoint(g.cellCenter(m.fret), g.strings[m.string]);
     const X = n1(x);
@@ -198,7 +218,7 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
     const half = (g.strings[tall ? 1 : 0] - g.strings[tall ? 0 : 1]) / 2;
     for (let s = 0; s < 6; s++)
       for (let f = first; f <= last; f++)
-        h += rect(g.edges[f - first], g.edges[f - first + 1], g.strings[s] - half, g.strings[s] + half, `class="nk-press" role="button" tabindex="${f || s ? -1 : 0}" data-s="${s}" data-f="${f}" aria-label="${spokenName(pitchClassAt(s, f))}, ${placeName(s, f)}"`);
+        h += rect(g.edges[f - first], g.edges[f - first + 1], g.strings[s] - half, g.strings[s] + half, `class="nk-press" role="button" tabindex="${f || s ? -1 : 0}" data-s="${s}" data-f="${f}" aria-label="${spokenName(pitchClassAt(s, f))}, ${placeName(s, f)}"${o.pressed ? ` aria-pressed="${o.pressed.includes(`${s}-${f}`)}"` : ''}`);
   }
   return { inner: h, width: g.width, height: Math.ceil(g.height) };
 }

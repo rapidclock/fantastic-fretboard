@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { sections } from '../../src/data/pages';
+import { inside, newEmail, openLocked, signInAs } from './pretend';
 
-const PAGES = ['', 'tools/', 'tools/guitar-fretboard/', 'tools/fretboard-trainer/', 'privacy/', '404.html'];
+const LOCKED = sections.flatMap((s) => s.pages.filter((p) => p.locked).map((p) => ({ ...p, path: `${s.id}/${p.slug}/` })));
+const PAGES = ['', ...sections.flatMap((s) => [`${s.id}/`, ...s.pages.map((p) => `${s.id}/${p.slug}/`)]), 'privacy/', '404.html'];
+const isLocked = (path: string) => LOCKED.some((p) => p.path === path);
+const signIn = (page: Page) => page.getByRole('button', { name: 'Sign in with Google' });
 
 // the strings on the home page are slow to draw without a graphics chip, so they only move where a test is about that
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -22,8 +27,8 @@ for (const path of PAGES)
     test(`/${path} is accessible and fits in ${colorScheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.goto(path);
-      if (path.includes('trainer')) await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
-      await expect(page.locator('h1')).toHaveCount(1);
+      if (isLocked(path)) await expect(signIn(page)).toBeVisible();
+      await expect(page.locator('h1:visible')).toHaveCount(1);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
       expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 160)).join(' | ')}`)).toEqual([]);
@@ -43,10 +48,10 @@ test('every internal link and image works', async ({ page, request }) => {
 
 test('fits narrow, short and very wide screens', async ({ page }) => {
   for (const [width, height] of [[320, 640], [667, 375], [820, 1180], [2560, 1300]])
-    for (const path of PAGES.slice(0, 5)) {
+    for (const path of PAGES.filter((p) => p !== '404.html')) {
       await page.setViewportSize({ width, height });
       await page.goto(path);
-      if (path.includes('trainer')) await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+      if (isLocked(path)) await expect(signIn(page)).toBeVisible();
       expect(await overflow(page), `${path} at ${width}`).toBeLessThanOrEqual(0);
     }
 });
@@ -76,7 +81,7 @@ test('keeps every tool in the Tools menu', async ({ page }) => {
     await page.goto('tools/guitar-fretboard/');
     await expect(links).toHaveCount(0);
     await button.click();
-    await expect(links).toHaveText(['Guitar Fretboard', 'Fretboard Trainer', 'All tools']);
+    await expect(links).toHaveText(['Guitar Fretboard', 'Chord Lookup, needs sign-in', 'Fretboard Trainer, needs sign-in', 'All tools']);
     await expect(links.first()).toHaveAttribute('aria-current', 'page');
     for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
   }
@@ -92,8 +97,44 @@ test('keeps every tool in the Tools menu', async ({ page }) => {
   await expect(links).toHaveCount(0);
   await expect(button).toBeFocused();
   await button.press('Enter');
-  await links.nth(1).click();
+  await links.nth(2).click();
   await expect(page).toHaveURL(/fretboard-trainer/);
+});
+
+test('only the Guitar Fretboard is open to everyone', () => {
+  expect(sections.flatMap((s) => s.pages.filter((p) => !p.locked).map((p) => p.name))).toEqual(['Guitar Fretboard']);
+});
+
+for (const { path, name } of LOCKED)
+  test(`${name} shows nothing but the sign-in until someone approved is in`, async ({ page }) => {
+    const seen = () => page.locator('main').innerText();
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'For approved people only' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    await expect(inside(page)).toHaveCount(0);
+    expect((await seen()).split(/\s+/).length).toBeLessThan(40);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+
+    await signInAs(page, newEmail());
+    await expect(page.getByRole('heading', { name: "You're not on the list yet" })).toBeVisible();
+    await expect(inside(page)).toHaveCount(0);
+    expect((await seen()).split(/\s+/).length).toBeLessThan(80);
+  });
+
+test('padlocks open for someone who is approved, and close when they sign out', async ({ page }) => {
+  const locked = page.locator('main').getByText('needs sign-in');
+  await page.goto('tools/');
+  await expect(locked).toHaveCount(LOCKED.length);
+  await openLocked(page, LOCKED[0].path);
+  await page.goto('tools/');
+  await expect(page.locator('main .padlock').first()).toBeVisible();
+  for (const words of await locked.all()) await expect(words).toBeHidden();
+  await page.goto(LOCKED[1].path); // still signed in there
+  await inside(page).waitFor();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(signIn(page)).toBeVisible();
+  await page.goto('tools/');
+  await expect(locked.first()).toBeVisible();
 });
 
 test.describe('home page', () => {

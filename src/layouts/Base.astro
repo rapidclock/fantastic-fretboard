@@ -29,7 +29,7 @@ const card = new URL(to('/social-card.jpg'), Astro.site);
     <link rel="icon" href={to('/icon.svg')} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={to('/apple-touch-icon.png')} />
     <script is:inline>
-      try { const t = localStorage.getItem('fantastic-fretboard.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+      try { const t = localStorage.getItem('fantastic-fretboard.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; if (JSON.parse(localStorage.getItem('fantastic-fretboard.account'))?.approved) document.documentElement.setAttribute('data-inside', ''); } catch {}
     </script>
   </head>
   <body>

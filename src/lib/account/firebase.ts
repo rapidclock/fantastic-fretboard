@@ -1,6 +1,6 @@
 /**
- * Google sign-in and online progress, through Firebase. Only the trainer's page
- * loads this. What each person may read and write is decided by firestore.rules
+ * Google sign-in and what is saved online, through Firebase. Only locked pages
+ * load this. What each person may read and write is decided by firestore.rules
  * on Google's side, not here.
  */
 import { initializeApp } from 'firebase/app';
@@ -37,11 +37,14 @@ if (PRETEND) {
 export interface Account {
   uid: string;
   email: string;
+  /** From their Google account. */
+  name: string | null;
+  picture: string | null;
 }
 
 /** Calls back with who is signed in: once at the start, then whenever it changes, in any tab. */
 export function watchAccount(fn: (account: Account | null) => void): void {
-  onAuthStateChanged(auth, (user) => fn(user && { uid: user.uid, email: user.email ?? '' }));
+  onAuthStateChanged(auth, (user) => fn(user && { uid: user.uid, email: user.email ?? '', name: user.displayName, picture: user.photoURL }));
 }
 
 const google = (hint?: string) => {
@@ -98,19 +101,24 @@ async function checkStillThere(): Promise<void> {
   }
 }
 
+/** What the database keeps for each person: a document in each of these, with everything in one field of text. */
+const STORED = { progress: 'trainer', preferences: 'choices' } as const;
+export type Stored = keyof typeof STORED;
+
 /**
- * Reads someone's saved progress and replaces it in one step, so that two
+ * Reads something of someone's and replaces it in one step, so that two
  * devices saving at once can't undo each other. `change` gets what is online,
  * or null, and returns what should be there, or null to leave it alone.
  */
-export async function updateProgress({ uid }: Account, change: (online: string | null) => string | null): Promise<void> {
-  const place = doc(db, 'progress', uid);
+export async function updateStored(what: Stored, { uid }: Account, change: (online: string | null) => string | null): Promise<void> {
+  const place = doc(db, what, uid);
+  const field = STORED[what];
   await runTransaction(db, async (t) => {
     const now = await t.get(place);
-    const trainer = change((now.data()?.trainer as string | undefined) ?? null);
+    const text = change((now.data()?.[field] as string | undefined) ?? null);
     // nothing online is normal for someone new, but it can also mean that they deleted their account
-    if (trainer != null && !now.exists()) await checkStillThere();
-    if (trainer != null) t.set(place, { trainer, savedAt: serverTimestamp() });
+    if (text != null && !now.exists()) await checkStillThere();
+    if (text != null) t.set(place, { [field]: text, savedAt: serverTimestamp() });
   });
 }
 
@@ -123,7 +131,16 @@ export async function confirmAccount(): Promise<void> {
   const signedIn = Date.parse(user?.metadata.lastSignInTime ?? '') || 0;
   if (user && Date.now() - signedIn > 3 * 60_000) await reauthenticateWithPopup(user, google(user.email ?? undefined));
 }
-export const deleteProgress = ({ uid }: Account): Promise<void> => deleteDoc(doc(db, 'progress', uid));
+/** Deletes everything the database keeps for someone. */
+export async function deleteStored({ uid }: Account): Promise<void> {
+  await deleteDoc(doc(db, 'progress', uid));
+  try {
+    await deleteDoc(doc(db, 'preferences', uid));
+  } catch (e) {
+    // refused only while the published rules don't know about preferences yet, and then there are none
+    if (codeOf(e) !== 'permission-denied') throw e;
+  }
+}
 export async function deleteAccount(): Promise<void> {
   if (auth.currentUser) await deleteUser(auth.currentUser);
 }

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Who can read and write what. This is the lock on the trainer's data: the website itself can't get around it.
+// Who can read and write what. This is the lock on everything people save: the website itself can't get around it.
 // To publish a change: Firebase console > Firestore > Rules, paste this whole file, Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -24,21 +24,30 @@ service cloud.firestore {
       allow get: if hasGoogleAddress() && request.auth.token.email.lower() == email;
     }
 
-    // One document of progress for each person, which nobody else can open.
+    function isMe(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    // One field of text of a sensible size, stamped with the time it was saved.
+    function isText(data, field, most) {
+      return data.keys().hasOnly([field, 'savedAt'])
+        && data[field] is string
+        && data[field].size() <= most
+        && data.savedAt == request.time;
+    }
+
+    // One document of progress in the trainer for each person, which nobody else can open.
     match /progress/{uid} {
-      function isMine() {
-        return request.auth != null && request.auth.uid == uid;
-      }
-      function isProgress(data) {
-        return data.keys().hasOnly(['trainer', 'savedAt'])
-          && data.trainer is string
-          && data.trainer.size() <= 30000
-          && data.savedAt == request.time;
-      }
-      allow get: if isMine() && isApproved();
-      allow create, update: if isMine() && isApproved() && isProgress(request.resource.data);
+      allow get: if isMe(uid) && isApproved();
+      allow create, update: if isMe(uid) && isApproved() && isText(request.resource.data, 'trainer', 30000);
       // also for people who are no longer approved, so that everyone can delete their own data
-      allow delete: if isMine();
+      allow delete: if isMe(uid);
+    }
+
+    // And one with their choices, such as favorite chord shapes. The pages decide what goes in it.
+    match /preferences/{uid} {
+      allow get: if isMe(uid) && isApproved();
+      allow create, update: if isMe(uid) && isApproved() && isText(request.resource.data, 'choices', 10000);
+      allow delete: if isMe(uid);
     }
   }
 }

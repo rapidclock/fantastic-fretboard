@@ -1,0 +1,85 @@
+---
+/**
+ * A page for approved people only. Visitors get the sign-in, or the message
+ * that they aren't on the list, and nothing else. What goes inside is hidden
+ * until someone approved is in: the page's script has to call openGate().
+ */
+import Base from './Base.astro';
+import Padlock from '../components/Padlock.astro';
+import googleDark from '../assets/google-sign-in-dark.svg?url';
+import googleLight from '../assets/google-sign-in-light.svg?url';
+import type { SitePage } from '../data/pages';
+import { to } from '../lib/url';
+interface Props { page: SitePage; title: string; description: string }
+const { page, title, description } = Astro.props;
+if (!page.locked) throw new Error(`${page.name} isn't marked as locked in src/data/pages.ts`);
+---
+<Base {title} {description} noindex>
+  <div id="gate" class="wrap">
+    <h1>{page.name}</h1>
+    <div class="door">
+      <div class="lock" aria-hidden="true"><Padlock size={132} /></div>
+      <div>
+        <div data-door="checking">
+          <h2 tabindex="-1">Opening</h2>
+          <p>One moment.</p>
+        </div>
+        <div data-door="out" hidden>
+          <h2 tabindex="-1">For approved people only</h2>
+          <p>This is in a limited release, so only approved Google accounts can use it.</p>
+          <button class="google open-google" type="button" aria-label="Sign in with Google">
+            <img class="by-day" src={googleLight} alt="" width="216" height="48" /><img class="by-night" src={googleDark} alt="" width="216" height="48" />
+          </button>
+          <p class="small soft"><a href={to('/privacy/')}>What the site stores about you</a></p>
+        </div>
+        <div data-door="denied" hidden>
+          <h2 tabindex="-1">You're not on the list yet</h2>
+          <p>This is in a limited release, and <strong class="gate-email"></strong> isn't one of the approved accounts. If you were invited, send that exact address to the person who invited you.</p>
+          <p class="group"><button class="btn go open-google" type="button">Use another account</button><button class="btn check-again" type="button">Check again</button></p>
+          <p class="small soft">The <a href={to('/tools/guitar-fretboard/')}>Guitar Fretboard</a> is open to everyone.</p>
+          <div class="group delete-account"><button class="btn" id="denied-out" type="button" data-other>Sign out</button><button class="btn" type="button">Delete my sign-in details</button><button class="btn go" type="button" hidden>Yes, delete them</button><p class="small" role="status"></p></div>
+        </div>
+        <div data-door="trouble" hidden>
+          <h2 tabindex="-1">It didn't open</h2>
+          <p id="trouble-why"></p>
+          <p class="group"><button class="btn go check-again" type="button">Try again</button><button class="btn" id="trouble-out" type="button">Sign out</button></p>
+        </div>
+        <p id="gate-note" role="status"></p>
+      </div>
+    </div>
+  </div>
+  <noscript><style is:inline>#gate .door { display: none !important; }</style><p class="wrap">This page needs JavaScript. Turn it on in your browser and reload.</p></noscript>
+
+  <div id="inside" hidden>
+    <slot />
+    <div class="wrap account">
+      <p>Signed in as <strong id="account-email"></strong></p>
+      <div class="group delete-account"><button class="btn" id="sign-out" type="button" data-other>Sign out</button><button class="btn" type="button">Delete my account</button><button class="btn go" type="button" hidden>Yes, delete everything</button><p class="small" role="status"></p></div>
+    </div>
+  </div>
+</Base>
+<style>
+  #gate { padding-block: clamp(18px, 3.2vw, 48px) clamp(20px, 4vw, 64px); }
+  .door { display: flex; align-items: center; gap: clamp(28px, 6vw, 96px); min-height: 380px; margin-top: clamp(8px, 2vw, 28px); }
+  .door [data-door] { display: grid; gap: 18px; justify-items: start; }
+  .lock { padding: clamp(8px, 2vw, 32px); }
+  h2:focus { outline: none; }
+  strong { overflow-wrap: anywhere; }
+  .google { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 5px; line-height: 0; }
+  .google:hover { box-shadow: 0 1px 5px #0000004d; }
+  .google[aria-busy] { opacity: 0.6; }
+  .google img { width: 216px; height: 48px; }
+  .by-night { display: none; }
+  :global(:root[data-theme='dark']) .by-night { display: block; } :global(:root[data-theme='dark']) .by-day { display: none; }
+  @media (prefers-color-scheme: dark) { :global(:root:not([data-theme='light'])) .by-night { display: block; } :global(:root:not([data-theme='light'])) .by-day { display: none; } }
+  #gate-note { font-weight: 600; }
+  #gate-note:not(:empty) { margin-top: 18px; }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .group [role='status'] { align-self: center; } .group [role='status']:empty { display: none; }
+  .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: clamp(48px, 6vw, 88px); }
+  @media (max-width: 760px) {
+    .door { display: grid; gap: 12px; justify-items: start; align-content: start; min-height: 0; padding-bottom: 40px; }
+    .lock { padding: 12px 0; } .lock :global(svg) { width: 84px; height: 84px; }
+    .account .group { width: 100%; } .account .btn { flex: 1; padding-inline: 8px; }
+  }
+</style>

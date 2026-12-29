@@ -116,3 +116,27 @@ test('only progress of a sensible size can be saved', async () => {
   expect(await put(me, at, { ...text('{}'), savedAt: { timestampValue: '2020-01-01T00:00:00Z' } }, false)).toBe(403);
   expect(await put(me, `${at}/more/1`)).toBe(403);
 });
+
+test('preferences follow the same rules, in their own document', async () => {
+  const [me, other, stranger] = [await member(), await member(), someone()];
+  const at = `preferences/${me.uid}`;
+  const text = (s: string) => ({ choices: { stringValue: s } });
+  expect(await get(me, at)).toBe(404);
+  expect(await put(me, at, text('{}'))).toBe(200);
+  expect(await get(me, at)).toBe(200);
+  expect(await put(me, at, text('x'.repeat(10_000)))).toBe(200);
+  for (const wrong of [text('x'.repeat(10_001)), { trainer: { stringValue: '{}' } }, { ...text('{}'), trainer: { stringValue: '{}' } }, { choices: { integerValue: '1' } }, {}]) expect(await put(me, at, wrong)).toBe(403);
+  expect(await put(me, at, text('{}'), false)).toBe(403);
+  expect(await put(me, `progress/${me.uid}`, text('{}'))).toBe(403);
+  for (const who of [null, other, stranger]) {
+    expect(await get(who, at)).toBe(403);
+    expect(await put(who, at, text('{}'))).toBe(403);
+    expect(await remove(who, at)).toBe(403);
+  }
+  expect(await get(me, 'preferences')).toBe(403);
+  expect(await put(stranger, `preferences/${stranger.uid}`, text('{}'))).toBe(403);
+  await unapprove(me.email);
+  expect(await get(me, at)).toBe(403);
+  expect(await put(me, at, text('{}'))).toBe(403);
+  expect(await remove(me, at)).toBe(200);
+});

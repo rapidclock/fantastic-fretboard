@@ -1,8 +1,7 @@
 ---
-import Base from '../../layouts/Base.astro';
+import LockedPage from '../../layouts/LockedPage.astro';
 import NeckBand from '../../components/NeckBand.astro';
-import googleDark from '../../assets/google-sign-in-dark.svg?url';
-import googleLight from '../../assets/google-sign-in-light.svg?url';
+import { pageOf, tools } from '../../data/pages';
 import { STEPS } from '../../lib/trainer/engine';
 import { to } from '../../lib/url';
 
@@ -16,44 +15,14 @@ const modes = [
 ];
 const doi = (id: string) => `https://doi.org/${id}`;
 ---
-<Base title="Fretboard Trainer: learn every note on the guitar neck | Fantastic Fretboard" description="A free guitar fretboard trainer. Name notes, find them, or play them on your own guitar. Each of the 72 spots comes back on later days until it is locked in. In limited release.">
-  <div id="practice" class="locked">
+<LockedPage page={pageOf(tools, 'fretboard-trainer')} title="Fretboard Trainer: learn every note on the guitar neck | Fantastic Fretboard" description="A free guitar fretboard trainer. Name notes, find them, or play them on your own guitar. Each of the 72 spots comes back on later days until it is locked in. In limited release.">
+  <div id="practice">
     <div class="wrap bar">
       <h1 id="trainer-title" tabindex="-1">Fretboard Trainer</h1>
       <fieldset id="modes" class="modes">
         <legend class="sr-only">Kind of question</legend>
         {modes.map((m, i) => <label><input type="radio" name="mode" value={m.value} checked={i === 0} /><span>{m.name}</span></label>)}
       </fieldset>
-    </div>
-    <div id="gate" class="wrap">
-      <div class="door">
-        <div data-door="checking">
-          <h2 tabindex="-1">Opening your trainer</h2>
-          <p>One moment.</p>
-        </div>
-        <div data-door="out" hidden>
-          <h2 tabindex="-1">Learn all 72 spots, a few a day</h2>
-          <p>The trainer asks, you answer, and each spot comes back on later days until it sticks. Your progress is saved to your account, so you can go on from any device.</p>
-          <button class="google open-google" type="button" aria-label="Sign in with Google">
-            <img class="by-day" src={googleLight} alt="" width="216" height="48" /><img class="by-night" src={googleDark} alt="" width="216" height="48" />
-          </button>
-          <p class="small soft">The trainer is in a limited release, so only approved Google accounts can use it. Read <a href={to('/privacy/')}>what it stores about you</a>.</p>
-        </div>
-        <div data-door="denied" hidden>
-          <h2 tabindex="-1">You're not on the list yet</h2>
-          <p>The trainer is in a limited release, and <strong class="gate-email"></strong> isn't one of the approved accounts. If you were invited, send that exact address to the person who invited you.</p>
-          <p class="group"><button class="btn go open-google" type="button">Use another account</button><button class="btn check-again" type="button">Check again</button></p>
-          <p class="small soft">The <a href={to('/tools/guitar-fretboard/')}>Guitar Fretboard</a> is open to everyone.</p>
-          <div class="group delete-account"><button class="btn" id="denied-out" type="button" data-other>Sign out</button><button class="btn" type="button">Delete my sign-in details</button><button class="btn go" type="button" hidden>Yes, delete them</button><p class="small" role="status"></p></div>
-        </div>
-        <div data-door="trouble" hidden>
-          <h2 tabindex="-1">Your trainer didn't open</h2>
-          <p id="trouble-why"></p>
-          <p class="group"><button class="btn go check-again" type="button">Try again</button><button class="btn" id="trouble-out" type="button">Sign out</button></p>
-        </div>
-        <p id="gate-note" role="status"></p>
-      </div>
-      <div class="view"><NeckBand still id="gate-neck" label="A guitar neck with one spot marked by a question mark" options={{ marks: [{ string: 2, fret: 3, kind: 'hit', label: '?' }], firstFret: 1, lastFret: 5, width: 400, across: 174, numbers: false, litString: 2 }} /></div>
     </div>
     <div class="wrap prompt">
       <h2 id="ask" aria-live="polite">Fretboard Trainer</h2>
@@ -72,9 +41,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
       <div class="foot"><div id="actions"></div><p id="left" class="small soft"></p></div>
     </div>
   </div>
-  <noscript><style is:inline>#gate { display: none !important; }</style><p class="wrap">The trainer needs JavaScript. Turn it on in your browser and reload this page.</p></noscript>
-
-  <section class="members" aria-labelledby="map-title" hidden>
+  <section aria-labelledby="map-title">
     <div class="wrap">
       <h2 id="map-title">Your neck so far</h2>
       <dl class="counts">
@@ -96,10 +63,6 @@ const doi = (id: string) => `https://doi.org/${id}`;
         <span class="group"><button class="btn" id="reset" type="button">Start over</button><button class="btn go" id="sure" type="button" hidden>Yes, erase my progress</button></span>
       </div>
       <p id="save-note" class="small soft" aria-live="polite"></p>
-      <div class="account">
-        <p>Signed in as <strong id="account-email"></strong></p>
-        <div class="group delete-account"><button class="btn" id="sign-out" type="button" data-other>Sign out</button><button class="btn" type="button">Delete my account</button><button class="btn go" type="button" hidden>Yes, delete everything</button><p class="small" role="status"></p></div>
-      </div>
     </div>
   </section>
 
@@ -156,7 +119,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
     </div>
   </section>
 
-  <section class="tint last" aria-labelledby="not-title">
+  <section class="tint" aria-labelledby="not-title">
     <div class="wrap">
       <h2 id="not-title">What the research doesn't settle</h2>
       <ul>
@@ -169,10 +132,10 @@ const doi = (id: string) => `https://doi.org/${id}`;
       <p>Just want to look a note up? <a href={to('/tools/guitar-fretboard/')}>Open the Guitar Fretboard</a>.</p>
     </div>
   </section>
-</Base>
+</LockedPage>
 
 <script>
-  import { openTrainer } from '../../lib/trainer/gate';
+  import { openTrainer } from '../../lib/trainer/door';
   openTrainer();
 </script>
 
@@ -180,33 +143,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
   .band { max-width: 1760px; margin-inline: auto; }
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
   h1 { font-size: var(--t-7); }
-  .modes { display: grid; grid-template-columns: repeat(4, auto); border: 0; margin: 0; padding: 4px; background: var(--page-2); border-radius: 9px; }
-  .modes label { position: relative; cursor: pointer; }
-  .modes input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-  .modes span { display: grid; place-items: center; min-height: 42px; padding: 6px 16px; border-radius: 6px; font-weight: 600; color: var(--soft); white-space: nowrap; }
-  .modes input:hover + span { color: var(--ink); }
-  .modes input:checked + span { background: var(--ink); color: var(--page); }
-  .modes input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
-
-  .locked > :not(.bar, #gate), .locked .modes { display: none; }
-  #gate { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px clamp(28px, 5vw, 80px); align-items: center; padding-block: clamp(20px, 3vw, 44px) clamp(44px, 6vw, 88px); }
-  .door { min-height: 300px; align-content: center; }
-  .door > div { display: grid; gap: 18px; justify-items: start; }
-  .door h2 { font-size: var(--t-12); }
-  h1:focus, .door h2:focus { outline: none; }
-  .door strong, .account strong { overflow-wrap: anywhere; }
-  .view { overflow: hidden; border-radius: 10px; }
-  .google { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 5px; line-height: 0; }
-  .google:hover { box-shadow: 0 1px 5px #0000004d; }
-  .google[aria-busy] { opacity: 0.6; }
-  .google img { width: 216px; height: 48px; }
-  .by-night { display: none; }
-  :global(:root[data-theme='dark']) .by-night { display: block; } :global(:root[data-theme='dark']) .by-day { display: none; }
-  @media (prefers-color-scheme: dark) { :global(:root:not([data-theme='light'])) .by-night { display: block; } :global(:root:not([data-theme='light'])) .by-day { display: none; } }
-  #gate-note { font-weight: 600; }
-  #gate-note:not(:empty) { margin-top: 18px; }
-  .group [role='status'] { align-self: center; } .group [role='status']:empty { display: none; }
-  .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h1:focus { outline: none; }
 
   .prompt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; align-items: start; padding-block: clamp(16px, 2.2vw, 34px) clamp(14px, 1.5vw, 24px); }
   #ask { --size: clamp(1.75rem, 3.9vw, 3.184rem); font-size: calc(var(--size) * var(--fit, 1)); }
@@ -237,8 +174,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
 
   section { padding-block: clamp(56px, 7vw, 104px); }
   .tint { background: var(--page-2); }
-  #practice + noscript + section, #practice + section { padding-top: clamp(48px, 5vw, 80px); }
-  .last { margin-bottom: calc(-1 * clamp(64px, 9vw, 128px)); border-bottom: 1px solid var(--line); }
+  #practice + section { padding-top: clamp(48px, 5vw, 80px); }
   section h2 { margin-bottom: 16px; }
   .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 24px 0 26px; }
   .counts div { display: flex; flex-direction: column; }
@@ -274,8 +210,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
   }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     :global(.practicing body > header) { display: none; }
-    :not(.locked) > .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    #gate { grid-template-columns: 1fr; } .door { min-height: 0; }
+    .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .modes { width: 100%; grid-template-columns: 0.85fr 0.95fr 0.85fr 1.45fr; }
     .modes span { padding: 4px 2px; font-size: 0.9375rem; min-height: 40px; }
     .prompt { padding-block: 10px 8px; gap: 0 12px; align-items: center; }
@@ -309,7 +244,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
     :global(#answers .note) { min-height: 48px; font-size: var(--t-3); }
   }
   @media (max-height: 500px) and (orientation: landscape) and (max-width: 760px) {
-    .bar { padding-top: 4px; } :not(.locked) > .bar { justify-content: center; } :not(.locked) > .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .bar { padding-top: 4px; } .bar { justify-content: center; } .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .modes { padding: 2px; } .modes span { min-height: 34px; font-size: 0.9375rem; }
     #stop { min-height: 36px; padding: 2px 14px; font-size: 0.9375rem; }
     #ask { --size: 1.375rem; }

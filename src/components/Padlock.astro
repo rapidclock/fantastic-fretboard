@@ -1,0 +1,20 @@
+---
+/** A padlock with the body of a guitar pick. It is open once someone approved has signed in on this browser. */
+interface Props { size?: number }
+const { size = 18 } = Astro.props;
+---
+<svg class="padlock" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+  <path class="shackle shut" d="M7.6 10.5V7.4a4.4 4.4 0 0 1 8.8 0v3.1" />
+  <path class="shackle open" d="M7.6 10.5V5.9a4.4 4.4 0 0 1 8.6-1.3" />
+  <path class="body" d="M12 9.2c4.2 0 7.1.5 8.3 1.3 1 .7 1 1.9.4 3.3-1.5 3.6-4.6 7.5-6.9 9-1.2.8-2.4.8-3.6 0-2.3-1.5-5.4-5.4-6.9-9-.6-1.4-.6-2.6.4-3.3 1.2-.8 4.1-1.3 8.3-1.3Z" />
+  <path class="hole" d="M12 12.7a1.9 1.9 0 0 0-1 3.5l-.5 2.3h3l-.5-2.3a1.9 1.9 0 0 0-1-3.5Z" />
+</svg><span class="sr-only shut-words">, needs sign-in</span>
+<style>
+  .padlock { flex: none; vertical-align: -0.14em; overflow: visible; }
+  .shackle { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+  .body { fill: var(--accent); }
+  .hole { fill: var(--on-accent); }
+  .open { display: none; }
+  :global(:root[data-inside]) .open { display: block; }
+  :global(:root[data-inside]) .shut, :global(:root[data-inside]) .shut-words { display: none; }
+</style>

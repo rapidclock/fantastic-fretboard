@@ -1,0 +1,27 @@
+/**
+ * The shape that someone likes best. A moveable shape counts for every chord of
+ * its kind, whatever the root. An open one exists in one place only, so it counts
+ * for that chord alone and comes before the moveable one.
+ */
+import type { Chord } from './chords';
+import { pitchOf } from './notes';
+import type { Shape } from './shapes';
+import type { Preferences } from '../account/preferences';
+
+const everyRoot = (c: Chord) => `shape.${c.type.id}`;
+const thisRoot = (c: Chord) => `shape.${c.type.id}.${pitchOf(c.root)}`;
+/** Whether a shape can be moved along the neck to other roots. */
+export const isMoveable = (shape: Shape): boolean => !shape.id.includes(':open');
+
+export const favoriteOf = (kept: Preferences, c: Chord): string => kept.get(thisRoot(c), '') || kept.get(everyRoot(c), '');
+export function setFavorite(kept: Preferences, c: Chord, shape: Shape): void {
+  if (!isMoveable(shape)) return kept.set(thisRoot(c), shape.id);
+  if (kept.get(thisRoot(c), '')) kept.set(thisRoot(c), '');
+  kept.set(everyRoot(c), shape.id);
+}
+export function clearFavorite(kept: Preferences, c: Chord): void {
+  kept.set(kept.get(thisRoot(c), '') ? thisRoot(c) : everyRoot(c), '');
+}
+
+/** Where to start in a chord's list of shapes: at the favorite if there is one, or else at the first. */
+export const favoriteIndex = (kept: Preferences, c: Chord, shapes: readonly Shape[]): number => Math.max(0, shapes.findIndex((s) => s.id === favoriteOf(kept, c)));

@@ -44,7 +44,10 @@ export function wakeAudio(): AudioContext | null {
   return context;
 }
 
-const key = (string: number, fret: number) => `${string}-${fret}`;
+/** The recordings end at fret 12. Higher notes are that clip, played faster by as many semitones. */
+const LAST_CLIP = 12;
+const key = (string: number, fret: number) => `${string}-${Math.min(fret, LAST_CLIP)}`;
+const speed = (fret: number) => 2 ** (Math.max(0, fret - LAST_CLIP) / 12);
 
 function file(k: string): Promise<ArrayBuffer | null> {
   let p = files.get(k);
@@ -133,9 +136,18 @@ export function pluckedString(frequency: number, sampleRate: number, seconds = 1
   return out;
 }
 
-function start(string: number, buffer: AudioBuffer, level: number, shape?: 'crunch', release?: number): void {
+interface How {
+  shape?: 'crunch';
+  /** Fade after this many seconds. */
+  release?: number;
+  /** Play the clip this many times faster. */
+  rate?: number;
+  /** Start this many seconds from now. */
+  wait?: number;
+}
+function start(string: number, buffer: AudioBuffer, level: number, { shape, release, rate = 1, wait = 0 }: How = {}): void {
   if (!context || !master) return;
-  const now = context.currentTime;
+  const now = context.currentTime + wait;
   const old = sounding.get(string);
   if (old) {
     old.gain.gain.cancelScheduledValues(now);
@@ -145,6 +157,7 @@ function start(string: number, buffer: AudioBuffer, level: number, shape?: 'crun
   const source = context.createBufferSource();
   const gain = context.createGain();
   source.buffer = buffer;
+  source.playbackRate.value = rate;
   gain.gain.value = level;
   if (shape === 'crunch') {
     const drive = context.createWaveShaper();
@@ -163,7 +176,8 @@ function start(string: number, buffer: AudioBuffer, level: number, shape?: 'crun
     gain.disconnect();
   };
   source.start(now);
-  quietFrom = Math.max(quietFrom, now + (release ? Math.min(buffer.duration, release + 0.6) : buffer.duration));
+  const lasts = buffer.duration / rate;
+  quietFrom = Math.max(quietFrom, now + (release ? Math.min(lasts, release + 0.6) : lasts));
 }
 
 /**
@@ -188,13 +202,13 @@ export function silence(): void {
   quietFrom = Math.min(quietFrom, now + 0.15);
 }
 
-function generate(string: number, fret: number, voice: 'clean' | 'crunch'): void {
+function generate(string: number, fret: number, voice: 'clean' | 'crunch', wait = 0): void {
   if (!context) return;
   const samples = pluckedString(frequencyOf(midiAt(string, fret)), context.sampleRate);
   const buffer = context.createBuffer(1, samples.length, context.sampleRate);
   buffer.copyToChannel(samples, 0);
-  if (voice === 'crunch') start(string, buffer, 0.16, 'crunch', SHORT);
-  else start(string, buffer, 0.45, undefined, SHORT);
+  if (voice === 'crunch') start(string, buffer, 0.16, { shape: 'crunch', release: SHORT, wait });
+  else start(string, buffer, 0.45, { release: SHORT, wait });
 }
 
 /**
@@ -213,7 +227,7 @@ export async function play(string: number, fret: number, voice: Voice = 'acousti
   }
   const have = ready.get(key(string, fret));
   if (have) {
-    start(string, have, 1, undefined, short ? SHORT : undefined);
+    start(string, have, 1, { release: short ? SHORT : undefined, rate: speed(fret) });
     return 'acoustic';
   }
   // a slow connection must not leave a press silent
@@ -221,9 +235,29 @@ export async function play(string: number, fret: number, voice: Voice = 'acousti
   const got = await Promise.race([clip(string, fret), late]);
   if (latest.get(string) !== mine) return 'off';
   if (got && got !== 'late') {
-    start(string, got, 1, undefined, short ? SHORT : undefined);
+    start(string, got, 1, { release: short ? SHORT : undefined, rate: speed(fret) });
     return 'acoustic';
   }
   generate(string, fret, 'clean');
   return 'clean';
+}
+
+/**
+ * Plays several strings as one chord, lowest first, `gap` seconds apart. Other
+ * strings stop ringing. Resolves once the notes are on their way.
+ */
+export async function strum(spots: readonly { string: number; fret: number }[], gap = 0.032): Promise<void> {
+  if (!context) return;
+  silence();
+  const mine = ++presses;
+  for (const { string } of spots) latest.set(string, mine);
+  const late = new Promise<null>((done) => setTimeout(done, 900, null));
+  // all of them first, so that a slow one doesn't break up the chord
+  const got = await Promise.all(spots.map(({ string, fret }) => Promise.race([clip(string, fret), late])));
+  spots.forEach(({ string, fret }, i) => {
+    if (latest.get(string) !== mine) return;
+    const buffer = got[i];
+    if (buffer) start(string, buffer, 0.7, { rate: speed(fret), wait: i * gap });
+    else generate(string, fret, 'clean', i * gap);
+  });
 }

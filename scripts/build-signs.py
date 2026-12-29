@@ -1,4 +1,4 @@
-"""Builds the sharp, flat and natural signs used in note names.
+"""Builds the sharp, flat, natural and double sharp signs used in note names.
 
 Text fonts rarely include them, and music fonts draw them small and low because
 they expect a staff. These are drawn to sit beside capital letters.
@@ -53,16 +53,27 @@ def natural(pen, v, b):
         poly(pen, (60, y), (60, y + b), (320, y + 70 + b), (320, y + 70))
 
 
+def double_sharp(pen, v, b):
+    # a cross with a square block at the end of each arm
+    x0, y0, size, pad, t = 40, 130, 420, 110 + v * 0.55, v * 0.72
+    x1, y1 = x0 + size, y0 + size
+    poly(pen, (x0, y0 + t), (x1 - t, y1), (x1, y1), (x1, y1 - t), (x0 + t, y0), (x0, y0))
+    poly(pen, (x0, y1 - t), (x0, y1), (x0 + t, y1), (x1, y0 + t), (x1, y0), (x1 - t, y0))
+    for x in (x0, x1 - pad):
+        for y in (y0, y1 - pad):
+            poly(pen, (x, y), (x, y + pad), (x + pad, y + pad), (x + pad, y))
+
+
 def build(name, weight, v, b):
-    order = [".notdef", "flat", "natural", "sharp"]
-    widths = {".notdef": 500, "flat": 450, "natural": 380, "sharp": 480}
+    order = [".notdef", "flat", "natural", "sharp", "doublesharp"]
+    widths = {".notdef": 500, "flat": 450, "natural": 380, "sharp": 480, "doublesharp": 500}
     fb = FontBuilder(1000, isTTF=False)
     fb.setupGlyphOrder(order)
-    fb.setupCharacterMap({0x266D: "flat", 0x266E: "natural", 0x266F: "sharp"})
+    fb.setupCharacterMap({0x266D: "flat", 0x266E: "natural", 0x266F: "sharp", 0x1D12A: "doublesharp"})
     glyphs = {}
     for g in order:
         pen = T2CharStringPen(widths[g], None)
-        {"flat": flat, "natural": natural, "sharp": sharp}.get(g, lambda *_: None)(pen, v, b)
+        {"flat": flat, "natural": natural, "sharp": sharp, "doublesharp": double_sharp}.get(g, lambda *_: None)(pen, v, b)
         glyphs[g] = pen.getCharString()
     fb.setupCFF("FretboardSigns-" + name, {}, glyphs, {})
     fb.setupHorizontalMetrics({g: (widths[g], 0) for g in order})

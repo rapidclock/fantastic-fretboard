@@ -26,6 +26,12 @@ export async function onlineProgress(uid: string) {
 export const setOnlineProgress = (uid: string, state: unknown) =>
   request(`progress/${uid}`, { method: 'PATCH', body: JSON.stringify({ fields: { trainer: { stringValue: JSON.stringify(state) }, savedAt: { timestampValue: new Date().toISOString() } } }) });
 
+export async function onlineChoices(uid: string): Promise<Record<string, unknown>> {
+  const d = await request(`preferences/${uid}`);
+  const kept = d ? (JSON.parse(d.fields.choices.stringValue).p as Record<string, [unknown, number]>) : {};
+  return Object.fromEntries(Object.entries(kept).map(([key, [value]]) => [key, value]));
+}
+
 /** Signs in without Google's window. Gives the account's id. */
 export async function signInAs(page: Page, email: string): Promise<string> {
   await page.waitForFunction(() => 'signInAs' in window);
@@ -54,14 +60,18 @@ export async function googleWindow(page: Page, press: () => Promise<void>): Prom
   return opened;
 }
 
-/** Opens the trainer as someone new who is on the list. */
-export async function openTrainer(page: Page, email = newEmail()): Promise<{ uid: string; email: string }> {
+/** What a locked page keeps hidden until someone approved is in. */
+export const inside = (page: Page) => page.locator('#inside:not([hidden])');
+
+/** Opens a locked page as someone new who is on the list. */
+export async function openLocked(page: Page, path: string, email = newEmail()): Promise<{ uid: string; email: string }> {
   await approve(email);
-  await page.goto('tools/fretboard-trainer/');
+  await page.goto(path);
   const uid = await signInAs(page, email);
-  await page.locator('#practice:not(.locked)').waitFor();
+  await inside(page).waitFor();
   return { uid, email };
 }
+export const openTrainer = (page: Page, email?: string) => openLocked(page, 'tools/fretboard-trainer/', email);
 
 const PLACE = 'fantastic-fretboard.trainer.';
 /** The copy in the browser. */
@@ -74,5 +84,5 @@ export async function practiceFrom(page: Page, uid: string, state: unknown): Pro
   await page.goto('tools/');
   await page.evaluate((p) => Object.keys(localStorage).filter((k) => k.startsWith(p)).forEach((k) => localStorage.removeItem(k)), PLACE);
   await page.goto('tools/fretboard-trainer/');
-  await page.locator('#practice:not(.locked)').waitFor();
+  await inside(page).waitFor();
 }

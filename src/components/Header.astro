@@ -1,55 +1,65 @@
 ---
 import Letters from './Letters.astro';
+import Padlock from './Padlock.astro';
 import ThemeSwitch from './ThemeSwitch.astro';
-import { tools } from '../data/tools';
+import { sections } from '../data/pages';
 import { to } from '../lib/url';
 const here = Astro.url.pathname;
-const links = [...tools.map((t) => ({ href: to(`/tools/${t.slug}/`), name: t.name })), { href: to('/tools/'), name: 'All tools' }];
 ---
 <header class="wrap">
   <a class="mark" href={to('/')} aria-label="Fantastic Fretboard, home">
     <Letters set="mark" word="FANTASTIC" /><Letters set="mark" word="FRETBOARD" />
   </a>
   <nav aria-label="Main">
-    <details id="tools-menu">
-      <summary class:list={{ here: here.startsWith(to('/tools/')) }}>Tools<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-      <ul>{links.map((l) => <li><a href={l.href} aria-current={here === l.href ? 'page' : undefined}>{l.name}</a></li>)}</ul>
-    </details>
+    {sections.map((s) => (
+      <details id={`${s.id}-menu`} name="menu">
+        <summary class:list={{ here: here.startsWith(to(`/${s.id}/`)) }}>{s.name}<svg class="arrow" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <ul>
+          {s.pages.map((p) => {
+            const href = to(`/${s.id}/${p.slug}/`);
+            return <li><a href={href} aria-current={here === href ? 'page' : undefined}><span>{p.name}</span>{p.locked && <Padlock size={20} />}</a></li>;
+          })}
+          <li><a href={to(`/${s.id}/`)} aria-current={here === to(`/${s.id}/`) ? 'page' : undefined}>{s.all}</a></li>
+        </ul>
+      </details>
+    ))}
   </nav>
   <ThemeSwitch />
 </header>
 <style>
   header { display: flex; align-items: center; gap: 12px clamp(14px, 3vw, 40px); padding-block: 14px; }
   .mark { display: grid; gap: 4px; width: 132px; flex: none; color: var(--ink); padding-block: 6px; }
-  nav { margin-left: auto; font-weight: 550; }
+  nav { display: flex; gap: clamp(12px, 2.4vw, 32px); margin-left: auto; font-weight: 550; }
   details { position: relative; }
   summary { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 3px solid transparent; cursor: pointer; list-style: none; user-select: none; -webkit-user-select: none; }
   summary::-webkit-details-marker { display: none; }
   summary:hover { border-color: var(--line); }
   summary.here { border-color: var(--accent); }
-  summary svg { width: 12px; height: 8px; transition: rotate 0.18s; }
-  [open] summary svg { rotate: 180deg; }
-  ul { position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; min-width: 236px; margin: 0; padding: 8px; list-style: none; background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 10px; box-shadow: 0 12px 32px #0000003d; }
-  li a { display: block; padding: 11px 14px; border-left: 4px solid transparent; border-radius: 5px; text-decoration: none; white-space: nowrap; }
+  .arrow { width: 12px; height: 8px; transition: rotate 0.18s; }
+  [open] .arrow { rotate: 180deg; }
+  ul { position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; min-width: 260px; margin: 0; padding: 8px; list-style: none; background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 10px; box-shadow: 0 12px 32px #0000003d; }
+  li a { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 11px 14px; border-left: 4px solid transparent; border-radius: 5px; text-decoration: none; white-space: nowrap; }
   li a:hover { background: var(--page-2); }
   li a[aria-current] { border-color: var(--accent); background: var(--page-2); font-weight: 700; }
   li:last-child { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   @media (max-width: 760px) { header { position: relative; } details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }
   @media (max-width: 420px) { .mark { width: 112px; } }
   @media (max-width: 350px) { header { gap: 8px; } .mark { width: 98px; } }
-  @media (prefers-reduced-motion: reduce) { summary svg { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .arrow { transition: none; } }
 </style>
 <script>
-  const menu = document.getElementById('tools-menu') as HTMLDetailsElement;
-  document.addEventListener('click', (e) => {
-    if (!menu.contains(e.target as Node)) menu.open = false;
-  });
-  menu.addEventListener('focusout', (e) => {
-    if (e.relatedTarget && !menu.contains(e.relatedTarget as Node)) menu.open = false;
-  });
-  menu.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !menu.open) return;
-    menu.open = false;
-    menu.querySelector('summary')!.focus();
-  });
+  // every menu in the header, whatever it holds
+  for (const menu of document.querySelectorAll<HTMLDetailsElement>('header details')) {
+    document.addEventListener('click', (e) => {
+      if (!menu.contains(e.target as Node)) menu.open = false;
+    });
+    menu.addEventListener('focusout', (e) => {
+      if (e.relatedTarget && !menu.contains(e.relatedTarget as Node)) menu.open = false;
+    });
+    menu.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !menu.open) return;
+      menu.open = false;
+      menu.querySelector('summary')!.focus();
+    });
+  }
 </script>

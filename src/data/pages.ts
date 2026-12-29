@@ -1,0 +1,51 @@
+/**
+ * Every page of the site, by section. The menus in the top bar, the lists of
+ * pages, the footer, the sitemap and the padlocks all read this. A section
+ * without pages doesn't show anywhere.
+ */
+export interface SitePage {
+  slug: string;
+  name: string;
+  summary: string;
+  /** Only for approved people who sign in. The page itself has to use LockedPage. */
+  locked?: boolean;
+}
+export interface Section {
+  id: string;
+  name: string;
+  /** The last line of its menu, which leads to the page with all of them. */
+  all: string;
+  pages: readonly SitePage[];
+}
+
+export const tools: readonly SitePage[] = [
+  {
+    slug: 'guitar-fretboard',
+    name: 'Guitar Fretboard',
+    summary: 'All six strings and twelve frets in standard tuning. Press any note to hear it, and turn sharps and flats on when you want them.',
+  },
+  {
+    slug: 'chord-lookup',
+    name: 'Chord Lookup',
+    summary: 'Every common chord in every key, with the shapes that play it. Or put your fingers down first and find out what the chord is called.',
+    locked: true,
+  },
+  {
+    slug: 'fretboard-trainer',
+    name: 'Fretboard Trainer',
+    summary: 'A few new spots a day, brought back over the following weeks until you can name each one in under three seconds. It asks, you answer, and it keeps track.',
+    locked: true,
+  },
+];
+export const theory: readonly SitePage[] = [];
+
+export const sections: readonly Section[] = [
+  { id: 'tools', name: 'Tools', all: 'All tools', pages: tools },
+  { id: 'theory', name: 'Theory', all: 'All theory', pages: theory },
+].filter((s) => s.pages.length);
+
+export function pageOf(section: readonly SitePage[], slug: string): SitePage {
+  const page = section.find((p) => p.slug === slug);
+  if (!page) throw new Error(`No page ${slug}`);
+  return page;
+}

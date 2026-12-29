@@ -297,7 +297,7 @@ test('asks for the sign-in again before deleting, and deletes nothing if it is r
     await button(page, 'Yes, delete everything').click();
   });
   await google.close();
-  await expect(page.locator('#practice ~ section .delete-account [role="status"]')).toHaveText('Nothing was deleted.', { timeout: 15_000 });
+  await expect(page.locator('#inside .delete-account [role="status"]')).toHaveText('Nothing was deleted.', { timeout: 15_000 });
   await expect(button(page, 'Delete my account')).toBeFocused();
   await button(page, 'Stop').click();
   await expect.poll(async () => Object.keys((await onlineProgress(uid))?.it ?? {})).toEqual(['0-0']); // still saving
