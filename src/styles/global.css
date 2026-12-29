@@ -31,6 +31,8 @@
   --accent: light-dark(#b5281a, #ffb84a);
   --on-accent: light-dark(#ffffff, #241303);
   --accent-soft: light-dark(#e9b9a5, #6d5423);
+  --blue-note: light-dark(#1f4fa8, #8fc2ff);
+  --on-blue-note: light-dark(#ffffff, #0a1a33);
 
   /* The neck */
   --wood-1: light-dark(#efcd98, #57342a);
@@ -49,6 +51,7 @@
   --dot: light-dark(#10231f, #f5efe1);
   --on-dot: light-dark(#ffffff, #21120d);
   --dot-open: light-dark(#fdf0d8, #21120d);
+  --ghost-accent: light-dark(#a01f12, #ffb84a);
 
   /* Type grows by semitones: every twelve steps doubles the size. */
   --t-s: 0.9375rem;
@@ -131,6 +134,7 @@ a:hover { text-decoration-thickness: 2px; }
 .modes input:hover + span { color: var(--ink); }
 .modes input:checked + span { background: var(--ink); color: var(--page); }
 .modes input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (forced-colors: active) { .modes input:checked + span { outline: 3px solid Highlight; } }
 
 /* A switch: a label with a checkbox and a .track */
 .toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; position: relative; }
@@ -159,6 +163,8 @@ a:hover { text-decoration-thickness: 2px; }
 .nk-lit { stroke: var(--accent); }
 .nk-num { fill: var(--soft); font: 500 14px var(--text); }
 .nk-num-key { fill: var(--ink); font-weight: 750; }
+.nk-num-root { fill: var(--accent); } .nk-num-word { font-size: 11.5px; }
+.nk-column { fill: var(--accent); opacity: 0.2; }
 .nk-mark text { font-family: var(--text); font-weight: 700; pointer-events: none; }
 .nk-dot { stroke-width: 2; }
 .nk-reach { fill: transparent; }
@@ -173,11 +179,17 @@ a:hover { text-decoration-thickness: 2px; }
 .nk-tone .nk-dot { fill: var(--dot); stroke: var(--dot); } .nk-tone text { fill: var(--on-dot); }
 .nk-ghost .nk-dot { fill: var(--dot-open); fill-opacity: 0.5; stroke: var(--dot); stroke-opacity: 0.55; stroke-width: 1.4; }
 .nk-ghost text { fill: var(--dot); font-weight: 550; }
-.nk-hit .nk-dot, .nk-root .nk-dot, .nk-locked .nk-dot, .nk-mark.is-on .nk-dot { fill: var(--accent); stroke: var(--accent); }
-.nk-hit text, .nk-root text, .nk-locked text, .nk-mark.is-on text { fill: var(--on-accent); }
+.nk-ghost-root .nk-dot { fill: var(--dot-open); fill-opacity: 0.7; stroke: var(--ghost-accent); stroke-width: 2; } .nk-ghost-root text { fill: var(--ghost-accent); }
+.nk-blue .nk-dot { fill: var(--blue-note); stroke: var(--blue-note); } .nk-blue text { fill: var(--on-blue-note); }
+.nk-ghost-blue .nk-dot { fill: var(--dot-open); fill-opacity: 0.7; stroke: var(--blue-note); stroke-width: 2; } .nk-ghost-blue text { fill: var(--dot); font-weight: 550; }
+.nk-hit .nk-dot, .nk-root .nk-dot, .nk-locked .nk-dot, .is-on:is(.nk-natural, .nk-accidental) .nk-dot { fill: var(--accent); stroke: var(--accent); }
+.nk-hit text, .nk-root text, .nk-locked text, .is-on:is(.nk-natural, .nk-accidental) text { fill: var(--on-accent); }
+/* where the accent color means the root, what sounds gets a ring instead */
+.is-on:is(.nk-tone, .nk-ghost, .nk-ghost-root, .nk-blue, .nk-ghost-blue) .nk-dot { stroke: var(--accent); stroke-opacity: 1; stroke-width: 6; }
+.is-on.nk-root .nk-dot { stroke: var(--dot); stroke-width: 6; }
 .nk-mark[role='button'], rect.nk-press { cursor: pointer; }
 rect.nk-press { fill: transparent; }
-.nk-mark[role='button']:hover .nk-dot { stroke: var(--accent); stroke-width: 4; }
+.nk-mark[role='button']:not(.is-on):hover .nk-dot { stroke: var(--accent); stroke-width: 4; }
 .nk-mark:focus, rect.nk-press:focus { outline: none; }
 .nk-mark:focus-visible .nk-dot { stroke: var(--accent); stroke-width: 5; paint-order: stroke; }
 .nk-mark.is-on:focus-visible .nk-dot { stroke: var(--ink); }
@@ -189,7 +201,10 @@ rect.nk-press:focus-visible { stroke: var(--accent); stroke-width: 4; }
   @keyframes struck { from { scale: 1.32; } }
 }
 @media (forced-colors: active) {
-  .nk-dot { stroke: CanvasText; } .nk-mark text, .nk-num { fill: CanvasText; } .nk-dot { fill: Canvas; }
+  .nk-num, .nk-mark text { fill: CanvasText; } .nk-mark .nk-dot { fill: Canvas; stroke: CanvasText; }
+  .nk-mark.nk-root .nk-dot { fill: Highlight; } .nk-mark.nk-root text { fill: HighlightText; }
+  .nk-mark:is(.nk-ghost, .nk-ghost-root, .nk-ghost-blue) .nk-dot { stroke-dasharray: 3 3; }
+  .nk-mark.nk-mark.is-on .nk-dot { stroke: Highlight; stroke-width: 6; }
 }
 
 /* Chord boxes: see src/lib/chord-box.ts */

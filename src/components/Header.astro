@@ -43,8 +43,8 @@ const here = Astro.url.pathname;
   li a[aria-current] { border-color: var(--accent); background: var(--page-2); font-weight: 700; }
   li:last-child { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   @media (max-width: 760px) { header { position: relative; } details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }
-  @media (max-width: 420px) { .mark { width: 112px; } }
-  @media (max-width: 350px) { header { gap: 8px; } .mark { width: 98px; } }
+  /* two menus don't fit beside the name and the switch: they get a row of their own */
+  @media (max-width: 480px) { header { flex-wrap: wrap; gap: 0 12px; padding-block: 8px 4px; } .mark { width: 112px; } nav { order: 1; width: 100%; gap: 28px; } header > :global(.switch) { margin-left: auto; } }
   @media (prefers-reduced-motion: reduce) { .arrow { transition: none; } }
 </style>
 <script>

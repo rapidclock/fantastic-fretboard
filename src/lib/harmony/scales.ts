@@ -1,5 +1,5 @@
 /** Scales, their formulas compared with the major scale, and the chords built on each of their steps. */
-import { typeOfFormula, type ChordType } from './chords';
+import { chordType, SCALE_ONLY, typeOfFormula, type ChordType } from './chords';
 import { noteAt, notesOf, semitonesOf, type Degree, type NoteName } from './notes';
 
 export interface Scale {
@@ -54,7 +54,7 @@ export interface StepChord {
 }
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-const SIGN: Record<string, string> = { maj: '', m: '', dim: '°', aug: '+', maj7: 'maj7', m7: '7', 7: '7', m7b5: 'ø7', dim7: '°7', mmaj7: '(maj7)', maj7s5: '+maj7', '7s5': '+7', '7b5': '7♭5', 6: '6', m6: '6' };
+const SIGN: Record<string, string> = { maj: '', m: '', dim: '°', aug: '+', maj7: 'maj7', m7: '7', 7: '7', m7b5: 'ø7', dim7: '°7', mmaj7: '(maj7)', maj7s5: '+maj7', '7s5': '+7', '7b5': '7♭5', 6: '6', m6: '6', 'm6-stacked': '(add6)' };
 
 /** "V7" for a dominant 7 on 5, "♭iii°" for a diminished chord on ♭3. */
 export function romanOf(degree: Degree, type: ChordType): string {
@@ -89,6 +89,66 @@ export function chordsInside(s: Scale | string, types: readonly ChordType[]): { 
   const inside = new Set(formula.map(semitonesOf));
   return formula.flatMap((degree) => types.filter((t) => t.formula.every((d) => inside.has((semitonesOf(degree) + semitonesOf(d)) % 12))).map((type) => ({ degree, type })));
 }
+
+/** Triads and seventh chords that make up the everyday chords of a scale. */
+const TRIADS = ['maj', 'm', 'dim', 'aug'].map(chordType);
+const SEVENTHS = ['maj7', 'm7', '7', 'm7b5', 'dim7', 'mmaj7'].map(chordType);
+
+export interface BasicChord {
+  degree: Degree;
+  type: ChordType;
+  roman: string;
+}
+/**
+ * The basic chords of any scale: stacked thirds where it has seven notes, or
+ * else the triads and seventh chords that fit inside it.
+ */
+export function basicChords(s: Scale | string): { triads: BasicChord[]; sevenths: BasicChord[] } {
+  const scale = typeof s === 'string' ? scaleOf(s) : s;
+  const named = ({ degree, type }: { degree: Degree; type: ChordType }): BasicChord => ({ degree, type, roman: romanOf(degree, type) });
+  if (scale.formula.length !== 7) return { triads: chordsInside(scale, TRIADS).map(named), sevenths: chordsInside(scale, SEVENTHS).map(named) };
+  const stacked = (size: 3 | 4) => chordsOf(scale, size).map(({ degree, formula, type }) => named({ degree, type: type ?? SCALE_ONLY.find((t) => t.formula.join() === formula.join())! }));
+  return { triads: stacked(3), sevenths: stacked(4) };
+}
+
+/**
+ * How each scale differs from one that people learn before it: the notes that
+ * are raised, lowered, added or left out. The major scale is where it all starts.
+ */
+type How = 'raised' | 'lowered' | 'added' | 'left out';
+const CHANGES: Record<string, [from: string, how: How, ...degrees: Degree[]]> = {
+  dorian: ['minor', 'raised', '6'], phrygian: ['minor', 'lowered', '♭2'], lydian: ['major', 'raised', '♯4'], mixolydian: ['major', 'lowered', '♭7'], minor: ['major', 'lowered', '♭3', '♭6', '♭7'], locrian: ['minor', 'lowered', '♭2', '♭5'],
+  'major-pentatonic': ['major', 'left out', '4', '7'], 'minor-pentatonic': ['minor', 'left out', '2', '♭6'],
+  'major-blues': ['major-pentatonic', 'added', '♭3'], 'minor-blues': ['minor-pentatonic', 'added', '♭5'],
+  'harmonic-minor': ['minor', 'raised', '7'], 'melodic-minor': ['minor', 'raised', '6', '7'], 'hungarian-minor': ['harmonic-minor', 'raised', '♯4'], 'double-harmonic-major': ['major', 'lowered', '♭2', '♭6'],
+};
+export function changesOf(s: Scale | string): { from: Scale; how: How; degrees: Degree[] } | null {
+  const [from, how, ...degrees] = CHANGES[typeof s === 'string' ? s : s.id] ?? [];
+  return from ? { from: scaleOf(from), how, degrees } : null;
+}
+/** The note that a blues scale adds to its pentatonic. */
+export const blueNoteOf = (s: Scale): Degree | undefined => (s.id.endsWith('-blues') ? changesOf(s)!.degrees[0] : undefined);
+
+/** Scales with the same notes, started on another step: C major and A minor. Each points to the one that people compare it with. */
+const RELATIVES: Record<string, string> = {
+  major: 'minor', dorian: 'major', phrygian: 'major', lydian: 'major', mixolydian: 'major', minor: 'major', locrian: 'major',
+  'major-pentatonic': 'minor-pentatonic', 'minor-pentatonic': 'major-pentatonic', 'major-blues': 'minor-blues', 'minor-blues': 'major-blues',
+  'hungarian-minor': 'double-harmonic-major', 'double-harmonic-major': 'hungarian-minor',
+};
+/** The relative of a scale and the step that it starts on, or null for one without. */
+export function relativeOf(s: Scale | string): { scale: Scale; degree: Degree } | null {
+  const { id, formula } = typeof s === 'string' ? scaleOf(s) : s;
+  if (!RELATIVES[id]) return null;
+  const relative = scaleOf(RELATIVES[id]);
+  const from = (degree: Degree) => relative.formula.map((d) => (semitonesOf(degree) + semitonesOf(d)) % 12).sort((a, b) => a - b).join();
+  const mine = formula.map(semitonesOf).sort((a, b) => a - b).join();
+  const degree = formula.find((d) => from(d) === mine);
+  if (!degree) throw new Error(`${id} and ${relative.id} have different notes`);
+  return { scale: relative, degree };
+}
+
+/** The scale's name inside a sentence or after a key: "D Dorian", but "A minor pentatonic". */
+export const nameInText = (s: Scale): string => (/^(Dorian|Phrygian|Lydian|Mixolydian|Locrian|Hungarian)/.test(s.name) ? s.name : s.name[0].toLowerCase() + s.name.slice(1));
 
 /** The root of the chord on a step of a scale in a key. */
 export const stepRoot = (key: NoteName, degree: Degree): NoteName => noteAt(key, degree);
