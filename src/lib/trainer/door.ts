@@ -50,7 +50,6 @@ async function opener(account: Account, { state, brought = 0, took = false, reac
         if (saved) forget(place);
       },
       stop: () => sync.stop(),
-      resume: () => sync.resume(),
     };
   };
 }

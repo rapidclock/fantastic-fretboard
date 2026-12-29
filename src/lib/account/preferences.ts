@@ -78,13 +78,10 @@ async function exchange(account: Account, mine: () => Choices): Promise<Choices>
 
 /** The ones that the open page works with. */
 let current: Preferences | null = null;
-/** Stops saving, for signing out or deleting. Settles once nothing is on its way any more. */
-export const stopPreferences = async (): Promise<void> => current?.stop();
-export const resumePreferences = (): void => current?.resume();
 
 /** For signing out: whatever this browser holds goes into the account first. */
 export async function tidyPreferences(account: Account): Promise<void> {
-  await stopPreferences();
+  await current?.stop();
   try {
     if (Object.keys(here(account)).length) await exchange(account, () => here(account));
     forgetPreferences(account);
@@ -130,10 +127,6 @@ export class Preferences {
     clearTimeout(this.timer);
     this.timer = undefined;
     await this.saving;
-  }
-  resume(): void {
-    this.stopped = false;
-    void this.save();
   }
 
   private save(): Promise<void> {

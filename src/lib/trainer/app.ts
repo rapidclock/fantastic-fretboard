@@ -91,7 +91,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   const sayHowSaved = () =>
     say(
       online === 'saved'
-        ? 'Your progress is saved to your account as you practice, so it is there on any device you sign in on.'
+        ? 'Your progress is saved to your account as you practice, so it is there on any device you log in on.'
         : `${online === 'refused' ? "This account can't save online any more." : "Your account can't be reached right now."} ${
             !kept ? 'This browser is not keeping your progress either, so save a backup file before you close it.'
             : online === 'refused' ? 'Your progress is still in this browser. Save a backup file to keep it.'

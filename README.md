@@ -62,6 +62,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | Path | Holds |
 | --- | --- |
 | `src/pages/tools/` | One page for each tool |
+| `src/pages/settings.astro` | Someone's account and deleting it, approved or not |
 | `src/data/pages.ts` | Every page by section, and which ones are locked. The menus, the lists, the footer, the sitemap and the padlocks read it |
 | `src/layouts/LockedPage.astro` | The frame of a locked page: the sign-in in front, the page itself hidden until someone approved is in |
 | `src/lib/harmony/` | `notes.ts` spells notes from a root and a degree, `chords.ts` and `scales.ts` hold the formulas, `shapes.ts` the chord shapes, `identify.ts` names notes, `patterns.ts` lays scales and arpeggios on the neck, `favorites.ts` and `links.ts` keep and link to them |
@@ -75,7 +76,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/strings/` | The moving strings on the home page: `motion.ts` works out how a plucked string moves, `scene.ts` draws it (WebGL 2), `mount.ts` runs it |
 | `src/lib/audio.ts` | Plays the recordings, or a generated string when they can't load |
 | `src/lib/trainer/` | The trainer: `engine.ts` holds the learning rules, `app.ts` the page, `door.ts` opens it with someone's progress, `sync.ts` the saving, `backup.ts` the backup file |
-| `src/lib/account/` | `firebase.ts` Google sign-in and the database, `gate.ts` the door to every locked page, `leaving.ts` signing out and deleting, `preferences.ts` choices that follow the account |
+| `src/lib/account/` | `firebase.ts` Google sign-in and the database, `gate.ts` the door to every locked page, `menu.ts` logging in and out in the top bar, `settings.ts` the settings page, `leaving.ts` what logging out and deleting do, `note.ts` what the top bar is drawn from before Firebase is there, `preferences.ts` choices that follow the account |
 | `firestore.rules` | Who may read and write what |
 | `src/styles/global.css` | Colors for both themes, type scale, shared styles |
 | `public/icon.svg` | The site's icon. After changing it, change the 16-pixel drawing in `scripts/build-icons.mjs` to match, run that script, and give the icon files new names, or browsers may keep showing the old ones |

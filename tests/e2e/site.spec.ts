@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { sections } from '../../src/data/pages';
-import { inside, newEmail, openLocked, signInAs } from './pretend';
+import { inside, logOut, newEmail, openLocked, signInAs } from './pretend';
 
 const LOCKED = sections.flatMap((s) => s.pages.filter((p) => p.locked).map((p) => ({ ...p, path: `${s.id}/${p.slug}/` })));
-const PAGES = ['', ...sections.flatMap((s) => [`${s.id}/`, ...s.pages.map((p) => `${s.id}/${p.slug}/`)]), 'privacy/', '404.html'];
-const isLocked = (path: string) => LOCKED.some((p) => p.path === path);
+const PAGES = ['', ...sections.flatMap((s) => [`${s.id}/`, ...s.pages.map((p) => `${s.id}/${p.slug}/`)]), 'settings/', 'privacy/', '404.html'];
+const needsLogin = (path: string) => path === 'settings/' || LOCKED.some((p) => p.path === path);
 const signIn = (page: Page) => page.getByRole('button', { name: 'Sign in with Google' });
 
 // the strings on the home page are slow to draw without a graphics chip, so they only move where a test is about that
@@ -27,7 +27,7 @@ for (const path of PAGES)
     test(`/${path} is accessible and fits in ${colorScheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.goto(path);
-      if (isLocked(path)) await expect(signIn(page)).toBeVisible();
+      if (needsLogin(path)) await expect(signIn(page)).toBeVisible();
       await expect(page.locator('h1:visible')).toHaveCount(1);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
@@ -51,7 +51,7 @@ test('fits narrow, short and very wide screens', async ({ page }) => {
     for (const path of PAGES.filter((p) => p !== '404.html')) {
       await page.setViewportSize({ width, height });
       await page.goto(path);
-      if (isLocked(path)) await expect(signIn(page)).toBeVisible();
+      if (needsLogin(path)) await expect(signIn(page)).toBeVisible();
       expect(await overflow(page), `${path} at ${width}`).toBeLessThanOrEqual(0);
     }
 });
@@ -126,7 +126,7 @@ test('locked pages stay out of the sitemap, and closed without JavaScript', asyn
   await page.goto('');
   const map = await (await request.get(new URL('sitemap-0.xml', page.url()).href)).text();
   expect(map).toContain('/tools/guitar-fretboard/');
-  for (const { path } of LOCKED) expect(map).not.toContain(path);
+  for (const { path } of [...LOCKED, { path: 'settings/' }]) expect(map).not.toContain(path);
   const plain = await browser.newContext({ javaScriptEnabled: false });
   const without = await plain.newPage();
   for (const { path } of LOCKED) {
@@ -134,6 +134,10 @@ test('locked pages stay out of the sitemap, and closed without JavaScript', asyn
     await expect(without.locator('noscript p')).toBeVisible(); // Playwright's getByText passes over a noscript
     await expect(without.locator('#inside')).toBeHidden();
   }
+  await without.goto(new URL('settings/', page.url()).href);
+  await expect(without.locator('noscript p')).toBeVisible();
+  await expect(without.getByRole('button')).toHaveCount(0);
+  await expect(without.locator('#account-menu')).toBeHidden();
   await plain.close();
 });
 
@@ -147,7 +151,7 @@ test('padlocks open for someone who is approved, and close when they sign out', 
   for (const words of await locked.all()) await expect(words).toBeHidden();
   await page.goto(LOCKED[1].path); // still signed in there
   await inside(page).waitFor();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await logOut(page);
   await expect(signIn(page)).toBeVisible();
   await page.goto('tools/');
   await expect(locked.first()).toBeVisible();
