@@ -7,7 +7,7 @@ import { sections } from '../data/pages';
 import { to } from '../lib/url';
 const here = Astro.url.pathname;
 ---
-<header class:list={['wrap', { rows: sections.length > 1 }]}>
+<header class="wrap">
   <a class="mark" href={to('/')} aria-label="Fantastic Fretboard, home">
     <Letters set="mark" word="FANTASTIC" /><Letters set="mark" word="FRETBOARD" />
   </a>
@@ -46,10 +46,8 @@ const here = Astro.url.pathname;
   li:last-child { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   /* phones: the theme switch is in the footer, and the menus open under the whole bar */
   @media (max-width: 640px) { .theme { display: none; } header { position: relative; } nav details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }
-  /* two menus don't fit beside the name and the account, so they get a row of their own */
-  @media (max-width: 480px) { .rows { flex-wrap: wrap; row-gap: 2px; justify-content: space-between; } .rows nav { order: 1; width: 100%; margin: 0; gap: 28px; } .rows ul { right: auto; left: var(--gutter); } }
-  @media (max-width: 420px) { .mark { width: 112px; } }
-  @media (max-width: 350px) { header { gap: 8px; } .mark { width: 98px; } }
+  /* two menus don't fit beside the name and the account: they get a row of their own */
+  @media (max-width: 480px) { header { flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding-block: 8px 4px; } .mark { width: 112px; } nav { order: 1; width: 100%; margin: 0; gap: 28px; } ul { top: calc(100% - 1px); right: auto; left: var(--gutter); } }
   @media (prefers-reduced-motion: reduce) { .arrow { transition: none; } }
 </style>
 <script>

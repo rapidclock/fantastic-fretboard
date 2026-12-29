@@ -37,7 +37,14 @@ export const tools: readonly SitePage[] = [
     locked: true,
   },
 ];
-export const theory: readonly SitePage[] = [];
+export const theory: readonly SitePage[] = [
+  {
+    slug: 'chord-progressions',
+    name: 'Chord Progressions',
+    summary: 'Progressions for every kind of song, in any key, with songs that use them, others that go well with them, and ones to try instead.',
+    locked: true,
+  },
+];
 
 export const sections: readonly Section[] = [
   { id: 'tools', name: 'Tools', all: 'All tools', pages: tools },
