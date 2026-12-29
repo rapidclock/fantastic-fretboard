@@ -121,8 +121,9 @@ test.describe('home page', () => {
       for (let i = 0; i < frames; i++) if ((await look()) !== first) return true;
       return false;
     }, frames);
-  // how much of the picture is something other than the page
+  // how much of the picture is strings, with the words over it out of the way
   const drawn = async (page: Page) => {
+    await page.addStyleTag({ content: 'header, h1, #strings-hold { visibility: hidden !important }' });
     const shot = (await strings(page).screenshot()).toString('base64');
     return page.evaluate(async (data) => {
       const img = new Image();
@@ -160,7 +161,7 @@ test.describe('home page', () => {
     await page.goto('');
     await expect(page.getByRole('button', { name: 'Play the animation' })).toBeVisible();
     expect(await changes(page, 3)).toBe(false);
-    expect(await drawn(page)).toBeGreaterThan(0.15);
+    expect(await drawn(page)).toBeGreaterThan(0.07);
   });
 
   test('has a picture without WebGL', async ({ page }) => {
@@ -172,7 +173,7 @@ test.describe('home page', () => {
     });
     await page.goto('');
     await expect(page.locator('#strings-hold')).toBeHidden();
-    expect(await drawn(page)).toBeGreaterThan(0.1);
+    expect(await drawn(page)).toBeGreaterThan(0.07);
   });
 });
 

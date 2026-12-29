@@ -1,7 +1,7 @@
 /**
  * How a plucked string moves. A pick pulls the string into a corner and lets go. The corner splits in two and
- * the halves run to the ends, which turn them upside down. They meet again as far from the other end as they
- * started from this one, and one more round trip, a full cycle of the note, brings back the first shape.
+ * the halves run to the ends, which turn them upside down. Half a cycle of the note later they meet, as far from
+ * the other end as they started from this one, and the second half of the cycle brings back the first shape.
  *
  * Worked out as the string's own modes: whole-number multiples of its lowest frequency, each fading at its own
  * rate. The high ones fade first, which rounds the corners off, as on a real string.
@@ -18,7 +18,7 @@ export interface Pluck {
 }
 
 /** The swing is slowed this much so the eye can follow it. It is the same for all six, so their pitches keep their true ratios. */
-export const SLOWED = 220;
+export const SLOWED = 100;
 /** Swings per second on screen, low E to high E. */
 export const RATES = OPEN_STRINGS.map((midi) => frequencyOf(midi) / SLOWED);
 
@@ -41,12 +41,12 @@ export function modesOf({ place, pull }: Pluck): number[] {
 }
 
 export interface Shape {
-  /** Displacement, slope along the string and speed, at evenly spaced points from end to end. */
+  /** Displacement and slope along the string, at evenly spaced points from end to end. */
   fill(string: number, plucks: Pluck[], time: number, out: Float32Array, offset: number): void;
   points: number;
 }
 
-/** `points` places along the string, both ends included. Writes the first three of every four numbers: displacement, slope, speed. */
+/** `points` places along the string, both ends included. Writes two numbers for each: displacement and slope. */
 export function shaper(points: number): Shape {
   const sin = new Float32Array(MODES * points);
   const cos = new Float32Array(MODES * points);
@@ -58,13 +58,11 @@ export function shaper(points: number): Shape {
       cos[m * points + i] = Math.cos(a) * (m + 1) * Math.PI;
     }
   const size = new Float64Array(MODES);
-  const speed = new Float64Array(MODES);
 
   return {
     points,
     fill(string, plucks, time, out, offset) {
       size.fill(0);
-      speed.fill(0);
       // each pluck takes over from the ones before it while the pick pulls the string aside
       for (const p of plucks) {
         const since = time - p.at;
@@ -74,27 +72,19 @@ export function shaper(points: number): Shape {
         const modes = modesOf(p);
         for (let m = 0; m < MODES; m++) {
           const n = m + 1;
-          const a = modes[m] * Math.exp(-free * (FADE + FADE_HIGH * n * n));
-          const turn = 2 * Math.PI * RATES[string] * n * free;
-          size[m] = size[m] * (1 - hold) + hold * a * Math.cos(turn);
-          // measured in swings, so a high string and a low one plucked alike compare alike
-          speed[m] = speed[m] * (1 - hold) - hold * a * n * Math.sin(turn);
+          const now = modes[m] * Math.exp(-free * (FADE + FADE_HIGH * n * n)) * Math.cos(2 * Math.PI * RATES[string] * n * free);
+          size[m] = size[m] * (1 - hold) + hold * now;
         }
       }
       for (let i = 0; i < points; i++) {
         let y = 0;
         let slope = 0;
-        let v = 0;
         for (let m = 0; m < MODES; m++) {
-          const s = sin[m * points + i];
-          y += size[m] * s;
+          y += size[m] * sin[m * points + i];
           slope += size[m] * cos[m * points + i];
-          v += speed[m] * s;
         }
-        const at = offset + i * 4;
-        out[at] = y;
-        out[at + 1] = slope;
-        out[at + 2] = v;
+        out[offset + i * 2] = y;
+        out[offset + i * 2 + 1] = slope;
       }
     },
   };

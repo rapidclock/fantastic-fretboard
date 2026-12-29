@@ -13,13 +13,7 @@ function colorsOf(box: HTMLElement): Colors {
     const [r, g, b] = getComputedStyle(probe).color.match(/[\d.]+/g)!.map(Number);
     return [r / 255, g / 255, b / 255];
   };
-  // trails add light to a dark page, and lie on a light one like ink
-  const dark = read('page')[1] < 0.5;
-  const colors = {
-    wound: read('string-wound'), plain: read('string-plain'), hot: read('accent'),
-    dim: read('trail-dim'), lit: read('trail-lit'), shade: read('string-shade'), shine: read('string-shine'),
-    fill: dark ? 0.45 : 0.5, ink: 0.85, glow: dark ? 0.55 : 1,
-  };
+  const colors = { wound: read('string-wound'), plain: read('string-plain'), shade: read('string-shade'), shine: read('string-shine') };
   probe.remove();
   return colors;
 }
@@ -36,12 +30,14 @@ export function mountStrings(box: HTMLElement, button: HTMLButtonElement) {
   let next = 0;
   let before = 0;
   let detail = 1;
+  /** Seconds one picture takes in: as long as the screen shows it, so that fast swings leave no gaps. */
+  let shutter = 1 / 120;
 
-  const draw = () => scene?.draw(time, colors);
+  const draw = () => scene?.draw(time, shutter, colors);
   const fit = () => {
     const { width, height } = box.getBoundingClientRect();
     if (!width || !height) return;
-    // drawn a little finer than a plain screen, which smooths the thinnest lines
+    // drawn a little finer than a plain screen, which smooths the thinnest strings
     const ratio = Math.min(Math.max(devicePixelRatio, 1.5), 2, Math.sqrt(MOST_PIXELS / (width * height)));
     if (!scene) return drawStill(canvas, width, height, ratio, STILL, colors);
     scene.resize(width, height, Math.max(Math.min(1, ratio), ratio * detail));
@@ -67,7 +63,9 @@ export function mountStrings(box: HTMLElement, button: HTMLButtonElement) {
   const frame = (now: number) => {
     // the first frame after a pause carries on from the same moment, and a hidden tab costs no more than one slow frame
     if (before) {
-      time += Math.min(now - before, 100) / 1000;
+      const step = Math.min(now - before, 100) / 1000;
+      time += step;
+      shutter = Math.min(step, 1 / 30);
       pace(Math.min(now - before, 1000));
     }
     before = now;
@@ -97,7 +95,7 @@ export function mountStrings(box: HTMLElement, button: HTMLButtonElement) {
   };
   night.addEventListener('change', repaint);
   new MutationObserver(repaint).observe(document.documentElement, { attributeFilter: ['data-theme'] });
-  // a canvas that was used for WebGL can't take plain lines, so the still picture gets a new one
+  // a canvas that was used for WebGL can't be drawn on in 2D, so the still picture gets a new one
   const settle = () => {
     const fresh = canvas.cloneNode() as HTMLCanvasElement;
     canvas.replaceWith(fresh);
