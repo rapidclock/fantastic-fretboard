@@ -43,6 +43,7 @@ export function mountChordPanel(host: HTMLElement, first: Chord, kept: Preferenc
     star.setAttribute('aria-pressed', String(favoriteOf(kept, chord) === s.id));
   }
   const card = mountChordCard(part('card'), first, { kept, labels: kept.get<BoxLabels>('chords.labels', 'fingers', ['fingers', 'degrees', 'notes']), onShow: paintShape });
+  left.clear(); // the card starts anywhere: the first chord gets its usual shape like any other
 
   part('strum').addEventListener('click', () => card.play());
   star.addEventListener('click', () => {

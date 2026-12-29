@@ -26,6 +26,7 @@ test('shows a key: its notes, chords, signature and relatives', async ({ page })
   await expect(keyName(page)).toHaveText('C major');
   expect(await rim(page)).toBe('1 C, 5 G, 2 D, 6 A, 3 E, 7 B, 4 F');
   expect(await lit(page)).toBe('Am B° Dm Em F G');
+  await expect(page.locator('.cc-place')).toContainText('Root on the A string, frets 3 to 5'); // a shape that moves, not the open one
 
   await cell(page, 'E flat major').click();
   await expect(keyName(page)).toHaveText('E♭ major');

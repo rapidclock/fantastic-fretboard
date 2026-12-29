@@ -44,6 +44,7 @@ test('gives every chord of a key, the main ones first', async ({ page }) => {
 test('shows what a chord is, why it fits, and how to play it', async ({ page, isMobile }) => {
   await open(page, '#key=C-major');
   await expect(shown(page)).toHaveText('C');
+  await expect(page.locator('.cc-place')).toContainText('Root on the A string, frets 3 to 5'); // a shape that moves, not the open one
   const a7 = row(page, 'Dominants that lead to them').getByRole('button', { name: 'A dominant 7' });
   if (isMobile) await a7.tap();
   else await a7.hover();
