@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { lensFor, restAt, through, viewFor } from '../../src/lib/strings/scene';
+import { GAUGES, lensFor, restAt, swingOf, THICK, through, viewFor } from '../../src/lib/strings/scene';
 import { PULLING, RATES, scored, shaper, SLOWED, type Pluck } from '../../src/lib/strings/motion';
 
 const POINTS = 201;
 const shape = shaper(POINTS);
 /** Displacement along one string, end to end. */
 const at = (string: number, plucks: Pluck[], time: number) => {
-  const out = new Float32Array(POINTS * 4);
+  const out = new Float32Array(POINTS * 2);
   shape.fill(string, plucks, time, out, 0);
-  return Array.from({ length: POINTS }, (_, i) => out[i * 4]);
+  return Array.from({ length: POINTS }, (_, i) => out[i * 2]);
 };
 const pluck: Pluck = { at: 0, place: 0.8, pull: 1 };
 /** A string pulled into one corner, by plain geometry. */
@@ -54,11 +54,11 @@ describe('the plucked strings', () => {
 
   it('never jump, even when picked again while still ringing', () => {
     const again = [pluck, { at: 1, place: 0.75, pull: -1 }, { at: 1.1, place: 0.5, pull: 0.8 }];
-    let before = at(5, again, 1 - PULLING - 0.01);
+    let before = at(5, again, 1 - PULLING - 0.002);
     for (let time = 1 - PULLING; time < 1.3; time += 0.002) {
       const now = at(5, again, time);
-      // two pulls at once move it 0.073 at most in this time
-      expect(Math.max(...now.map((y, i) => Math.abs(y - before[i])))).toBeLessThan(0.08);
+      // at its fastest it moves 0.049 in this time
+      expect(Math.max(...now.map((y, i) => Math.abs(y - before[i])))).toBeLessThan(0.06);
       before = now;
     }
   });
@@ -72,6 +72,45 @@ describe('the plucked strings', () => {
 
   it('strum pushes all six the same way', () => {
     expect([0, 1, 2, 3, 4, 5].map((s) => scored(s, 2)[0].pull)).toEqual([-1, -1, -1, -1, -1, -1]);
+  });
+
+  it('never touch each other', () => {
+    const places = Array.from({ length: 16 }, (_, i) => 20 + i * 10);
+    // the shapes of screen the view changes between, and the furthest the eye wanders
+    const looks = [0.46, 1, 2.4].flatMap((aspect) => {
+      const view = viewFor(aspect);
+      return [[0, 0], [0.1, 0.07], [0.1, -0.07], [-0.1, 0.07], [-0.1, -0.07]].map(([x, y]) => {
+        const lens = lensFor({ ...view, eye: [view.eye[0] + x, view.eye[1] + y, view.eye[2]] }, aspect);
+        const see = (s: number, i: number, y: number) => {
+          const [a, b, far] = through(lens, restAt(s, i / (POINTS - 1)).map((v, k) => v + swingOf(s)[k] * y) as [number, number, number]);
+          return { x: (a / far) * aspect, y: b / far, half: (2 * GAUGES[s] * THICK) / far };
+        };
+        // the point of the next string that lies straight across, at rest
+        const facing = [0, 1, 2, 3, 4].map((s) =>
+          places.map((i) => {
+            const p = see(s, i, 0);
+            const away = Array.from({ length: POINTS }, (_, j) => { const q = see(s + 1, j, 0); return Math.hypot(p.x - q.x, p.y - q.y); });
+            return away.indexOf(Math.min(...away));
+          }),
+        );
+        return { see, facing };
+      });
+    });
+    let least = Infinity;
+    for (let time = 0; time < 30; time += 1 / 60) {
+      const y = [0, 1, 2, 3, 4, 5].map((s) => at(s, scored(s, time), time));
+      for (const { see, facing } of looks)
+        for (let s = 0; s < 5; s++)
+          places.forEach((i, n) => {
+            const j = Math.min(POINTS - 4, Math.max(3, facing[s][n]));
+            const p = see(s, i, y[s][i]);
+            const [q, r] = [see(s + 1, j - 3, y[s + 1][j - 3]), see(s + 1, j + 3, y[s + 1][j + 3])];
+            const across = ((r.y - q.y) * (p.x - q.x) - (r.x - q.x) * (p.y - q.y)) / Math.hypot(r.x - q.x, r.y - q.y);
+            least = Math.min(least, across - p.half - (q.half + r.half) / 2);
+          });
+    }
+    // as part of half the height of the picture
+    expect(least).toBeGreaterThan(0.004);
   });
 
   it('lie as a right-handed player sees them: low E nearest, nut to the left, bridge away to the right', () => {
