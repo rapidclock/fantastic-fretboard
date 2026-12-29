@@ -39,6 +39,18 @@ export const tools: readonly SitePage[] = [
 ];
 export const theory: readonly SitePage[] = [
   {
+    slug: 'circle-of-fifths',
+    name: 'Circle of Fifths',
+    summary: 'Point at any key to see its notes, its chords and its relative minor around the circle.',
+    locked: true,
+  },
+  {
+    slug: 'harmonizer',
+    name: 'Harmonizer',
+    summary: 'Pick a key to get its chords, or pick chords to find what goes with them and what can take their place.',
+    locked: true,
+  },
+  {
     slug: 'scales',
     name: 'Scales',
     summary: 'Modes, pentatonics, blues and the darker minors: the pattern on both sides of the root, in any key, with the chords that belong to each scale.',

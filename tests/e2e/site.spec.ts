@@ -143,8 +143,10 @@ test('locked pages stay out of the sitemap, and closed without JavaScript', asyn
 
 test('padlocks open for someone who is approved, and close when they sign out', async ({ page }) => {
   const locked = page.locator('main').getByText('needs sign-in');
-  await page.goto('tools/');
-  await expect(locked).toHaveCount(LOCKED.filter(({ path }) => path.startsWith('tools/')).length);
+  for (const { id, pages } of sections) {
+    await page.goto(`${id}/`);
+    await expect(locked).toHaveCount(pages.filter((p) => p.locked).length);
+  }
   await openLocked(page, LOCKED[0].path);
   await page.goto('tools/');
   await expect(page.locator('main .padlock').first()).toBeVisible();

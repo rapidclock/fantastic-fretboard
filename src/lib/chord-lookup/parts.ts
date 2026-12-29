@@ -22,6 +22,8 @@ export function choose(group: HTMLElement, value: string): void {
   if (input) input.checked = true;
 }
 
+/** What a button holds: words for screen readers, and a symbol or drawing for the eyes. */
+export const forBoth = (words: string, eyes: string): string => `<span class="sr-only">${words}</span><span class="eyes" aria-hidden="true">${eyes}</span>`;
 /** Writes a symbol for the eyes and its name for screen readers. */
 export function write(at: HTMLElement, symbol: string, words: string): void {
   at.innerHTML = '<span class="sr-only"></span><span aria-hidden="true"></span>';

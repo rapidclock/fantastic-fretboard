@@ -9,6 +9,8 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 - **Guitar Fretboard**: a six-string neck in standard tuning, open strings to fret 12. Press a note to hear it. It shows the natural notes, with switches for sharps and flats.
 - **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root, their formulas, and moveable, open and small shapes for each. The reverse lookup names the notes someone puts on the neck, likeliest name first.
 - **Fretboard Trainer** 🔒: teaches all 72 spots (six strings, frets 0 to 11) a few at a time and brings each one back on later days until it is locked in.
+- **Circle of Fifths** 🔒: twelve major and twelve minor keys around a circle that turns by fifths or fourths. Pointing at a key shows its seven notes and their numbers around the rim, its major, minor, dominant and diminished chords in place, its signature, and its relative and parallel key.
+- **Harmonizer** 🔒: pick a key to get every chord it offers, from the main ones to borrowed chords and substitutes. Or pick chords: it finds the likely keys, what goes with the chords and what can take the place of each one, most usual first. Every chord comes with the reason it fits and moveable shapes.
 - **Scales** 🔒: 15 of them, from the modes and pentatonics to double harmonic major, each as a pattern on both sides of its root or in any key, with its formula and the chords that belong to it.
 - **Arpeggios** 🔒: ten kinds, shown the same way, from a root on the low E, A or D string.
 - **Chord Chart** 🔒: moveable shapes for 25 kinds of chord, side by side by the string of the root, with their formulas.
@@ -69,6 +71,10 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/patterns/` | The Scales, Arpeggios and Chord Chart pages. `view.ts` shows and plays a pattern on the neck |
 | `src/lib/chord-card.ts`, `chord-box.ts` | A chord with arrows through its shapes, and the box it is drawn in |
 | `src/lib/chord-lookup/` | The Chord Lookup page |
+| `src/lib/harmony/keys.ts`, `palette.ts`, `why.ts` | A key and its relatives, every chord that it offers, and the reason each one fits, worked out from the notes |
+| `src/lib/harmony/suggest.ts`, `songs.ts`, `guess-key.ts` | What goes with some chords and what can replace one, how many songs use a chord, and the likely keys of some chords |
+| `src/lib/circle/`, `src/lib/harmonizer/` | The two Theory pages. Both show a chord with `src/components/ChordPanel.astro` and `src/lib/chord-panel.ts` |
+| `src/data/song-chords.ts` | The kinds of chord in each of 910 songs, made by `scripts/build-song-chords.py` |
 | `src/data/progressions.ts` | Every progression and song on the Chord Progressions page. The links between progressions are worked out from it |
 | `src/lib/progressions/` | The Chord Progressions page: `roman.ts` reads numerals, `related.ts` finds and links progressions, `voicings.ts` picks shapes that lie close together, `player.ts` plays the loop |
 | `src/lib/theory.ts` | Tuning, note names, frequencies |
@@ -87,6 +93,8 @@ To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/p
 ## Credits
 
 - Guitar: [University of Iowa Electronic Music Studios](https://theremin.music.uiowa.edu/MISguitar.html), a Raimundo 118 played by Brian Penkrot. The studio lets anyone use the recordings [for any project, without restrictions](https://theremin.music.uiowa.edu/MIS.html). `scripts/build-samples.py` lists every change made to them, including the one clip (A string, fret 12) that is a neighboring note raised by two semitones.
+- How usual a chord is in the Harmonizer: counted in 910 songs from the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0). `src/data/song-chords.ts` keeps only which kinds of chord each song has, without titles.
+- The rules behind the Harmonizer were checked against [Open Music Theory](https://viva.pressbooks.pub/openmusictheory). The clef, sharps and flats on the staff are from [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License 1.1.
 - Songs on the Chord Progressions page: checked against the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0), and published studies and articles for songs that neither has. Only the progression and the part of the song are given.
 - Type: [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Mona Sans](https://github.com/github/mona-sans), both under the SIL Open Font License 1.1.
 - The research behind the trainer is cited on [its page](https://rapidclock.github.io/fantastic-fretboard/tools/fretboard-trainer/).

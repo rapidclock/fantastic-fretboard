@@ -1,0 +1,165 @@
+---
+import LockedPage from '../../layouts/LockedPage.astro';
+import ChordPanel from '../../components/ChordPanel.astro';
+import { pageOf, theory } from '../../data/pages';
+import { drawCircle } from '../../lib/circle/draw';
+---
+<LockedPage page={pageOf(theory, 'circle-of-fifths')} title="Circle of Fifths: every key, its chords and its relative minor | Fantastic Fretboard" description="An interactive circle of fifths and fourths for guitarists. Point at a key to see its notes, chords, key signature and relative minor. In limited release.">
+  <div class="wrap bar">
+    <h1>Circle of <span id="title-word">Fifths</span></h1>
+    <fieldset id="direction" class="modes">
+      <legend class="sr-only">What clockwise means</legend>
+      <label><input type="radio" name="direction" value="fifths" checked /><span>Fifths</span></label>
+      <label><input type="radio" name="direction" value="fourths" /><span>Fourths</span></label>
+    </fieldset>
+  </div>
+
+  <div class="wrap stage">
+    <div class="round">
+      <svg id="circle" viewBox="0 0 1000 1000" role="radiogroup" aria-label="Keys. Left and right go around the circle, up and down go between major and minor.">
+        <g class="cf-way" aria-hidden="true">
+          <path d="M790 62A530 530 0 0 1 902 160" /><path class="cf-tip" d="M902 160l-6 -27 M902 160l-26 -8" />
+          <path d="M210 62A530 530 0 0 0 98 160" /><path class="cf-tip" d="M98 160l6 -27 M98 160l26 -8" />
+          <text id="way-right" x="1000" y="44" text-anchor="end">a fifth up</text>
+          <text id="way-left" x="0" y="44">a fourth up</text>
+        </g>
+        <Fragment set:html={drawCircle()} />
+        <g class="cf-middle" aria-hidden="true"><text id="hole-key" x="500" y="500">C</text><text id="hole-words" x="500" y="556"></text></g>
+      </svg>
+    </div>
+
+    <div class="key">
+      <div class="title">
+        <div>
+          <h2 id="key-name" aria-live="polite"></h2>
+          <p id="key-notes" class="sr-only"></p>
+          <p><span id="signs"></span> <button id="respell" type="button" class="link" hidden></button></p>
+        </div>
+        <div id="signature"></div>
+      </div>
+      <div class="kin">
+        <button id="relative-go" type="button" class="btn"><small id="relative-is">Relative minor</small><b id="relative"></b></button>
+        <button id="parallel-go" type="button" class="btn"><small id="parallel-is">Parallel minor</small><b id="parallel"></b></button>
+      </div>
+      <div id="chords">
+        <section aria-labelledby="h-major"><h3 id="h-major">Major and dominant</h3><div class="tiles" id="chords-major"></div></section>
+        <section aria-labelledby="h-minor"><h3 id="h-minor">Minor</h3><div class="tiles" id="chords-minor"></div></section>
+        <section aria-labelledby="h-dim"><h3 id="h-dim">Diminished</h3><div class="tiles" id="chords-dim"></div></section>
+      </div>
+      <ChordPanel id="chord" />
+      <a id="harmonize" class="more" href=""></a>
+    </div>
+  </div>
+</LockedPage>
+
+<script>
+  import { openCircle } from '../../lib/circle/page';
+  openCircle();
+</script>
+
+<style>
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
+  h1 { font-size: var(--t-7); }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, clamp(400px, 40%, 580px)); gap: clamp(28px, 3.6vw, 72px); align-items: start; padding-top: clamp(12px, 1.6vw, 26px); }
+  .round { position: sticky; top: 14px; width: 100%; max-width: max(420px, min(100%, 100dvh - 190px)); margin-inline: auto; }
+
+  /* the circle */
+  #circle { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; user-select: none; -webkit-user-select: none; --turn-time: 0s; }
+  #circle :global(.cf-spoke) { --turn: var(--a); rotate: var(--turn); transform-origin: 500px 500px; }
+  #circle:global(.is-fourths .cf-spoke) { --turn: var(--b); }
+  #circle :global(.cf-up) { rotate: calc(-1 * var(--turn)); }
+  @media (prefers-reduced-motion: no-preference) {
+    #circle:global(.can-turn .cf-spoke), #circle:global(.can-turn .cf-up) { transition: rotate 0.8s cubic-bezier(0.6, 0, 0.2, 1); }
+    #circle :global(.cf-cell), #circle :global(.cf-note circle) { transition: fill 0.14s; }
+  }
+  #circle :global(text) { text-anchor: middle; dominant-baseline: central; font-family: var(--text); pointer-events: none; }
+  #circle :global(.cf-cell) { fill: var(--page-2); stroke: var(--page); stroke-width: 5; }
+  #circle :global(.cf-minor .cf-cell) { fill: color-mix(in oklab, var(--page-2), var(--page) 35%); }
+  #circle :global(.cf-dim .cf-cell) { fill: color-mix(in oklab, var(--page-2), var(--page) 70%); }
+  #circle :global(.cf-key), #circle :global(.cf-dim), #circle :global(.cf-note.is-in) { cursor: pointer; }
+  #circle :global(.cf-key:focus) { outline: none; }
+  #circle :global(.cf-ring) { fill: none; stroke: transparent; stroke-width: 5; pointer-events: none; }
+  #circle :global(.cf-key[aria-checked='true']:not(.is-home) .cf-ring) { stroke: var(--accent); }
+  #circle :global(.cf-key:focus-visible .cf-ring) { stroke: var(--ink); } #circle :global(.cf-key.is-home:focus-visible .cf-ring) { stroke: var(--on-accent); }
+  #circle :global(.cf-major .cf-name) { font: 800 47px var(--display); translate: 0 -13px; }
+  #circle :global(.cf-major .cf-sub) { font-size: 24px; font-weight: 600; fill: var(--soft); translate: 0 26px; }
+  #circle :global(.cf-minor .cf-name) { font: 700 33px var(--display); translate: 0 -10px; }
+  #circle :global(.cf-minor .cf-sub) { font-size: 22px; font-weight: 600; translate: 0 21px; }
+  #circle :global(.cf-minor:not(.is-in, .is-home, .is-extra) .cf-name) { translate: none; }
+  #circle :global(.cf-dim .cf-name) { font-size: 23px; font-weight: 650; }
+  #circle :global(.cf-key:not(.is-in, .is-home, .is-extra) .cf-name), #circle :global(.cf-dim:not(.is-in, .is-home) .cf-name) { fill: var(--soft); }
+
+  #circle :global(.is-in .cf-cell) { fill: var(--ink); }
+  #circle :global(.is-in text) { fill: var(--page) !important; }
+  #circle :global(.cf-minor.is-in .cf-cell) { fill: var(--wood-2); }
+  #circle :global(.cf-minor.is-in text) { fill: var(--dot) !important; }
+  #circle :global(.cf-dim.is-in .cf-cell) { fill: var(--dim-chord); }
+  #circle :global(.cf-dim.is-in text) { fill: var(--ink) !important; }
+  #circle :global(.is-home .cf-cell) { fill: var(--accent) !important; }
+  #circle :global(.is-home text) { fill: var(--on-accent) !important; }
+  #circle :global(.is-extra .cf-cell) { fill: var(--page); }
+  #circle :global(.is-extra .cf-ring) { stroke: var(--ink); stroke-dasharray: 10 8; stroke-width: 3; }
+  #circle :global(.is-extra text) { fill: var(--ink) !important; }
+
+  /* the notes of the key on the rim */
+  #circle :global(.cf-note) { visibility: hidden; } #circle :global(.cf-note.is-in) { visibility: visible; }
+  #circle :global(.cf-note circle) { fill: var(--dot); }
+  #circle :global(.cf-note .cf-degree) { font-size: 27px; font-weight: 750; fill: var(--on-dot) !important; }
+  #circle :global(.cf-note.is-home circle) { fill: var(--accent); } #circle :global(.cf-note.is-home .cf-degree) { fill: var(--on-accent) !important; }
+  #circle :global(.cf-note .cf-pitch) { font-size: 28px; font-weight: 700; fill: var(--ink) !important; }
+  #circle:global(.is-lit .cf-note.is-in:not(.is-lit-now)) { opacity: 0.22; }
+  #circle:global(.is-lit .is-in:not(.is-lit-now, .cf-note)), #circle:global(.is-lit .is-home:not(.is-lit-now, .cf-note)), #circle:global(.is-lit .is-extra:not(.is-lit-now)) { opacity: 0.35; }
+
+  .cf-way path { fill: none; stroke: var(--strong-line); stroke-width: 4; stroke-linecap: round; }
+  #circle .cf-way text { font-size: 25px; font-weight: 600; fill: var(--soft); dominant-baseline: auto; }
+  #circle #way-right { text-anchor: end; } #circle #way-left { text-anchor: start; }
+  #circle #hole-key { font: 800 84px var(--display); fill: var(--ink); translate: 0 -8px; }
+  #circle #hole-words { font-size: 25px; font-weight: 600; fill: var(--soft); }
+
+  /* the key in words */
+  .key { display: grid; gap: 18px; }
+  .title { display: grid; grid-template-columns: minmax(0, 1fr) 172px; align-items: center; gap: 4px 20px; }
+  .title h2 { font-size: clamp(var(--t-12), 3.4vw, 2.75rem); white-space: nowrap; }
+  .title p:not(.sr-only) { min-height: 3.2em; margin-top: 8px; line-height: 1.45; }
+  .link { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; }
+  .link:hover { text-decoration-thickness: 2px; }
+  #signature :global(.cf-staff) { width: 100%; height: auto; fill: var(--ink); }
+  #signature :global(.cf-line) { stroke: var(--strong-line); stroke-width: 1.1; }
+  .kin { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kin .btn { flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 14px 9px; text-align: left; }
+  .kin small { font-size: var(--t-s); font-weight: 500; color: var(--soft); } .kin b { font-weight: 750; font-size: var(--t-3); }
+  #chords { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 6px; }
+  #chords section { grid-column: span 5; } #chords section:nth-child(2) { grid-column: span 3; } #chords section:nth-child(3) { grid-column: span 1; }
+  /* a long name gets smaller letters where its tile is narrow: a letter is about 0.6 of its size wide */
+  #chords { container-type: inline-size; }
+  .tiles :global(.tile b) { font-size: clamp(0.8rem, (20cqi - 26px) / var(--long) / 0.6, var(--t-3)); }
+  #chords h3 { font: 600 var(--t-s) / 1.3 var(--text); color: var(--soft); margin-bottom: 5px; }
+  .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  section:nth-child(2) .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } section:nth-child(3) .tiles { grid-template-columns: minmax(0, 1fr); }
+  .more { justify-self: start; font-weight: 600; }
+
+  @media (max-width: 900px) and (min-height: 501px), (max-width: 600px) {
+    .stage { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 8px; }
+    .round { position: static; max-width: 640px; }
+  }
+  /* a phone on its side: the circle beside its chords */
+  @media (min-width: 601px) and (max-width: 960px) and (max-height: 500px) {
+    .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
+    .round { max-width: calc(100dvh - 20px); top: 10px; }
+  }
+  @media (max-width: 560px) {
+    .round { width: auto; margin-inline: -8px; }
+    .bar .modes { display: grid; width: 100%; grid-auto-columns: 1fr; }
+  }
+  @media (max-width: 560px), (max-width: 960px) and (max-height: 500px) {
+    #circle :global(.cf-major .cf-name) { font-size: 54px; } #circle :global(.cf-major .cf-sub) { font-size: 34px; translate: 0 31px; }
+    #circle :global(.cf-minor .cf-name) { font-size: 41px; translate: 0 -14px; } #circle :global(.cf-minor .cf-sub) { font-size: 32px; translate: 0 23px; }
+    #circle :global(.cf-dim .cf-name) { font-size: 33px; }
+    #circle :global(.cf-note .cf-pitch), #circle :global(.cf-note .cf-degree) { font-size: 35px; }
+    #circle .cf-way text { font-size: 34px; } #circle #hole-words { font-size: 33px; }
+    #circle #hole-key { font-size: 88px; }
+    .title { grid-template-columns: minmax(0, 1fr) 132px; }
+    .tiles :global(.tile) { padding-inline: 8px; }
+  }
+  @media (max-width: 380px) { .title { grid-template-columns: minmax(0, 1fr) 104px; column-gap: 12px; } .title h2 { font-size: 1.5rem; } }
+</style>
