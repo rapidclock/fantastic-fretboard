@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import { to } from '../lib/url';
+---
+<Base title="Page not found | Fantastic Fretboard" description="This page does not exist." noindex>
+  <div class="wrap page">
+    <h1>There is no fret here</h1>
+    <p>This page doesn't exist, or it has moved.</p>
+    <p class="doors"><a class="btn go" href={to('/')}>Go to the home page</a> <a class="btn" href={to('/tools/')}>See the tools</a></p>
+  </div>
+</Base>
+<style>
+  .page { padding-top: clamp(40px, 8vw, 120px); display: grid; gap: 20px; }
+  .doors { display: flex; flex-wrap: wrap; gap: 10px; }
+</style>

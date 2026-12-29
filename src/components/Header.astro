@@ -1,0 +1,28 @@
+---
+import Letters from './Letters.astro';
+import ThemeSwitch from './ThemeSwitch.astro';
+import { tools } from '../data/tools';
+import { to } from '../lib/url';
+const here = Astro.url.pathname;
+const links = [{ href: to('/tools/'), name: 'Tools', exact: true }, ...tools.map((t) => ({ href: to(`/tools/${t.slug}/`), name: t.name, exact: false }))];
+---
+<header class="wrap">
+  <a class="mark" href={to('/')} aria-label="Fantastic Fretboard, home">
+    <Letters set="mark" word="FANTASTIC" /><Letters set="mark" word="FRETBOARD" />
+  </a>
+  <nav aria-label="Main">
+    {links.map((l, i) => <a href={l.href} class:list={[{ wide: i > 0 }]} aria-current={here === l.href ? 'page' : undefined}>{l.name}</a>)}
+  </nav>
+  <ThemeSwitch />
+</header>
+<style>
+  header { display: flex; align-items: center; gap: 12px clamp(14px, 3vw, 40px); padding-block: 14px; }
+  .mark { display: grid; gap: 4px; width: 132px; flex: none; color: var(--ink); padding-block: 6px; }
+  nav { display: flex; gap: 4px clamp(12px, 2.4vw, 30px); margin-left: auto; font-weight: 550; }
+  nav a { text-decoration: none; padding: 10px 2px; border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav a:hover { border-color: var(--line); }
+  nav a[aria-current] { border-color: var(--accent); }
+  @media (max-width: 760px) { .wide { display: none; } }
+  @media (max-width: 420px) { .mark { width: 112px; } }
+  @media (max-width: 350px) { header { gap: 8px; } .mark { width: 98px; } }
+</style>

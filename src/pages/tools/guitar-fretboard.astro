@@ -1,0 +1,62 @@
+---
+import Base from '../../layouts/Base.astro';
+import NeckBand from '../../components/NeckBand.astro';
+import { to } from '../../lib/url';
+---
+<Base title="Guitar Fretboard: every note in standard tuning | Fantastic Fretboard" description="An interactive guitar fretboard in standard tuning, open strings to fret 12. Press any note to hear a real guitar play it. Turn sharps and flats on or off.">
+  <div class="wrap top">
+    <h1>Guitar Fretboard</h1>
+    <fieldset>
+      <legend>Show</legend>
+      <label class="toggle"><input type="checkbox" id="sharps" role="switch" /><span class="track" aria-hidden="true"></span>Sharps <span class="sign" aria-hidden="true">♯</span></label>
+      <label class="toggle"><input type="checkbox" id="flats" role="switch" /><span class="track" aria-hidden="true"></span>Flats <span class="sign" aria-hidden="true">♭</span></label>
+    </fieldset>
+  </div>
+  <div class="band"><NeckBand id="note-neck" label="Guitar neck in standard tuning, open strings to fret 12. Use the arrow keys to move between notes." /></div>
+  <p class="wrap say" id="say" aria-live="polite">Press any note to hear it.</p>
+
+  <section class="wrap notes" aria-labelledby="read-title">
+    <h2 id="read-title">Reading the diagram</h2>
+    <dl>
+      <div><dt>The strings</dt><dd>Standard tuning, thickest to thinnest: E, A, D, G, B, E. <span class="side">The thickest string is at the bottom, as in tablature.</span><span class="down">The thickest string is on the left, as if the guitar stood facing you.</span></dd></div>
+      <div><dt>The numbers</dt><dd>Each number is a fret. 0 is the open string, played without pressing anything.</dd></div>
+      <div><dt>Sharps and flats</dt><dd>A sharp is one fret above its note, a flat is one fret below. C♯ and D♭ are the same fret with two names, so with both switched on you see both.</dd></div>
+      <div><dt>The marks on the wood</dt><dd>Frets 3, 5, 7 and 9 have one mark and fret 12 has two, as on most guitars. Use them to find your place without counting.</dd></div>
+    </dl>
+    <p class="next">Ready to learn them? <a href={to('/tools/fretboard-trainer/')}>The Fretboard Trainer</a> teaches you a few spots a day and brings them back until they stick.</p>
+  </section>
+</Base>
+
+<script>
+  import { mountNoteNeck } from '../../lib/note-neck';
+  const neck = mountNoteNeck(document.querySelector<SVGSVGElement>('#note-neck')!, document.getElementById('say'));
+  const sharps = document.querySelector<HTMLInputElement>('#sharps')!;
+  const flats = document.querySelector<HTMLInputElement>('#flats')!;
+  const show = () => neck.set({ sharps: sharps.checked, flats: flats.checked });
+  sharps.addEventListener('change', show);
+  flats.addEventListener('change', show);
+  show(); // a browser may restore the switches when someone comes back to the page
+</script>
+
+<style>
+  .top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 40px; padding-block: clamp(18px, 3.2vw, 48px) clamp(20px, 2.4vw, 34px); }
+  fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 8px 26px; align-items: center; }
+  legend { float: left; padding: 0; margin-right: 20px; color: var(--soft); }
+  .toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; position: relative; }
+  .toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .track { width: 50px; height: 28px; border-radius: 14px; background: var(--line); border: 1.5px solid var(--strong-line); position: relative; transition: background 0.15s; }
+  .track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: var(--ink); transition: translate 0.18s; }
+  .toggle input:checked + .track { background: var(--accent); border-color: var(--accent); }
+  .toggle input:checked + .track::after { translate: 22px 0; background: var(--on-accent); }
+  .toggle input:focus-visible + .track { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .band { max-width: 1760px; margin-inline: auto; }
+  .say { padding-top: 14px; font-size: var(--t-3); line-height: 1.3; min-height: 3.6em; color: var(--soft); }
+  .say :global(strong) { font: 800 var(--t-12) / 1 var(--text); color: var(--ink); margin-right: 8px; }
+  .notes { padding-top: clamp(36px, 5vw, 72px); }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 28px clamp(24px, 3.4vw, 56px); margin: 28px 0 36px; }
+  dt { font-weight: 700; } dd { margin: 4px 0 0; color: var(--soft); }
+  .down { display: none; }
+  @media (max-width: 480px) { h1 { font-size: clamp(1.5rem, 7.6vw, 2.2rem); white-space: nowrap; } .top { gap: 8px; padding-block: 6px 12px; } fieldset { gap: 8px 18px; } legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+  @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) { .side { display: none; } .down { display: inline; } .band { padding-inline: 12px 18px; } .say { position: sticky; bottom: 0; background: var(--page); padding-block: 10px; min-height: 0; } }
+  @media (prefers-reduced-motion: reduce) { .track, .track::after { transition: none; } }
+</style>

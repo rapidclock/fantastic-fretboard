@@ -1,0 +1,44 @@
+rules_version = '2';
+
+// Who can read and write what. This is the lock on the trainer's data: the website itself can't get around it.
+// To publish a change: Firebase console > Firestore > Rules, paste this whole file, Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Signed in with Google, with an address that Google has checked.
+    function hasGoogleAddress() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // The owner keeps the list in the console: one document in "approved" for each person,
+    // named with their email address in small letters. Deleting it takes effect at once.
+    function isApproved() {
+      return hasGoogleAddress()
+        && exists(/databases/$(database)/documents/approved/$(request.auth.token.email.lower()));
+    }
+
+    // People can ask whether they are on the list, and nothing about anyone else.
+    match /approved/{email} {
+      allow get: if hasGoogleAddress() && request.auth.token.email.lower() == email;
+    }
+
+    // One document of progress for each person, which nobody else can open.
+    match /progress/{uid} {
+      function isMine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function isProgress(data) {
+        return data.keys().hasOnly(['trainer', 'savedAt'])
+          && data.trainer is string
+          && data.trainer.size() <= 30000
+          && data.savedAt == request.time;
+      }
+      allow get: if isMine() && isApproved();
+      allow create, update: if isMine() && isApproved() && isProgress(request.resource.data);
+      // also for people who are no longer approved, so that everyone can delete their own data
+      allow delete: if isMine();
+    }
+  }
+}

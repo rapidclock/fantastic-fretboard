@@ -1,0 +1,169 @@
+@import '@fontsource-variable/anybody/wdth.css';
+@import '@fontsource-variable/mona-sans/wdth.css';
+
+/* Sharp and flat signs drawn for this site: see scripts/build-signs.py. */
+@font-face {
+  font-family: 'Signs';
+  src: url('./signs-regular.woff2') format('woff2');
+  font-weight: 100 599;
+  unicode-range: U+266D-266F;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Signs';
+  src: url('./signs-bold.woff2') format('woff2');
+  font-weight: 600 900;
+  unicode-range: U+266D-266F;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Seafoam and maple by day, bottle green and rosewood by night. */
+  --page: light-dark(#d5e8de, #0b2623);
+  --page-2: light-dark(#c5ddd1, #10302c);
+  --raised: light-dark(#e8f3ed, #163a35);
+  --ink: light-dark(#0e2722, #e8f3ec);
+  --soft: light-dark(#38564d, #a5c4b8);
+  --line: light-dark(#9dc0b1, #2c5249);
+  --strong-line: light-dark(#4f7567, #6f9a8c);
+  --accent: light-dark(#b5281a, #ffb84a);
+  --on-accent: light-dark(#ffffff, #241303);
+  --accent-soft: light-dark(#e9b9a5, #6d5423);
+
+  /* The neck */
+  --wood-1: light-dark(#efcd98, #57342a);
+  --wood-2: light-dark(#e6bd80, #472820);
+  --wood-3: light-dark(#d8a968, #391e17);
+  --grain: light-dark(#b98343, #1e0d09);
+  --grain-strength: light-dark(0.26, 0.4);
+  --head: light-dark(#c8955a, #1a100d);
+  --fret: light-dark(#83867f, #a9a69c);
+  --fret-shine: light-dark(#f3f3ea, #efece2);
+  --nut: light-dark(#fffaf0, #efe5cd);
+  --inlay: light-dark(#4b2f12, #e9e2d0);
+  --wound: light-dark(#77552a, #c8a878);
+  --plain: light-dark(#59625e, #dfe1da);
+  --string-shadow: light-dark(#5a3a1638, #0000008c);
+  --dot: light-dark(#10231f, #f5efe1);
+  --on-dot: light-dark(#ffffff, #21120d);
+  --dot-open: light-dark(#fdf0d8, #21120d);
+
+  /* Type grows by semitones: every twelve steps doubles the size. */
+  --t-s: 0.9375rem;
+  --t-0: 1.0625rem;
+  --t-3: 1.2635rem;
+  --t-7: 1.592rem;
+  --t-12: 2.125rem;
+  --t-19: 3.184rem;
+
+  --display: 'Signs', 'Anybody Variable', 'Arial Black', sans-serif;
+  --text: 'Signs', 'Mona Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  --gutter: clamp(18px, 4vw, 56px);
+  --measure: 66ch;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 var(--t-0) / 1.6 var(--text);
+  overflow-x: clip;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+main { flex: 1; }
+[hidden] { display: none !important; }
+
+h1, h2, h3 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-stretch: 112%;
+  line-height: 1.08;
+  letter-spacing: -0.012em;
+  margin: 0;
+  text-wrap: balance;
+}
+h1 { font-size: clamp(var(--t-12), 5.2vw, var(--t-19)); }
+h2 { font-size: clamp(var(--t-7), 3.4vw, var(--t-12)); }
+h3 { font-size: var(--t-3); font-stretch: 106%; line-height: 1.2; }
+p { margin: 0; max-width: var(--measure); text-wrap: pretty; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+.wrap { padding-inline: var(--gutter); max-width: 1680px; margin-inline: auto; width: 100%; }
+.soft { color: var(--soft); }
+.small { font-size: var(--t-s); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.skip { position: absolute; left: var(--gutter); top: -80px; z-index: 10; background: var(--ink); color: var(--page); padding: 12px 18px; border-radius: 0 0 6px 6px; }
+.skip:focus { top: 0; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 10px 20px;
+  font: 600 var(--t-0) / 1.2 var(--text);
+  color: var(--ink); background: transparent;
+  border: 1.5px solid var(--strong-line); border-radius: 7px;
+  text-decoration: none; cursor: pointer; touch-action: manipulation;
+}
+.btn:hover { border-color: var(--ink); background: var(--raised); }
+.btn:active { translate: 0 1px; }
+.btn.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.go:hover { background: color-mix(in oklab, var(--accent), var(--ink) 14%); border-color: transparent; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+
+/* The drawn neck */
+.neck { display: block; width: 100%; height: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.nk-w1 { stop-color: var(--wood-1); } .nk-w2 { stop-color: var(--wood-2); } .nk-w3 { stop-color: var(--wood-3); }
+.nk-grain { fill: none; stroke: var(--grain); stroke-width: 0.7; opacity: var(--grain-strength); }
+.nk-grain-bold { stroke-width: 1.1; }
+.nk-grain-tall { opacity: calc(var(--grain-strength) * 0.6); }
+.nk-head { fill: var(--head); }
+.nk-fret { fill: var(--fret); } .nk-fret-shine { fill: var(--fret-shine); }
+.nk-nut { fill: var(--nut); }
+.nk-inlay { fill: var(--inlay); opacity: 0.24; }
+.nk-string { fill: none; stroke-linecap: butt; }
+.nk-wound { stroke: var(--wound); } .nk-plain { stroke: var(--plain); }
+.nk-shadow { fill: none; stroke: var(--string-shadow); }
+.nk-dim { opacity: 0.38; }
+.nk-lit { stroke: var(--accent); }
+.nk-num { fill: var(--soft); font: 500 14px var(--text); }
+.nk-num-key { fill: var(--ink); font-weight: 750; }
+.nk-mark text { font-family: var(--text); font-weight: 700; pointer-events: none; }
+.nk-dot { stroke-width: 2; }
+.nk-reach { fill: transparent; }
+.nk-natural .nk-dot, .nk-met .nk-dot { fill: var(--dot); stroke: var(--dot); }
+.nk-natural text, .nk-met text { fill: var(--on-dot); }
+.nk-accidental .nk-dot, .nk-bad .nk-dot { fill: var(--dot-open); stroke: var(--dot); }
+.nk-accidental text, .nk-bad text { fill: var(--dot); }
+.nk-unmet .nk-dot { fill: var(--dot-open); fill-opacity: 0.82; stroke: var(--dot); stroke-dasharray: 3 3.4; stroke-width: 1.4; }
+.nk-unmet text { fill: var(--dot); font-weight: 550; }
+.nk-hit .nk-dot, .nk-locked .nk-dot, .nk-mark.is-on .nk-dot { fill: var(--accent); stroke: var(--accent); }
+.nk-hit text, .nk-locked text, .nk-mark.is-on text { fill: var(--on-accent); }
+.nk-mark[role='button'], rect.nk-press { cursor: pointer; }
+rect.nk-press { fill: transparent; }
+.nk-mark[role='button']:hover .nk-dot { stroke: var(--accent); stroke-width: 4; }
+.nk-mark:focus, rect.nk-press:focus { outline: none; }
+.nk-mark:focus-visible .nk-dot { stroke: var(--accent); stroke-width: 5; paint-order: stroke; }
+.nk-mark.is-on:focus-visible .nk-dot { stroke: var(--ink); }
+rect.nk-press:focus-visible { stroke: var(--accent); stroke-width: 4; }
+@media (hover: hover) { rect.nk-press:hover { fill: #ffffff1f; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .nk-mark.is-on .nk-dot { animation: struck 0.5s ease-out; transform-box: fill-box; transform-origin: center; }
+  @keyframes struck { from { scale: 1.32; } }
+}
+@media (forced-colors: active) {
+  .nk-dot { stroke: CanvasText; } .nk-mark text, .nk-num { fill: CanvasText; } .nk-dot { fill: Canvas; }
+}
