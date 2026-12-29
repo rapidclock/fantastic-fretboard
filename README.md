@@ -38,6 +38,8 @@ npm run dev        # http://localhost:4321/fantastic-fretboard/
 
 `.github/workflows/site.yml` tests every pull request. A push to `main` is tested and then published to GitHub Pages. This needs one setting: **Settings > Pages > Source: GitHub Actions**.
 
+Someone may be on the site while a new version goes online. So every page carries its own styles, and `scripts/keep-old-files.mjs` keeps the files of earlier versions online for a week after they were replaced, for pages that are still open. `_astro/files.json` lists them.
+
 ## Accounts
 
 The locked pages use [Firebase](https://firebase.google.com) on its free Spark plan, project `fantastic-fretboard`. Keep it on Spark: without a card attached, going over a daily limit pauses saving until the next day instead of costing money.
@@ -86,7 +88,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `firestore.rules` | Who may read and write what |
 | `src/styles/global.css` | Colors for both themes, type scale, shared styles |
 | `public/icon.svg` | The site's icon. After changing it, change the 16-pixel drawing in `scripts/build-icons.mjs` to match, run that script, and give the icon files new names, or browsers may keep showing the old ones |
-| `scripts/` | Rebuild the guitar clips, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card |
+| `scripts/` | Rebuild the guitar clips, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card, and keep the files of earlier versions online |
 
 To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/pages/tools/`, or in `src/pages/theory/` for the Theory section, whose menu appears with its first page. For a locked one, set `locked: true`, use `LockedPage` instead of `Base`, and have the page's script call `openGate()`. The build stops if a page uses `LockedPage` without being marked as locked.
 

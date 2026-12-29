@@ -46,6 +46,11 @@ test('every internal link and image works', async ({ page, request }) => {
   for (const u of ours) expect((await request.get(u)).status(), u).toBe(200);
 });
 
+test('every page carries its own styles', async ({ request }) => {
+  // a separate file can be missing for a moment while a new version is published
+  for (const path of PAGES) expect(await (await request.get(path)).text(), path).not.toMatch(/rel="?stylesheet/);
+});
+
 test('fits narrow, short and very wide screens', async ({ page }) => {
   for (const [width, height] of [[320, 640], [667, 375], [820, 1180], [2560, 1300]])
     for (const path of PAGES.filter((p) => p !== '404.html')) {
@@ -121,6 +126,39 @@ for (const { path, name } of LOCKED)
     await expect(page.locator('html')).not.toHaveAttribute('data-inside'); // so the padlocks stay shut
     expect((await seen()).split(/\s+/).length).toBeLessThan(80);
   });
+
+for (const [what, files] of [['its own script', 'harmonizer.*.js'], ['a script that it imports', 'gate.*.js']])
+  test(`a locked page without ${what} opens by itself once that is there`, async ({ page }) => {
+    let missed = 0;
+    await page.route(`**/_astro/${files}`, (r) => (missed++, r.fulfill({ status: 404, contentType: 'text/html', body: 'Page not found' })));
+    await page.goto('theory/harmonizer/');
+    await page.evaluate(() => history.replaceState({ moved: 5 }, '')); // Chord Progressions keeps its place there
+    await expect(page.locator('#gate-note')).toContainText('This is taking longer than usual.');
+    await expect.poll(() => missed).toBeGreaterThan(1); // it looked, and stayed
+    expect(await page.evaluate(() => performance.getEntriesByType('navigation').map((n) => (n as PerformanceNavigationTiming).type))).toEqual(['navigate']);
+    await page.unroute(`**/_astro/${files}`);
+    await expect(signIn(page)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#gate-note')).toBeEmpty();
+    expect(await page.evaluate(() => history.state.moved)).toBe(5);
+    problems = problems.filter((p) => !p.includes('404')); // the ones made here
+  });
+
+test('a locked page that keeps failing loads itself again three times, and then stops', async ({ page }) => {
+  await page.clock.install();
+  let loads = 0;
+  page.on('load', () => loads++);
+  // the script seems to be there when the page looks, and still doesn't load
+  await page.route('**/_astro/gate.*.js', (r) => r.fulfill({ status: r.request().method() === 'HEAD' ? 200 : 404, body: '' }));
+  await page.goto('theory/harmonizer/');
+  for (const n of [2, 3, 4]) {
+    await page.clock.runFor(50_000);
+    await expect.poll(() => loads).toBe(n);
+  }
+  await page.clock.runFor(5 * 60_000);
+  await expect(page.locator('#gate-note')).toContainText('load the page again');
+  expect(loads).toBe(4);
+  problems = problems.filter((p) => !p.includes('404'));
+});
 
 test('locked pages stay out of the sitemap, and closed without JavaScript', async ({ browser, request, page }) => {
   await page.goto('');
