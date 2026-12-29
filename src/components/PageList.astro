@@ -1,11 +1,11 @@
 ---
-/** The pages of a section, each with a small neck that shows what it is about. */
+/** The pages of a section, each with a small neck or drawing that shows what it is about. */
 import NeckBand from './NeckBand.astro';
 import Padlock from './Padlock.astro';
 import type { Section } from '../data/pages';
 import type { NeckOptions } from '../lib/neck';
 import { to } from '../lib/url';
-interface Props { section: Section; /** What each page's neck shows, by slug. */ views: Record<string, Partial<NeckOptions>> }
+interface Props { section: Section; /** What each page's neck shows, by slug, or a drawing of its own as SVG. */ views: Record<string, Partial<NeckOptions> | string> }
 const { section, views } = Astro.props;
 ---
 <ul class="pages">
@@ -13,7 +13,9 @@ const { section, views } = Astro.props;
     <li>
       <a href={to(`/${section.id}/${p.slug}/`)}>
         <span class="view" aria-hidden="true">
-          <NeckBand still id={`view-${p.slug}`} label="" options={{ firstFret: 1, lastFret: 5, width: 400, across: 174, numbers: false, ...views[p.slug] }} />
+          {typeof views[p.slug] === 'string'
+            ? <Fragment set:html={views[p.slug]} />
+            : <NeckBand still id={`view-${p.slug}`} label="" options={{ firstFret: 1, lastFret: 5, width: 400, across: 174, numbers: false, ...(views[p.slug] as Partial<NeckOptions>) }} />}
         </span>
         <strong>{p.name}{p.locked && <Padlock size={28} />}</strong>
       </a>

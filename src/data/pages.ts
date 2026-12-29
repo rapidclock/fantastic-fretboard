@@ -36,6 +36,12 @@ export const tools: readonly SitePage[] = [
     summary: 'A few new spots a day, brought back over the following weeks until you can name each one in under three seconds. It asks, you answer, and it keeps track.',
     locked: true,
   },
+  {
+    slug: 'strobe-tuner',
+    name: 'Strobe Tuner',
+    summary: 'Play any note and the strobe shows how sharp or flat it is. Or pick a tuning, such as Drop D, and go string by string.',
+    locked: true,
+  },
 ];
 export const theory: readonly SitePage[] = [
   {
