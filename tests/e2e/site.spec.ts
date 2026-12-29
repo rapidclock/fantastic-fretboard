@@ -63,3 +63,85 @@ test('remembers the chosen theme on every page', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(paper).toBe(dark);
 });
+
+test.describe('home page', () => {
+  const strings = (page: Page) => page.locator('#strings canvas');
+  /** Whether nothing is drawn differently over the next frames. Read from the canvas itself: screenshots wait too long on a machine without a graphics chip. */
+  const still = (page: Page) =>
+    strings(page).evaluate(async (canvas: HTMLCanvasElement) => {
+      const small = new OffscreenCanvas(96, 64).getContext('2d', { willReadFrequently: true })!;
+      const look = () =>
+        new Promise<string>((done) =>
+          requestAnimationFrame(() => {
+            small.clearRect(0, 0, 96, 64);
+            small.drawImage(canvas, 0, 0, 96, 64);
+            done(small.getImageData(0, 0, 96, 64).data.join());
+          }),
+        );
+      const first = await look();
+      for (let i = 0; i < 6; i++) if ((await look()) !== first) return false;
+      return true;
+    });
+  // how much of the picture is something other than the page
+  const drawn = async (page: Page) => {
+    const shot = (await strings(page).screenshot()).toString('base64');
+    return page.evaluate(async (data) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const c = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+      c.drawImage(img, 0, 0);
+      const { data: px } = c.getImageData(0, 0, img.width, img.height);
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - px[0]) + Math.abs(px[i + 1] - px[1]) + Math.abs(px[i + 2] - px[2]) > 40) n++;
+      return n / (px.length / 4);
+    }, shot);
+  };
+
+  test('is the strings and three words, and makes no sound', async ({ page }) => {
+    const audio: string[] = [];
+    page.on('request', (r) => r.url().includes('/audio/') && audio.push(r.url()));
+    await page.goto('');
+    await expect(page.locator('main')).toHaveText('Know every note');
+    await expect(page.locator('main a')).toHaveCount(0);
+    await expect.poll(() => still(page)).toBe(false);
+    expect(audio).toEqual([]);
+  });
+
+  test('can be paused and played', async ({ page }) => {
+    await page.goto('');
+    await page.getByRole('button', { name: 'Pause the animation' }).click();
+    await page.mouse.move(5, 5);
+    expect(await still(page)).toBe(true);
+    await page.getByRole('button', { name: 'Play the animation' }).click();
+    await expect.poll(() => still(page)).toBe(false);
+  });
+
+  test('holds a still picture for people who ask for less motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('');
+    await expect(page.getByRole('button', { name: 'Play the animation' })).toBeVisible();
+    expect(await still(page)).toBe(true);
+    expect(await drawn(page)).toBeGreaterThan(0.15);
+  });
+
+  test('has a picture without WebGL', async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        return kind === 'webgl2' ? null : real.call(this, kind, ...rest);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+    await page.goto('');
+    await expect(page.locator('#strings-hold')).toBeHidden();
+    expect(await drawn(page)).toBeGreaterThan(0.1);
+  });
+});
+
+test('has its own icon in every format browsers ask for', async ({ page, request }) => {
+  await page.goto('');
+  const icons = await page.$$eval('link[rel="icon"], link[rel="apple-touch-icon"]', (els) => els.map((e) => (e as HTMLLinkElement).href));
+  expect(icons.map((u) => u.split('/').at(-1))).toEqual(['favicon.ico', 'icon.svg', 'apple-touch-icon.png']);
+  const starts = [[0, 0, 1, 0], [...Buffer.from('<svg')], [0x89, 0x50, 0x4e, 0x47]];
+  for (const [i, u] of icons.entries()) expect([...(await (await request.get(u)).body()).subarray(0, 4)], u).toEqual(starts[i]);
+});

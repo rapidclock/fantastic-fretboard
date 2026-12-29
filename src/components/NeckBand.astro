@@ -1,10 +1,10 @@
 ---
 /** A neck across the page, drawn at build time and redrawn to the real width in the browser. */
 import { drawNeck, noteMarks, type NeckOptions } from '../lib/neck';
-interface Props { id: string; label: string; options?: Partial<NeckOptions>; short?: boolean; still?: boolean; class?: string }
-const { id, label, options = {}, short = false, still = false, class: cls } = Astro.props;
+interface Props { id: string; label: string; options?: Partial<NeckOptions>; still?: boolean; class?: string }
+const { id, label, options = {}, still = false, class: cls } = Astro.props;
 const { inner, width, height } = drawNeck({ id, width: 1440, marks: noteMarks(false, false), ...options });
 ---
 {still
   ? <svg id={id} class:list={['neck', cls]} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} set:html={inner} />
-  : <svg id={id} class:list={['neck', cls]} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={label} data-short={short ? 'yes' : 'no'} data-across={options.across} set:html={inner} />}
+  : <svg id={id} class:list={['neck', cls]} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={label} set:html={inner} />}

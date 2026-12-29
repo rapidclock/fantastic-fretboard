@@ -1,7 +1,7 @@
 ---
 /** One word of the fretted lettering, sized by its container. */
 import data from '../data/letters.json';
-interface Props { set: 'run' | 'stack' | 'mark'; word: string; class?: string; wires?: boolean }
+interface Props { set: 'stack' | 'mark'; word: string; class?: string; wires?: boolean }
 const { set, word, class: cls, wires = false } = Astro.props;
 const w = (data as Record<string, Record<string, { width: number; height: number; letters: { d: string; x: number; w: number }[] }>>)[set][word];
 ---
