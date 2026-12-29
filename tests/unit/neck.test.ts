@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drawNeck, geometry, noteMarks } from '../../src/lib/neck';
 import { flatName, frequencyOf, fullName, isNatural, midiAt, pitchClassAt, placeName, spokenName } from '../../src/lib/theory';
-import { hint } from '../../src/lib/trainer/hints';
+import { hints } from '../../src/lib/trainer/hints';
 
 // Written out by hand from a standard-tuning chart, so the code is checked against something it didn't compute.
 const CHART = [
@@ -92,7 +92,7 @@ describe('hints', () => {
   it('are true of the spot they describe', () => {
     const chartName = (s: number, f: number) => fullName(pitchClassAt(s, f));
     for (const { s, f } of everySpot) {
-      const text = hint(s, f);
+      const [text, more = ''] = hints(s, f);
       const name = chartName(s, f);
       const above = text.match(/^One fret above (.+?)(?: and one below (.+?), so|\.)/);
       if (above) {
@@ -106,12 +106,13 @@ describe('hints', () => {
       if (two) expect(two[1]).toBe(CHART[s][(f + 10) % 12]);
       const open = text.match(/^Same pitch as the open (.+?) string/);
       if (open) expect(midiAt(s, f)).toBe(midiAt(['low E', 'A', 'D', 'G', 'B', 'high E'].indexOf(open[1]), 0));
-      const octave = text.match(/Octave shape: the (.+?) string, (two|three) frets back, is also (.+)\.$/);
+      const octave = more.match(/^Octave shape: (.+) on the (.+?) string, (two|three) frets back\.$/);
       if (octave) {
-        const other = ['low E', 'A', 'D', 'G', 'B', 'high E'].indexOf(octave[1]);
-        expect(midiAt(s, f) - midiAt(other, f - (octave[2] === 'two' ? 2 : 3))).toBe(12);
-        expect(octave[3]).toBe(name);
+        const other = ['low E', 'A', 'D', 'G', 'B', 'high E'].indexOf(octave[2]);
+        expect(midiAt(s, f) - midiAt(other, f - (octave[3] === 'two' ? 2 : 3))).toBe(12);
+        expect(octave[1]).toBe(name);
       }
+      expect(more === '' || octave || (s === 5 && more === 'Same names as the low E string.'), `${s}-${f}: ${more}`).toBeTruthy();
       expect(above || two || open || f === 0, `${s}-${f}: ${text}`).toBeTruthy();
     }
   });
