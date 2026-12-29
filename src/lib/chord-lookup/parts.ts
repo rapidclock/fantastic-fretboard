@@ -1,4 +1,4 @@
-/** Small things that both halves of Chord Lookup draw. */
+/** Small things that Chord Lookup and the pages with patterns share. */
 import type { Degree, NoteName } from '../harmony/notes';
 import { spoken } from '../harmony/notes';
 

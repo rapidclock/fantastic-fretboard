@@ -8,8 +8,11 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 
 - **Guitar Fretboard**: a six-string neck in standard tuning, open strings to fret 12. Press a note to hear it. It shows the natural notes, with switches for sharps and flats.
 - **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root, their formulas, and moveable, open and small shapes for each. The reverse lookup names the notes someone puts on the neck, likeliest name first.
-- **Chord Progressions** 🔒: 60 progressions in Roman numerals or in any key, each with songs that use it and the part of the song, chord shapes that lie close together, sound, progressions that songs pair with it, and similar ones to try instead. Typing chords, such as Am F C G, finds the progression and its key.
 - **Fretboard Trainer** 🔒: teaches all 72 spots (six strings, frets 0 to 11) a few at a time and brings each one back on later days until it is locked in.
+- **Scales** 🔒: 15 of them, from the modes and pentatonics to double harmonic major, each as a pattern on both sides of its root or in any key, with its formula and the chords that belong to it.
+- **Arpeggios** 🔒: ten kinds, shown the same way, from a root on the low E, A or D string.
+- **Chord Chart** 🔒: moveable shapes for 25 kinds of chord, side by side by the string of the root, with their formulas.
+- **Chord Progressions** 🔒: 60 progressions in Roman numerals or in any key, each with songs that use it and the part of the song, chord shapes that lie close together, sound, progressions that songs pair with it, and similar ones to try instead. Typing chords, such as Am F C G, finds the progression and its key.
 
 Pages with 🔒 are in a limited release: people sign in with Google, the owner approves the accounts, and progress and preferences are saved online.
 
@@ -62,7 +65,8 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/pages/settings.astro` | Someone's account and deleting it, approved or not |
 | `src/data/pages.ts` | Every page by section, and which ones are locked. The menus, the lists, the footer, the sitemap and the padlocks read it |
 | `src/layouts/LockedPage.astro` | The frame of a locked page: the sign-in in front, the page itself hidden until someone approved is in |
-| `src/lib/harmony/` | `notes.ts` spells notes from a root and a degree, `chords.ts` and `scales.ts` hold the formulas, `shapes.ts` the chord shapes, `identify.ts` names notes, `favorites.ts` and `links.ts` keep and link to them |
+| `src/lib/harmony/` | `notes.ts` spells notes from a root and a degree, `chords.ts` and `scales.ts` hold the formulas, `shapes.ts` the chord shapes, `identify.ts` names notes, `patterns.ts` lays scales and arpeggios on the neck, `favorites.ts` and `links.ts` keep and link to them |
+| `src/lib/patterns/` | The Scales, Arpeggios and Chord Chart pages. `view.ts` shows and plays a pattern on the neck |
 | `src/lib/chord-card.ts`, `chord-box.ts` | A chord with arrows through its shapes, and the box it is drawn in |
 | `src/lib/chord-lookup/` | The Chord Lookup page |
 | `src/data/progressions.ts` | Every progression and song on the Chord Progressions page. The links between progressions are worked out from it |

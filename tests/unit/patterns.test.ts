@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import { heard } from '../../src/lib/chord-card';
+import { chord, chordOn, chordType, SCALE_ONLY, soundsLike, symbolOf } from '../../src/lib/harmony/chords';
+import { chordFromHash, chordHash, patternFromHash, patternHash, type PatternPage } from '../../src/lib/harmony/links';
+import { bestRoot, noteAt, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
+import { patternOf, REACH, ROOT_STRINGS, routeOf, SIDES, type RootString, type Side } from '../../src/lib/harmony/patterns';
+import { basicChords, blueNoteOf, changesOf, nameInText, relativeOf, scaleNotes, SCALES, scaleOf } from '../../src/lib/harmony/scales';
+import { isMoved, moveableShapes, shapesFor } from '../../src/lib/harmony/shapes';
+import { ARPEGGIOS } from '../../src/lib/patterns/arpeggio-kinds';
+import { CHART, CHART_IDS } from '../../src/lib/patterns/chart-kinds';
+
+const OPEN = [40, 45, 50, 55, 59, 64];
+const arpeggios = ARPEGGIOS.map(chordType);
+const everywhere = ROOT_STRINGS.flatMap((root) => SIDES.map((side) => ({ root, side })));
+/** "5 8, 5 7, ..." from the low E string up, with the root at this fret. */
+const onNeck = (formula: readonly string[], root: RootString, side: Side, fret: number, fromRoot = false) =>
+  OPEN.map((_, string) => patternOf(formula, root, side, fromRoot).filter((s) => s.string === string).map((s) => fret + s.away).join(' ')).join(', ');
+
+describe('patterns on the neck', () => {
+  // written out by hand; the first two are the boxes that every guitarist learns first
+  it.each([
+    ['A minor pentatonic', 'minor-pentatonic', 0, 'higher', 5, '5 8, 5 7, 5 7, 5 7, 5 8, 5 8'],
+    ['A minor pentatonic', 'minor-pentatonic', 0, 'lower', 5, '3 5, 3 5, 2 5, 2 5, 3 5, 3 5'],
+    ['G major', 'major', 0, 'lower', 3, '0 2 3, 0 2 3, 0 2, 0 2, 0 1 3, 0 2 3'],
+    ['D minor', 'minor', 1, 'higher', 5, '5 6 8, 5 7 8, 5 7 8, 5 7, 5 6 8, 5 6 8'],
+  ] as const)('puts %s where it belongs (%s, string %i, %s)', (_name, id, root, side, fret, frets) => {
+    const real = onNeck(scaleOf(id).formula, root, side, fret);
+    // the G major one starts below the nut, so only what is on the neck counts
+    expect(real.split(', ').map((s) => s.split(' ').filter((f) => Number(f) >= 0).join(' ')).join(', ')).toBe(frets);
+  });
+  it('puts an A major arpeggio where it belongs, from the root up', () => {
+    expect(onNeck(chordType('maj').formula, 0, 'higher', 5, true)).toBe('5 9, 7, 7, 6, 5, 5 9');
+    expect(onNeck(chordType('maj').formula, 1, 'higher', 12, true)).toBe(', 12 16, 14, 14, 14, 12');
+  });
+
+  it('has every note of the scale from the lowest string to the highest, each of them once', () => {
+    for (const { id, formula } of [...SCALES, ...arpeggios])
+      for (const { root, side } of everywhere) {
+        const where = `${id} ${root} ${side}`;
+        const spots = patternOf(formula, root, side);
+        const [from, to] = side === 'lower' ? [-REACH, 0] : [0, REACH];
+        for (const s of spots) {
+          expect(s.away, where).toBeGreaterThanOrEqual(from);
+          expect(s.away, where).toBeLessThanOrEqual(to);
+          expect(s.above, where).toBe(OPEN[s.string] + s.away - OPEN[root]);
+          expect(Math.abs((s.above - semitonesOf(s.degree)) % 12), where).toBe(0);
+        }
+        const inScale = new Set(formula.map((d) => semitonesOf(d) % 12));
+        const [low, high] = [OPEN[0] + from - OPEN[root], OPEN[5] + to - OPEN[root]];
+        const all = Array.from({ length: high - low + 1 }, (_, i) => low + i).filter((n) => inScale.has(((n % 12) + 12) % 12));
+        expect(spots.map((s) => s.above).sort((a, b) => a - b), where).toEqual(all);
+        expect(spots, where).toContainEqual({ string: root, away: 0, degree: '1', above: 0 });
+      }
+  });
+
+  it('starts an arpeggio at its root, and leaves out nothing above it', () => {
+    for (const { id, formula } of arpeggios)
+      for (const { root, side } of everywhere) {
+        const all = patternOf(formula, root, side);
+        expect(patternOf(formula, root, side, true), `${id} ${root} ${side}`).toEqual(all.filter((s) => s.above >= 0));
+      }
+  });
+
+  it('plays up and back down to the root without skipping a note', () => {
+    for (const { id, formula, fromRoot } of [...SCALES.map((s) => ({ ...s, fromRoot: false })), ...arpeggios.map((a) => ({ ...a, fromRoot: true }))])
+      for (const root of ROOT_STRINGS)
+        for (const side of [...SIDES, 'both'] as const) {
+          const where = `${id} ${root} ${side}`;
+          const route = routeOf(formula, root, side, fromRoot);
+          const heights = route.map((n) => n.spot.above);
+          const top = heights.indexOf(Math.max(...heights));
+          const up = heights.slice(0, top + 1);
+          expect([route[0].spot.degree, route[route.length - 1].spot.degree], where).toEqual(['1', '1']);
+          expect(heights[heights.length - 1], where).toBe(heights[0]);
+          expect(heights.slice(top).reverse(), where).toEqual(up);
+          const steps = formula.map((d) => semitonesOf(d) % 12).sort((a, b) => a - b);
+          up.forEach((h, i) => i && expect((steps.indexOf(((h % 12) + 12) % 12) - steps.indexOf(((up[i - 1] % 12) + 12) % 12) + steps.length) % steps.length, where).toBe(1));
+          expect(up.length, where).toBeGreaterThan(formula.length); // at least an octave
+          route.forEach((n, i) => expect(n.side, where).toBe(side !== 'both' ? side : i <= top ? 'higher' : 'lower'));
+        }
+  });
+});
+
+describe('scales next to each other', () => {
+  it.each([
+    ['major', 'I ii iii IV V vi vii°', 'Imaj7 ii7 iii7 IVmaj7 V7 vi7 viiø7'],
+    ['melodic-minor', 'i ii ♭III+ IV V vi° vii°', 'i(maj7) ii7 ♭III+maj7 IV7 V7 viø7 viiø7'],
+    // Wikipedia names these for B: Bm(maj7), C♯7♭5, Dmaj7♯5, E♯6sus2♭5, F♯maj7, Gmaj7 and A♯m6
+    ['hungarian-minor', 'i II(♭5) ♭III+ ♯IVsus2♭5 V ♭VI vii', 'i(maj7) II7♭5 ♭III+maj7 ♯IV6sus2♭5 Vmaj7 ♭VImaj7 vii(add6)'],
+    ['double-harmonic-major', 'I ♭II iii iv V(♭5) ♭VI+ VIIsus2♭5', 'Imaj7 ♭IImaj7 iii(add6) iv(maj7) V7♭5 ♭VI+maj7 VII6sus2♭5'],
+    ['major-pentatonic', 'I vi', 'vi7'],
+    ['minor-pentatonic', 'i ♭III', 'i7'],
+    ['major-blues', 'I i vi vi°', 'vi7 viø7'],
+    ['minor-blues', 'i i° ♭III ♭iii', 'i7 iø7'],
+  ])('finds the basic chords of %s', (id, triads, sevenths) => {
+    const found = basicChords(id);
+    expect(found.triads.map((c) => c.roman).join(' ')).toBe(triads);
+    expect(found.sevenths.map((c) => c.roman).join(' ')).toBe(sevenths);
+  });
+  it('keeps the notes of every one of them in the scale', () => {
+    for (const s of SCALES) {
+      const inScale = new Set(s.formula.map(semitonesOf));
+      const { triads, sevenths } = basicChords(s);
+      for (const c of [...triads, ...sevenths]) for (const d of c.type.formula) expect(inScale, `${s.id} ${c.degree} ${d}`).toContain((semitonesOf(c.degree) + semitonesOf(d)) % 12);
+    }
+  });
+
+  it('spells each of them with the notes of the scale, in every key', () => {
+    for (const s of SCALES)
+      for (let pitch = 0; pitch < 12; pitch++) {
+        const root = bestRoot(pitch, s.formula);
+        const { triads, sevenths } = basicChords(s);
+        if (s.formula.length === 7) for (const c of [...triads, ...sevenths]) for (const note of chord(noteAt(root, c.degree), c.type).notes) expect(scaleNotes(root, s), `${root} ${s.id} ${c.roman}`).toContain(note);
+      }
+  });
+  it('starts a scale in the key that its plain minor or major has, where two names take as much reading', () => {
+    const roots = (id: string) => [1, 3, 6, 8, 10].map((p) => bestRoot(p, scaleOf(id).formula)).join(' ');
+    expect(roots('major')).toBe('D♭ E♭ F♯ A♭ B♭');
+    expect(roots('minor')).toBe('C♯ E♭ F♯ G♯ B♭');
+    for (const id of ['melodic-minor', 'hungarian-minor', 'harmonic-minor', 'dorian', 'minor-pentatonic']) expect(roots(id).split(' ')[0], id).toBe('C♯');
+    expect(symbolOf(chordOn(1, 'mmaj7'))).toBe('C♯m(maj7)');
+    expect(symbolOf(chordOn(8, 'm6'))).toBe('G♯m6');
+  });
+
+  it('knows which scale has the same notes, and where that one starts', () => {
+    const relatives = Object.fromEntries(
+      SCALES.map((s) => {
+        const relative = relativeOf(s);
+        return [s.id, relative && `${relative.scale.id} on ${relative.degree}`];
+      }),
+    );
+    expect(relatives).toEqual({
+      major: 'minor on 6', dorian: 'major on ♭7', phrygian: 'major on ♭6', lydian: 'major on 5', mixolydian: 'major on 4', minor: 'major on ♭3', locrian: 'major on ♭2',
+      'major-pentatonic': 'minor-pentatonic on 6', 'minor-pentatonic': 'major-pentatonic on ♭3', 'major-blues': 'minor-blues on 6', 'minor-blues': 'major-blues on ♭3',
+      'harmonic-minor': null, 'melodic-minor': null, 'hungarian-minor': 'double-harmonic-major on 5', 'double-harmonic-major': 'hungarian-minor on 4',
+    });
+  });
+
+  it('says truly how each scale differs from another', () => {
+    const number = (d: string) => d.replace(/[♭♯]/g, '');
+    for (const s of SCALES) {
+      const changes = changesOf(s);
+      if (!changes) {
+        expect(s.id).toBe('major');
+        continue;
+      }
+      const { from, how, degrees } = changes;
+      let made = [...from.formula];
+      for (const d of degrees) {
+        const was = made.findIndex((m) => number(m) === number(d));
+        if (how === 'added') made.push(d);
+        else if (how === 'left out') made = made.filter((m) => m !== d);
+        else {
+          expect(semitonesOf(d) - semitonesOf(made[was]), `${s.id} ${d}`).toBe(how === 'raised' ? 1 : -1);
+          made[was] = d;
+        }
+      }
+      expect(made.sort((a, b) => semitonesOf(a) - semitonesOf(b)), s.id).toEqual([...s.formula]);
+    }
+    expect(SCALES.flatMap((s) => (blueNoteOf(s) ? [`${s.id} ${blueNoteOf(s)}`] : []))).toEqual(['major-blues ♭3', 'minor-blues ♭5']);
+  });
+
+  it('can be written in all twelve keys, with their chords', () => {
+    for (const s of SCALES)
+      for (let pitch = 0; pitch < 12; pitch++) {
+        const root = bestRoot(pitch, s.formula);
+        const notes = scaleNotes(root, s);
+        if (notes.length === 7) expect(new Set(notes.map((n) => n[0])).size, `${root} ${s.id}`).toBe(7);
+        const { triads, sevenths } = basicChords(s);
+        for (const c of [...triads, ...sevenths]) expect(shapesFor(chord(noteAt(root, c.degree), c.type)).length, `${root} ${s.id} ${c.degree}`).toBeGreaterThan(0);
+      }
+    expect(['dorian', 'minor-pentatonic', 'hungarian-minor', 'major'].map((id) => nameInText(scaleOf(id)))).toEqual(['Dorian', 'minor pentatonic', 'Hungarian minor', 'major']);
+  });
+});
+
+describe('chords that only the unusual scales have', () => {
+  it('say what they sound like', () => {
+    expect(SCALE_ONLY.map(soundsLike)).toEqual(['', '♭♭7 sounds like 6', '♭♭3 sounds like 2', '♭♭3 sounds like 2, ♭♭7 like 6']);
+    expect(soundsLike(chordType('dim7'))).toBe(''); // where ♭♭7 is the usual name
+  });
+  it('have shapes with every note, the root in the bass and a finger for each note', () => {
+    for (const type of SCALE_ONLY) {
+      const all = moveableShapes(type);
+      expect(new Set(all.map((s) => s.group)), type.id).toEqual(new Set(['E', 'A', 'D']));
+      for (const s of all) {
+        const root = { E: 0, A: 1, D: 2 }[s.group];
+        expect(s.degrees[root], s.id).toBe('1');
+        expect(new Set(s.degrees.filter((d) => d != null)), s.id).toEqual(new Set(type.formula));
+        const played = s.frets.flatMap((f, i) => (f == null ? [] : [OPEN[i] + f]));
+        expect(Math.min(...played), s.id).toBe(OPEN[root]);
+        s.frets.forEach((f, i) => expect(f == null, s.id).toBe(s.fingers[i] == null));
+        s.frets.forEach((f, i) => s.frets.forEach((g, j) => f != null && g != null && (s.fingers[i]! < s.fingers[j]! ? expect(f, s.id).toBeLessThanOrEqual(g) : s.fingers[i] === s.fingers[j] && expect(f, s.id).toBe(g))));
+      }
+      for (let pitch = 0; pitch < 12; pitch++) expect(shapesFor(chordOn(pitch, type)).length, `${type.id} ${pitch}`).toBeGreaterThan(2);
+    }
+  });
+});
+
+describe('arpeggios', () => {
+  it('are the ten that were asked for', () => {
+    expect(arpeggios.map((t) => `${t.name}: ${t.formula.join(' ')}`)).toEqual([
+      'major: 1 3 5', 'minor: 1 ♭3 5', 'diminished: 1 ♭3 ♭5', 'augmented: 1 3 ♯5',
+      'major 7: 1 3 5 7', 'minor 7: 1 ♭3 5 ♭7', 'dominant 7: 1 3 5 ♭7', 'diminished 7: 1 ♭3 ♭5 ♭♭7', 'augmented 7: 1 3 ♯5 ♭7', 'minor 7 flat 5: 1 ♭3 ♭5 ♭7',
+    ]);
+  });
+});
+
+describe('the chord chart', () => {
+  it('has moveable shapes from the low E, A and D string for every kind', () => {
+    expect(new Set(CHART_IDS).size).toBe(CHART_IDS.length);
+    expect(CHART.map((g) => g.title)).toEqual(['Major', 'Minor', 'Dominant', 'Diminished', 'Augmented', 'Suspended and power']);
+    for (const id of CHART_IDS) expect(new Set(moveableShapes(id).map((s) => s.group)), id).toEqual(new Set(['E', 'A', 'D']));
+  });
+  it('finds each of them again in every key', () => {
+    for (const id of CHART_IDS)
+      for (let pitch = 0; pitch < 12; pitch++) {
+        const c = chordOn(pitch, id);
+        for (const s of moveableShapes(id)) {
+          const real = shapesFor(c).filter((r) => isMoved(r.frets, s.frets));
+          expect(real.length, `${symbolOf(c)} ${s.id}`).toBeGreaterThan(0);
+          const root = { E: 0, A: 1, D: 2 }[s.group];
+          expect((OPEN[root] + real[0].frets[root]!) % 12, `${symbolOf(c)} ${s.id}`).toBe(pitch);
+        }
+      }
+  });
+  it('can sound every shape without a key', () => {
+    for (const id of CHART_IDS) for (const s of moveableShapes(id)) for (const f of heard(s.frets)) if (f != null) expect(f, s.id).toBeGreaterThanOrEqual(0);
+  });
+  it('tells a shape that was moved from another one', () => {
+    expect(isMoved([1, 3, 3, 2, 1, 1], [5, 7, 7, 6, 5, 5])).toBe(true);
+    expect(isMoved([1, 3, 3, 2, 1, 1], [5, 7, 7, 5, 5, 5])).toBe(false);
+    expect(isMoved([null, 3, 2, 0, 1, null], [null, 5, 4, 2, 3, null])).toBe(true);
+    expect(isMoved([null, 3, 2, 0, 1, 0], [null, 5, 4, 2, 3, null])).toBe(false);
+  });
+});
+
+describe('addresses of patterns', () => {
+  const ids: Record<PatternPage, readonly string[]> = { scale: SCALES.map((s) => s.id), arpeggio: ARPEGGIOS, chart: ['', ...CHART_IDS] };
+  it('lead back to the same pattern', () => {
+    const keys = [null, ...Array.from({ length: 12 }, (_, p) => rootNames(p)).flat()];
+    for (const page of Object.keys(ids) as PatternPage[]) for (const id of ids[page]) for (const key of keys) expect(patternFromHash(page, patternHash(page, key, id), ids[page]), patternHash(page, key, id)).toEqual({ key, id });
+    expect(patternHash('scale', 'C♯', 'minor-pentatonic')).toBe('#scale=Cs-minor-pentatonic');
+    // the chords of a scale can start on a note with a double sign, such as F𝄪 in G♯ harmonic minor
+    for (const root of ['F𝄪', 'B♭♭']) {
+      expect(patternFromHash('arpeggio', patternHash('arpeggio', root, 'maj7'), ids.arpeggio)).toEqual({ key: root, id: 'maj7' });
+      expect(symbolOf(chordFromHash(chordHash({ root, type: chordType('dim') }))!)).toBe(`${root}dim`);
+    }
+  });
+  it('ignore anything they cannot read', () => {
+    for (const bad of ['', '#scale=', '#scale=H-major', '#scale=C-nothing', '#scale=Cmajor', '#arpeggio=C-maj', '#scale=C-major<b>', '#scale=C']) expect(patternFromHash('scale', bad, ids.scale), bad).toBeNull();
+  });
+});

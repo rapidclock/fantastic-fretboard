@@ -7,8 +7,11 @@
  */
 import { fullName, pitchClassAt, placeName, spokenName } from './theory';
 
-/** root, tone and ghost are for chords and scales: the root, the other notes, and ones that are only hinted at. */
-export type MarkKind = 'natural' | 'accidental' | 'hit' | 'bad' | 'unmet' | 'met' | 'locked' | 'root' | 'tone' | 'ghost';
+/**
+ * root, tone and ghost are for chords and scales: the root, the other notes, and ones that are only hinted at.
+ * ghost-root is a root that is only hinted at, and blue the note that turns a pentatonic into a blues scale.
+ */
+export type MarkKind = 'natural' | 'accidental' | 'hit' | 'bad' | 'unmet' | 'met' | 'locked' | 'root' | 'tone' | 'ghost' | 'ghost-root' | 'blue' | 'ghost-blue';
 export interface Mark {
   string: number;
   fret: number;
@@ -42,6 +45,10 @@ export interface NeckOptions {
   /** With press 'spots': the ones that are switched on, as "string-fret". */
   pressed?: string[];
   numbers?: boolean;
+  /** Words to put where the fret numbers go, by fret. The other frets then have none. */
+  captions?: Record<number, string>;
+  /** Frets to shade across all strings. */
+  columns?: number[];
   /** The marks in the wood. Leave them out for a pattern that belongs to no fret in particular. */
   inlays?: boolean;
   /** Frets per halving of width. 12 is a real neck; larger is more even. */
@@ -165,6 +172,7 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
     h += rect(e - 1.6, e + 1.6, 0, across, 'class="nk-fret"') + rect(e - 0.9, e + 0.1, 0, across, 'class="nk-fret-shine"');
   }
   if (first === 0) h += rect(nut - 6, nut + 1, 0, across, 'class="nk-nut"');
+  for (const f of o.columns ?? []) h += rect(g.edges[f - first], Math.min(g.edges[f - first + 1], end), 0, across, 'class="nk-column"');
 
   for (let s = 0; s < 6; s++) {
     const [x0, y0] = g.toPoint(0, g.strings[s]);
@@ -178,8 +186,10 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
   if (o.numbers !== false)
     for (let f = first; f <= last; f++) {
       const c = g.cellCenter(f);
-      const [x, y] = tall ? [11, c + 5] : [g.toPoint(c, 0)[0], across + 20];
-      h += `<text class="nk-num${INLAYS.includes(f) || f === 12 ? ' nk-num-key' : ''}" x="${n1(x)}" y="${n1(y)}" text-anchor="middle">${f}</text>`;
+      const [x, y] = tall ? [o.captions ? 13 : 11, c + 5] : [g.toPoint(c, 0)[0], across + 20];
+      const text = o.captions ? (o.captions[f] ?? '') : String(f);
+      const key = o.columns?.includes(f) ? ' nk-num-key nk-num-root' : INLAYS.includes(f) || f === 12 ? ' nk-num-key' : '';
+      if (text) h += `<text class="nk-num${key}${tall && text.length > 2 ? ' nk-num-word' : ''}" x="${n1(x)}" y="${n1(y)}" text-anchor="middle">${text}</text>`;
     }
 
   const r = g.radius;

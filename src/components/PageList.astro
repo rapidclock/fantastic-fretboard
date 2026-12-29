@@ -32,5 +32,7 @@ const { section, views } = Astro.props;
   a:hover strong { text-decoration-color: var(--accent); }
   strong :global(.padlock) { margin-left: 0.3em; }
   p { margin-top: 10px; color: var(--soft); max-width: 52ch; }
+  /* the longest name and its padlock share a line on phones */
+  @media (max-width: 480px) { strong { font-size: calc(var(--t-7) * 0.86); } }
   @media (prefers-reduced-motion: reduce) { .view :global(.neck) { transition: none; } a:hover .view :global(.neck) { scale: 1; } }
 </style>

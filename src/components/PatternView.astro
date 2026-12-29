@@ -1,0 +1,100 @@
+---
+/** A scale or an arpeggio on the neck: its name, its formula, and the pattern from each of three root strings. Run by src/lib/patterns/view.ts. */
+import NeckBand from './NeckBand.astro';
+import { STRING_NAMES } from '../lib/theory';
+interface Props { /** "scale" or "arpeggio". */ what: string }
+const { what } = Astro.props;
+const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]} string` }));
+---
+<div class="pattern">
+  <div class="head">
+    <h2 id="pattern-name" aria-live="polite"></h2>
+    <p><span id="pattern-words"></span> <button id="pattern-relative" class="link" type="button" hidden></button> <button id="pattern-respell" class="link" type="button" hidden></button> <slot /></p>
+  </div>
+  <div id="pattern-formula" class="formula"></div>
+  <div class="tools">
+    <button id="pattern-play" class="btn go" type="button"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span id="pattern-play-says">Play</span></button>
+    <fieldset id="pattern-sides" class="modes">
+      <legend class="sr-only">Which side of the root</legend>
+      <label><input type="radio" name="sides" value="lower" aria-label="Lower frets" /><span><b>Lower<i> frets</i></b></span></label>
+      <label><input type="radio" name="sides" value="both" checked /><span>Both</span></label>
+      <label><input type="radio" name="sides" value="higher" aria-label="Higher frets" /><span><b>Higher<i> frets</i></b></span></label>
+    </fieldset>
+    <fieldset id="pattern-labels" class="modes" hidden>
+      <legend class="sr-only">What the dots say</legend>
+      <label><input type="radio" name="labels" value="notes" checked /><span>Notes</span></label>
+      <label><input type="radio" name="labels" value="degrees" /><span>Degrees</span></label>
+    </fieldset>
+  </div>
+  <div class="plank"><NeckBand id="pattern-neck" label={`The ${what} on the neck. Press a note to hear it.`} options={{ marks: [], lastFret: 15 }} /></div>
+  <fieldset id="pattern-roots" class="roots">
+    <legend class="sr-only">Where the root is</legend>
+    {roots.map(({ string, name }) => (
+      <label>
+        <input type="radio" name="roots" value={string} checked={string === 0} aria-label={`Root on the ${name}`} aria-describedby={`root-at-${string}`} />
+        <span class="card"><span class="where"><b><span>Root on the </span>{name}</b> <i id={`root-at-${string}`} data-at={string}></i></span><svg id={`root-${string}`} class="neck" aria-hidden="true"></svg></span>
+      </label>
+    ))}
+  </fieldset>
+</div>
+<style>
+  .pattern { min-width: 0; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; }
+  h2 { font-size: clamp(2.25rem, 3.8vw, 3.5rem); line-height: 1; }
+  .head p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; max-width: none; color: var(--soft); font-size: var(--t-3); line-height: 1.35; }
+  .head :global(a) { font-size: var(--t-0); color: var(--ink); }
+  .link { padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-0); color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; }
+  .link:hover { text-decoration-thickness: 2px; }
+
+  .formula { margin-top: 16px; }
+  .formula :global(.strip) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); height: 58px; border-radius: 7px; background: var(--page-2); overflow: hidden; }
+  .formula :global(.has-notes) { height: 74px; }
+  .formula :global(.strip > span) { display: grid; place-content: center; justify-items: center; border-left: 1px solid var(--line); line-height: 1.1; }
+  .formula :global(.strip > :first-child) { border-left: 0; }
+  .formula :global(b) { font: 800 var(--t-7) / 1.1 var(--display); }
+  .formula :global(i) { margin-top: 2px; font-style: normal; font-weight: 600; font-size: var(--t-0); }
+  .formula :global(.fs-same) { background: var(--raised); }
+  .formula :global(.fs-changed) { background: var(--ink); color: var(--page); }
+  .formula :global(.fs-root) { background: var(--accent); color: var(--on-accent); }
+  .formula :global(.fs-blue) { background: var(--blue-note); color: var(--on-blue-note); }
+  .formula :global(.fs-left b) { font-weight: 550; font-size: var(--t-3); color: var(--soft); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
+  #pattern-play { min-width: 112px; }
+  #pattern-play path { fill: currentColor; }
+  #pattern-play:not(.is-playing) .stop, #pattern-play.is-playing .play { display: none; }
+  #pattern-labels { margin-left: auto; }
+  .tools b { font-weight: inherit; } .tools i { font-style: normal; }
+  .plank { margin-top: 14px; }
+
+  .roots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(12px, 1.6vw, 24px); margin-top: 12px; }
+  .roots label { position: relative; min-width: 0; }
+  .roots input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .card { display: block; padding: 8px; margin: -2px; border-radius: 10px; }
+  .where { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 0 2px 6px; line-height: 1.3; } .where b { font-weight: 600; }
+  .where i { font-style: normal; color: var(--soft); font-size: var(--t-s); }
+  .card svg { border-radius: 4px; overflow: hidden; }
+  input:hover + .card { background: var(--page-2); }
+  input:checked + .card { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent); }
+  input:focus-visible + .card { outline: 3px solid var(--accent); outline-offset: 3px; }
+  @media (forced-colors: active) { input:checked + .card { outline: 3px solid Highlight; } }
+
+  @media (max-width: 1280px) { .where { display: grid; } .where i:empty { display: none; } }
+  @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
+    .pattern { display: grid; }
+    h2 { font-size: 2rem; } .head p { font-size: var(--t-0); } .link, .head :global(a) { padding-block: 8px; }
+    .roots { order: 1; margin-top: 14px; gap: 0 6px; }
+    .roots svg :global(text) { display: none; }
+    .card { padding: 6px; margin: 0; }
+    .where { font-size: var(--t-s); } .where i { font-size: 0.8125rem; }
+    .where b span { display: none; } .where b { display: block; } .where b::first-letter { text-transform: uppercase; }
+    .tools { order: 2; margin-top: 12px; gap: 8px; }
+    .tools .modes { flex: 1 0 100%; grid-auto-columns: 1fr; margin: 0; } .tools .modes :global(span) { padding-inline: 2px; }
+    #pattern-play { flex: 1; } .tools #pattern-labels { flex: 2; } #pattern-sides { order: 1; }
+    .plank { order: 3; }
+    .formula { margin-top: 12px; }
+    .formula :global(.strip) { height: 50px; } .formula :global(.has-notes) { height: 60px; }
+    .formula :global(b) { font-size: 1.0625rem; font-stretch: 84%; } .formula :global(i) { font-size: 0.875rem; } .formula :global(.fs-left b) { font-size: 0.875rem; }
+  }
+</style>
