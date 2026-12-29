@@ -1,6 +1,6 @@
 /** The trainer's progress in the learner's account, and this browser's copy of it. */
 import { leaveFarewell } from '../account/farewell';
-import { AccountGone, leave, updateStored, type Account } from '../account/firebase';
+import { AccountGone, leave, readStored, updateStored, type Account } from '../account/firebase';
 import type { Saved } from './engine';
 import { forget, isSame, load, mergeDevices, parseState, placeFor, rememberMicrophone } from './storage';
 
@@ -23,6 +23,13 @@ export async function exchangeProgress(account: Account, mine: () => Saved): Pro
     throw e;
   }
   return merged;
+}
+
+/** The account's progress together with what only this browser has, or just that when the account doesn't answer. Saves nothing. */
+export async function lookUpProgress(account: Account): Promise<Saved> {
+  const mine = load(placeFor(account.uid));
+  const online = parseState(await readStored('progress', account).catch(() => null), true);
+  return online ? mergeDevices(mine, online) : mine;
 }
 
 export const forgetProgress = (account: Account): void => forget(placeFor(account.uid));

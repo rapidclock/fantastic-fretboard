@@ -1,0 +1,17 @@
+---
+/** Google's own button, light by day and dark by night. Its look is set by Google's rules: don't restyle it. */
+import dark from '../assets/google-sign-in-dark.svg?url';
+import light from '../assets/google-sign-in-light.svg?url';
+interface Props { class?: string }
+const { class: more } = Astro.props;
+---
+<button class:list={['google', more]} type="button" aria-label="Sign in with Google"><img class="by-day" src={light} alt="" width="216" height="48" /><img class="by-night" src={dark} alt="" width="216" height="48" /></button>
+<style>
+  .google { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 5px; line-height: 0; }
+  .google:hover { box-shadow: 0 1px 5px #0000004d; }
+  .google[aria-busy] { opacity: 0.6; }
+  img { width: 216px; height: 48px; }
+  .by-night { display: none; }
+  :global(:root[data-theme='dark']) .by-night { display: block; } :global(:root[data-theme='dark']) .by-day { display: none; }
+  @media (prefers-color-scheme: dark) { :global(:root:not([data-theme='light'])) .by-night { display: block; } :global(:root:not([data-theme='light'])) .by-day { display: none; } }
+</style>

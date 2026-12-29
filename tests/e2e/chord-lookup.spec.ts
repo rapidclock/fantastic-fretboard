@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { inside, newEmail, onlineChoices, onlineProgress, openLocked, openTrainer, saved, setOnlineProgress, signInAs } from './pretend';
+import { deleteAccount, inside, logOut, newEmail, onlineChoices, onlineProgress, openLocked, openTrainer, saved, setOnlineProgress, signInAs } from './pretend';
 
 const PATH = 'tools/chord-lookup/';
 const open = (page: Page, hash = '', email?: string) => openLocked(page, PATH + hash, email);
@@ -176,7 +176,7 @@ test('signing out here also saves and clears what other pages left in the browse
   await page.goto(PATH);
   await inside(page).waitFor();
   await page.locator('#labels').getByRole('radio', { name: 'Notes' }).click({ force: true });
-  await button(page, 'Sign out').click();
+  await logOut(page);
   await expect(button(page, 'Sign in with Google')).toBeVisible();
   expect(Object.keys((await onlineProgress(uid)).it)).toEqual(Object.keys(learned.it));
   expect((await onlineChoices(uid))['chords.labels']).toBe('notes');
@@ -188,9 +188,7 @@ test('deletes the preferences with the account', async ({ page }) => {
   await page.locator('#labels').getByRole('radio', { name: 'Notes' }).click({ force: true });
   await expect.poll(async () => (await onlineChoices(uid))['chords.labels']).toBe('notes');
   await page.locator('#labels').getByRole('radio', { name: 'Degrees' }).click({ force: true }); // on its way when the account goes
-  await button(page, 'Delete my account').click();
-  await button(page, 'Yes, delete everything').click();
-  await expect(page.locator('#gate-note')).toHaveText('Your account and everything saved in it are deleted.');
+  await deleteAccount(page);
   expect(await onlineChoices(uid)).toEqual({});
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('fantastic-fretboard')))).toEqual([]);
 });
@@ -209,14 +207,12 @@ test('works before the database knows about preferences, and an account can stil
   const { email } = await open(page, '#chord=E-7');
   await expect(name(page)).toHaveText('E7');
   await page.locator('#labels').getByRole('radio', { name: 'Notes' }).click({ force: true });
-  await button(page, 'Sign out').click();
+  await logOut(page);
   await expect(button(page, 'Sign in with Google')).toBeVisible();
   await signInAs(page, email);
   await inside(page).waitFor();
   await expect(page.locator('#labels').getByRole('radio', { name: 'Notes' })).toBeChecked(); // this browser remembers
-  await button(page, 'Delete my account').click();
-  await button(page, 'Yes, delete everything').click();
-  await expect(page.locator('#gate-note')).toHaveText('Your account and everything saved in it are deleted.');
+  await deleteAccount(page);
 });
 
 for (const colorScheme of ['light', 'dark'] as const)
