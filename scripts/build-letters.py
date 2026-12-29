@@ -51,11 +51,10 @@ def fit(ch, target, wght):
     return (lo + hi) / 2, CAP / cap
 
 
-def word(text, first_cell, wght, fill, start=0):
-    """Letters of one word; `start` is the fret of its first letter."""
+def word(text, first_cell, wght, fill):
     letters, x = [], 0.0
     for i, ch in enumerate(text):
-        cell = first_cell * STEP ** (start + i)
+        cell = first_cell * STEP ** i
         # an I has no width to give, so it is drawn at its neighbours' width setting
         wdth, scale = fit("T" if ch == "I" else ch, cell * fill, wght)
         _, glyphs, name, b = shape(ch, wdth, wght)
@@ -70,13 +69,7 @@ def word(text, first_cell, wght, fill, start=0):
 
 
 out = {
-    # hero, wide screens: one run of 13 cells, open string to fret 12
-    "run": {
-        "KNOW": word("KNOW", 104, 800, 0.84, 0),
-        "EVERY": word("EVERY", 104, 800, 0.84, 4),
-        "NOTE": word("NOTE", 104, 800, 0.84, 9),
-    },
-    # hero, narrow screens: each word fills the column by itself
+    # home page: each word fills the column by itself
     "stack": {
         "KNOW": word("KNOW", 100, 800, 0.86),
         "EVERY": word("EVERY", 82.2, 800, 0.86),

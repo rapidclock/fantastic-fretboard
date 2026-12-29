@@ -21,7 +21,7 @@ npm run dev        # http://localhost:4321/fantastic-fretboard/
 | Command | What it does |
 | --- | --- |
 | `npm run check` | Type check |
-| `npm test` | Unit tests: notes, neck geometry, trainer rules, sound, pitch detection |
+| `npm test` | Unit tests: notes, neck geometry, string motion, trainer rules, sound, pitch detection |
 | `npm run build` | Build the site into `dist/` |
 | `npm run test:e2e` | Browser tests, with accessibility checks and attempts to get around the database rules. They run against a pretend Firebase on your own computer, so they need Java 21 or later (first time: `npx playwright install chromium`) |
 
@@ -55,15 +55,17 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | Path | Holds |
 | --- | --- |
 | `src/pages/tools/` | One page for each tool |
-| `src/data/tools.ts` | The list behind the Tools section and the menus |
+| `src/data/tools.ts` | The list behind the Tools page and the menus |
 | `src/lib/theory.ts` | Tuning, note names, frequencies |
 | `src/lib/neck.ts` | Draws the neck, wide or tall, left- or right-handed |
+| `src/lib/strings/` | The moving strings on the home page: `motion.ts` works out how a plucked string moves, `scene.ts` draws it (WebGL 2), `mount.ts` runs it |
 | `src/lib/audio.ts` | Plays the recordings, or a generated string when they can't load |
 | `src/lib/trainer/` | The trainer: `engine.ts` holds the learning rules, `app.ts` the page, `gate.ts` the sign-in, `sync.ts` the saving |
 | `src/lib/account/` | Google sign-in and the database |
 | `firestore.rules` | Who may read and write what |
 | `src/styles/global.css` | Colors for both themes, type scale, shared styles |
-| `scripts/` | Rebuild the guitar clips, the lettering, the ♯ ♭ ♮ font and the social card |
+| `public/icon.svg` | The site's icon. After changing it, change the 16-pixel drawing in `scripts/build-icons.mjs` to match, run that script, and give the icon files new names, or browsers may keep showing the old ones |
+| `scripts/` | Rebuild the guitar clips, the lettering, the ♯ ♭ ♮ font, the icons and the social card |
 
 To add a tool, add its page in `src/pages/tools/` and an entry in `src/data/tools.ts`.
 

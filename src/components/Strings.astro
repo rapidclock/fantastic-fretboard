@@ -1,0 +1,28 @@
+---
+/** Six open guitar strings, plucked in slow motion behind a section and the header above it. It makes no sound. */
+---
+<div class="strings" id="strings"><canvas aria-hidden="true"></canvas></div>
+<button type="button" class="hold" id="strings-hold" hidden>
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path class="bars" d="M5.4 4h3.1v12H5.4zM11.5 4h3.1v12h-3.1z" /><path class="arrow" d="M6.4 3.6v12.8L16.6 10z" /></svg>
+</button>
+<style>
+  .strings {
+    position: absolute; inset: -90px 0 0; z-index: -1; overflow: hidden; pointer-events: none;
+    --string-wound: light-dark(#8f6530, #dcb277);
+    --string-plain: light-dark(#5f6a66, #e4e6df);
+    --string-shade: light-dark(#38230a, #1b110b);
+    --string-shine: light-dark(#fff3dc, #fff6e4);
+    --trail-dim: light-dark(#b98343, #33190f);
+    --trail-lit: light-dark(#efcd98, #7d4a2f);
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hold { flex: none; margin-bottom: -12px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--soft); cursor: pointer; }
+  .hold:hover { color: var(--ink); }
+  svg { width: 18px; height: 18px; fill: currentColor; }
+  .arrow, .is-paused .bars { display: none; }
+  .is-paused .arrow { display: block; }
+</style>
+<script>
+  import { mountStrings } from '../lib/strings/mount';
+  mountStrings(document.getElementById('strings')!, document.querySelector<HTMLButtonElement>('#strings-hold')!);
+</script>
