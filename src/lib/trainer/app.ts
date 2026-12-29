@@ -200,7 +200,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       el.append(...inside);
       return el;
     };
-    const sentences = (idea: string) => idea.replaceAll(' / ', '\u00a0/\u00a0').split(/(?<=\.) /).flatMap((t) => [span(t), ' ']);
+    const sentences = (idea: string) =>
+      idea
+        .replaceAll(' / ', '\u00a0/\u00a0')
+        .split('. ')
+        .flatMap((t, i, all) => [span(i < all.length - 1 ? `${t}.` : t), ' ']);
     $('tip').replaceChildren(...ideas.filter(Boolean).flatMap((idea) => [span(...sentences(idea)), ' ']));
     $('tip').hidden = !$('tip').firstChild;
   };
@@ -294,10 +298,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
           const all = engine.hasSharpsOrFlats();
           return controls([unsure], [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8].filter((pc) => all || isNatural(pc)));
         }
+        const on = ear || pause !== undefined || (asking && earWanted);
         const canHear = !asking && !earProblem && !!navigator.mediaDevices?.getUserMedia;
         return controls([
           { text: 'Show me', act: 'show', go: true },
-          ...(earWanted ? [{ text: 'Stop listening', act: 'hush' }] : canHear ? [{ text: 'Use microphone', act: 'listen' }] : []),
+          ...(on ? [{ text: 'Stop listening', act: 'hush' }] : canHear ? [{ text: 'Use microphone', act: 'listen' }] : []),
         ]);
       }
     }
@@ -324,8 +329,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
 
   /* ---------- a round ---------- */
   /**
-   * Sounds a note. The microphone is off for it: when a question was waiting
-   * for their guitar, the note is kept short and listening goes on after it.
+   * Sounds a note. If the microphone was on, it goes off for it: the note is
+   * kept short, and listening goes on after it.
    */
   const sound = (s: number, f: number) => {
     const { snd } = settings();
@@ -339,7 +344,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       pause = setTimeout(() => {
         if (!started || isSounding()) return wait();
         pause = undefined;
-        void hear();
+        void hear(true);
       }, 60);
     };
     wait();
@@ -384,7 +389,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
         sub('Pick its name below.', f ? `Fret ${f}.` : 'Played open.');
       } else {
         askAbout(kind === 'find' ? 'Find' : 'Play', nameAt(s, f), s);
-        sub(kind === 'find' ? 'Tap its fret.' : BY_HAND);
+        sub(kind === 'find' ? 'Tap its fret.' : earWanted ? '' : BY_HAND);
       }
       if (kind === 'play' && !ear && earProblem) tip(earProblem);
       show(kind === 'name' ? { marks: [{ string: s, fret: f, kind: 'hit', label: '?' }] } : { litString: s, press: kind === 'find' ? 'frets' : null });
@@ -392,7 +397,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       timed = !document.hidden;
     }
     buttons();
-    if (earWanted && waitingToHear()) void hear();
+    if (earWanted && waitingToHear()) void hear(true);
   }
 
   const elapsed = () => (timed ? performance.now() - askedAt : null);
@@ -517,19 +522,22 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       .then(({ state }) => {
         if (state !== 'granted' || !wantsMicrophone(place)) return;
         earWanted = true;
-        if (waitingToHear()) void hear();
+        if (waitingToHear()) void hear(true);
       })
       .catch(() => {}); // a browser that can't say
   const wantEar = (on: boolean) => {
     earWanted = on;
     rememberMicrophone(place, on);
   };
-  async function hear() {
+  /** Turns the microphone on. When it comes back by itself, that is only worth a word if it takes long. */
+  async function hear(byItself = false) {
     if (ear || asking) return;
     const context = wakeAudio();
     const mine = ++earRequest;
     asking = true;
-    sub(TURNING_ON);
+    if (byItself) setTimeout(() => mine === earRequest && asking && sub(TURNING_ON), 300);
+    else sub(TURNING_ON);
+    tip('');
     buttons();
     try {
       if (!context) throw new Error('no audio');
@@ -550,14 +558,16 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       $('ear-on').hidden = false;
       sub('Listening. Let the note ring.');
       buttons();
-    } catch {
+    } catch (e) {
       if (mine !== earRequest) return;
       asking = false;
-      wantEar(false);
       soundSession('playback');
-      earProblem = 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.';
       sub(BY_HAND);
-      tip(earProblem);
+      if (e instanceof DOMException && e.name === 'NotAllowedError') {
+        wantEar(false);
+        earProblem = 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.';
+        tip(earProblem);
+      } else tip("The microphone can't be used right now. Press Show me and mark yourself."); // busy or unplugged: the next question tries again
       buttons();
     }
   }
@@ -643,6 +653,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   $('low').addEventListener('click', (e) => {
     const b = (e.target as Element).closest('button');
     if (!b || b.disabled) return;
+    // these two take each other's place, so a double click would undo itself
+    if (e.detail > 1 && /^(listen|hush)$/.test(b.dataset.act ?? '')) return;
     wakeAudio();
     if (!b.dataset.act?.match(/^(mix|listen|hush)$/)) started = true;
     if (b.dataset.pc) return answerName(Number(b.dataset.pc));

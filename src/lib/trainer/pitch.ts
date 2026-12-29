@@ -56,7 +56,7 @@ export interface Heard {
   midi: number;
   /** Clear enough to call it a wrong note. */
   sure: boolean;
-  /** No other string was still ringing when this one was picked. */
+  /** No other string was still ringing when this one was picked. False too when the microphone had only just turned on. */
   alone: boolean;
 }
 
