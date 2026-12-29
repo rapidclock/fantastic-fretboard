@@ -97,8 +97,25 @@ export function save(place: string, s: Saved): boolean {
 }
 
 export function forget(place: string): void {
+  rememberMicrophone(place, false);
   try {
     localStorage.removeItem(place);
+  } catch {}
+}
+
+/** Names the account that last turned the microphone on in this browser. */
+const MICROPHONE = 'fantastic-fretboard.microphone';
+export function wantsMicrophone(place: string): boolean {
+  try {
+    return localStorage.getItem(MICROPHONE) === place;
+  } catch {
+    return false;
+  }
+}
+export function rememberMicrophone(place: string, on: boolean): void {
+  try {
+    if (on) localStorage.setItem(MICROPHONE, place);
+    else if (wantsMicrophone(place)) localStorage.removeItem(MICROPHONE);
   } catch {}
 }
 

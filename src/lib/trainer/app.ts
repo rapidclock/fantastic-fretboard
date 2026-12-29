@@ -1,10 +1,10 @@
 /** The trainer's page: questions, answers, the progress map and settings. */
 import { Engine, ORDER, parse, PLAY_GOAL_MS, STEPS, type Kind, type Saved, type Settings, type SpotId } from './engine';
 import { hint } from './hints';
-import { listen, type Listener } from './pitch';
-import { isSame, load, mergeBackup, mergeDevices, parseState, save } from './storage';
+import { listen, type Heard, type Listener } from './pitch';
+import { isSame, load, mergeBackup, mergeDevices, parseState, rememberMicrophone, save, wantsMicrophone } from './storage';
 import type { SyncResult } from './sync';
-import { play, preload, wakeAudio } from '../audio';
+import { play, preload, silence, wakeAudio } from '../audio';
 import { drawNeck, geometry, type Mark, type MarkKind, type NeckOptions } from '../neck';
 import { swing } from '../pluck-motion';
 import { isShort, isTall } from '../screen';
@@ -28,6 +28,11 @@ const labelAt = (s: number, f: number): string | [string, string] => {
   return name.length === 1 ? name : (name.split(' / ') as [string, string]);
 };
 const nameAt = (s: number, f: number) => fullName(pitchClassAt(s, f));
+
+const BY_HAND = 'Say it, play it, then check.';
+const TURNING_ON = 'Turning the microphone on.';
+/** Steps from a note up to its overtones, the second to the sixth. */
+const UNDERTONES = [12, 19, 24, 28, 31];
 
 export interface TrainerOptions {
   state: Saved;
@@ -65,6 +70,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   let earRequest = 0;
   let asking = false;
   let earProblem = '';
+  /** They turned the microphone on, so it comes back by itself with every question that needs it. */
+  let earWanted = false;
   let board: Board = {};
 
   const settings = () => engine.state.set;
@@ -133,6 +140,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   };
   /** On a phone, give the neck whatever height the question and answers leave. */
   function fit() {
+    fitAsk();
     if ($('practice').classList.contains('resting')) return;
     const small = isTall() || isShort();
     const practice = $('practice');
@@ -158,8 +166,25 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
 
   /* ---------- words ---------- */
   const ask = (t: string) => {
+    $('ask').className = '';
     $('ask').textContent = t;
+    fitAsk();
   };
+  /** "Play F on the A string". Notes and strings share their letters, so each has a look of its own. */
+  const askAbout = (what: string, note: string, string: number) => {
+    const part = (className: string, textContent: string) => Object.assign(document.createElement('span'), { className, textContent });
+    $('ask').className = 'about';
+    $('ask').replaceChildren(what, ...(note ? [' ', part('the-note', note)] : []), ' on the ', part('the-string', `${STRING_NAMES[string]} string`));
+    fitAsk();
+  };
+  /** Keeps the question on one line: a glance has to be enough. */
+  function fitAsk() {
+    const line = $('ask');
+    line.style.removeProperty('--fit');
+    if (!line.classList.contains('about')) return;
+    const fits = line.clientWidth / line.scrollWidth;
+    if (fits < 1) line.style.setProperty('--fit', String(Math.max(0.6, fits * 0.99)));
+  }
   const sub = (t: string, aside = '') => {
     $('sub').textContent = t;
     if (aside) $('sub').append(Object.assign(document.createElement('span'), { className: 'sr-only', textContent: ` ${aside}` }));
@@ -304,7 +329,6 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (chosen.view === 'done') {
       if (engine.lesson) {
         engine.lesson = null;
-        hush();
         title = 'New spots learned';
       }
       return home();
@@ -315,22 +339,27 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     rest(false);
     if (settings().snd === 'acoustic') preload(s, f);
     if (view === 'intro') {
-      ask(`New spot: ${nameAt(s, f)}`);
-      sub(f ? `Fret ${f} on the ${STRING_NAMES[s]} string.` : `The open ${STRING_NAMES[s]} string.`);
+      askAbout('New spot:', nameAt(s, f), s);
+      sub(f ? `Fret ${f}.` : 'Played open.');
       tip(hint(s, f));
       show({ marks: [{ string: s, fret: f, kind: 'hit', label: labelAt(s, f) }] });
       pluck(s, f);
     } else {
       kind = engine.kindFor(current);
-      ask(kind === 'name' ? 'Which note is this?' : `${kind === 'find' ? 'Find' : 'Play'} ${nameAt(s, f)}`);
-      if (kind === 'name') sub(`On the ${STRING_NAMES[s]} string.`, f ? `Fret ${f}.` : 'Played open.');
-      else sub(`On the ${STRING_NAMES[s]} string. ${kind === 'find' ? 'Tap its fret.' : ear ? 'Listening.' : 'Say it, play it, then check.'}`);
+      if (kind === 'name') {
+        askAbout('Name this note', '', s);
+        sub('Pick its name below.', f ? `Fret ${f}.` : 'Played open.');
+      } else {
+        askAbout(kind === 'find' ? 'Find' : 'Play', nameAt(s, f), s);
+        sub(kind === 'find' ? 'Tap its fret.' : ear ? 'Listening.' : asking ? TURNING_ON : BY_HAND);
+      }
       if (kind === 'play' && !ear && earProblem) tip(earProblem);
       show(kind === 'name' ? { marks: [{ string: s, fret: f, kind: 'hit', label: '?' }] } : { litString: s, press: kind === 'find' ? 'frets' : null });
       askedAt = performance.now();
       timed = !document.hidden;
     }
     buttons();
+    if (earWanted && waitingToHear()) void hear();
   }
 
   const elapsed = () => (timed ? performance.now() - askedAt : null);
@@ -422,6 +451,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   }
 
   function home(): void {
+    hush();
     engine.refreshDay();
     clearTimeout(advance);
     engine.run = null;
@@ -445,18 +475,35 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (session) session.type = type;
   };
   const waitingToHear = () => view === 'question' && kind === 'play';
+  // On a new visit it comes back only where the browser has the permission on record: a page shouldn't open with a question.
+  if (wantsMicrophone(place))
+    void navigator.permissions
+      ?.query({ name: 'microphone' as PermissionName })
+      .then(({ state }) => {
+        if (state !== 'granted' || !wantsMicrophone(place)) return;
+        earWanted = true;
+        if (waitingToHear()) void hear();
+      })
+      .catch(() => {}); // a browser that can't say
+  const wantEar = (on: boolean) => {
+    earWanted = on;
+    rememberMicrophone(place, on);
+  };
   async function hear() {
     if (ear || asking) return;
     const context = wakeAudio();
     const mine = ++earRequest;
     asking = true;
+    sub(TURNING_ON);
     buttons();
     try {
       if (!context) throw new Error('no audio');
+      silence(); // or it would hear the page's own guitar
       soundSession('play-and-record');
       const listener = await listen(context, heard, () => {
         // the browser or the device turned the microphone off
         if (mine !== earRequest || !ear) return;
+        wantEar(false);
         hush();
         if (!waitingToHear()) return;
         sub('The microphone was turned off.');
@@ -466,15 +513,19 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       if (mine !== earRequest) return listener.stop();
       asking = false;
       ear = listener;
+      $('ear-on').hidden = false;
+      wantEar(true);
       if (!waitingToHear()) return;
       sub('Listening. Let the note ring.');
       buttons();
     } catch {
       if (mine !== earRequest) return;
       asking = false;
+      wantEar(false);
       soundSession('playback');
       earProblem = 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.';
       if (!waitingToHear()) return;
+      sub(BY_HAND);
       tip(earProblem);
       buttons();
     }
@@ -485,20 +536,25 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (!ear && !asking) return;
     ear?.stop();
     ear = null;
+    $('ear-on').hidden = true;
     asking = false;
     soundSession('playback');
   }
   /** Returns true once the note has been dealt with. */
-  function heard(midi: number): boolean {
+  function heard({ midi, sure, alone }: Heard): boolean {
     if (view !== 'question' || kind !== 'play' || !current) return false;
     const [s, f] = parse(current);
-    if (midi === midiAt(s, f)) {
+    const above = midiAt(s, f) - midi;
+    if (!above) {
       answer(true, null);
       return true;
     }
-    if (performance.now() - askedAt <= 500) return false;
+    if (!sure || performance.now() - askedAt <= 500) return false;
+    // the right note over a string that still rings can sound like one much lower note
+    if (!alone && UNDERTONES.includes(above)) return false;
     slips++;
-    sub(`Heard ${fullName(((midi % 12) + 12) % 12)}. You want ${nameAt(s, f)} on the ${STRING_NAMES[s]} string.`);
+    const octaves = ['', 'an octave', 'two octaves', 'three octaves'][Math.abs(above) / 12];
+    sub(octaves ? `That ${nameAt(s, f)} is ${octaves} too ${above > 0 ? 'low' : 'high'}.` : `Heard ${fullName(midi % 12)}. Try again.`);
     return true;
   }
 
@@ -581,6 +637,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (what === 'unsure') return answer(false, null);
     if (what === 'listen') return void hear();
     if (what === 'hush') {
+      wantEar(false);
       hush();
       sub('Stopped listening.');
       return buttons();
@@ -589,7 +646,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       selfTime = elapsed();
       const [s, f] = parse(current!);
       view = 'self';
-      sub(`${nameAt(s, f)} is the ${placeName(s, f)}. Did you play that one?`);
+      sub(`${f ? `Fret ${f}` : 'The open string'}. Did you play that one?`);
       show({ litString: s, marks: [{ string: s, fret: f, kind: 'hit', label: labelAt(s, f) }] });
       return buttons();
     }
@@ -655,7 +712,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       wakeAudio();
       const pc = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[e.key.toLowerCase()]!;
       answerName(e.shiftKey ? (pc + 1) % 12 : pc);
-    } else if (e.key === 'Enter' && !['BUTTON', 'A'].includes(on.tagName)) {
+    } else if (e.key === 'Enter' && !['BUTTON', 'A', 'SUMMARY'].includes(on.tagName)) {
       const go = $('actions').querySelector<HTMLButtonElement>('.go');
       if (go) {
         e.preventDefault();
@@ -786,6 +843,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     width = practice.clientWidth;
     if (first) return; // already drawn at this width
     showMap();
+    fitAsk();
     if (practice.classList.contains('resting')) return;
     show(board);
     fit();

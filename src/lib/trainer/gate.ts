@@ -1,7 +1,7 @@
 /** The door to the trainer: Google sign-in, the list of approved people, and saving to their account. */
 import { AccountGone, codeOf, confirmAccount, deleteAccount, deleteProgress, isApproved, leave, signIn, signInProblem, updateProgress, watchAccount, type Account } from '../account/firebase';
 import type { Saved } from './engine';
-import { forget, forgetBeforeAccounts, isSame, load, loadBeforeAccounts, mergeBackup, mergeDevices, parseState, placeFor } from './storage';
+import { forget, forgetBeforeAccounts, isSame, load, loadBeforeAccounts, mergeBackup, mergeDevices, parseState, placeFor, rememberMicrophone } from './storage';
 import { Sync } from './sync';
 
 type Door = 'checking' | 'out' | 'denied' | 'trouble';
@@ -148,6 +148,7 @@ export function openTrainer(): void {
       // leave nothing behind on a shared computer, unless this is the only copy
       const saved = await Promise.race([sync.flush(), new Promise<boolean>((done) => setTimeout(done, LONG_WAIT, false))]);
       void sync.stop();
+      rememberMicrophone(place, false);
       if (saved) forget(place);
       await leave();
     });

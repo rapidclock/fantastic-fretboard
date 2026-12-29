@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pluckedString } from '../../src/lib/audio';
 import { frequencyOf, midiAt } from '../../src/lib/theory';
-import { NoteFollower, pitchOf } from '../../src/lib/trainer/pitch';
+import { NoteFollower, pitchOf, type Heard } from '../../src/lib/trainer/pitch';
 
 const RATE = 48000;
 const cents = (hz: number, target: number) => 1200 * Math.log2(hz / target);
@@ -48,26 +48,95 @@ describe('generated notes', () => {
 });
 
 describe('listening', () => {
-  const string = (s: number, f: number) => pluckedString(frequencyOf(midiAt(s, f)), RATE, 0.4).slice(2000, 2000 + 4096);
+  const note = (s: number, f: number, seconds = 1) => pluckedString(frequencyOf(midiAt(s, f)), RATE, seconds);
+  const at = (level: number, samples: Float32Array) => {
+    const loud = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+    return samples.map((x) => (x * 10 ** (level / 20)) / loud);
+  };
+  /** One sound over another, `after` seconds later. */
+  const over = (first: Float32Array, second: Float32Array, after: number) => {
+    const start = Math.round(after * RATE);
+    const both = new Float32Array(Math.max(first.length, start + second.length));
+    both.set(first);
+    second.forEach((x, i) => (both[start + i] += x));
+    return both;
+  };
+  const silence = (seconds: number) => new Float32Array(Math.round(seconds * RATE));
+  let seed = 7;
+  const hiss = (level: number, seconds: number) => at(level, silence(seconds).map(() => (seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5));
 
-  it('hears the right note on every spot', () => {
-    for (const [s, f] of spots) expect(Math.round(69 + 12 * Math.log2(pitchOf(string(s, f), RATE) / 440)), `${s}-${f}`).toBe(midiAt(s, f));
+  /** A microphone in a still room: never quite zero. */
+  const quiet = (seconds: number) => hiss(-90, seconds);
+
+  /** Listens the way the page does, a look every 60 ms, and lists what it heard. `take` says which notes the page deals with. */
+  function listenTo(samples: Float32Array, take: (note: Heard) => boolean = (n) => n.sure): Heard[] {
+    const follower = new NoteFollower();
+    const heard: Heard[] = [];
+    for (let end = 2880; end <= samples.length; end += 2880) {
+      const look = new Float32Array(4096);
+      look.set(samples.subarray(Math.max(0, end - 4096), end), Math.max(0, 4096 - end));
+      const n = follower.hear(look, RATE);
+      if (n && take(n)) {
+        heard.push(n);
+        follower.accept();
+      }
+    }
+    return heard;
+  }
+
+  it('hears the right note on every spot it asks for, loud or as soft as a laptop may pick it up', () => {
+    for (const [s, f] of spots)
+      for (const level of f === 12 ? [] : f % 6 ? [-56] : [-20, -56]) {
+        const sound = over(hiss(level - 20, 0.8), at(level, note(s, f, 0.5)), 0.3);
+        expect(listenTo(sound, () => true)[0]?.midi, `${s}-${f} at ${level} dB`).toBe(midiAt(s, f));
+      }
+  }, 30_000);
+
+  it('hears low notes at their own pitch when a small microphone loses their bass', () => {
+    for (let f = 0; f < 6; f++) {
+      // a string without its lowest tone, as a filter leaves it
+      const hz = frequencyOf(midiAt(0, f));
+      const sound = silence(0.6).map((_, i) => [0.03, 0.6, 0.25, 0.3, 0.15, 0.2].reduce((sum, a, h) => sum + a * Math.sin((2 * Math.PI * hz * (h + 1) * i) / RATE + h), 0));
+      expect(listenTo(over(quiet(0.3), at(-40, sound), 0.3)).map((n) => n.midi), `fret ${f}`).toEqual([midiAt(0, f)]);
+    }
   });
 
   it('ignores silence and noise', () => {
-    let seed = 7;
-    const noise = new Float32Array(4096).map(() => ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * 0.4);
-    expect(pitchOf(new Float32Array(4096), RATE)).toBe(0);
-    expect(pitchOf(noise, RATE)).toBe(0);
+    const noise = hiss(-20, 0.1);
+    expect(pitchOf(new Float32Array(4096), RATE).hz).toBe(0);
+    expect(pitchOf(noise.slice(0, 4096), RATE).hz).toBe(0);
+    expect(listenTo(hiss(-30, 5), () => true)).toEqual([]);
   });
 
-  it('reports a note once it is steady, and not again while it rings', () => {
-    const follower = new NoteFollower();
-    const heard = [1, 2, 3, 4, 5].map(() => {
-      const note = follower.hear(string(1, 3), RATE);
-      if (note != null) follower.accept(note);
-      return note;
+  it('does not take a steady hum in the room for a note', () => {
+    // what 50 Hz mains gives off is a G, and a fan can hum any note
+    for (const hz of [100, 196])
+      for (const start of [0, 0.01, 0.03, 0.05, 0.2]) {
+        // the first looks are empty, until the microphone has opened
+        const hum = at(-60, silence(2.5).map((_, i) => Math.sin((2 * Math.PI * hz * i) / RATE)));
+        expect(listenTo(over(silence(start), hum, start), () => true), `${hz} Hz after ${start} s`).toEqual([]);
+      }
+  });
+
+  it('reports a note once while it rings, and again when it is picked again', () => {
+    expect(listenTo(over(quiet(0.3), note(1, 3, 2), 0.3))).toHaveLength(1);
+    const twice = over(over(quiet(0.3), note(1, 3, 2).map((x) => x * 0.2), 0.3), note(1, 3), 1.3);
+    expect(listenTo(twice, () => true).map((n) => n.midi)).toEqual([48, 48]);
+  });
+
+  it('does not take a string that was already ringing for a wrong note', () => {
+    // the open A string rings on, then D is played over it
+    const heard = listenTo(over(over(quiet(0.3), at(-30, note(1, 0, 3)), 0.3), at(-24, note(3, 7)), 1.3), (n) => n.midi !== midiAt(1, 0) || n.sure);
+    expect(heard.map((n) => n.midi)).toEqual([midiAt(1, 0), midiAt(3, 7)]);
+    expect(heard[1].alone).toBe(false);
+  });
+
+  it('is not sure of a voice, whose pitch slides', () => {
+    let turn = 0;
+    const voice = silence(0.3).map((_, i) => {
+      turn += (130 * 2 ** ((-3 * i) / (0.3 * RATE) / 12)) / RATE;
+      return [1, 0.8, 0.6, 0.9, 0.5].reduce((sum, a, h) => sum + a * Math.sin(2 * Math.PI * (h + 1) * turn), 0);
     });
-    expect(heard).toEqual([null, null, 48, null, null]);
+    expect(listenTo(over(over(quiet(0.3), at(-26, voice), 0.3), silence(0.3), 0.6))).toEqual([]);
   });
 });

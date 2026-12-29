@@ -4,25 +4,52 @@ import ThemeSwitch from './ThemeSwitch.astro';
 import { tools } from '../data/tools';
 import { to } from '../lib/url';
 const here = Astro.url.pathname;
-const links = [{ href: to('/tools/'), name: 'Tools', exact: true }, ...tools.map((t) => ({ href: to(`/tools/${t.slug}/`), name: t.name, exact: false }))];
+const links = [...tools.map((t) => ({ href: to(`/tools/${t.slug}/`), name: t.name })), { href: to('/tools/'), name: 'All tools' }];
 ---
 <header class="wrap">
   <a class="mark" href={to('/')} aria-label="Fantastic Fretboard, home">
     <Letters set="mark" word="FANTASTIC" /><Letters set="mark" word="FRETBOARD" />
   </a>
   <nav aria-label="Main">
-    {links.map((l, i) => <a href={l.href} class:list={[{ wide: i > 0 }]} aria-current={here === l.href ? 'page' : undefined}>{l.name}</a>)}
+    <details id="tools-menu">
+      <summary class:list={{ here: here.startsWith(to('/tools/')) }}>Tools<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <ul>{links.map((l) => <li><a href={l.href} aria-current={here === l.href ? 'page' : undefined}>{l.name}</a></li>)}</ul>
+    </details>
   </nav>
   <ThemeSwitch />
 </header>
 <style>
   header { display: flex; align-items: center; gap: 12px clamp(14px, 3vw, 40px); padding-block: 14px; }
   .mark { display: grid; gap: 4px; width: 132px; flex: none; color: var(--ink); padding-block: 6px; }
-  nav { display: flex; gap: 4px clamp(12px, 2.4vw, 30px); margin-left: auto; font-weight: 550; }
-  nav a { text-decoration: none; padding: 10px 2px; border-bottom: 3px solid transparent; white-space: nowrap; }
-  nav a:hover { border-color: var(--line); }
-  nav a[aria-current] { border-color: var(--accent); }
-  @media (max-width: 760px) { .wide { display: none; } }
+  nav { margin-left: auto; font-weight: 550; }
+  details { position: relative; }
+  summary { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 3px solid transparent; cursor: pointer; list-style: none; user-select: none; -webkit-user-select: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover { border-color: var(--line); }
+  summary.here { border-color: var(--accent); }
+  summary svg { width: 12px; height: 8px; transition: rotate 0.18s; }
+  [open] summary svg { rotate: 180deg; }
+  ul { position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; min-width: 236px; margin: 0; padding: 8px; list-style: none; background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 10px; box-shadow: 0 12px 32px #0000003d; }
+  li a { display: block; padding: 11px 14px; border-left: 4px solid transparent; border-radius: 5px; text-decoration: none; white-space: nowrap; }
+  li a:hover { background: var(--page-2); }
+  li a[aria-current] { border-color: var(--accent); background: var(--page-2); font-weight: 700; }
+  li:last-child { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  @media (max-width: 760px) { header { position: relative; } details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }
   @media (max-width: 420px) { .mark { width: 112px; } }
   @media (max-width: 350px) { header { gap: 8px; } .mark { width: 98px; } }
+  @media (prefers-reduced-motion: reduce) { summary svg { transition: none; } }
 </style>
+<script>
+  const menu = document.getElementById('tools-menu') as HTMLDetailsElement;
+  document.addEventListener('click', (e) => {
+    if (!menu.contains(e.target as Node)) menu.open = false;
+  });
+  menu.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !menu.contains(e.relatedTarget as Node)) menu.open = false;
+  });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    menu.querySelector('summary')!.focus();
+  });
+</script>

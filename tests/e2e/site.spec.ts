@@ -67,6 +67,35 @@ test('remembers the chosen theme on every page', async ({ page }) => {
   await expect.poll(paper).toBe(dark);
 });
 
+test('keeps every tool in the Tools menu', async ({ page }) => {
+  const menu = page.locator('#tools-menu');
+  const button = menu.locator('summary');
+  const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto('tools/guitar-fretboard/');
+    await expect(links).toHaveCount(0);
+    await button.click();
+    await expect(links).toHaveText(['Guitar Fretboard', 'Fretboard Trainer', 'All tools']);
+    await expect(links.first()).toHaveAttribute('aria-current', 'page');
+    for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
+  }
+  const { violations } = await new AxeBuilder({ page }).include('header').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  await page.locator('h1').click();
+  await expect(links).toHaveCount(0);
+  await button.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(links.first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(links).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await button.press('Enter');
+  await links.nth(1).click();
+  await expect(page).toHaveURL(/fretboard-trainer/);
+});
+
 test.describe('home page', () => {
   const strings = (page: Page) => page.locator('#strings canvas');
   /** Opens the page with the strings moving, in a small window that even a machine without a graphics chip can keep up with. */

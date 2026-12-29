@@ -161,6 +161,18 @@ function start(string: number, buffer: AudioBuffer, level: number, shape?: 'crun
   source.start(now);
 }
 
+/** Stops every note, and any that is still loading. */
+export function silence(): void {
+  presses++;
+  for (const string of latest.keys()) latest.set(string, presses);
+  const now = context?.currentTime ?? 0;
+  for (const { gain, source } of sounding.values()) {
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0, now, 0.02);
+    source.stop(now + 0.15);
+  }
+}
+
 function generate(string: number, fret: number, voice: 'clean' | 'crunch'): void {
   if (!context) return;
   const samples = pluckedString(frequencyOf(midiAt(string, fret)), context.sampleRate);
