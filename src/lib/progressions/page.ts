@@ -1,0 +1,366 @@
+/** The Chord Progressions page: the list on one side, the chosen progression on the other. */
+import { GENRES, PARTS, PROGRESSIONS, SONGS, type Progression, type Use } from '../../data/progressions';
+import { openGate } from '../account/gate';
+import { Preferences } from '../account/preferences';
+import { preload, silence } from '../audio';
+import { drawBox, spokenBox } from '../chord-box';
+import { strumFrets } from '../chord-card';
+import { spokenChord, symbolOf } from '../harmony/chords';
+import { favoriteOf } from '../harmony/favorites';
+import { chordLink } from '../harmony/links';
+import { rootNames, pitchOf, spoken } from '../harmony/notes';
+import { voicesOf } from '../harmony/shapes';
+import { bassIn, chordIn, homeName, KEYS } from './keys';
+import { Player, TEMPO, tempoFrom } from './player';
+import { byId, find, genresOf, partnersOf, placesOf, swapsFor, type Found, type Search } from './related';
+import { chordKey, plainName, type Numeral } from './roman';
+import { rootsHtml } from './roots';
+import { escape, romanFace, sayStrip, spokenNumeral, spansOf, stripHtml, type Face } from './strip';
+import { voicingsFor, writtenAs, type Position, type Voicing } from './voicings';
+
+const POSITIONS: Record<Position, string> = { low: 'Low', middle: 'Middle', high: 'High' };
+const GENERIC = -1;
+
+export function start(page: HTMLElement, kept: Preferences): void {
+  const part = <T extends HTMLElement>(name: string) => page.querySelector<T>(`[data-part="${name}"]`)!;
+  const keys = part<HTMLFieldSetElement>('keys');
+  const filters = part<HTMLFormElement>('filters');
+  const list = part('list');
+  const detail = part('detail');
+  const status = part('status');
+  const phone = matchMedia('(max-width: 900px)'); // one pane at a time
+
+  let home = kept.get('progressions.key', GENERIC, [GENERIC, ...KEYS.map((key) => key.home)]);
+  let position = kept.get<Position>('progressions.position', 'low', ['low', 'middle', 'high']);
+  let chosen = byId(location.hash.slice(1));
+  let open = !!chosen;
+  let seen = open; // a phone marks a row only once it has been opened
+  let left = 0; // how far down the list was when a progression was opened on a phone
+  /** Half steps that links to another key have moved the key by, up to this point in the browser's history. */
+  let moved = Number(history.state?.moved) || 0;
+  let voicings: Voicing[] = [];
+
+  /* Names */
+
+  const faceIn = (progression: Progression, at: number): ((chord: Numeral) => Face) => {
+    if (at === GENERIC) return romanFace;
+    const tonic = homeName(progression, at);
+    return (chord) => ({ main: symbolOf(chordIn(tonic, chord)), bass: bassIn(tonic, chord) });
+  };
+  const sayIn = (progression: Progression, at: number): ((chord: Numeral) => string) => {
+    if (at === GENERIC) return spokenNumeral;
+    const tonic = homeName(progression, at);
+    return (chord) => {
+      const bass = bassIn(tonic, chord);
+      return spokenChord(chordIn(tonic, chord)) + (bass ? ` over ${spoken(bass)}` : '');
+    };
+  };
+  const keyName = (progression: Progression, at: number) => `${homeName(progression, at)} ${progression.mode}`;
+  const strip = (progression: Progression, at: number) => stripHtml(progression, { face: faceIn(progression, at) });
+  const linkTo = (progression: Progression, at: number, inside: string, more = '') =>
+    `<a href="#${progression.id}" data-home="${at}"${more}>${inside}</a>`;
+
+  /* The list */
+
+  /** Two of each at most. What is being filtered by comes first, so that it always shows. */
+  function badges(progression: Progression, { genre, place }: Search): string {
+    const two = <T>(all: T[], first: T | undefined) => [...all].sort((a, b) => Number(b === first) - Number(a === first)).slice(0, 2);
+    return [
+      ...two(placesOf(progression), place).map((one) => `<span class="badge place">${PARTS[one]}</span>`),
+      ...two(genresOf(progression), genre).map((one) => `<span class="badge">${GENRES[one]}</span>`),
+    ].join('');
+  }
+
+  const examples = (progression: Progression) =>
+    progression.uses.slice(0, 2).map((use) => escape(SONGS[use.song].title)).join(', ');
+
+  function row({ progression, home: fits }: Found, filter: Search): string {
+    const at = fits ?? home;
+    const current = progression === chosen && (seen || !phone.matches) ? ' aria-current="true"' : '';
+    return `<li>${linkTo(progression, at, `
+      ${strip(progression, at)}
+      <span class="about">
+        <span class="sr-only">${escape(sayStrip(progression, sayIn(progression, at)))}. </span>
+        ${progression.name ? `<span class="name">${escape(progression.name)}</span>` : ''}
+        ${fits === undefined ? '' : `<span class="name">In ${keyName(progression, fits)}</span>`}
+        <span class="songs">${examples(progression)}</span>
+        <span class="badges">${badges(progression, filter)}</span>
+      </span>`, current)}</li>`;
+  }
+
+  const search = (): Search => {
+    const values = new FormData(filters);
+    const text = (name: string) => String(values.get(name) ?? '') || undefined;
+    return { sound: text('sound'), genre: text('genre'), place: text('place'), words: text('words') } as Search;
+  };
+
+  function drawList(): void {
+    const filter = search();
+    const found = find(filter);
+    const typed = found.some((one) => one.home !== undefined);
+    const groups = typed
+      ? [{ title: '', all: found }]
+      : [
+          { title: 'Major', all: found.filter(({ progression }) => progression.mode === 'major' && !progression.blues) },
+          { title: 'Minor', all: found.filter(({ progression }) => progression.mode === 'minor' && !progression.blues) },
+          { title: 'Blues', all: found.filter(({ progression }) => progression.blues) },
+        ].filter(({ all }) => all.length);
+    status.textContent = found.length === PROGRESSIONS.length ? `${found.length} progressions` : `${found.length} of ${PROGRESSIONS.length}`;
+    list.innerHTML = found.length
+      ? groups.map(({ title, all }) => `${title ? `<h2>${title}</h2>` : ''}<ul>${all.map((one) => row(one, filter)).join('')}</ul>`).join('')
+      : '<p class="none">No progression matches. <button class="btn" type="button" data-do="clear">Show all</button></p>';
+  }
+
+  /* The chosen progression */
+
+  /** A note starts with a capital, unless it starts with a numeral, where a capital means another chord. */
+  const sentence = (text: string) => (/^[iv]+\d?\b/.test(text) ? text : text[0].toUpperCase() + text.slice(1));
+  const songRow = (use: Use) => {
+    const { title, artist } = SONGS[use.song];
+    return `<li><span class="song"><strong>${escape(title)}</strong> <span class="soft">${escape(artist)}</span></span>
+      <span class="where">${use.parts.map((at) => PARTS[at]).join(', ')}</span>${use.note ? `<span class="note">${escape(sentence(use.note))}</span>` : ''}</li>`;
+  };
+
+  const shifted = (shift: number) => (home === GENERIC ? GENERIC : (home + shift) % 12);
+  const card = (progression: Progression, shift: number, why: string) => {
+    const at = shifted(shift);
+    return `<li>${linkTo(progression, at, `<span class="why">${why}</span>${strip(progression, at)}<span class="sr-only">${escape(sayStrip(progression, sayIn(progression, at)))}</span>`, ` data-shift="${shift}"`)}</li>`;
+  };
+
+  /** One card for each progression, however many songs pair it with this one. */
+  function partnerCards(progression: Progression): string {
+    const partners = partnersOf(progression);
+    return partners.filter(({ to }, i) => partners.findIndex((other) => other.to === to) === i)
+      .map(({ to, shift, song, mine, its }) => card(to, shift, `<b>${PARTS[its]}</b>, with this as the ${PARTS[mine].toLowerCase()}: ${escape(SONGS[song].title)}`))
+      .join('');
+  }
+
+  const section = (title: string, inside: string) =>
+    inside ? `<section><h3>${title}</h3>${inside}</section>` : '';
+  const cards = (inside: string) => (inside ? `<ul class="cards">${inside}</ul>` : '');
+
+  /** The home note that the shapes and the sound are in. Without a key that is C, or A for minor. */
+  const tonicOf = (progression: Progression) => (home === GENERIC ? (progression.mode === 'major' ? 'C' : 'A') : homeName(progression, home));
+  const shapesAt = (progression: Progression, at: Position) => voicingsFor(progression, tonicOf(progression), at, (chord) => favoriteOf(kept, chord));
+  const fretsIn = (all: Voicing[]) => all.map(({ shape }) => shape.frets.join()).join(' ');
+
+  function shapeCard(tonic: string, voicing: Voicing, i: number, say: (chord: Numeral) => string): string {
+    const { source, shape, chord, numeral } = voicing;
+    const words = escape(say(numeral));
+    const name = writtenAs(tonic, voicing);
+    // C♭ is the right name in E♭, and B is the one that people know
+    const known = /^(C♭|F♭|E♯|B♯)$/.test(chord.root) ? `<small>same as ${rootNames(pitchOf(chord.root))[0]}${chord.type.symbol}</small>` : '';
+    return `<li data-voicing="${i}">
+      <a href="${chordLink(source)}"><span aria-hidden="true">${escape(name)}</span><span class="sr-only">${words} in Chord Lookup</span></a>
+      <button type="button" class="shape"><span class="sr-only">Play ${words}. ${spokenBox(shape.frets)}</span>${drawBox({ ...shape, voices: voicesOf(source, shape.frets), labels: 'fingers' })}</button>${known}</li>`;
+  }
+
+  function shapesHtml(progression: Progression): string {
+    if (home === GENERIC) return section('Roots from any fret', rootsHtml(progression));
+    const tonic = tonicOf(progression);
+    // two places that come out the same are one choice
+    const all = (Object.keys(POSITIONS) as Position[]).map((at) => ({ at, frets: fretsIn(shapesAt(progression, at)) }));
+    const places = all.filter(({ frets }, i) => all.findIndex((other) => other.frets === frets) === i);
+    const now = places.find(({ frets }) => frets === fretsIn(voicings))!.at;
+    const choice = places.length > 1
+      ? `<fieldset class="modes" data-part="positions"><legend class="sr-only">Where on the neck</legend>${places.map(({ at }) => `<label><input type="radio" name="position" value="${at}"${at === now ? ' checked' : ''} /><span>${POSITIONS[at]}</span></label>`).join('')}</fieldset>`
+      : '';
+    return `<section><div class="over"><h3>Shapes</h3>${choice}</div><ul class="shapes">${voicings.map((voicing, i) => shapeCard(tonic, voicing, i, sayIn(progression, home))).join('')}</ul></section>`;
+  }
+
+  function drawDetail(): void {
+    player.stop();
+    if (!chosen) return;
+    const progression = chosen;
+    const say = sayIn(progression, home);
+    voicings = shapesAt(progression, position);
+    for (const { shape } of voicings) shape.frets.forEach((fret, string) => fret != null && preload(string, fret));
+    const inKey = home !== GENERIC;
+    const title = progression.name ?? spansOf(progression).map(({ chord }) => plainName(chord)).join(' ');
+    detail.innerHTML = `
+      <a class="back" href="#" data-do="back"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.5 1.5 2 6l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>All progressions</a>
+      <h2 tabindex="-1" class="${progression.name ? '' : 'sr-only'}">${escape(title)}</h2>
+      ${stripHtml(progression, { face: faceIn(progression, home), under: inKey ? romanFace : undefined, press: say })}
+      <div class="controls">
+        <button class="btn go" type="button" data-do="play" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M3.5 1.8v12.4L14 8z" fill="currentColor"/><path class="stop" d="M3 3h10v10H3z" fill="currentColor"/></svg><span>Play</span></button>
+        <label class="tempo"><span class="sr-only">Tempo</span><input type="range" min="${TEMPO.least}" max="${TEMPO.most}" step="${TEMPO.step}" value="${player.bpm}" /><output>${player.bpm} bpm</output></label>
+        <span class="key soft">${inKey ? keyName(progression, home) : `Plays in ${progression.mode === 'major' ? 'C major' : 'A minor'}`}</span>
+      </div>
+      ${shapesHtml(progression)}
+      ${section(progression.uses.length === 1 ? 'Song' : 'Songs', `<ul class="uses">${progression.uses.map(songRow).join('')}</ul>${progression.blues ? '' : '<p class="timing">Timing differs from song to song.</p>'}`)}
+      ${section('Goes well with', cards(partnerCards(progression)))}
+      ${section('Try instead', cards(swapsFor(progression, 6).map(({ to, why, shift }) => card(to, shift, escape(why))).join('')))}`;
+  }
+
+  /* Playing */
+
+  const hear = (i: number) => strumFrets(voicings[i].shape.frets);
+  const player = new Player(
+    (span) => hear(voicingOf(span)),
+    (span) => {
+      const button = detail.querySelector<HTMLButtonElement>('[data-do="play"]');
+      if (button) {
+        button.setAttribute('aria-pressed', String(span !== null));
+        button.querySelector('span')!.textContent = span === null ? 'Play' : 'Stop';
+      }
+      light(span);
+    },
+    tempoFrom(kept.get('progressions.tempo', TEMPO.usual)),
+  );
+
+  const voicingOf = (span: number) => {
+    const { chord } = spansOf(chosen!)[span];
+    return voicings.findIndex(({ numeral }) => numeral.text === chord.text);
+  };
+  /** One chord by itself, from its cell or from its shape. */
+  function press(span: number): void {
+    player.stop();
+    hear(voicingOf(span));
+    light(span);
+  }
+
+  function light(span: number | null): void {
+    detail.querySelectorAll('.big .is-on, .shapes .is-on, .roots .is-on').forEach((el) => el.classList.remove('is-on'));
+    if (span === null) return;
+    detail.querySelector(`.big [data-span="${span}"]`)?.classList.add('is-on');
+    detail.querySelector(`[data-voicing="${voicingOf(span)}"]`)?.classList.add('is-on');
+    detail.querySelectorAll(`.roots [data-key~="${chordKey(voicings[voicingOf(span)].numeral)}"]`).forEach((el) => el.classList.add('is-on'));
+  }
+
+  function hush(): void {
+    player.stop();
+    silence();
+  }
+
+  /** After a change of key or place on the neck. A loop that was playing goes on in the new one. */
+  function redraw(): void {
+    const { playing } = player;
+    drawDetail();
+    if (playing) player.start(spansOf(chosen!));
+  }
+
+  /* Moving between progressions */
+
+  const rowOf = (progression?: Progression) => list.querySelector<HTMLElement>(`a[href="#${progression?.id}"]`);
+
+  function show(): void {
+    page.dataset.view = open ? 'detail' : 'list';
+    list.querySelectorAll('[aria-current]').forEach((el) => el.removeAttribute('aria-current'));
+    seen ||= open;
+    if (seen || !phone.matches) rowOf(chosen)?.setAttribute('aria-current', 'true');
+    drawDetail();
+  }
+
+  function setHome(to: number): void {
+    if (to !== home) kept.set('progressions.key', to);
+    home = to;
+    keys.querySelector<HTMLInputElement>(`input[value="${home}"]`)!.checked = true;
+    drawList();
+  }
+
+  function choose(progression: Progression, at: number, shift: number, listed: boolean): void {
+    if (!open) left = scrollY;
+    history.replaceState({ moved }, '');
+    chosen = progression;
+    open = true;
+    if (at !== home) setHome(at);
+    if (home !== GENERIC) moved += shift;
+    history.pushState({ moved }, '', `#${progression.id}`);
+    show();
+    if (phone.matches) keys.scrollIntoView();
+    else detail.scrollTo(0, 0);
+    // side by side, the arrow keys and Tab go on from the row that was pressed
+    const next = listed && !phone.matches ? rowOf(progression) : detail.querySelector<HTMLElement>('h2');
+    next?.focus({ preventScroll: true });
+  }
+
+  function backToList(): void {
+    open = false;
+    show();
+    scrollTo(0, left);
+    rowOf(chosen)?.focus({ preventScroll: true });
+  }
+
+  addEventListener('popstate', (event) => {
+    const next = byId(location.hash.slice(1));
+    if (location.hash && !next) return; // a link to a part of the page, such as "Skip to content"
+    if (!event.state) history.replaceState({ moved }, ''); // typed in the address bar
+    const to = Number(history.state.moved) || 0;
+    if (to !== moved && home !== GENERIC) setHome((((home + to - moved) % 12) + 12) % 12);
+    moved = to;
+    chosen = next ?? chosen;
+    if (!next && open && phone.matches) return backToList();
+    open = !!next;
+    show();
+  });
+
+  page.addEventListener('click', (event) => {
+    const target = event.target as Element;
+    const link = target.closest<HTMLAnchorElement>('a[data-home]');
+    if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      event.preventDefault();
+      choose(byId(link.hash.slice(1))!, Number(link.dataset.home), Number(link.dataset.shift ?? 0), list.contains(link));
+      return;
+    }
+    const cell = target.closest<HTMLElement>('.big [data-span]');
+    if (cell) return press(Number(cell.dataset.span));
+    const shape = target.closest('.shape')?.closest<HTMLElement>('[data-voicing]');
+    if (shape) return press(spansOf(chosen!).findIndex((_, span) => voicingOf(span) === Number(shape.dataset.voicing)));
+    switch (target.closest<HTMLElement>('[data-do]')?.dataset.do) {
+      case 'play':
+        if (player.playing) hush();
+        else player.start(spansOf(chosen!));
+        break;
+      case 'back':
+        event.preventDefault();
+        history.pushState({ moved }, '', location.pathname + location.search);
+        backToList();
+        break;
+      case 'clear':
+        filters.reset();
+        drawList();
+        filters.querySelector<HTMLInputElement>('[name="words"]')!.focus();
+        break;
+    }
+  });
+
+  detail.addEventListener('input', (event) => {
+    const range = event.target as HTMLInputElement;
+    if (range.type !== 'range') return;
+    player.bpm = Number(range.value);
+    detail.querySelector('output')!.textContent = `${player.bpm} bpm`;
+    kept.set('progressions.tempo', player.bpm);
+  });
+
+  detail.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement;
+    if (input.name !== 'position') return;
+    position = input.value as Position;
+    kept.set('progressions.position', position);
+    redraw();
+    detail.querySelector<HTMLInputElement>('[name="position"]:checked')?.focus({ preventScroll: true });
+  });
+  keys.addEventListener('change', () => {
+    setHome(Number(keys.querySelector<HTMLInputElement>('input:checked')!.value));
+    redraw();
+  });
+  filters.addEventListener('input', drawList);
+  filters.addEventListener('submit', (event) => event.preventDefault());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && player.playing) hush();
+  });
+
+  setHome(home);
+  chosen ??= PROGRESSIONS[0];
+  show();
+  if (open && !phone.matches) rowOf(chosen)?.scrollIntoView({ block: 'center' });
+}
+
+export function openChordProgressions(): void {
+  openGate({
+    async load(account) {
+      const kept = await Preferences.of(account);
+      return () => start(document.getElementById('progressions')!, kept);
+    },
+  });
+}
