@@ -1,0 +1,269 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { inside, newEmail, onlineChoices, openLocked, signInAs } from './pretend';
+
+const PATH = 'theory/chord-progressions/';
+const open = (page: Page, hash = '', email?: string) => openLocked(page, PATH + hash, email);
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const key = (page: Page, name: string) => page.locator('.keys').getByRole('radio', { name, exact: true }).click({ force: true });
+const keyNow = (page: Page) => page.locator('.keys input:checked');
+const row = (page: Page, id: string) => page.locator(`.list a[href="#${id}"]`);
+/** What the cells of the chosen progression say: chords, or numerals when no key is chosen. */
+const cells = (page: Page) => page.locator('.big .cell > b');
+const sectionOf = (page: Page, title: string) => page.locator('.detail section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+const search = (page: Page) => page.getByRole('searchbox');
+const back = (page: Page) => page.getByRole('link', { name: 'All progressions' });
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+let problems: string[];
+test.beforeEach(({ page }) => {
+  problems = [];
+  page.on('pageerror', (e) => problems.push(String(e)));
+});
+test.afterEach(() => expect(problems).toEqual([]));
+
+test('shows a progression in numerals and in any key', async ({ page }) => {
+  const { uid } = await open(page, '#I-V-vi-IV');
+  await expect(cells(page)).toHaveText(['I', 'V', 'vi', 'IV']);
+  await expect(page.getByRole('img', { name: /^Roots seen from the home note/ })).toBeVisible();
+  await key(page, 'G');
+  await expect(cells(page)).toHaveText(['G', 'D', 'Em', 'C']);
+  await expect(page.locator('.big .cell i')).toHaveText(['I', 'V', 'vi', 'IV']);
+  await expect(page.locator('.shapes a > :first-child')).toHaveText(['G', 'D', 'Em', 'C']);
+  await key(page, 'C sharp or D flat');
+  await expect(cells(page)).toHaveText(['D♭', 'A♭', 'B♭m', 'G♭']);
+  await expect.poll(() => onlineChoices(uid)).toMatchObject({ 'progressions.key': 1 });
+  await page.evaluate(() => (location.hash = '#i-bVII-bVI-V'));
+  await page.reload();
+  await inside(page).waitFor();
+  await expect(cells(page)).toHaveText(['C♯m', 'B', 'A', 'G♯']); // the key was kept, with the name it has in minor
+  await key(page, 'Generic');
+  await expect(cells(page)).toHaveText(['i', '♭VII', '♭VI', 'V']);
+});
+
+test('says which songs use it, and in which part', async ({ page }) => {
+  await open(page, '#I-V-vi-IV');
+  const songs = sectionOf(page, 'Songs').getByRole('listitem');
+  await expect(songs.filter({ hasText: 'With or Without You' })).toContainText('U2');
+  await expect(songs.filter({ hasText: 'With or Without You' })).toContainText('Whole song');
+  await expect(songs.filter({ hasText: 'Someone Like You' })).toContainText('Chorus');
+});
+
+test('leads to similar progressions, and to the ones that songs put beside it', async ({ page }) => {
+  await open(page, '#V-IV-I');
+  await key(page, 'A');
+  await sectionOf(page, 'Goes well with').getByRole('link').filter({ hasText: 'Chorus, with this as the verse: Go Your Own Way' }).click();
+  await expect(page).toHaveURL(/#vi-IV-V$/);
+  await expect(cells(page)).toHaveText(['F♯m', 'D', 'E']);
+  await expect(page.locator('.detail h2')).toBeFocused(); // the page's right side is about something else now
+
+  // the relative minor key: the same chords, so the key moves along
+  await sectionOf(page, 'Try instead').getByRole('link').filter({ hasText: 'Same chords, with vi as home' }).click();
+  await expect(page).toHaveURL(/#i-bVI-bVII$/);
+  await expect(cells(page)).toHaveText(['F♯m', 'D', 'E', 'F♯m']);
+  await expect(keyNow(page)).toHaveValue('6');
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['F♯m', 'D', 'E']);
+  await expect(keyNow(page)).toHaveValue('9');
+  await page.goBack();
+  await expect(page).toHaveURL(/#V-IV-I$/);
+  await expect(cells(page)).toHaveText(['E', 'D', 'A']);
+});
+
+test('Back and Forward keep a key that was chosen by hand', async ({ page }) => {
+  const { uid } = await open(page, '#vi-IV-V');
+  await key(page, 'C');
+  await sectionOf(page, 'Try instead').getByRole('link').filter({ hasText: 'with vi as home' }).click();
+  await expect(cells(page)).toHaveText(['Am', 'F', 'G', 'Am']);
+  await key(page, 'E'); // the relative minor of G
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['Em', 'C', 'D']);
+  await expect(keyNow(page)).toHaveValue('7');
+  await page.goForward();
+  await expect(cells(page)).toHaveText(['Em', 'C', 'D', 'Em']);
+  await expect.poll(() => onlineChoices(uid)).toMatchObject({ 'progressions.key': 4 });
+  await key(page, 'Generic');
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['vi', 'IV', 'V']);
+});
+
+test('an address that names no progression does no harm', async ({ page, isMobile }) => {
+  await open(page, '#%');
+  await expect(page.locator('.list li').first()).toBeVisible();
+  await page.evaluate(() => (location.hash = '#I-IV'));
+  await expect(cells(page)).toHaveText(['I', 'IV']);
+  await page.evaluate(() => (location.hash = '#main')); // what "Skip to content" does
+  await expect(page).toHaveURL(/#main$/);
+  await expect(cells(page)).toHaveText(['I', 'IV']);
+  await expect(page.locator('.detail')).toBeVisible();
+  if (isMobile) await expect(page.locator('.list')).toBeHidden();
+});
+
+test('finds a progression from chords, a song or an artist', async ({ page }) => {
+  await open(page);
+  const rows = page.locator('.list a');
+  await search(page).fill('Am F C G');
+  await expect(rows.nth(0)).toContainText('In C major');
+  await expect(rows.nth(1)).toContainText('In A minor');
+  await rows.nth(1).click();
+  await expect(page).toHaveURL(/#i-bVI-bIII-bVII$/);
+  await expect(cells(page)).toHaveText(['Am', 'F', 'C', 'G']);
+  await expect(keyNow(page)).toHaveValue('9'); // the key they are in
+  if (await back(page).isVisible()) await back(page).click();
+
+  await search(page).fill('purple rain');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveAttribute('href', '#I-vi-V-IV');
+  await search(page).fill('no such song');
+  await expect(rows).toHaveCount(0);
+  await button(page, 'Show all').click();
+  await expect(search(page)).toHaveValue('');
+  await expect(page.getByRole('status').filter({ hasText: /^\d+ progressions$/ })).toBeVisible();
+});
+
+test('filters by sound, genre and part of the song', async ({ page }) => {
+  await open(page);
+  await page.locator('.sounds').getByRole('radio', { name: 'Minor' }).click({ force: true });
+  await expect(page.locator('.list h2')).toHaveText(['Minor']);
+  await page.getByRole('combobox', { name: 'Genre' }).selectOption('Metal');
+  await page.getByRole('combobox', { name: 'Part of the song' }).selectOption('Chorus');
+  const rows = page.locator('.list li');
+  expect(await rows.count()).toBeGreaterThan(1);
+  for (const one of await rows.all()) await expect(one.locator('.badge')).toContainText(['Chorus', 'Metal']);
+});
+
+test('plays the loop and shows where it is', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { start, stop } = AudioBufferSourceNode.prototype;
+    Object.assign(window, { started: 0, stopped: 0 });
+    const count = window as unknown as { started: number; stopped: number };
+    AudioBufferSourceNode.prototype.start = function (...when) { count.started++; start.apply(this, when); };
+    AudioBufferSourceNode.prototype.stop = function (...when) { count.stopped++; stop.apply(this, when); };
+  });
+  const sound = (which: 'started' | 'stopped') => page.evaluate((name) => (window as unknown as Record<string, number>)[name], which);
+  await open(page, '#I-IV');
+  await key(page, 'E');
+  await page.getByRole('slider', { name: 'Tempo' }).fill('200');
+  await expect(page.locator('.tempo output')).toHaveText('200 bpm');
+  await button(page, 'Play').click();
+  await expect(button(page, 'Stop')).toHaveAttribute('aria-pressed', 'true');
+  const lit = page.locator('.big .is-on > b');
+  await expect(lit).toHaveText('A');
+  await expect(page.locator('.shapes .is-on a > :first-child')).toHaveText('A');
+  await expect(lit).toHaveText('E'); // and round again
+  await key(page, 'D'); // goes on in the new key
+  await expect(lit).toHaveText('G');
+  expect(await sound('started')).toBeGreaterThan(6); // six strings of E, and more
+  const stopped = await sound('stopped');
+  await button(page, 'Stop').click();
+  await expect(lit).toHaveCount(0);
+  expect(await sound('stopped')).toBeGreaterThan(stopped);
+  await button(page, 'G major').click(); // one chord by itself
+  await expect(lit).toHaveText('G');
+  await expect(button(page, 'Play')).toBeVisible();
+  const before = await sound('started');
+  await page.locator('.shapes .shape').first().click(); // or from its shape
+  await expect(lit).toHaveText('D');
+  await expect.poll(() => sound('started')).toBeGreaterThan(before);
+
+  await button(page, 'Play').click();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(button(page, 'Play')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('keeps the tempo', async ({ page }) => {
+  const { uid } = await open(page, '#I-IV');
+  await page.getByRole('slider', { name: 'Tempo' }).fill('145');
+  await expect.poll(() => onlineChoices(uid)).toMatchObject({ 'progressions.tempo': 145 });
+  await page.reload();
+  await expect(page.locator('.tempo output')).toHaveText('145 bpm');
+  await expect(page.getByRole('slider', { name: 'Tempo' })).toHaveValue('145');
+});
+
+test('on a computer, the keys stay in reach and the keyboard goes on from the row', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone shows one at a time');
+  await open(page, '#12-bar');
+  await expect(row(page, '12-bar')).toBeInViewport(); // far down the list
+  await expect(page.locator('.keys')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.strip.big')).toBeInViewport({ ratio: 1 });
+  await row(page, '8-bar').click();
+  await expect(row(page, '8-bar')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(row(page, '8-bar-one')).toBeFocused();
+
+  // the wheel over the right side moves the page too, once that side has reached its end
+  const at = () => page.evaluate(() => scrollY);
+  const before = await at();
+  await page.locator('.strip.big').hover();
+  await page.mouse.wheel(0, -300);
+  await expect.poll(at).toBeLessThan(before);
+});
+
+test('shows the shapes in other places on the neck, and keeps the choice in the account', async ({ page, browser }) => {
+  const { uid, email } = await open(page, '#I-V-vi-IV');
+  await key(page, 'C');
+  await expect(button(page, 'Play C major. Strings from low E: not played, fret 3, fret 2, open, fret 1, open.')).toBeVisible();
+  await page.getByRole('radio', { name: 'Middle' }).click({ force: true });
+  await expect(button(page, 'Play A minor. Strings from low E: fret 5, fret 7, fret 7, fret 5, fret 5, fret 5.')).toBeVisible();
+  await expect.poll(() => onlineChoices(uid)).toMatchObject({ 'progressions.key': 0, 'progressions.position': 'middle' });
+
+  const elsewhere = await (await browser.newContext()).newPage();
+  await elsewhere.goto(`${PATH}#I-V-vi-IV`);
+  await signInAs(elsewhere, email);
+  await expect(cells(elsewhere)).toHaveText(['C', 'G', 'Am', 'F']);
+  await expect(elsewhere.getByRole('radio', { name: 'Middle' })).toBeChecked();
+  await elsewhere.locator('.shapes a').nth(2).click();
+  await expect(elsewhere).toHaveURL(/tools\/chord-lookup\/#chord=A-m$/);
+  await elsewhere.context().close();
+});
+
+test('on a phone, a progression opens by itself and goes back to the same place in the list', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a computer shows both side by side');
+  await open(page);
+  await expect(page.locator('.detail')).toBeHidden();
+  await row(page, 'i-bVII').scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(500);
+  await row(page, 'i-bVII').click();
+  await expect(cells(page)).toHaveText(['i', '♭VII']);
+  await expect(page.locator('.list')).toBeHidden();
+  await expect(page.locator('.keys')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.strip.big')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.detail h2')).toBeFocused();
+  await back(page).click();
+  await expect(row(page, 'i-bVII')).toBeInViewport();
+  await expect(row(page, 'i-bVII')).toBeFocused();
+  await expect(row(page, 'i-bVII')).toHaveAttribute('aria-current', 'true');
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['i', '♭VII']);
+  await page.goBack(); // the browser's own way back
+  await expect(row(page, 'i-bVII')).toBeInViewport();
+  expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThan(5);
+});
+
+for (const colorScheme of ['light', 'dark'] as const)
+  test(`is accessible and fits in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await open(page, '', `${'long'.repeat(12)}-${newEmail()}`);
+    for (const [view, name] of [['', 'Generic'], ['#IV-iv-I', 'Generic'], ['#descending-bass', 'C sharp or D flat'], ['#bVI-bIII-bVII-IV-I', 'D sharp or E flat'], ['#12-bar', 'G']]) {
+      if (view) await page.evaluate((h) => (location.hash = h), view);
+      await key(page, name);
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 160)).join(' | ')}`), view).toEqual([]);
+      const size = page.viewportSize()!;
+      for (const width of [320, 390, 667, 820, 1000, 1280, 2560]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${view} at ${width}`).toBeLessThanOrEqual(0);
+        // nothing sticks out of its cell
+        const out = await page.evaluate(() => [...document.querySelectorAll('.cell > b, .cell > i, .root')].filter((e) => {
+          const [mine, cell] = [e.getBoundingClientRect(), e.parentElement!.getBoundingClientRect()];
+          return mine.width > cell.width + 1 || mine.top < cell.top - 1 || mine.bottom > cell.bottom + 1;
+        }).map((e) => e.textContent));
+        expect(out, `${view} at ${width}`).toEqual([]);
+      }
+      await page.setViewportSize(size);
+    }
+  });

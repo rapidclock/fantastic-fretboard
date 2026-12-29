@@ -1,0 +1,230 @@
+---
+import LockedPage from '../../layouts/LockedPage.astro';
+import { pageOf, theory } from '../../data/pages';
+import { GENRES, PARTS } from '../../data/progressions';
+import { KEYS } from '../../lib/progressions/keys';
+import { PLACES } from '../../lib/progressions/related';
+const sounds = [
+  { value: '', name: 'All' },
+  { value: 'major', name: 'Major' },
+  { value: 'minor', name: 'Minor' },
+  { value: 'blues', name: 'Blues' },
+];
+---
+<LockedPage page={pageOf(theory, 'chord-progressions')} title="Chord Progressions: what songs are made of, in any key | Fantastic Fretboard" description="Chord progressions for songwriters in every key, with the songs that use them, guitar shapes and sound. In limited release.">
+  <div id="progressions" class="page" data-view="list">
+    <div class="wrap top">
+      <h1 tabindex="-1">Chord Progressions</h1>
+      <fieldset class="keys" data-part="keys">
+        <legend class="sr-only">Key</legend>
+        <label class="generic"><input type="radio" name="key" value="-1" checked /><span>Generic</span></label>
+        {KEYS.map((key) => <label><input type="radio" name="key" value={key.home} aria-label={key.spoken} /><span class:list={{ two: key.label.length > 1 }}>{key.label.map((name) => <b>{name}</b>)}</span></label>)}
+      </fieldset>
+    </div>
+    <div class="wrap panes">
+      <div class="pane">
+        <form class="filters" data-part="filters" role="search">
+          <input class="words" type="search" name="words" aria-label="Search by song, artist or chords" placeholder="Song, artist or chords: Am F C G" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+          <fieldset class="modes sounds">
+            <legend class="sr-only">Sound</legend>
+            {sounds.map((sound, i) => <label><input type="radio" name="sound" value={sound.value} checked={i === 0} /><span>{sound.name}</span></label>)}
+          </fieldset>
+          <select name="genre" aria-label="Genre">
+            <option value="">Any genre</option>
+            {Object.entries(GENRES).map(([value, name]) => <option {value}>{name}</option>)}
+          </select>
+          <select name="place" aria-label="Part of the song">
+            <option value="">Any part</option>
+            {PLACES.map((place) => <option value={place}>{PARTS[place]}</option>)}
+          </select>
+        </form>
+        <p class="line small soft"><span data-part="status" role="status"></span><span class="legend"><span><i class="home"></i>Home chord</span><span><i class="out"></i>From outside the key</span></span></p>
+        <div class="list" data-part="list"></div>
+      </div>
+      <div class="detail" data-part="detail"></div>
+    </div>
+  </div>
+</LockedPage>
+
+<style is:global>
+  .page { --cell: var(--raised); --on-cell: var(--ink); padding-bottom: clamp(36px, 5vw, 72px); }
+  .page .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 40px; padding-block: clamp(4px, 1.2vw, 18px) clamp(16px, 2vw, 30px); }
+  .page h1 { font-size: var(--t-7); line-height: 1.2; }
+  .page h1:focus { outline: none; }
+
+  /* The key: the same cells as the roots in Chord Lookup, in one row */
+  .page .keys { scroll-margin-top: 12px; display: grid; grid-template-columns: auto repeat(12, minmax(0, 52px)); gap: 4px; border: 0; margin: 0; padding: 0; min-width: 0; }
+  .page .keys label { position: relative; }
+  .page .keys input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .page .keys span { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 48px; min-width: 44px; border-radius: 6px; background: var(--page-2); line-height: 1.15; white-space: nowrap; }
+  .page .keys b { font-weight: 750; font-size: var(--t-3); } .page .keys .two b { font-size: 0.9375rem; }
+  .page .generic span { padding-inline: 18px; font-weight: 700; }
+  .page .keys input:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
+  .page .keys input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+  .page .keys input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .page .panes { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(24px, 3vw, 56px); align-items: start; }
+
+  /* Filters */
+  .page .filters { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; }
+  .page .words { grid-column: 1 / -1; }
+  .page .words, .page select { min-height: 48px; min-width: 0; width: 100%; padding: 10px 14px; font: 500 var(--t-0) / 1.2 var(--text); color: var(--ink); background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 7px; }
+  .page .words::placeholder { color: var(--soft); opacity: 1; }
+  .page .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; max-width: none; padding-top: 12px; }
+  .page .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+  .page .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .page .legend i { width: 14px; height: 14px; border-radius: 3px; background: var(--ink); }
+  .page .legend .out { background: var(--wood-2); box-shadow: inset 0 0 0 1px var(--wood-edge); }
+
+  /* A progression: as wide as it is long */
+  .page { --wood-edge: light-dark(#b98343, #8a5a49); }
+  .page .strip { display: flex; flex-wrap: wrap; gap: 0; width: 100%; font-family: var(--display); }
+  .page .cell { flex: none; width: calc(100% * var(--u) / 48); min-width: 0; display: grid; place-content: center; justify-items: center; height: 40px; padding: 0 2px; border: 0; background: none; color: var(--ink); font: 750 1.0625rem / 1 var(--display); font-stretch: 94%; position: relative; isolation: isolate; white-space: nowrap; }
+  .page .cell::before { content: ''; position: absolute; z-index: -1; inset: 1.5px; border-radius: 4px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+  .page .cell.home { color: var(--page); }
+  .page .cell.home::before { background: var(--ink); box-shadow: none; }
+  .page .cell.out::before { background: var(--wood-2); box-shadow: inset 0 0 0 1px var(--wood-edge); }
+  /* A held chord shows where each new bar begins */
+  .page .cell::after { content: ''; position: absolute; inset: auto 0 2.5px; height: 6px; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--bars) - 1px), currentColor calc(100% / var(--bars) - 1px) calc(100% / var(--bars))); clip-path: inset(0 3px); opacity: 0.5; }
+  .page .cell b { font-weight: inherit; }
+  /* Two chords in one bar: narrower letters, and the bass note below */
+  .page .part { font-size: 1rem; font-stretch: 84%; }
+  .page .part b { text-align: center; }
+  .page .part .bass { display: block; margin: 3px 0 0; }
+  .page .cell small { font-size: 0.68em; font-weight: 650; margin-left: 1px; }
+
+  /* The list */
+  .page .list h2 { font-size: var(--t-3); margin: 26px 0 8px; }
+  .page .list > ul:first-child { margin-top: 14px; }
+  .page .list ul { list-style: none; margin: 0; padding: 0; }
+  .page .list li { border-top: 1px solid var(--line); }
+  .page .list li:last-child { border-bottom: 1px solid var(--line); }
+  .page .list a { scroll-margin-block: 90px 12px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 12px 10px 12px 12px; border-left: 4px solid transparent; text-decoration: none; }
+  .page .list a:hover { background: var(--page-2); }
+  .page .list a[aria-current] { border-color: var(--accent); background: var(--page-2); }
+  .page .about { display: grid; gap: 5px; min-width: 0; font-size: var(--t-s); line-height: 1.3; }
+  .page .about .name { font-weight: 700; }
+  .page .about .songs { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page .badges { display: flex; flex-wrap: wrap; gap: 4px; }
+  .page .badge { font-size: 0.8125rem; line-height: 1; padding: 4px 7px; border-radius: 4px; border: 1px solid var(--strong-line); color: var(--soft); font-weight: 550; }
+  .page .badge.place { background: var(--line); border-color: transparent; color: var(--ink); }
+  .page .none { display: flex; align-items: center; gap: 18px; padding-block: 28px; }
+
+  /* The chosen one */
+  .page .detail { position: sticky; top: 0; max-height: 100dvh; overflow-y: auto; padding: 6px 6px 28px; margin: -6px -6px 0; scrollbar-width: thin; }
+  .page .detail h2 { font-size: var(--t-7); margin-bottom: 12px; }
+  .page .detail h2:focus-visible { outline: none; }
+  .page .back { display: none; }
+  .page .big .cell { height: 78px; padding-bottom: 5px; font-size: clamp(1.125rem, 1.9vw, 1.592rem); font-weight: 800; font-stretch: 100%; gap: 7px; cursor: pointer; touch-action: manipulation; }
+  .page .big .cell i { font: 600 0.9375rem / 1 var(--text); opacity: 0.82; }
+  .page .big .part { font-size: 1.125rem; gap: 5px; }
+  .page .big .part i { font-size: 0.8125rem; }
+  .page .big .part .bass { margin-top: 2px; }
+  .page .big .cell i small { font-size: 0.8em; }
+  .page .big .cell:hover::before { box-shadow: inset 0 0 0 2px var(--accent); }
+  .page .big .cell.is-on { color: var(--on-accent); }
+  .page .big .cell.is-on::before { background: var(--accent); box-shadow: none; }
+  .page .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 12px; }
+  .page .controls .btn { min-width: 112px; }
+  .page .controls svg { width: 15px; height: 15px; }
+  .page .controls [aria-pressed='false'] .stop, .page .controls [aria-pressed='true'] .play { display: none; }
+  .page .tempo { flex: 0 1 226px; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+  .page .tempo input { flex: 1; min-width: 60px; width: 60px; height: 44px; accent-color: var(--accent); }
+  .page .tempo output { min-width: 4.6em; }
+  .page .key { margin-left: auto; font-size: var(--t-s); white-space: nowrap; }
+  .page .detail section { margin-top: 28px; }
+  .page .detail h3 { margin-bottom: 10px; }
+  .page .detail ul { list-style: none; margin: 0; padding: 0; }
+
+  .page .uses li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 18px; padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.35; }
+  .page .uses .where { font-size: var(--t-s); font-weight: 600; text-align: right; }
+  .page .uses .note { grid-column: 1 / -1; font-size: var(--t-s); color: var(--soft); }
+
+  .page .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 6px 14px; }
+  .page .cards a { display: grid; gap: 6px; height: 100%; align-content: space-between; padding: 10px; margin: 0 -10px; border-radius: 7px; text-decoration: none; }
+  .page .cards a:hover { background: var(--page-2); }
+  .page .cards .why { font-size: var(--t-s); line-height: 1.3; }
+  .page .cards b { font-weight: 700; }
+  .page .cards .cell b { font-weight: inherit; }
+  .page .timing { margin-top: 10px; font-size: var(--t-s); color: var(--soft); }
+  .page .cards .cell { height: 34px; font-size: 0.8125rem; }
+
+  .page .over { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 12px; }
+  .page .over h3 { margin: 0; }
+  .page .over .modes span { min-height: 36px; padding: 4px 13px; font-size: var(--t-s); }
+  .page .shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px 4px; margin-inline: -10px; }
+  .page .shapes li { display: grid; align-content: start; justify-items: center; padding: 3px 10px 10px; border-radius: 10px; max-width: 146px; }
+  .page .shapes a { width: 100%; padding-block: 7px; text-align: center; font: 750 var(--t-3) / 1.3 var(--text); text-decoration-color: var(--strong-line); }
+  .page .shapes a:hover { text-decoration-color: currentColor; }
+  .page .shapes small { margin-top: 6px; font-size: 0.8125rem; line-height: 1.2; color: var(--soft); }
+  .page .shape { width: 100%; padding: 2px 0 0; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .page .shapes li:hover { background: var(--page-2); }
+  .page .shapes .is-on { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent); }
+
+  /* Roots on the three lowest strings, with no fret numbers */
+  .page .roots { --names: clamp(20px, 5vw, 34px); container-type: inline-size; display: grid; background: linear-gradient(var(--wood-1), var(--wood-2)); border-radius: 6px; overflow: clip; }
+  .page .roots .string { display: grid; grid-template-columns: var(--names) repeat(11, minmax(0, 1fr)); height: 46px; position: relative; }
+  .page .roots .string::before { content: ''; position: absolute; left: var(--names); right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: var(--wound); }
+  .page .roots .name { display: grid; place-content: center; font-weight: 700; font-size: var(--t-s); background: var(--page); }
+  .page .roots .fret { position: relative; display: flex; align-items: center; justify-content: center; gap: 1px; border-right: 2px solid var(--fret); }
+  .page .root { position: relative; display: grid; place-content: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 16px; font: 750 0.8125rem / 1 var(--display); font-stretch: 80%; background: var(--dot-open); color: var(--dot); box-shadow: 0 0 0 1.5px var(--dot); }
+  .page .root.both { font-size: 0.6875rem; line-height: 1.12; }
+  .page .root.home { background: var(--dot); color: var(--on-dot); }
+  @container (max-width: 520px) {
+    .page .root { min-width: min(26px, 8cqw); height: min(26px, 8cqw); padding: 0; font-size: 0.6875rem; font-stretch: 65%; }
+    .page .root.both { font-size: 0.5625rem; }
+    .page .roots .string { height: 40px; }
+  }
+  .page .root.is-on { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 1.5px var(--accent); }
+
+  /* Side by side, the keys stay in reach however far the list is scrolled */
+  @media (min-width: 901px) {
+    .page { --bar: 72px; }
+    .page .top { position: sticky; top: 0; z-index: 4; padding-block: 12px; background: var(--page); }
+    .page .detail { top: var(--bar); max-height: calc(100dvh - var(--bar)); }
+  }
+  @media (min-width: 901px) and (max-width: 1240px) {
+    .page .top { top: calc(var(--t-7) * -1.2 - 12px); flex-flow: column; align-items: stretch; }
+    .page .keys { grid-template-columns: auto repeat(12, minmax(0, 1fr)); }
+  }
+  @media (min-width: 901px) and (max-width: 1200px) {
+    .page .controls { gap: 6px 20px; }
+    .page .key { margin-left: 0; width: 100%; }
+  }
+  @media (min-width: 901px) and (max-width: 1320px) {
+    .page .filters { grid-template-columns: 1fr 1fr; }
+    .page .sounds { grid-column: 1 / -1; display: grid; }
+    .page .list a { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  }
+  @media (max-width: 900px) {
+    .page .panes { display: block; }
+    .page[data-view='list'] .detail, .page[data-view='detail'] .pane { display: none; }
+    .page .detail { position: static; max-height: none; overflow: visible; }
+    .page .over .modes span { min-height: 44px; }
+    .page .back { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; font-weight: 600; text-decoration: none; }
+    .page .back svg { width: 8px; height: 12px; }
+  }
+  @media (max-width: 720px) {
+    .page .keys { width: 100%; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .page .keys span { min-width: 0; padding-inline: 2px; }
+    .page .generic { grid-column: span 2; }
+  }
+  @media (max-width: 560px) {
+    .page .filters { grid-template-columns: 1fr 1fr; }
+    .page .sounds { grid-column: 1 / -1; display: grid; }
+    .page .sounds span { padding-inline: 6px; }
+    .page .list a { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-inline: 8px 0; }
+    .page .shapes { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+    .page .shapes li { padding-inline: 6px; }
+    .page .controls { gap: 6px 14px; }
+    .page .controls .btn { min-width: 104px; }
+    .page .tempo { flex: 1; }
+    .page .key { margin-left: 0; width: 100%; }
+    .page .part { font-size: 0.875rem; font-stretch: 80%; }
+    .page .big .part { font-size: 1rem; font-stretch: 82%; }
+  }
+</style>
+<script>
+  import { openChordProgressions } from '../../lib/progressions/page';
+  openChordProgressions();
+</script>
