@@ -259,6 +259,42 @@ test('works from the keyboard', async ({ page, isMobile }) => {
   await expect(shown(page)).toHaveText(kept!);
 });
 
+test('the keyboard never hides behind the chord at the bottom, and its buttons keep the page still', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await page.setViewportSize({ width: 700, height: 800 });
+  await open(page, '#key=C-major');
+  const top = () => page.locator('.side').evaluate((s) => s.getBoundingClientRect().top);
+  await row(page, 'Main chords').locator('.tile').first().focus();
+  for (const title of ['With a 7th', 'More color', 'Blues', 'Dominants that lead to them', 'Borrowed from C minor', 'Further out']) {
+    await page.keyboard.press('Tab');
+    const tile = row(page, title).locator('.tile').first();
+    await expect(tile).toBeFocused();
+    expect(await tile.evaluate((t) => t.getBoundingClientRect().bottom), title).toBeLessThan((await top()) - 5);
+  }
+  await row(page, 'Main chords').locator('.tile').first().focus();
+  const at = await page.evaluate(() => scrollY);
+  for (const name of ['Previous shape', 'Next shape', 'Favorite shape']) {
+    await button(page, name).focus();
+    expect(await page.evaluate(() => scrollY), name).toBe(at);
+  }
+});
+
+test('the lists of more kinds and keys have their arrow, also when a kind from the list is chosen', async ({ page }) => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await (colorScheme === 'light' ? open(page, '#chords=C-maj9') : page.reload());
+    await expect(page.locator('#kind-rest')).toHaveClass('is-on');
+    const look = (id: string) => page.locator(id).evaluate((s) => ({ image: getComputedStyle(s).backgroundImage, room: getComputedStyle(s).paddingRight, width: s.clientWidth }));
+    const [on, off] = [await look('#kind-rest'), await look('#key-rest')];
+    // dark on light and light on dark
+    const [ink, page_] = ['0e2722', 'e8f3ec'];
+    expect(off.image).toContain(colorScheme === 'light' ? ink : page_);
+    expect(on.image).toContain(colorScheme === 'light' ? page_ : ink);
+    expect([on.room, off.room]).toEqual(['38px', '38px']);
+    for (const { width } of [on, off]) expect(width).toBeGreaterThan(80); // the words fit next to it
+  }
+});
+
 test('choosing the kind that a chord already is changes nothing', async ({ page }) => {
   await open(page, '#chords=Db-maj&key=C-major');
   // each button is named after the chord that it gives
