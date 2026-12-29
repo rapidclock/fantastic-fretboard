@@ -1,8 +1,9 @@
 /** The trainer's page: questions, answers, the progress map and settings. */
-import { Engine, ORDER, parse, PLAY_GOAL_MS, STEPS, type Kind, type Settings, type SpotId } from './engine';
+import { Engine, ORDER, parse, PLAY_GOAL_MS, STEPS, type Kind, type Saved, type Settings, type SpotId } from './engine';
 import { hint } from './hints';
 import { listen, type Listener } from './pitch';
-import { load, mergeBackup, readState, save, STORAGE_KEY } from './storage';
+import { isSame, load, mergeBackup, mergeDevices, parseState, save } from './storage';
+import type { SyncResult } from './sync';
 import { play, preload, wakeAudio } from '../audio';
 import { drawNeck, geometry, type Mark, type MarkKind, type NeckOptions } from '../neck';
 import { swing } from '../pluck-motion';
@@ -28,8 +29,26 @@ const labelAt = (s: number, f: number): string | [string, string] => {
 };
 const nameAt = (s: number, f: number) => fullName(pitchClassAt(s, f));
 
-export function startTrainer(): void {
-  const engine = new Engine(load());
+export interface TrainerOptions {
+  state: Saved;
+  /** Name of this account's copy in the browser. */
+  place: string;
+  /** Something changed, to be saved to the account soon. */
+  onChange(): void;
+  /** A round ended or something big changed: a good moment to save at once. */
+  onPause(): void;
+}
+export interface Trainer {
+  state(): Saved;
+  /** Takes over progress from another device. */
+  adopt(state: Saved): void;
+  /** Shows how saving to the account went. */
+  report(result: SyncResult): void;
+  say(note: string): void;
+}
+
+export function startTrainer({ state, place, onChange, onPause }: TrainerOptions): Trainer {
+  const engine = new Engine(state);
   let view: View = 'start';
   let current: SpotId | null = null;
   let kind: Kind = 'name';
@@ -49,11 +68,30 @@ export function startTrainer(): void {
   let board: Board = {};
 
   const settings = () => engine.state.set;
+  let online: SyncResult = 'saved';
+  /** False when the browser refuses to keep a copy, as in some private windows. */
+  let kept = true;
+  const say = (note: string) => {
+    // read aloud when it changes, so leave it alone when it doesn't
+    if ($('save-note').textContent !== note) $('save-note').textContent = note;
+  };
+  const sayHowSaved = () =>
+    say(
+      online === 'saved'
+        ? 'Your progress is saved to your account as you practice, so it is there on any device you sign in on.'
+        : `${online === 'refused' ? "This account can't save online any more." : "Your account can't be reached right now."} ${
+            !kept ? 'This browser is not keeping your progress either, so save a backup file before you close it.'
+            : online === 'refused' ? 'Your progress is still in this browser. Save a backup file to keep it.'
+            : 'Your progress is kept in this browser, and goes to your account once the connection is back.'
+          }`,
+    );
+  const keepHere = () => {
+    kept = save(place, engine.state);
+    sayHowSaved();
+  };
   const keep = () => {
-    const ok = save(engine.state);
-    $('save-note').textContent = ok
-      ? 'Your progress is saved in this browser. Save a backup file to move it to another device or keep it safe.'
-      : 'This browser is not letting the page save. Your progress will be lost when you close it, so save a backup file first.';
+    keepHere();
+    onChange();
   };
 
   /* ---------- drawing ---------- */
@@ -108,6 +146,7 @@ export function startTrainer(): void {
   /** Between rounds the map below is the neck to look at, so the practice neck is put away. */
   function rest(on: boolean) {
     $('practice').classList.toggle('resting', on);
+    if (on) onPause();
   }
   const markFor: Record<ReturnType<Engine['stateOf']>, MarkKind> = { unmet: 'unmet', met: 'met', locked: 'locked' };
   const allMarks = (): Mark[] => {
@@ -496,7 +535,7 @@ export function startTrainer(): void {
     for (const r of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) r.checked = r.value === settings().mode;
   }
   const change = (s: Partial<Settings>) => {
-    Object.assign(settings(), s, { u: Date.now() });
+    Object.assign(settings(), s, { u: Math.max(Date.now(), settings().u + 1) });
     keep();
   };
 
@@ -657,6 +696,7 @@ export function startTrainer(): void {
     askReset(false);
     reset.focus();
     keep();
+    onPause();
     paint();
     home();
   });
@@ -668,7 +708,7 @@ export function startTrainer(): void {
     a.download = `fretboard-trainer-${engine.today}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // an iPhone asks before it downloads
-    $('save-note').textContent = `Saving your backup as ${a.download}. On another device, open this page and choose Restore a backup.`;
+    say(`Saving your backup as ${a.download}. To bring it back later, choose Restore a backup.`);
   });
   const file = $<HTMLInputElement>('restore-file');
   $('restore').addEventListener('click', () => file.click());
@@ -678,23 +718,21 @@ export function startTrainer(): void {
     if (!chosen) return;
     let backup = null;
     try {
-      if (chosen.size < 1_000_000) backup = readState(JSON.parse(await chosen.text()));
+      if (chosen.size < 1_000_000) backup = parseState(await chosen.text());
     } catch {}
     if (!backup) {
-      $('save-note').textContent = "That file isn't a trainer backup. Choose the .json file that Save a backup made.";
+      say("That file isn't a trainer backup. Choose the .json file that Save a backup made.");
       return;
     }
     const { state, restored } = mergeBackup(engine.state, backup);
     engine.state = state;
-    save(state);
+    keep();
     engine.run = null;
     engine.lesson = null;
     hush();
     fields();
     paint();
-    $('save-note').textContent = restored
-      ? `Restored ${plural(restored, 'spot')} from the backup.`
-      : 'Everything in that backup is already here, or older than what is here.';
+    say(restored ? `Restored ${plural(restored, 'spot')} from the backup.` : 'Everything in that backup is already here, or older than what is here.');
     paused = false;
     title = '';
     home();
@@ -715,11 +753,12 @@ export function startTrainer(): void {
   });
   addEventListener('focus', checkDay);
   setInterval(checkDay, 30_000);
-  // practice in another tab: take over its progress, and keep the question on screen here if it still makes sense
-  addEventListener('storage', (e) => {
-    if (e.key !== null && e.key !== STORAGE_KEY) return;
-    engine.state = load();
+  /** Takes over progress from another tab or device, and keeps the question on screen here if it still makes sense. */
+  function takeOver(state: Saved) {
+    const turned = state.set.hand !== settings().hand;
+    engine.state = state;
     fields();
+    if (turned) show(board);
     paint();
     const known = !!current && !!engine.state.it[current];
     const erased = !engine.met().length;
@@ -732,6 +771,9 @@ export function startTrainer(): void {
     const outOfDate = view === 'intro' ? known : ['question', 'self', 'right', 'miss'].includes(view) ? !known : view === 'start' || view === 'done' || erased;
     if (outOfDate) home();
     else status();
+  }
+  addEventListener('storage', (e) => {
+    if (e.key === place && e.newValue) takeOver(load(place));
   });
 
   let width = 0;
@@ -759,6 +801,23 @@ export function startTrainer(): void {
 
   fields();
   paint();
-  keep();
+  keepHere();
   home();
+
+  return {
+    state: () => engine.state,
+    adopt(theirs) {
+      // answers given while it was on its way count too
+      const merged = mergeDevices(engine.state, theirs);
+      if (isSame(merged, engine.state)) return;
+      save(place, merged);
+      takeOver(merged);
+    },
+    report(result) {
+      if (result === online) return;
+      online = result;
+      sayHowSaved();
+    },
+    say,
+  };
 }

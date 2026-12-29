@@ -174,6 +174,11 @@ export class Engine {
     return this.met().filter((id) => this.state.it[id].due <= tomorrow).length;
   }
 
+  /** The time for a change, always later than what it changes: devices whose clocks disagree still agree on what is newest. */
+  private stamp(previous = 0): number {
+    return Math.max(this.world.now(), this.state.rs + 1, previous + 1);
+  }
+
   private any<T>(list: T[]): T {
     return list[Math.floor(this.world.random() * list.length)];
   }
@@ -233,7 +238,7 @@ export class Engine {
   /** Start remembering a spot after its introduction. */
   meet(id: SpotId, known: boolean): void {
     const T = this.today;
-    this.state.it[id] = { lv: 0, n: 0, k: 0, rt: 0, born: T, d: T, need: known ? 1 : 3, miss: 0, due: T, u: this.world.now(), ...(known ? { kn: 1 } : {}) };
+    this.state.it[id] = { lv: 0, n: 0, k: 0, rt: 0, born: T, d: T, need: known ? 1 : 3, miss: 0, due: T, u: this.stamp(), ...(known ? { kn: 1 } : {}) };
     this.lesson?.push(id);
     this.notBefore[id] = this.turn + (known ? 1 : 2);
     this.last = id;
@@ -253,7 +258,7 @@ export class Engine {
       r.miss = 0;
     }
     r.n++;
-    r.u = this.world.now();
+    r.u = this.stamp(r.u);
     this.recent.push(ok);
     if (this.recent.length > 12) this.recent.shift();
     if (ok) {
@@ -303,9 +308,9 @@ export class Engine {
   }
 
   erase(): void {
+    this.state.rs = this.stamp(Math.max(0, ...Object.values(this.state.it).map((r) => r.u)));
     this.state.it = {};
     this.state.x = null;
-    this.state.rs = this.world.now();
     this.notBefore = {};
     this.recent = [];
     this.trail = [];

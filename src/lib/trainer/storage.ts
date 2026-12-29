@@ -1,7 +1,11 @@
-/** Saving progress in the browser, and moving it with a backup file. */
+/** Progress as text: checking it, keeping a copy in the browser, and merging two copies. */
 import { freshState, GAPS, ORDER, type Saved, type Spot } from './engine';
 
-export const STORAGE_KEY = 'fantastic-fretboard.trainer';
+/** Where the trainer kept progress before it had accounts. */
+const BEFORE_ACCOUNTS = 'fantastic-fretboard.trainer';
+/** Each account has its own copy, so that people who share a computer don't mix theirs. */
+export const placeFor = (uid: string): string => `${BEFORE_ACCOUNTS}.${uid}`;
+
 const known = new Set(ORDER);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(v));
@@ -58,27 +62,79 @@ export function readState(raw: unknown): Saved | null {
   return s;
 }
 
-export function load(): Saved {
+/** Reads progress that was saved as text. */
+export function parseState(text: string | null): Saved | null {
   try {
-    return readState(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')) ?? freshState();
+    return readState(JSON.parse(text ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+
+export function load(place: string): Saved {
+  try {
+    return parseState(localStorage.getItem(place)) ?? freshState();
   } catch {
     return freshState();
   }
 }
 
 /** False when the browser refuses, as in some private windows. */
-export function save(s: Saved): boolean {
+export function save(place: string, s: Saved): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+    localStorage.setItem(place, JSON.stringify(s));
     return true;
   } catch {
     return false;
   }
 }
 
+export function forget(place: string): void {
+  try {
+    localStorage.removeItem(place);
+  } catch {}
+}
+
+/** Progress from before there were accounts, if this browser has any. */
+export function loadBeforeAccounts(): Saved | null {
+  const s = load(BEFORE_ACCOUNTS);
+  return Object.keys(s.it).length ? s : null;
+}
+export const forgetBeforeAccounts = (): void => forget(BEFORE_ACCOUNTS);
+
+const newerExtra = (a: Saved['x'], b: Saved['x']) => (!a ? b : !b ? a : b.d > a.d || (b.d === a.d && b.n > a.n) ? b : a);
+
+/**
+ * Merges the progress of two devices. Each spot keeps its newest record, and
+ * starting over on one device also clears what the other had until then.
+ */
+export function mergeDevices(a: Saved, b: Saved): Saved {
+  const rs = Math.max(a.rs, b.rs);
+  const it: Saved['it'] = {};
+  for (const id of ORDER) {
+    const [p, q] = [a.it[id], b.it[id]];
+    const newest = !q || (p && p.u >= q.u) ? p : q;
+    if (newest && newest.u > rs) it[id] = newest;
+  }
+  return {
+    v: 1,
+    rs,
+    it,
+    set: b.set.u > a.set.u ? b.set : a.set,
+    x: a.rs === b.rs ? newerExtra(a.x, b.x) : (a.rs > b.rs ? a : b).x,
+  };
+}
+
+/** True when two copies hold the same progress and settings. Every change moves a time forward, so comparing those is enough. */
+export function isSame(a: Saved, b: Saved): boolean {
+  const mark = (s: Saved) => [s.rs, s.set.u, s.x?.d, s.x?.n, ...ORDER.map((id) => s.it[id]?.u)].join();
+  return mark(a) === mark(b);
+}
+
 /**
  * Adds a backup to what is here. Each spot keeps whichever record is newer, so
- * restoring an old file never undoes later practice.
+ * restoring an old file never undoes later practice. Unlike a merge, it also
+ * brings back what was erased, since that is what the learner asked for.
  */
 export function mergeBackup(here: Saved, backup: Saved): { state: Saved; restored: number } {
   const it = { ...here.it };
@@ -86,10 +142,10 @@ export function mergeBackup(here: Saved, backup: Saved): { state: Saved; restore
   for (const id of ORDER) {
     const theirs = backup.it[id];
     if (theirs && (!it[id] || theirs.u > it[id].u)) {
-      it[id] = theirs;
+      // marked as newer than the last time everything was erased, or the next merge would erase it again
+      it[id] = theirs.u > here.rs ? theirs : { ...theirs, u: here.rs + 1 };
       restored++;
     }
   }
-  const newer = (a: Saved['x'], b: Saved['x']) => (!a ? b : !b ? a : b.d > a.d || (b.d === a.d && b.n > a.n) ? b : a);
-  return { state: { ...here, it, set: backup.set.u > here.set.u ? backup.set : here.set, x: newer(here.x, backup.x) }, restored };
+  return { state: { ...here, it, set: backup.set.u > here.set.u ? backup.set : here.set, x: newerExtra(here.x, backup.x) }, restored };
 }

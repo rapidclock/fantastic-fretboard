@@ -13,13 +13,17 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "emulators": "npx --yes firebase-tools@15.40.0 emulators:start --project demo-fretboard --only auth,firestore",
+    "dev:pretend": "PUBLIC_EMULATORS=yes astro dev",
+    "preview:pretend": "PUBLIC_EMULATORS=yes astro build --outDir dist-e2e && astro preview --outDir dist-e2e"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/anybody": "^6.0.1",
     "@fontsource-variable/mona-sans": "^6.0.1",
-    "astro": "^7.5.4"
+    "astro": "^7.5.4",
+    "firebase": "^13.5.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

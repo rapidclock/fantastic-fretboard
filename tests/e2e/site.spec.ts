@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const PAGES = ['', 'tools/', 'tools/guitar-fretboard/', 'tools/fretboard-trainer/', '404.html'];
+const PAGES = ['', 'tools/', 'tools/guitar-fretboard/', 'tools/fretboard-trainer/', 'privacy/', '404.html'];
 
 let problems: string[];
 test.beforeEach(({ page }) => {
@@ -39,7 +39,7 @@ test('every internal link and image works', async ({ page, request }) => {
 
 test('fits narrow, short and very wide screens', async ({ page }) => {
   for (const [width, height] of [[320, 640], [667, 375], [820, 1180], [2560, 1300]])
-    for (const path of PAGES.slice(0, 4)) {
+    for (const path of PAGES.slice(0, 5)) {
       await page.setViewportSize({ width, height });
       await page.goto(path);
       expect(await overflow(page), `${path} at ${width}`).toBeLessThanOrEqual(0);

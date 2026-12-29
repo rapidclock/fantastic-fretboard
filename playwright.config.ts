@@ -10,9 +10,13 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: url, trace: 'retain-on-failure' },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'rules', testMatch: 'rules.spec.ts' },
+    { name: 'desktop', testIgnore: 'rules.spec.ts', use: { ...devices['Desktop Chrome'] } },
+    { name: 'phone', testIgnore: 'rules.spec.ts', use: { ...devices['Pixel 7'] } },
   ],
-  // serves the finished build, so run `npm run build` first
-  webServer: { command: 'npx astro preview --port 4331 --ignore-lock', url, reuseExistingServer: !process.env.CI },
+  webServer: [
+    // a pretend Firebase on this computer, with the real rules: nothing here touches the real one
+    { command: 'npm run emulators', url: 'http://127.0.0.1:9099', reuseExistingServer: !process.env.CI, gracefulShutdown: { signal: 'SIGINT', timeout: 10_000 }, timeout: 120_000 },
+    { command: 'npm run preview:pretend -- --port 4331 --ignore-lock', url, reuseExistingServer: !process.env.CI },
+  ],
 });

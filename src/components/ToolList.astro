@@ -19,6 +19,7 @@ const views = {
         <strong>{t.name}</strong>
       </a>
       <p>{t.summary}</p>
+      {t.note && <p class="small">{t.note}</p>}
     </li>
   ))}
 </ul>

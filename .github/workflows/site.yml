@@ -20,10 +20,17 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # for the pretend Firebase that the browser tests run against
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
       - run: npm ci
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - name: The published site has nothing from the pretend Firebase in it
+        run: "! grep -rlE 'demo-fretboard|signInAs' dist"
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 

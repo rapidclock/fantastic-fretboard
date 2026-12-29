@@ -1,0 +1,66 @@
+---
+import Base from '../layouts/Base.astro';
+import { to } from '../lib/url';
+const firebase = 'https://firebase.google.com/support/privacy';
+---
+<Base title="Privacy | Fantastic Fretboard" description="What Fantastic Fretboard stores about you, who can see it, and how to delete it.">
+  <div class="wrap page">
+    <h1>Privacy</h1>
+    <p class="lede">Most of this site keeps nothing about you. The <a href={to('/tools/fretboard-trainer/')}>Fretboard Trainer</a> needs an account to remember your progress, and this page says what that involves.</p>
+
+    <section aria-labelledby="browsing">
+      <h2 id="browsing">Looking around</h2>
+      <ul>
+        <li>The site has no ads and no analytics. If you choose the light or dark theme, your browser remembers it.</li>
+        <li>GitHub hosts the site. It <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">logs visitors' IP addresses</a> for security.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="account">
+      <h2 id="account">Your trainer account</h2>
+      <ul>
+        <li>Accounts and progress are stored with Firebase, a Google service. Opening the trainer's page can connect your browser to Google even before you sign in.</li>
+        <li>When you sign in, Google passes on your name, your email address and the web address of your profile picture. Firebase stores those with an account number and the times you first and last signed in. This site never sees your password.</li>
+        <li>Firebase also uses IP addresses and browser details to prevent abuse, and <a href={firebase}>keeps the IP addresses it logs for a few weeks</a>. It handles sign-ins in the United States.</li>
+        <li>Your progress is how often you were asked each spot and got it right, your typical answer time, the days you met and last practiced it, and the day it comes back. Your trainer settings are saved with it.</li>
+        <li>The trainer is in a limited release, so there is also a list of the email addresses that may use it.</li>
+        <li>Your browser keeps you signed in and holds a copy of your progress. Signing out removes both, unless some progress hasn't reached your account yet. That part stays until you sign in there again.</li>
+        <li>If you turn on the microphone, the listening happens in your browser. The sound is not recorded and never leaves your device.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="who">
+      <h2 id="who">Who can see it</h2>
+      <ul>
+        <li>You, and the owner of this site, who runs its Firebase project. The database refuses to show your progress to anyone else who signs in.</li>
+        <li>It is used to run the trainer and nothing else. It is not sold or used for ads.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="deleting">
+      <h2 id="deleting">Deleting it</h2>
+      <ul>
+        <li>In the trainer, under Your neck so far, choose <strong>Delete my account</strong>. That deletes your progress and your sign-in details. If you signed in but aren't on the list, the page you see has the same choice.</li>
+        <li>Google says deleted sign-in details are <a href={firebase}>gone from its systems and backups within 180 days</a>.</li>
+        <li>Deleting your account doesn't take your address off the list of approved people. Ask the person who invited you to do that.</li>
+        <li>A backup file you saved is on your own device, and only you can delete it.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="questions">
+      <h2 id="questions">Questions</h2>
+      <p>The code is public <a href="https://github.com/rapidclock/fantastic-fretboard">on GitHub</a>, including the rules that guard the database. You can also <a href="https://github.com/rapidclock/fantastic-fretboard/issues">ask a question there</a>. Anything you post on GitHub is public.</p>
+    </section>
+    <p class="small soft">Last changed on December 28, 2026.</p>
+  </div>
+</Base>
+<style>
+  .page { padding-top: clamp(18px, 3vw, 44px); }
+  .lede { font-size: var(--t-3); line-height: 1.5; margin-top: 18px; }
+  section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 14px clamp(28px, 5vw, 80px); padding-block: clamp(28px, 3.4vw, 48px); border-bottom: 1px solid var(--line); }
+  .lede + section { margin-top: 20px; }
+  h2 { font-size: var(--t-7); }
+  ul { margin: 0; padding-left: 1.15em; max-width: 74ch; display: grid; gap: 12px; }
+  .page > .small { margin-top: 24px; }
+  @media (max-width: 760px) { section { grid-template-columns: 1fr; } }
+</style>
