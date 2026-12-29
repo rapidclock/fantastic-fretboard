@@ -1,12 +1,14 @@
 ---
 import Letters from './Letters.astro';
 import Padlock from './Padlock.astro';
+import ThemeSwitch from './ThemeSwitch.astro';
 import { sections } from '../data/pages';
 import { to } from '../lib/url';
 interface Props { bare?: boolean }
 const { bare = false } = Astro.props;
 ---
 <footer class:list={{ bare }}>
+  <div class="wrap theme"><ThemeSwitch place="bottom" /></div>
   <div class="wrap top">
     {!bare && <nav aria-label="Pages">
       {sections.map((s) => <div>
@@ -30,6 +32,9 @@ const { bare = false } = Astro.props;
   nav a { display: inline-block; padding-block: 6px; }
   nav :global(.padlock) { margin-left: 0.35em; }
   .credits { display: grid; gap: 10px; }
+  /* on phones the top bar has no room for it */
+  .theme { display: none; margin-bottom: 24px; --under: var(--page-2); }
+  @media (max-width: 640px) { .theme { display: block; } }
   .big { display: grid; gap: 1.6vw; padding-block: clamp(36px, 5vw, 72px) clamp(24px, 3vw, 44px); color: var(--ink); }
   .bare { margin-top: 0; padding-block: 28px; }
   .bare .top { grid-template-columns: 1fr; }

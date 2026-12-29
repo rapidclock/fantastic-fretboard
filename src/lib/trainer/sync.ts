@@ -58,10 +58,6 @@ export class Sync {
     this.timer = undefined;
     await this.going;
   }
-  resume(): void {
-    this.stopped = false;
-    this.changed();
-  }
 
   private wait(ms: number): void {
     if (this.timer != null || this.stopped) return;

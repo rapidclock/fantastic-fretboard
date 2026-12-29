@@ -30,6 +30,8 @@
   --strong-line: light-dark(#4f7567, #6f9a8c);
   --accent: light-dark(#b5281a, #ffb84a);
   --on-accent: light-dark(#ffffff, #241303);
+  --danger: light-dark(#b5281a, #ff9d88);
+  --on-danger: light-dark(#ffffff, #2b0d06);
   --accent-soft: light-dark(#e9b9a5, #6d5423);
 
   /* The neck */
