@@ -5,7 +5,7 @@
  */
 import type { Saved } from './engine';
 
-export const SAVE_EVERY = 30_000;
+export const SAVE_EVERY = 15_000;
 const LONGEST_WAIT = 5 * 60_000;
 const STALE_AFTER = 60_000;
 

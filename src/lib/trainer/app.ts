@@ -773,7 +773,9 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     else status();
   }
   addEventListener('storage', (e) => {
-    if (e.key === place && e.newValue) takeOver(load(place));
+    if (e.key !== place || !e.newValue) return;
+    takeOver(load(place));
+    onChange(); // the other tab may be closed before it saves
   });
 
   let width = 0;

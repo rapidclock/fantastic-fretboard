@@ -1,5 +1,5 @@
 /** Progress as text: checking it, keeping a copy in the browser, and merging two copies. */
-import { freshState, GAPS, ORDER, type Saved, type Spot } from './engine';
+import { freshState, GAPS, ORDER, realWorld, type Saved, type Spot } from './engine';
 
 /** Where the trainer kept progress before it had accounts. */
 const BEFORE_ACCOUNTS = 'fantastic-fretboard.trainer';
@@ -15,7 +15,7 @@ const whole = (v: unknown, min: number, max: number): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : null;
 const pick = <T extends string | number>(v: unknown, allowed: readonly T[], otherwise: T): T => (allowed.includes(v as T) ? (v as T) : otherwise);
 
-function readSpot(v: unknown): Spot | null {
+function readSpot(v: unknown, own: boolean): Spot | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
   const lv = whole(o.lv, 0, 5);
@@ -26,8 +26,10 @@ function readSpot(v: unknown): Spot | null {
   if (lv == null || n == null || k == null || need == null || !days.every(isDay)) return null;
   // a date this far off would keep the spot away for good
   const last = Date.parse(o.d as string);
-  if (Date.parse(o.due as string) - last > LONGEST_GAP || last > Date.now() + 2 * 864e5) return null;
-  return {
+  const wrong = Date.parse(o.due as string) - last > LONGEST_GAP || last > Date.now() + 2 * 864e5;
+  if (wrong && !own) return null;
+  const today = realWorld.day();
+  const spot: Spot = {
     lv, n, k: Math.min(k, n), need,
     rt: whole(o.rt, 0, 20000) ?? 0,
     born: o.born as string, d: o.d as string, due: o.due as string,
@@ -35,16 +37,21 @@ function readSpot(v: unknown): Spot | null {
     u: whole(o.u, 0, 1e15) ?? 0,
     ...(o.kn ? { kn: 1 } : {}),
   };
+  // the learner's own practice, on a device whose clock was wrong: count it as today's
+  return wrong ? { ...spot, born: spot.born > today ? today : spot.born, d: today, due: realWorld.day(GAPS[lv]) } : spot;
 }
 
-/** Reads saved data of any origin. Anything unreadable is dropped; null means it isn't trainer data at all. */
-export function readState(raw: unknown): Saved | null {
+/**
+ * Reads saved data of any origin. Anything unreadable is dropped; null means it isn't trainer data at all.
+ * `own` is for the learner's own copies, where a spot with impossible dates is repaired instead of dropped.
+ */
+export function readState(raw: unknown, own = false): Saved | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   if (o.v !== 1 || !o.it || typeof o.it !== 'object' || Array.isArray(o.it)) return null;
   const s = freshState();
   for (const [id, v] of Object.entries(o.it)) {
-    const r = known.has(id) ? readSpot(v) : null;
+    const r = known.has(id) ? readSpot(v, own) : null;
     if (r) s.it[id] = r;
   }
   s.rs = whole(o.rs, 0, 1e15) ?? 0;
@@ -63,9 +70,9 @@ export function readState(raw: unknown): Saved | null {
 }
 
 /** Reads progress that was saved as text. */
-export function parseState(text: string | null): Saved | null {
+export function parseState(text: string | null, own = false): Saved | null {
   try {
-    return readState(JSON.parse(text ?? 'null'));
+    return readState(JSON.parse(text ?? 'null'), own);
   } catch {
     return null;
   }
@@ -73,7 +80,7 @@ export function parseState(text: string | null): Saved | null {
 
 export function load(place: string): Saved {
   try {
-    return parseState(localStorage.getItem(place)) ?? freshState();
+    return parseState(localStorage.getItem(place), true) ?? freshState();
   } catch {
     return freshState();
   }

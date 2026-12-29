@@ -44,7 +44,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
           <p>The trainer is in a limited release, and <strong class="gate-email"></strong> isn't one of the approved accounts. If you were invited, send that exact address to the person who invited you.</p>
           <p class="group"><button class="btn go open-google" type="button">Use another account</button><button class="btn check-again" type="button">Check again</button></p>
           <p class="small soft">The <a href={to('/tools/guitar-fretboard/')}>Guitar Fretboard</a> is open to everyone.</p>
-          <div class="group delete-account"><button class="btn" type="button">Delete my sign-in details</button><button class="btn go" type="button" hidden>Yes, delete them</button><p class="small" role="status"></p></div>
+          <div class="group delete-account"><button class="btn" id="denied-out" type="button" data-other>Sign out</button><button class="btn" type="button">Delete my sign-in details</button><button class="btn go" type="button" hidden>Yes, delete them</button><p class="small" role="status"></p></div>
         </div>
         <div data-door="trouble" hidden>
           <h2 tabindex="-1">Your trainer didn't open</h2>
@@ -294,7 +294,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
     :global(#answers .note) { min-height: 48px; font-size: var(--t-3); }
   }
   @media (max-height: 500px) and (orientation: landscape) and (max-width: 760px) {
-    .bar { padding-top: 4px; justify-content: center; } :not(.locked) > .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .bar { padding-top: 4px; } :not(.locked) > .bar { justify-content: center; } :not(.locked) > .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .modes { padding: 2px; } .modes span { min-height: 34px; font-size: 0.9375rem; }
     #stop { min-height: 36px; padding: 2px 14px; font-size: 0.9375rem; }
     #ask { font-size: 1.25rem; } #sub { font-size: 1rem; }

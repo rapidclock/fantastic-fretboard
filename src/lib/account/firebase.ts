@@ -4,7 +4,7 @@
  * on Google's side, not here.
  */
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, deleteUser, getAuth, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopup, signInWithCredential, signInWithPopup, signOut } from 'firebase/auth';
+import { connectAuthEmulator, deleteUser, getAuth, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopup, reload, signInWithCredential, signInWithPopup, signOut } from 'firebase/auth';
 import { connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, runTransaction, serverTimestamp } from 'firebase/firestore/lite';
 
 /** True only in the build that the browser tests use, which talks to a pretend Firebase on the same computer. */
@@ -75,12 +75,27 @@ export function signInProblem(e: unknown): string {
       return 'Google wants a fresh sign-in first. Sign out, sign in again, then delete your account.';
     case 'auth/user-disabled':
       return 'This account has been turned off.';
+    case 'auth/unauthorized-domain':
+    case 'auth/operation-not-allowed':
+      return "Google sign-in isn't set up correctly on this site. That is a problem with the site, not with your account.";
     default:
       return "That didn't work. Try again in a moment.";
   }
 }
 
 export const isApproved = async ({ email }: Account): Promise<boolean> => (await getDoc(doc(db, 'approved', email.toLowerCase()))).exists();
+
+/** Thrown when the account was deleted on another device, which this one may not have noticed yet. */
+export class AccountGone extends Error {}
+/** A sign-in outlives its account by up to an hour, so this asks Google. */
+async function checkStillThere(): Promise<void> {
+  try {
+    if (auth.currentUser) await reload(auth.currentUser);
+  } catch (e) {
+    if (['auth/user-token-expired', 'auth/user-not-found'].includes(codeOf(e))) throw new AccountGone();
+    throw e;
+  }
+}
 
 /**
  * Reads someone's saved progress and replaces it in one step, so that two
@@ -92,6 +107,8 @@ export async function updateProgress({ uid }: Account, change: (online: string |
   await runTransaction(db, async (t) => {
     const now = await t.get(place);
     const trainer = change((now.data()?.trainer as string | undefined) ?? null);
+    // nothing online is normal for someone new, but it can also mean that they deleted their account
+    if (trainer != null && !now.exists()) await checkStillThere();
     if (trainer != null) t.set(place, { trainer, savedAt: serverTimestamp() });
   });
 }

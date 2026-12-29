@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Engine, freshState, type Saved, type Spot, type World } from '../../src/lib/trainer/engine';
+import { Engine, freshState, realWorld, type Saved, type Spot, type World } from '../../src/lib/trainer/engine';
 import { isSame, mergeBackup, mergeDevices, parseState } from '../../src/lib/trainer/storage';
 import { SAVE_EVERY, Sync, type SyncResult } from '../../src/lib/trainer/sync';
 
@@ -60,6 +60,15 @@ describe('merging two devices', () => {
   });
 });
 
+it('repairs the learner\'s own copy from a device whose clock was wrong, but not a stranger\'s file', () => {
+  const day = (plus: number) => realWorld.day(plus);
+  const ahead = JSON.stringify(state({ '0-0': spot(9, { lv: 3, n: 8, born: day(-9), d: day(40), due: day(47) }), '0-5': spot(9, { d: day(-1), due: day(0) }) }));
+  expect(Object.keys(parseState(ahead)!.it)).toEqual(['0-5']);
+  const own = parseState(ahead, true)!.it;
+  expect(own['0-0']).toMatchObject({ lv: 3, n: 8, u: 9, born: day(-9), d: day(0), due: day(7) });
+  expect(own['0-5']).toMatchObject({ d: day(-1), due: day(0) });
+});
+
 it('a full set of progress fits the size limit in firestore.rules', () => {
   const all = Object.fromEntries(Array.from({ length: 72 }, (_, i) => [`${Math.floor(i / 12)}-${i % 12}`, spot(1e15, { n: 1e7, k: 1e7, rt: 20000, kn: 1 })]));
   expect(JSON.stringify(state(all)).length).toBeLessThan(30_000 * 0.6);
@@ -87,7 +96,7 @@ describe('saving in groups', () => {
 
   it('saves once for many changes', async () => {
     const s = make();
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 4; i++) {
       s.changed();
       await vi.advanceTimersByTimeAsync(3000);
     }

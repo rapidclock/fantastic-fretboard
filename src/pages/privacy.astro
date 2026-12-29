@@ -20,11 +20,11 @@ const firebase = 'https://firebase.google.com/support/privacy';
       <h2 id="account">Your trainer account</h2>
       <ul>
         <li>Accounts and progress are stored with Firebase, a Google service. Opening the trainer's page can connect your browser to Google even before you sign in.</li>
-        <li>When you sign in, Google passes on your name, your email address and the web address of your profile picture. Firebase stores those with an account number and the times you first and last signed in. This site never sees your password.</li>
+        <li>When you sign in, Google passes on your name, your email address and the web address of your profile picture. Firebase stores those with your Google account's ID, an ID of its own, and the times you first and last signed in. This site never sees your password.</li>
         <li>Firebase also uses IP addresses and browser details to prevent abuse, and <a href={firebase}>keeps the IP addresses it logs for a few weeks</a>. It handles sign-ins in the United States.</li>
-        <li>Your progress is how often you were asked each spot and got it right, your typical answer time, the days you met and last practiced it, and the day it comes back. Your trainer settings are saved with it.</li>
+        <li>Your progress is how well you know each spot: how often you were asked and got it right, your typical answer time, when you met it and last practiced it, and the day it comes back. Your trainer settings, and when you last changed them or started over, are saved with it.</li>
         <li>The trainer is in a limited release, so there is also a list of the email addresses that may use it.</li>
-        <li>Your browser keeps you signed in and holds a copy of your progress. Signing out removes both, unless some progress hasn't reached your account yet. That part stays until you sign in there again.</li>
+        <li>Your browser keeps you signed in and holds a copy of your progress. Signing out removes both, unless some progress hasn't reached your account yet. Then the copy stays until you sign in there again.</li>
         <li>If you turn on the microphone, the listening happens in your browser. The sound is not recorded and never leaves your device.</li>
       </ul>
     </section>
@@ -40,10 +40,10 @@ const firebase = 'https://firebase.google.com/support/privacy';
     <section aria-labelledby="deleting">
       <h2 id="deleting">Deleting it</h2>
       <ul>
-        <li>In the trainer, under Your neck so far, choose <strong>Delete my account</strong>. That deletes your progress and your sign-in details. If you signed in but aren't on the list, the page you see has the same choice.</li>
+        <li>In the trainer, under Your neck so far, choose <strong>Delete my account</strong>. That deletes your saved progress and your sign-in details. If you signed in but aren't on the list, the page you see lets you delete your sign-in details.</li>
         <li>Google says deleted sign-in details are <a href={firebase}>gone from its systems and backups within 180 days</a>.</li>
         <li>Deleting your account doesn't take your address off the list of approved people. Ask the person who invited you to do that.</li>
-        <li>A backup file you saved is on your own device, and only you can delete it.</li>
+        <li>Another browser where you were signed in can still hold its own copy of your progress. Clearing this site's data there removes it. Backup files you saved are yours to delete too.</li>
       </ul>
     </section>
 

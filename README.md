@@ -33,6 +33,15 @@ npm run dev        # http://localhost:4321/fantastic-fretboard/
 
 The trainer uses [Firebase](https://firebase.google.com) on its free Spark plan, project `fantastic-fretboard`. Keep it on Spark: without a card attached, going over a daily limit pauses saving until the next day instead of costing money.
 
+Setting up a new project takes these steps, once, in the [Firebase console](https://console.firebase.google.com):
+
+1. **Authentication > Sign-in method:** enable Google, and nothing else.
+2. **Authentication > Settings > Authorized domains:** add the domain the site is served from.
+3. **Firestore:** create the database in production mode, then publish [`firestore.rules`](firestore.rules).
+4. **Project settings > Your apps:** add a web app and copy its settings into `src/lib/account/firebase.ts`.
+
+Day to day:
+
 - **What is stored:** `approved/{email}` is the list of people who may use the trainer. `progress/{account id}` holds each person's progress, in the format of the backup file.
 - **Who can read it:** [`firestore.rules`](firestore.rules) decides, on Google's side. Changing that file here does nothing by itself. Paste it into the [Rules page](https://console.firebase.google.com/project/fantastic-fretboard/firestore/databases/-default-/security/rules) and press **Publish**.
 - **To approve someone:** in the [`approved` collection](https://console.firebase.google.com/project/fantastic-fretboard/firestore/databases/-default-/data/~2Fapproved), add a document whose ID is their Google account's email address, all in small letters. Delete it to shut them out. The addresses belong only there, never in this repository.

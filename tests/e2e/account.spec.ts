@@ -67,7 +67,7 @@ test('someone who is not on the list sees a message, and gets in once they are a
 test('progress follows the account to another device', async ({ page, browser }) => {
   const { uid, email } = await openTrainer(page);
   await learnFirst(page);
-  await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+  await button(page, 'Stop').click();
   await expect.poll(async () => Object.keys((await onlineProgress(uid))?.it ?? {})).toEqual(['0-0']);
 
   const phone = await (await browser.newContext()).newPage();
@@ -87,7 +87,7 @@ test('saves in groups while practicing, and at once at the end of a round', asyn
   await learnFirst(page);
   await page.locator('#answers button').first().click();
   expect(writes).toBe(0);
-  await page.clock.runFor(31_000);
+  await page.clock.runFor(16_000);
   await expect.poll(async () => Object.keys((await onlineProgress(uid))?.it ?? {}).length).toBeGreaterThan(1);
   expect(writes).toBe(1);
   await button(page, 'Next').click();
@@ -102,7 +102,7 @@ test('two devices never undo each other', async ({ page }) => {
   const { uid } = await openTrainer(page);
   await learnFirst(page); // 0-0, only here so far
   await setOnlineProgress(uid, progress({ '2-2': spot() })); // meanwhile, on another device
-  await page.clock.runFor(31_000);
+  await page.clock.runFor(16_000);
   await expect.poll(async () => Object.keys((await onlineProgress(uid)).it).sort()).toEqual(['0-0', '2-2']);
   await expect(page.locator('#count-met')).toHaveText('2'); // and it shows here
   expect(Object.keys((await saved(page)).it).sort()).toEqual(['0-0', '2-2']);
@@ -130,7 +130,7 @@ test('keeps going without a connection and saves when it is back', async ({ page
   const { uid } = await openTrainer(page);
   await page.route('http://127.0.0.1:8080/**', (r) => r.abort());
   await learnFirst(page);
-  await page.clock.runFor(31_000);
+  await page.clock.runFor(16_000);
   await expect(page.locator('#save-note')).toContainText("can't be reached right now", { timeout: 20_000 });
   expect(Object.keys((await saved(page)).it)).toEqual(['0-0']);
   await page.reload(); // still nothing: go on from the copy in this browser
@@ -158,11 +158,25 @@ test('someone taken off the list keeps what they have here, but it is not saved 
   const { uid, email } = await openTrainer(page);
   await unapprove(email);
   await learnFirst(page);
-  await page.clock.runFor(31_000);
+  await page.clock.runFor(16_000);
   await expect(page.locator('#save-note')).toContainText("can't save online any more");
   expect(await onlineProgress(uid)).toBeNull();
   await page.reload();
   await expect(page.getByRole('heading', { name: "You're not on the list yet" })).toBeVisible();
+});
+
+test('progress from before there were accounts is kept even if the account was started over since', async ({ page }) => {
+  const email = newEmail();
+  const { uid } = await openTrainer(page, email);
+  await button(page, 'Start over').click();
+  await button(page, 'Yes, erase my progress').click();
+  await learnFirst(page);
+  await button(page, 'Sign out').click();
+  await expect(button(page, 'Sign in with Google')).toBeVisible();
+  await page.evaluate((s) => localStorage.setItem('fantastic-fretboard.trainer', s), JSON.stringify(progress({ '0-5': spot(), '0-7': spot() })));
+  await openTrainer(page, email);
+  await expect(page.locator('#count-met')).toHaveText('3');
+  expect(Object.keys((await onlineProgress(uid)).it).sort()).toEqual(['0-0', '0-5', '0-7']);
 });
 
 test('progress from before there were accounts moves into the first one', async ({ page }) => {
@@ -185,6 +199,27 @@ test('signing out leaves nothing for the next person on the same computer', asyn
   await openTrainer(page); // someone else
   await expect(page.locator('#ask')).toHaveText('New spot: E');
   await expect(page.locator('#count-met')).toHaveText('0');
+});
+
+test('an answer in one tab is saved when signing out in another', async ({ page, context }) => {
+  const { uid } = await openTrainer(page);
+  const other = await context.newPage();
+  await other.goto(TRAINER);
+  await expect(other.locator('#ask')).toHaveText('New spot: E');
+  await learnFirst(page);
+  await expect(other.locator('#count-met')).toHaveText('1');
+  await button(other, 'Sign out').click();
+  await expect(button(other, 'Sign in with Google')).toBeVisible();
+  expect(Object.keys((await onlineProgress(uid)).it)).toEqual(['0-0']);
+});
+
+test('signs out even when the connection hangs, and keeps what was not saved', async ({ page }) => {
+  await openTrainer(page);
+  await learnFirst(page);
+  await page.route('http://127.0.0.1:8080/**', () => {}); // never answers
+  await button(page, 'Sign out').click();
+  await expect(button(page, 'Sign in with Google')).toBeVisible({ timeout: 15_000 });
+  expect(Object.keys((await saved(page)).it)).toEqual(['0-0']);
 });
 
 test('signing out in one tab closes the trainer in the other', async ({ page, context }) => {
@@ -210,6 +245,28 @@ test('deletes the account and everything in it', async ({ page }) => {
   expect(await signInAs(page, email)).not.toBe(uid); // a new account, since the old one is gone
 });
 
+test('another device cannot bring a deleted account back', async ({ page, browser }) => {
+  const { uid, email } = await openTrainer(page);
+  await learnFirst(page);
+  await button(page, 'Stop').click();
+  await expect.poll(async () => Object.keys((await onlineProgress(uid))?.it ?? {})).toEqual(['0-0']);
+  const phone = await (await browser.newContext()).newPage();
+  await phone.goto(TRAINER);
+  await signInAs(phone, email);
+  await expect(phone.locator('#count-met')).toHaveText('1');
+
+  await button(page, 'Delete my account').click();
+  await button(page, 'Yes, delete everything').click();
+  await expect(page.locator('#gate-note')).toContainText('are deleted');
+
+  await phone.getByLabel('New spots a day').selectOption('10');
+  await phone.evaluate(() => dispatchEvent(new Event('online'))); // saves now
+  await expect(phone.locator('#gate-note')).toHaveText('This account was deleted on another device.');
+  expect(await onlineProgress(uid)).toBeNull();
+  expect(await saved(phone)).toBeNull();
+  await phone.context().close();
+});
+
 test('asks for the sign-in again before deleting, and deletes nothing if it is refused', async ({ page }) => {
   const { uid } = await openTrainer(page);
   await learnFirst(page);
@@ -219,7 +276,8 @@ test('asks for the sign-in again before deleting, and deletes nothing if it is r
   await button(page, 'Yes, delete everything').click();
   await (await opened).close();
   await expect(page.locator('#practice ~ section .delete-account [role="status"]')).toHaveText('Nothing was deleted.', { timeout: 15_000 });
-  await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+  await expect(button(page, 'Delete my account')).toBeFocused();
+  await button(page, 'Stop').click();
   await expect.poll(async () => Object.keys((await onlineProgress(uid))?.it ?? {})).toEqual(['0-0']); // still saving
 });
 
@@ -232,3 +290,43 @@ test('someone who is not on the list can delete their sign-in', async ({ page })
   await expect(page.locator('#gate-note')).toHaveText('Your account and everything saved in it are deleted.');
   expect(await signInAs(page, email)).not.toBe(uid);
 });
+
+test('someone taken off the list can delete everything, or just sign out', async ({ page }) => {
+  for (const way of ['delete', 'sign out']) {
+    const { uid, email } = await openTrainer(page);
+    await learnFirst(page);
+    await button(page, 'Stop').click();
+    await expect.poll(() => onlineProgress(uid)).not.toBeNull();
+    await unapprove(email);
+    await page.reload();
+    await expect(page.locator('.gate-email')).toHaveText(email);
+    if (way === 'delete') {
+      await button(page, 'Delete my sign-in details').click();
+      await button(page, 'Yes, delete them').click();
+    } else await page.locator('#denied-out').click();
+    await expect(button(page, 'Sign in with Google')).toBeVisible();
+    expect(await saved(page)).toBeNull();
+    if (way === 'delete') expect(await onlineProgress(uid)).toBeNull();
+  }
+});
+
+test('says so when Google is slow to answer', async ({ page }) => {
+  await page.clock.install();
+  await openTrainer(page);
+  await page.route('http://127.0.0.1:9099/**', () => {});
+  await page.reload();
+  await page.clock.runFor(6000);
+  await expect(page.locator('#gate-note')).toContainText('longer than usual');
+});
+
+for (const colorScheme of ['light', 'dark'] as const)
+  test(`the open trainer is accessible and fits in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await openTrainer(page, `${'long'.repeat(12)}-${newEmail()}`);
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 160)}`)).toEqual([]);
+    for (const width of [320, 390, 820, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0);
+    }
+  });

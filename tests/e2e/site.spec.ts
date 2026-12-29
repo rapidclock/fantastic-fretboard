@@ -19,6 +19,7 @@ for (const path of PAGES)
     test(`/${path} is accessible and fits in ${colorScheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.goto(path);
+      if (path.includes('trainer')) await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
       await expect(page.locator('h1')).toHaveCount(1);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
@@ -42,6 +43,7 @@ test('fits narrow, short and very wide screens', async ({ page }) => {
     for (const path of PAGES.slice(0, 5)) {
       await page.setViewportSize({ width, height });
       await page.goto(path);
+      if (path.includes('trainer')) await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
       expect(await overflow(page), `${path} at ${width}`).toBeLessThanOrEqual(0);
     }
 });
