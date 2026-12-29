@@ -210,12 +210,12 @@ test.describe('with a microphone', () => {
             const out = context.createMediaStreamDestination();
             const volume = context.createGain();
             tone.type = 'sawtooth';
-            volume.gain.value = 0;
+            volume.gain.value = 1e-5; // a real one is never quite silent
             tone.connect(volume).connect(out);
             tone.start();
             w.sound = (hz) => {
               tone.frequency.value = hz || 440;
-              volume.gain.value = hz ? 0.02 : 0;
+              volume.gain.value = hz ? 0.02 : 1e-5;
             };
             w.tracks.push(...out.stream.getTracks());
             yes(out.stream);

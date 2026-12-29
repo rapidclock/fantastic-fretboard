@@ -90,12 +90,15 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
 
 /** Looks after a pick stroke in which its note has to show up: two seconds. Later sounds come from something else. */
 const LATEST = 33;
+/** Looks in which a microphone that was just turned on may still be starting up: one second. */
+const OPENING = 16;
 
 export class NoteFollower {
   /** What the last few looks heard, newest first; 0 for no note. */
   private notes: number[] = [];
   private doubts: number[] = [];
   private levels: number[] = [];
+  private looks = 0;
   /** Looks since the last pick stroke began. */
   private since = 99;
   /** A string was picked, and its note hasn't been dealt with. Without a stroke, a hum in the room could pass for a note. */
@@ -105,6 +108,8 @@ export class NoteFollower {
   private ringing = 0;
 
   hear(samples: Float32Array, sampleRate: number): Heard | null {
+    // not full yet: what begins as the microphone opens is the room, not a string
+    if (++this.looks <= OPENING && samples[0] === 0) return null;
     let level = 0;
     for (let i = samples.length >> 2; i < samples.length; i++) level += samples[i] * samples[i];
     // a stroke can fall between two looks, so compare with the quietest of the last three
