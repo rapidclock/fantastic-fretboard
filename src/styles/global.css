@@ -107,8 +107,8 @@ p { margin: 0; max-width: var(--measure); text-wrap: pretty; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-/* The outline reaches 6px beyond its control. Tab scrolls that far too, and a neighbor doesn't cover it. */
-:where(a, button, input, select, summary) { scroll-margin: 10px; }
+/* The outline reaches 6px beyond its control. Tab scrolls that far too, and a neighbor doesn't cover it. A bar that sticks to an edge needs 8px around its controls, or choosing one scrolls the page. */
+:where(a, button, input, select, summary) { scroll-margin: 7px; }
 label:has(:focus-visible) { z-index: 1; }
 
 .wrap { padding-inline: var(--gutter); max-width: 1680px; margin-inline: auto; width: 100%; }
