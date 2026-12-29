@@ -336,8 +336,12 @@ test('someone taken off the list can delete everything, or just sign out', async
 test('says so when Google is slow to answer', async ({ page }) => {
   await page.clock.install();
   await openTrainer(page);
-  await page.route('http://127.0.0.1:9099/**', () => {});
+  // holds only the question about the account: a held hidden frame can keep the page from ever finishing loading
+  const accounts = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/**';
+  await page.route(accounts, () => {});
+  const asked = page.waitForRequest(accounts);
   await page.reload();
+  await asked; // until then, moving the clock also runs out the time Firebase allows for reading the saved sign-in
   await page.clock.runFor(6000);
   await expect(page.locator('#gate-note')).toContainText('longer than usual');
 });
