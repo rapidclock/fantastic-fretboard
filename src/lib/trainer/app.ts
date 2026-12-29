@@ -71,7 +71,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   /** Counts requests for the microphone, so that one answered too late is turned off again. */
   let earRequest = 0;
   let asking = false;
-  let earProblem = '';
+  /** Times in a row that the microphone couldn't be turned on. */
+  let failures = 0;
   /** They turned the microphone on, so it comes back by itself with every question that needs it. */
   let earWanted = false;
   /** Set while the microphone is off for a note that the page plays in the middle of a question. */
@@ -299,7 +300,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
           return controls([unsure], [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8].filter((pc) => all || isNatural(pc)));
         }
         const on = ear || pause !== undefined || (asking && earWanted);
-        const canHear = !asking && !earProblem && !!navigator.mediaDevices?.getUserMedia;
+        const canHear = !asking && !!navigator.mediaDevices?.getUserMedia;
         return controls([
           { text: 'Show me', act: 'show', go: true },
           ...(on ? [{ text: 'Stop listening', act: 'hush' }] : canHear ? [{ text: 'Use microphone', act: 'listen' }] : []),
@@ -391,7 +392,6 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
         askAbout(kind === 'find' ? 'Find' : 'Play', nameAt(s, f), s);
         sub(kind === 'find' ? 'Tap its fret.' : earWanted ? '' : BY_HAND);
       }
-      if (kind === 'play' && !ear && earProblem) tip(earProblem);
       show(kind === 'name' ? { marks: [{ string: s, fret: f, kind: 'hit', label: '?' }] } : { litString: s, press: kind === 'find' ? 'frets' : null });
       askedAt = performance.now();
       timed = !document.hidden;
@@ -555,6 +555,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       if (mine !== earRequest) return listener.stop();
       asking = false;
       ear = listener;
+      failures = 0;
       $('ear-on').hidden = false;
       sub('Listening. Let the note ring.');
       buttons();
@@ -563,11 +564,9 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       asking = false;
       soundSession('playback');
       sub(BY_HAND);
-      if (e instanceof DOMException && e.name === 'NotAllowedError') {
-        wantEar(false);
-        earProblem = 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.';
-        tip(earProblem);
-      } else tip("The microphone can't be used right now. Press Show me and mark yourself."); // busy or unplugged: the next question tries again
+      const refused = e instanceof DOMException && e.name === 'NotAllowedError';
+      if (refused || ++failures > 1) wantEar(false); // one that was only busy is tried again at the next question
+      tip(refused ? 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.' : "The microphone can't be used right now. Press Show me and mark yourself.");
       buttons();
     }
   }

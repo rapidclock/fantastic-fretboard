@@ -361,12 +361,18 @@ test.describe('with a microphone', () => {
       await expect(page.locator('#sub')).toContainText('Right, C');
     });
 
-  test('does not take its own note for an answer when it is played while the browser still asks', async ({ page }) => {
+  test('does not take its own note for an answer when it only starts once the microphone is on', async ({ page }) => {
+    // a slow connection holds back the recording of the very note it asks for
+    let send = () => {};
+    const sent = new Promise<void>((done) => (send = done));
+    await page.route('**/notes/1-3.mp3', async (route) => (await sent, route.continue()));
     await microphone(page, 'allow', 'acoustic');
     await use(page).click();
-    await page.locator('#map .nk-press[data-s="1"][data-f="3"]').click(); // the very note it asks for
-    await decide(page); // the note reaches the microphone after it has turned on
+    await page.locator('#map .nk-press[data-s="1"][data-f="3"]').click();
+    await decide(page);
     await expect(listening(page)).toBeVisible();
+    for (let i = 0; i < 6; i++) await Promise.all([page.clock.runFor(60), page.waitForTimeout(60)]); // it listens to a quiet room first
+    send();
     await expect.poll(() => loudness(page)).toBeGreaterThan(0.02);
     for (let i = 0; i < 30; i++) await Promise.all([page.clock.runFor(60), page.waitForTimeout(60)]);
     await expect(page.locator('#sub')).toHaveText('Listening. Let the note ring.');
@@ -506,6 +512,12 @@ test.describe('with a microphone', () => {
     await decide(page);
     await expect(page.locator('#tip')).toContainText('The microphone is not available.');
     await expect(page.getByRole('button', { name: 'Show me' })).toBeVisible();
+    await expect(use(page)).toBeVisible(); // for when they have allowed it after all
+    await page.getByRole('button', { name: 'Show me' }).click();
+    await page.getByRole('button', { name: 'I missed it' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.locator('#sub')).toHaveText('Say it, play it, then check.'); // it doesn't ask again by itself
+    await expect(use(page)).toBeVisible();
   });
 });
 
