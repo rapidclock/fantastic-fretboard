@@ -81,7 +81,9 @@ export async function googleWindow(page: Page, press: () => Promise<void>): Prom
   await expect.poll(loaded, { timeout: 40_000 }).toBe(true);
   const opened = page.waitForEvent('popup');
   await press();
-  return opened;
+  const google = await opened;
+  await google.waitForLoadState(); // closing it any earlier once hung until the test's time was up
+  return google;
 }
 
 /** What a locked page keeps hidden until someone approved is in. */
