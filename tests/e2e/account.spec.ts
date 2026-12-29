@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
-import { approve, newEmail, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress, signInAs, test, unapprove } from './pretend';
+import { expect, test, type Page } from '@playwright/test';
+import { approve, googleWindow, newEmail, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress, signInAs, unapprove } from './pretend';
 
 const TRAINER = 'tools/fretboard-trainer/';
 const spot = (more = {}) => ({ lv: 1, n: 3, k: 3, rt: 2000, born: '2026-01-04', d: '2026-01-04', need: 0, miss: 0, due: '2026-01-05', u: 1000, ...more });
@@ -21,9 +21,7 @@ test("signs in through Google's window", async ({ page }) => {
   const email = newEmail();
   await approve(email);
   await page.goto(TRAINER);
-  const opened = page.waitForEvent('popup');
-  await button(page, 'Sign in with Google').click();
-  const google = await opened;
+  const google = await googleWindow(page, () => button(page, 'Sign in with Google').click());
   await expect(async () => {
     // this pretend page can be pressed before it is ready
     await google.getByRole('button', { name: /add new account/i }).click();
@@ -40,9 +38,7 @@ test("signs in through Google's window", async ({ page }) => {
 
 test('says nothing when the window is closed, and what to do when it is blocked', async ({ page }) => {
   await page.goto(TRAINER);
-  const opened = page.waitForEvent('popup');
-  await button(page, 'Sign in with Google').click();
-  await (await opened).close();
+  await (await googleWindow(page, () => button(page, 'Sign in with Google').click())).close();
   await expect(button(page, 'Sign in with Google')).not.toHaveAttribute('aria-busy', 'true', { timeout: 15_000 });
   await expect(page.locator('#gate-note')).toBeEmpty();
   await page.evaluate(() => (window.open = () => null));
@@ -297,10 +293,11 @@ test('asks for the sign-in again before deleting, and deletes nothing if it is r
   const { uid } = await openTrainer(page);
   await learnFirst(page);
   await page.evaluate(() => (Date.now = ((now) => () => now() + 10 * 60_000)(Date.now)));
-  await button(page, 'Delete my account').click();
-  const opened = page.waitForEvent('popup');
-  await button(page, 'Yes, delete everything').click();
-  await (await opened).close();
+  const google = await googleWindow(page, async () => {
+    await button(page, 'Delete my account').click();
+    await button(page, 'Yes, delete everything').click();
+  });
+  await google.close();
   await expect(page.locator('#practice ~ section .delete-account [role="status"]')).toHaveText('Nothing was deleted.', { timeout: 15_000 });
   await expect(button(page, 'Delete my account')).toBeFocused();
   await button(page, 'Stop').click();

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
-import { openTrainer, practiceFrom, saved, test } from './pretend';
+import { expect, test, type Page } from '@playwright/test';
+import { openTrainer, practiceFrom, saved } from './pretend';
 
 const OPEN: Record<string, number> = { 'low E': 4, A: 9, D: 2, G: 7, B: 11, 'high E': 4 };
 const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

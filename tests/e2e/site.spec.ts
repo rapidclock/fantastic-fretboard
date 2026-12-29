@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
-import { test } from './pretend';
+import { expect, test, type Page } from '@playwright/test';
 
 const PAGES = ['', 'tools/', 'tools/guitar-fretboard/', 'tools/fretboard-trainer/', 'privacy/', '404.html'];
 

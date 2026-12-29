@@ -33,6 +33,14 @@ jobs:
         run: "! grep -rlE 'demo-fretboard|signInAs' dist"
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Keep what the browser did when a test failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
 
   build:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
