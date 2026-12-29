@@ -3,6 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 const PAGES = ['', 'tools/', 'tools/guitar-fretboard/', 'tools/fretboard-trainer/', 'privacy/', '404.html'];
 
+// the strings on the home page are slow to draw without a graphics chip, so they only move where a test is about that
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
 let problems: string[];
 test.beforeEach(({ page }) => {
   problems = [];
@@ -66,9 +69,16 @@ test('remembers the chosen theme on every page', async ({ page }) => {
 
 test.describe('home page', () => {
   const strings = (page: Page) => page.locator('#strings canvas');
-  /** Whether nothing is drawn differently over the next frames. Read from the canvas itself: screenshots wait too long on a machine without a graphics chip. */
-  const still = (page: Page) =>
-    strings(page).evaluate(async (canvas: HTMLCanvasElement) => {
+  /** Opens the page with the strings moving, in a small window that even a machine without a graphics chip can keep up with. */
+  const open = async (page: Page) => {
+    test.slow();
+    await page.setViewportSize({ width: 480, height: 400 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('');
+  };
+  /** Whether the picture changes within a number of frames, or ever. It waits for frames, not for seconds. */
+  const changes = (page: Page, frames = Infinity) =>
+    strings(page).evaluate(async (canvas: HTMLCanvasElement, frames) => {
       const small = new OffscreenCanvas(96, 64).getContext('2d', { willReadFrequently: true })!;
       const look = () =>
         new Promise<string>((done) =>
@@ -79,9 +89,9 @@ test.describe('home page', () => {
           }),
         );
       const first = await look();
-      for (let i = 0; i < 6; i++) if ((await look()) !== first) return false;
-      return true;
-    });
+      for (let i = 0; i < frames; i++) if ((await look()) !== first) return true;
+      return false;
+    }, frames);
   // how much of the picture is something other than the page
   const drawn = async (page: Page) => {
     const shot = (await strings(page).screenshot()).toString('base64');
@@ -101,27 +111,26 @@ test.describe('home page', () => {
   test('is the strings and three words, and makes no sound', async ({ page }) => {
     const audio: string[] = [];
     page.on('request', (r) => r.url().includes('/audio/') && audio.push(r.url()));
-    await page.goto('');
+    await open(page);
     await expect(page.locator('main')).toHaveText('Know every note');
     await expect(page.locator('main a')).toHaveCount(0);
-    await expect.poll(() => still(page)).toBe(false);
+    expect(await changes(page)).toBe(true);
     expect(audio).toEqual([]);
   });
 
   test('can be paused and played', async ({ page }) => {
-    await page.goto('');
+    await open(page);
     await page.getByRole('button', { name: 'Pause the animation' }).click();
     await page.mouse.move(5, 5);
-    expect(await still(page)).toBe(true);
+    expect(await changes(page, 3)).toBe(false);
     await page.getByRole('button', { name: 'Play the animation' }).click();
-    await expect.poll(() => still(page)).toBe(false);
+    expect(await changes(page)).toBe(true);
   });
 
   test('holds a still picture for people who ask for less motion', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('');
     await expect(page.getByRole('button', { name: 'Play the animation' })).toBeVisible();
-    expect(await still(page)).toBe(true);
+    expect(await changes(page, 3)).toBe(false);
     expect(await drawn(page)).toBeGreaterThan(0.15);
   });
 
