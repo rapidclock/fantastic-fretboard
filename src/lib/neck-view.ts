@@ -58,11 +58,13 @@ export function mountNeck(svg: SVGSVGElement, content: NeckContent, { onPress, o
     const el = target(e);
     if (el) press(el);
   });
-  for (const type of ['pointerover', 'focusin'] as const)
-    svg.addEventListener(type, (e) => {
-      const el = target(e);
-      if (el) onReach?.(Number(el.dataset.s), Number(el.dataset.f));
-    });
+  const reach = (e: Event) => {
+    const el = target(e);
+    if (el) onReach?.(Number(el.dataset.s), Number(el.dataset.f));
+  };
+  svg.addEventListener('pointerover', reach);
+  // not on the drawing itself: Chrome would make all of it a stop for the Tab key
+  svg.parentElement!.addEventListener('focusin', reach);
   svg.addEventListener('keydown', (e) => {
     const el = target(e);
     if (!el) return;
