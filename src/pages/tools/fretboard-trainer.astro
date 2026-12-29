@@ -310,6 +310,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
     .modes { padding: 2px; } .modes span { min-height: 34px; font-size: 0.9375rem; }
     #stop { min-height: 36px; padding: 2px 14px; font-size: 0.9375rem; }
     #ask { --size: 1.375rem; }
+    .prompt { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; } .side { grid-area: 1 / 2 / 3; }
     :global(#answers .note), :global(#actions .btn) { min-height: 42px; } :global(#answers .note) { padding: 2px 0; font-size: 1rem; }
     .mid, .foot { min-height: 42px; } #answers { gap: 5px; } #tip { font-size: 0.875rem; line-height: 1.3; padding-top: 0; }
   }

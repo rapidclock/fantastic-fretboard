@@ -75,7 +75,7 @@ describe('listening', () => {
       const n = follower.hear(look, RATE);
       if (n && take(n)) {
         heard.push(n);
-        follower.accept(n.midi);
+        follower.accept();
       }
     }
     return heard;
@@ -105,9 +105,14 @@ describe('listening', () => {
     expect(listenTo(hiss(-30, 5), () => true)).toEqual([]);
   });
 
+  it('does not take a steady hum in the room for a note', () => {
+    // what 50 Hz mains gives off is a G, and a fan can hum any note
+    for (const hz of [100, 196]) expect(listenTo(at(-60, silence(3).map((_, i) => Math.sin((2 * Math.PI * hz * i) / RATE))), () => true)).toEqual([]);
+  });
+
   it('reports a note once while it rings, and again when it is picked again', () => {
     expect(listenTo(over(silence(0.3), note(1, 3, 2), 0.3))).toHaveLength(1);
-    const twice = over(note(1, 3, 2).map((x) => x * 0.2), note(1, 3), 1);
+    const twice = over(over(silence(0.3), note(1, 3, 2).map((x) => x * 0.2), 0.3), note(1, 3), 1.3);
     expect(listenTo(twice, () => true).map((n) => n.midi)).toEqual([48, 48]);
   });
 

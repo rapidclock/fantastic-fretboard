@@ -77,7 +77,7 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
   const timer = setInterval(() => {
     analyser.getFloatTimeDomainData(buffer);
     const note = follower.hear(buffer, context.sampleRate);
-    if (note && onNote(note)) follower.accept(note.midi);
+    if (note && onNote(note)) follower.accept();
   }, 60);
   return {
     stop() {
@@ -88,8 +88,8 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
   };
 }
 
-/** Steps between a note and its overtones, which can outlast it as it fades. */
-const OVERTONES = [12, 19, 24];
+/** Looks after a pick stroke in which its note has to show up: two seconds. Later sounds come from something else. */
+const LATEST = 33;
 
 export class NoteFollower {
   /** What the last few looks heard, newest first; 0 for no note. */
@@ -98,12 +98,11 @@ export class NoteFollower {
   private levels: number[] = [];
   /** Looks since the last pick stroke began. */
   private since = 99;
-  /** A string was picked, and nothing has been made of it yet. */
+  /** A string was picked, and its note hasn't been dealt with. Without a stroke, a hum in the room could pass for a note. */
   private picked = false;
   private steady = 0;
   /** The note that was already sounding when the last stroke came. */
   private ringing = 0;
-  private reported = 0;
 
   hear(samples: Float32Array, sampleRate: number): Heard | null {
     let level = 0;
@@ -113,7 +112,6 @@ export class NoteFollower {
       this.since = 0;
       this.picked = true;
       this.ringing = this.steady;
-      this.reported = 0;
     }
     this.levels = [level, ...this.levels].slice(0, 3);
 
@@ -126,14 +124,14 @@ export class NoteFollower {
     // three looks in four, because one of them often falls on the scrape of a pick
     const held = this.notes.slice(0, 4).filter((n) => n === midi).length;
     if (held > 2) this.steady = midi; // 0 again once the last note has died away
-    if (!midi || held < 3 || midi === this.reported || (this.reported && OVERTONES.includes(midi - this.reported))) return null;
+    if (!midi || held < 3 || !this.picked || this.since > LATEST) return null;
     // saying a wrong note aloud, or an older string still ringing, must not count as playing one
-    const sure = this.picked && midi !== this.ringing && this.notes.length > 4 && this.notes.every((n) => n === midi) && this.doubts.every((d) => d < 0.1);
+    const sure = midi !== this.ringing && this.notes.length > 4 && this.notes.every((n) => n === midi) && this.doubts.every((d) => d < 0.1);
     return { midi, sure, alone: !this.ringing };
   }
 
-  accept(midi: number): void {
-    this.reported = midi;
+  /** The note was dealt with: nothing more until the next stroke. */
+  accept(): void {
     this.picked = false;
   }
 }

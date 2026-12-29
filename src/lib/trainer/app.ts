@@ -29,7 +29,9 @@ const labelAt = (s: number, f: number): string | [string, string] => {
 };
 const nameAt = (s: number, f: number) => fullName(pitchClassAt(s, f));
 
-/** Steps from a note up to its second to sixth overtones. */
+const BY_HAND = 'Say it, play it, then check.';
+const TURNING_ON = 'Turning the microphone on.';
+/** Steps from a note up to its overtones, the second to the sixth. */
 const UNDERTONES = [12, 19, 24, 28, 31];
 
 export interface TrainerOptions {
@@ -299,7 +301,6 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     document.documentElement.classList.toggle('practicing', active && started && view !== 'length');
     const n = engine.answersLeft();
     const { run } = engine;
-    $('ear-on').hidden = !ear;
     $('left').textContent = run
       ? view === 'question' || view === 'self'
         ? `Question ${run.done + 1}${run.n ? ` of ${run.n}` : ''}`
@@ -328,7 +329,6 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (chosen.view === 'done') {
       if (engine.lesson) {
         engine.lesson = null;
-        hush();
         title = 'New spots learned';
       }
       return home();
@@ -351,7 +351,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
         sub('Pick its name below.', f ? `Fret ${f}.` : 'Played open.');
       } else {
         askAbout(kind === 'find' ? 'Find' : 'Play', nameAt(s, f), s);
-        sub(kind === 'find' ? 'Tap its fret.' : ear ? 'Listening.' : 'Say it, play it, then check.');
+        sub(kind === 'find' ? 'Tap its fret.' : ear ? 'Listening.' : asking ? TURNING_ON : BY_HAND);
       }
       if (kind === 'play' && !ear && earProblem) tip(earProblem);
       show(kind === 'name' ? { marks: [{ string: s, fret: f, kind: 'hit', label: '?' }] } : { litString: s, press: kind === 'find' ? 'frets' : null });
@@ -451,6 +451,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   }
 
   function home(): void {
+    hush();
     engine.refreshDay();
     clearTimeout(advance);
     engine.run = null;
@@ -493,6 +494,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const context = wakeAudio();
     const mine = ++earRequest;
     asking = true;
+    sub(TURNING_ON);
     buttons();
     try {
       if (!context) throw new Error('no audio');
@@ -503,7 +505,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
         if (mine !== earRequest || !ear) return;
         wantEar(false);
         hush();
-        if (!waitingToHear()) return status();
+        if (!waitingToHear()) return;
         sub('The microphone was turned off.');
         buttons();
       });
@@ -511,8 +513,9 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       if (mine !== earRequest) return listener.stop();
       asking = false;
       ear = listener;
+      $('ear-on').hidden = false;
       wantEar(true);
-      if (!waitingToHear()) return status();
+      if (!waitingToHear()) return;
       sub('Listening. Let the note ring.');
       buttons();
     } catch {
@@ -522,6 +525,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       soundSession('playback');
       earProblem = 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.';
       if (!waitingToHear()) return;
+      sub(BY_HAND);
       tip(earProblem);
       buttons();
     }
@@ -532,6 +536,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (!ear && !asking) return;
     ear?.stop();
     ear = null;
+    $('ear-on').hidden = true;
     asking = false;
     soundSession('playback');
   }
@@ -548,7 +553,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     // the right note over a string that still rings can sound like one much lower note
     if (!alone && UNDERTONES.includes(above)) return false;
     slips++;
-    sub(above % 12 ? `Heard ${fullName(midi % 12)}. Try again.` : `Right note, too ${above > 0 ? 'low' : 'high'}.`);
+    const octaves = ['', 'an octave', 'two octaves', 'three octaves'][Math.abs(above) / 12];
+    sub(octaves ? `That ${nameAt(s, f)} is ${octaves} too ${above > 0 ? 'low' : 'high'}.` : `Heard ${fullName(midi % 12)}. Try again.`);
     return true;
   }
 
@@ -640,7 +646,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       selfTime = elapsed();
       const [s, f] = parse(current!);
       view = 'self';
-      sub(`${nameAt(s, f)} is the ${placeName(s, f)}. Did you play that one?`);
+      sub(`${f ? `Fret ${f}` : 'The open string'}. Did you play that one?`);
       show({ litString: s, marks: [{ string: s, fret: f, kind: 'hit', label: labelAt(s, f) }] });
       return buttons();
     }
