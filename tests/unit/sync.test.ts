@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Engine, freshState, realWorld, type Saved, type Spot, type World } from '../../src/lib/trainer/engine';
 import { isSame, mergeBackup, mergeDevices, parseState } from '../../src/lib/trainer/storage';
-import { SAVE_EVERY, Sync, type SyncResult } from '../../src/lib/trainer/sync';
+import { GIVE_UP_AFTER, SAVE_EVERY, Sync, type SyncResult } from '../../src/lib/trainer/sync';
 
 const spot = (u: number, more: Partial<Spot> = {}): Spot => ({ lv: 1, n: 1, k: 1, rt: 900, born: '2026-01-04', d: '2026-01-04', need: 0, miss: 0, due: '2026-01-05', u, ...more });
 const state = (it: Saved['it'], more: Partial<Saved> = {}): Saved => ({ ...freshState(), it, ...more });
@@ -151,6 +151,19 @@ describe('saving in groups', () => {
     await vi.advanceTimersByTimeAsync(SAVE_EVERY * 20);
     expect(calls).toBe(1);
     expect(results).toEqual(['refused']);
+  });
+
+  it('gives up on a save that never answers, and tries again', async () => {
+    const s = make();
+    answers = [() => new Promise(() => {})];
+    s.changed();
+    const first = s.flush();
+    await vi.advanceTimersByTimeAsync(GIVE_UP_AFTER);
+    expect(await first).toBe(false);
+    expect(results).toEqual(['unreachable']);
+    await vi.advanceTimersByTimeAsync(SAVE_EVERY);
+    expect(calls).toBe(2);
+    expect(results.at(-1)).toBe('saved');
   });
 
   it('looks for progress from other devices only after a while', async () => {

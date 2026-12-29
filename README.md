@@ -43,8 +43,8 @@ Setting up a new project takes these steps, once, in the [Firebase console](http
 Day to day:
 
 - **What is stored:** `approved/{email}` is the list of people who may use the trainer. `progress/{account id}` holds each person's progress, in the format of the backup file.
-- **Who can read it:** [`firestore.rules`](firestore.rules) decides, on Google's side. Changing that file here does nothing by itself. Paste it into the [Rules page](https://console.firebase.google.com/project/fantastic-fretboard/firestore/databases/-default-/security/rules) and press **Publish**.
-- **To approve someone:** in the [`approved` collection](https://console.firebase.google.com/project/fantastic-fretboard/firestore/databases/-default-/data/~2Fapproved), add a document whose ID is their Google account's email address, all in small letters. Delete it to shut them out. The addresses belong only there, never in this repository.
+- **Who can read it:** [`firestore.rules`](firestore.rules) decides, on Google's side. Changing that file here does nothing by itself. Paste it into the [Rules page](https://console.firebase.google.com/project/fantastic-fretboard/firestore/rules) and press **Publish**.
+- **To approve someone:** in the [`approved` collection](https://console.firebase.google.com/project/fantastic-fretboard/firestore/data), add a document whose ID is their Google account's email address, all in small letters. Delete it to shut them out. The addresses belong only there, never in this repository.
 - **The settings in `src/lib/account/firebase.ts`** are [meant to be public](https://firebase.google.com/docs/projects/api-keys). They name the project and give no access.
 - **If you change what is stored,** change the [privacy page](src/pages/privacy.astro) too.
 

@@ -141,6 +141,32 @@ test('keeps going without a connection and saves when it is back', async ({ page
   await expect(page.locator('#save-note')).toContainText('saved to your account');
 });
 
+test('a first save that cannot check the account is tried again', async ({ page }) => {
+  const { uid } = await openTrainer(page);
+  await page.route('http://127.0.0.1:9099/**', (r) => r.abort());
+  await learnFirst(page);
+  await button(page, 'Stop').click();
+  await expect(page.locator('#save-note')).toContainText("can't be reached right now");
+  expect(await onlineProgress(uid)).toBeNull();
+  await page.unroute('http://127.0.0.1:9099/**');
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await expect.poll(async () => Object.keys((await onlineProgress(uid))?.it ?? {})).toEqual(['0-0']);
+});
+
+test('progress from before there were accounts is taken only once', async ({ page }) => {
+  const { uid } = await openTrainer(page);
+  await practiceFrom(page, uid, progress({ '0-0': spot({ u: 5000 }) }));
+  await page.evaluate((s) => localStorage.setItem('fantastic-fretboard.trainer', s), JSON.stringify(progress({ '0-0': spot() }))); // older, so it adds nothing
+  await page.reload();
+  await expect(page.locator('#count-met')).toHaveText('1');
+  await button(page, 'Start over').click();
+  await button(page, 'Yes, erase my progress').click();
+  await expect.poll(async () => (await onlineProgress(uid)).it).toEqual({});
+  await page.reload();
+  await expect(page.locator('#ask')).toHaveText('New spot: E');
+  await expect(page.locator('#count-met')).toHaveText('0');
+});
+
 test('someone new without a connection is told so, and can try again', async ({ page }) => {
   const email = newEmail();
   await approve(email);

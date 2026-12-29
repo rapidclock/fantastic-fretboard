@@ -8,6 +8,8 @@ import type { Saved } from './engine';
 export const SAVE_EVERY = 15_000;
 const LONGEST_WAIT = 5 * 60_000;
 const STALE_AFTER = 60_000;
+/** A connection can hang without failing. Giving up on it lets the next save try again. */
+export const GIVE_UP_AFTER = 30_000;
 
 /** "refused" means the account may not save any more. */
 export type SyncResult = 'saved' | 'unreachable' | 'refused';
@@ -74,7 +76,11 @@ export class Sync {
     this.timer = undefined;
     const had = this.unsaved;
     this.unsaved = false;
-    this.going = this.world.exchange().then(
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const tooLate = new Promise<never>((_, fail) => {
+      late = setTimeout(() => fail(new Error('No answer')), GIVE_UP_AFTER);
+    });
+    this.going = Promise.race([this.world.exchange(), tooLate]).finally(() => clearTimeout(late)).then(
       (merged) => {
         this.going = null;
         if (this.stopped) return true;

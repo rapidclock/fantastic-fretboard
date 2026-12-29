@@ -93,7 +93,8 @@ async function checkStillThere(): Promise<void> {
     if (auth.currentUser) await reload(auth.currentUser);
   } catch (e) {
     if (['auth/user-token-expired', 'auth/user-not-found'].includes(codeOf(e))) throw new AccountGone();
-    throw e;
+    // as a plain error: the database's transactions never finish when they meet a code they don't know
+    throw new Error('Could not check the account', { cause: e });
   }
 }
 

@@ -76,6 +76,7 @@ export function openTrainer(): void {
     show('checking');
     let state = load(place);
     let brought = 0;
+    let took = false;
     let reached = true;
     try {
       const approved = await isApproved(account);
@@ -89,6 +90,7 @@ export function openTrainer(): void {
       if (earlier) {
         // after the account's own copy is in, so that starting over elsewhere doesn't erase it
         ({ state, restored: brought } = mergeBackup(state, earlier));
+        took = true;
         state = await exchange(account, () => state);
       }
     } catch (e) {
@@ -131,7 +133,7 @@ export function openTrainer(): void {
       trainer.report('unreachable');
       sync.changed();
     }
-    if (brought) forgetBeforeAccounts(); // it is in this account's copy now
+    if (took) forgetBeforeAccounts(); // all of it is in this account's copy now
     if (brought && reached) {
       trainer.say(`The progress that was already in this browser is now in your account: ${brought} ${brought === 1 ? 'spot' : 'spots'}.`);
     }
