@@ -267,3 +267,20 @@ for (const colorScheme of ['light', 'dark'] as const)
       await page.setViewportSize(size);
     }
   });
+
+test('nothing cuts off or covers the outline of what has the focus', async ({ page, isMobile }) => {
+  await open(page, isMobile ? '' : '#I-V-vi-IV');
+  const shown = isMobile ? ['.words', 'select[name="place"]', '.list li:nth-child(9) a'] : ['.words', '.list li:nth-child(9) a', '.big .cell', '.cards li:first-child a', '.cards li:last-child a'];
+  for (const which of shown) {
+    const room = await page.locator(which).last().evaluate((el) => {
+      (el as HTMLElement).focus();
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      const bar = document.querySelector('.page .top')!;
+      const around = [new DOMRect(0, 0, innerWidth, innerHeight)];
+      if (getComputedStyle(bar).position === 'sticky') around.push(new DOMRect(0, bar.getBoundingClientRect().bottom, innerWidth, innerHeight));
+      for (let box = el.parentElement!; box !== document.body; box = box.parentElement!) if (getComputedStyle(box).overflowY !== 'visible') around.push(box.getBoundingClientRect());
+      return Math.min(...around.flatMap((box) => [left - box.left, top - box.top, box.right - right, box.bottom - bottom]));
+    });
+    expect(room, which).toBeGreaterThanOrEqual(6);
+  }
+});
