@@ -1,4 +1,5 @@
 ---
+import AccountMenu from './AccountMenu.astro';
 import Letters from './Letters.astro';
 import Padlock from './Padlock.astro';
 import ThemeSwitch from './ThemeSwitch.astro';
@@ -24,7 +25,8 @@ const here = Astro.url.pathname;
       </details>
     ))}
   </nav>
-  <ThemeSwitch />
+  <div class="theme"><ThemeSwitch place="top" /></div>
+  <AccountMenu />
 </header>
 <style>
   header { display: flex; align-items: center; gap: 12px clamp(14px, 3vw, 40px); padding-block: 14px; }
@@ -42,9 +44,10 @@ const here = Astro.url.pathname;
   li a:hover { background: var(--page-2); }
   li a[aria-current] { border-color: var(--accent); background: var(--page-2); font-weight: 700; }
   li:last-child { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-  @media (max-width: 760px) { header { position: relative; } details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }
-  /* two menus don't fit beside the name and the switch: they get a row of their own */
-  @media (max-width: 480px) { header { flex-wrap: wrap; gap: 0 12px; padding-block: 8px 4px; } .mark { width: 112px; } nav { order: 1; width: 100%; gap: 28px; } header > :global(.switch) { margin-left: auto; } }
+  /* phones: the theme switch is in the footer, and the menus open under the whole bar */
+  @media (max-width: 640px) { .theme { display: none; } header { position: relative; } nav details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }
+  /* two menus don't fit beside the name and the account: they get a row of their own */
+  @media (max-width: 480px) { header { flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding-block: 8px 4px; } .mark { width: 112px; } nav { order: 1; width: 100%; margin: 0; gap: 28px; } ul { top: calc(100% - 1px); right: auto; left: var(--gutter); } }
   @media (prefers-reduced-motion: reduce) { .arrow { transition: none; } }
 </style>
 <script>

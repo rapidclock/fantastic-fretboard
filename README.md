@@ -10,6 +10,7 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 - **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root, their formulas, and moveable, open and small shapes for each. The reverse lookup names the notes someone puts on the neck, likeliest name first.
 - **Circle of Fifths** 🔒: twelve major and twelve minor keys around a circle that turns by fifths or fourths. Pointing at a key shows its seven notes and their numbers around the rim, its major, minor, dominant and diminished chords in place, its signature, and its relative and parallel key.
 - **Harmonizer** 🔒: pick a key to get every chord it offers, from the main ones to borrowed chords and substitutes. Or pick chords: it finds the likely keys, what goes with the chords and what can take the place of each one, most usual first. Every chord comes with the reason it fits and moveable shapes.
+- **Chord Progressions** 🔒: 60 progressions in Roman numerals or in any key, each with songs that use it and the part of the song, chord shapes that lie close together, sound, progressions that songs pair with it, and similar ones to try instead. Typing chords, such as Am F C G, finds the progression and its key.
 - **Fretboard Trainer** 🔒: teaches all 72 spots (six strings, frets 0 to 11) a few at a time and brings each one back on later days until it is locked in.
 
 Pages with 🔒 are in a limited release: people sign in with Google, the owner approves the accounts, and progress and preferences are saved online.
@@ -60,6 +61,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | Path | Holds |
 | --- | --- |
 | `src/pages/tools/` | One page for each tool |
+| `src/pages/settings.astro` | Someone's account and deleting it, approved or not |
 | `src/data/pages.ts` | Every page by section, and which ones are locked. The menus, the lists, the footer, the sitemap and the padlocks read it |
 | `src/layouts/LockedPage.astro` | The frame of a locked page: the sign-in in front, the page itself hidden until someone approved is in |
 | `src/lib/harmony/` | `notes.ts` spells notes from a root and a degree, `chords.ts` and `scales.ts` hold the formulas, `shapes.ts` the chord shapes, `identify.ts` names notes, `favorites.ts` and `links.ts` keep and link to them |
@@ -69,12 +71,14 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/harmony/suggest.ts`, `songs.ts`, `guess-key.ts` | What goes with some chords and what can replace one, how many songs use a chord, and the likely keys of some chords |
 | `src/lib/circle/`, `src/lib/harmonizer/` | The two Theory pages. Both show a chord with `src/components/ChordPanel.astro` and `src/lib/chord-panel.ts` |
 | `src/data/song-chords.ts` | The kinds of chord in each of 910 songs, made by `scripts/build-song-chords.py` |
+| `src/data/progressions.ts` | Every progression and song on the Chord Progressions page. The links between progressions are worked out from it |
+| `src/lib/progressions/` | The Chord Progressions page: `roman.ts` reads numerals, `related.ts` finds and links progressions, `voicings.ts` picks shapes that lie close together, `player.ts` plays the loop |
 | `src/lib/theory.ts` | Tuning, note names, frequencies |
 | `src/lib/neck.ts`, `neck-view.ts` | Draws the neck, wide or tall, left- or right-handed, and runs it on a page |
 | `src/lib/strings/` | The moving strings on the home page: `motion.ts` works out how a plucked string moves, `scene.ts` draws it (WebGL 2), `mount.ts` runs it |
 | `src/lib/audio.ts` | Plays the recordings, or a generated string when they can't load |
 | `src/lib/trainer/` | The trainer: `engine.ts` holds the learning rules, `app.ts` the page, `door.ts` opens it with someone's progress, `sync.ts` the saving, `backup.ts` the backup file |
-| `src/lib/account/` | `firebase.ts` Google sign-in and the database, `gate.ts` the door to every locked page, `leaving.ts` signing out and deleting, `preferences.ts` choices that follow the account |
+| `src/lib/account/` | `firebase.ts` Google sign-in and the database, `gate.ts` the door to every locked page, `menu.ts` logging in and out in the top bar, `settings.ts` the settings page, `leaving.ts` what logging out and deleting do, `note.ts` what the top bar is drawn from before Firebase is there, `preferences.ts` choices that follow the account |
 | `firestore.rules` | Who may read and write what |
 | `src/styles/global.css` | Colors for both themes, type scale, shared styles |
 | `public/icon.svg` | The site's icon. After changing it, change the 16-pixel drawing in `scripts/build-icons.mjs` to match, run that script, and give the icon files new names, or browsers may keep showing the old ones |
@@ -87,5 +91,6 @@ To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/p
 - Guitar: [University of Iowa Electronic Music Studios](https://theremin.music.uiowa.edu/MISguitar.html), a Raimundo 118 played by Brian Penkrot. The studio lets anyone use the recordings [for any project, without restrictions](https://theremin.music.uiowa.edu/MIS.html). `scripts/build-samples.py` lists every change made to them, including the one clip (A string, fret 12) that is a neighboring note raised by two semitones.
 - How usual a chord is in the Harmonizer: counted in 910 songs from the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0). `src/data/song-chords.ts` keeps only which kinds of chord each song has, without titles.
 - The rules behind the Harmonizer were checked against [Open Music Theory](https://viva.pressbooks.pub/openmusictheory). The clef, sharps and flats on the staff are from [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License 1.1.
+- Songs on the Chord Progressions page: checked against the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0), and published studies and articles for songs that neither has. Only the progression and the part of the song are given.
 - Type: [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Mona Sans](https://github.com/github/mona-sans), both under the SIL Open Font License 1.1.
 - The research behind the trainer is cited on [its page](https://rapidclock.github.io/fantastic-fretboard/tools/fretboard-trainer/).

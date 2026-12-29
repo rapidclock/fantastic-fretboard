@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { approve, googleWindow, newEmail, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress, signInAs, unapprove } from './pretend';
+import { approve, deleteAccount, googleWindow, logOut, newEmail, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress, signInAs, startDeleting, unapprove } from './pretend';
 
 const TRAINER = 'tools/fretboard-trainer/';
 const spot = (more = {}) => ({ lv: 1, n: 3, k: 3, rt: 2000, born: '2026-01-04', d: '2026-01-04', need: 0, miss: 0, due: '2026-01-05', u: 1000, ...more });
@@ -30,7 +30,6 @@ test("signs in through Google's window", async ({ page }) => {
   await google.locator('#email-input').fill(email);
   await google.locator('#sign-in').click();
   await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
-  await expect(page.locator('#account-email')).toHaveText(email);
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('trainer-title');
   await page.reload(); // stays signed in
   await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
@@ -193,7 +192,7 @@ test('progress from before there were accounts is kept even if the account was s
   await button(page, 'Start over').click();
   await button(page, 'Yes, erase my progress').click();
   await learnFirst(page);
-  await button(page, 'Sign out').click();
+  await logOut(page);
   await expect(button(page, 'Sign in with Google')).toBeVisible();
   await page.evaluate((s) => localStorage.setItem('fantastic-fretboard.trainer', s), JSON.stringify(progress({ '0-5': spot(), '0-7': spot() })));
   await openTrainer(page, email);
@@ -214,7 +213,7 @@ test('progress from before there were accounts moves into the first one', async 
 test('signing out leaves nothing for the next person on the same computer', async ({ page }) => {
   const { uid } = await openTrainer(page);
   await learnFirst(page);
-  await button(page, 'Sign out').click();
+  await logOut(page);
   await expect(button(page, 'Sign in with Google')).toBeVisible();
   expect(Object.keys((await onlineProgress(uid)).it)).toEqual(['0-0']); // saved on the way out
   expect(await saved(page)).toBeNull();
@@ -230,7 +229,7 @@ test('an answer in one tab is saved when signing out in another', async ({ page,
   await expect(other.locator('#ask')).toHaveText('New spot: E on the low E string');
   await learnFirst(page);
   await expect(other.locator('#count-met')).toHaveText('1');
-  await button(other, 'Sign out').click();
+  await logOut(other);
   await expect(button(other, 'Sign in with Google')).toBeVisible();
   expect(Object.keys((await onlineProgress(uid)).it)).toEqual(['0-0']);
 });
@@ -239,7 +238,7 @@ test('signs out even when the connection hangs, and keeps what was not saved', a
   await openTrainer(page);
   await learnFirst(page);
   await page.route('http://127.0.0.1:8080/**', () => {}); // never answers
-  await button(page, 'Sign out').click();
+  await logOut(page);
   await expect(button(page, 'Sign in with Google')).toBeVisible({ timeout: 15_000 });
   expect(Object.keys((await saved(page)).it)).toEqual(['0-0']);
 });
@@ -249,19 +248,14 @@ test('signing out in one tab closes the trainer in the other', async ({ page, co
   const other = await context.newPage();
   await other.goto(TRAINER);
   await expect(other.locator('#ask')).toHaveText('New spot: E on the low E string');
-  await button(other, 'Sign out').click();
+  await logOut(other);
   await expect(button(page, 'Sign in with Google')).toBeVisible();
 });
 
 test('deletes the account and everything in it', async ({ page }) => {
   const { uid, email } = await openTrainer(page);
   await learnFirst(page);
-  await button(page, 'Delete my account').click();
-  await button(page, 'Keep it').click();
-  await expect(button(page, 'Yes, delete everything')).toBeHidden();
-  await button(page, 'Delete my account').click();
-  await button(page, 'Yes, delete everything').click();
-  await expect(page.locator('#gate-note')).toHaveText('Your account and everything saved in it are deleted.');
+  await deleteAccount(page);
   expect(await onlineProgress(uid)).toBeNull();
   expect(await saved(page)).toBeNull();
   expect(await signInAs(page, email)).not.toBe(uid); // a new account, since the old one is gone
@@ -277,9 +271,7 @@ test('another device cannot bring a deleted account back', async ({ page, browse
   await signInAs(phone, email);
   await expect(phone.locator('#count-met')).toHaveText('1');
 
-  await button(page, 'Delete my account').click();
-  await button(page, 'Yes, delete everything').click();
-  await expect(page.locator('#gate-note')).toContainText('are deleted');
+  await deleteAccount(page);
 
   await phone.getByLabel('New spots a day').selectOption('10'); // saves at once between rounds, and then the page loads again
   await expect(phone.locator('#gate-note')).toHaveText('This account was deleted on another device.');
@@ -291,30 +283,32 @@ test('another device cannot bring a deleted account back', async ({ page, browse
 test('asks for the sign-in again before deleting, and deletes nothing if it is refused', async ({ page }) => {
   const { uid } = await openTrainer(page);
   await learnFirst(page);
-  await page.evaluate(() => (Date.now = ((now) => () => now() + 10 * 60_000)(Date.now)));
-  const google = await googleWindow(page, async () => {
-    await button(page, 'Delete my account').click();
-    await button(page, 'Yes, delete everything').click();
-  });
-  await google.close();
-  await expect(page.locator('#inside .delete-account [role="status"]')).toHaveText('Nothing was deleted.', { timeout: 15_000 });
-  await expect(button(page, 'Delete my account')).toBeFocused();
   await button(page, 'Stop').click();
-  await expect.poll(async () => Object.keys((await onlineProgress(uid))?.it ?? {})).toEqual(['0-0']); // still saving
+  await expect.poll(async () => Object.keys((await onlineProgress(uid))?.it ?? {})).toEqual(['0-0']);
+  await startDeleting(page);
+  await page.evaluate(() => (Date.now = ((now) => () => now() + 10 * 60_000)(Date.now)));
+  const google = await googleWindow(page, () => button(page, 'Delete forever').click());
+  await google.close();
+  await expect(page.locator('#delete-say')).toHaveText('Nothing was deleted.', { timeout: 15_000 });
+  await expect(button(page, 'Delete forever')).toBeEnabled();
+  await button(page, 'Keep my account').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(Object.keys((await onlineProgress(uid)).it)).toEqual(['0-0']);
+  await page.goto(TRAINER);
+  await expect(page.locator('#count-met')).toHaveText('1');
 });
 
 test('someone who is not on the list can delete their sign-in', async ({ page }) => {
   const email = newEmail();
   await page.goto(TRAINER);
   const uid = await signInAs(page, email);
-  await button(page, 'Delete my sign-in details').click();
-  await button(page, 'Yes, delete them').click();
-  await expect(page.locator('#gate-note')).toHaveText('Your account and everything saved in it are deleted.');
+  await expect(page.locator('.gate-email')).toHaveText(email);
+  await deleteAccount(page);
   expect(await signInAs(page, email)).not.toBe(uid);
 });
 
-test('someone taken off the list can delete everything, or just sign out', async ({ page }) => {
-  for (const way of ['delete', 'sign out']) {
+test('someone taken off the list can delete everything, or just log out', async ({ page }) => {
+  for (const way of ['delete', 'log out']) {
     const { uid, email } = await openTrainer(page);
     await learnFirst(page);
     await button(page, 'Stop').click();
@@ -322,10 +316,8 @@ test('someone taken off the list can delete everything, or just sign out', async
     await unapprove(email);
     await page.reload();
     await expect(page.locator('.gate-email')).toHaveText(email);
-    if (way === 'delete') {
-      await button(page, 'Delete my sign-in details').click();
-      await button(page, 'Yes, delete them').click();
-    } else await page.locator('#denied-out').click();
+    if (way === 'delete') await deleteAccount(page);
+    else await logOut(page);
     await expect(button(page, 'Sign in with Google')).toBeVisible();
     expect(await saved(page)).toBeNull();
     if (way === 'delete') expect(await onlineProgress(uid)).toBeNull();

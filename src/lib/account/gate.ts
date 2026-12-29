@@ -4,9 +4,9 @@
  * hides things. What nobody else can get at, the saved data, is guarded by
  * firestore.rules on Google's side.
  */
-import { leaveFarewell, takeFarewell } from './farewell';
-import { AccountGone, codeOf, isApproved, leave, signIn, signInProblem, watchAccount, type Account } from './firebase';
-import { deleteEverything, forgetAll, HalfDeleted, logOut, setInside, type Inside } from './leaving';
+import { takeFarewell } from './farewell';
+import { AccountGone, codeOf, isApproved, signIn, signInProblem, watchAccount, type Account } from './firebase';
+import { setInside, type Inside } from './leaving';
 import { writeNote } from './note';
 
 type Door = 'checking' | 'out' | 'denied' | 'trouble';
@@ -21,7 +21,6 @@ export interface LockedPage {
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const DELETED = 'Your account and everything saved in it are deleted.';
 const LONG_WAIT = 5000;
 
 export function openGate(page: LockedPage): void {
@@ -78,7 +77,6 @@ export function openGate(page: LockedPage): void {
     clearTimeout(slow);
     inside = account;
     const hadFocus = $('gate').contains(document.activeElement);
-    $('account-email').textContent = account.email;
     $('gate').hidden = true;
     $('inside').hidden = false;
     setInside(open() ?? {});
@@ -100,43 +98,6 @@ export function openGate(page: LockedPage): void {
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>('.open-google')) b.addEventListener('click', () => void openGoogle(b));
   for (const b of document.querySelectorAll<HTMLButtonElement>('.check-again')) b.addEventListener('click', () => current && void enter(current));
-  $('trouble-out').addEventListener('click', () => void (current ? logOut(current) : leave()));
-  $('denied-out').addEventListener('click', () => {
-    if (current) forgetAll(current); // it can't be saved online any more
-    void leave();
-  });
-  $('sign-out').addEventListener('click', async (e) => {
-    const button = e.currentTarget as HTMLButtonElement;
-    button.disabled = true;
-    button.textContent = 'Signing out';
-    if (inside) await logOut(inside);
-  });
-
-  for (const box of document.querySelectorAll<HTMLElement>('.delete-account')) {
-    const [ask, sure] = box.querySelectorAll<HTMLButtonElement>('button:not([data-other])');
-    const note = box.querySelector<HTMLElement>('[role="status"]')!;
-    const first = ask.textContent;
-    const open = (on: boolean) => {
-      sure.hidden = !on;
-      ask.textContent = on ? 'Keep it' : first;
-    };
-    ask.addEventListener('click', () => open(!!sure.hidden));
-    sure.addEventListener('click', async () => {
-      sure.disabled = ask.disabled = true;
-      note.textContent = '';
-      leaveFarewell(DELETED);
-      try {
-        if (current) await deleteEverything(current);
-      } catch (e) {
-        note.textContent = e instanceof HalfDeleted ? 'What you saved is deleted, but your sign-in is still there. Try again in a moment.' : signInProblem(e) || 'Nothing was deleted.';
-        leaveFarewell(null);
-      }
-      const had = document.activeElement === sure || document.activeElement === document.body;
-      sure.disabled = ask.disabled = false;
-      open(false);
-      if (had) ask.focus();
-    });
-  }
 
   watchAccount((account) => {
     current = account;

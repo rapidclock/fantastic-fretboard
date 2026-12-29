@@ -1,7 +1,7 @@
 /** Signing out and deleting an account, from any page. */
 import { forgetProgress, tidyProgress } from '../trainer/online';
-import { confirmAccount, deleteAccount, deleteStored, leave, type Account } from './firebase';
-import { forgetPreferences, resumePreferences, stopPreferences, tidyPreferences } from './preferences';
+import { confirmAccount, deleteAccount, deleteStored, isApproved, leave, type Account } from './firebase';
+import { forgetPreferences, tidyPreferences } from './preferences';
 
 /** What an open page can be asked to do. */
 export interface Inside {
@@ -9,8 +9,6 @@ export interface Inside {
   leave?(): Promise<void>;
   /** Stops saving. Settles once nothing is on its way any more. */
   stop?(): Promise<void>;
-  /** Deleting failed: go on as before. */
-  resume?(): void;
 }
 let page: Inside = {};
 /** Registers the page that is open, if it saves anything itself. */
@@ -21,7 +19,8 @@ const LONGEST = 5000;
 /** Moves whatever this browser holds for an account into the account, whichever page it came from. */
 async function tidy(account: Account): Promise<void> {
   await page.leave?.();
-  await Promise.all([tidyProgress(account), tidyPreferences(account)]);
+  const [approved] = await Promise.all([isApproved(account).catch(() => true), tidyProgress(account), tidyPreferences(account)]);
+  if (!approved) forgetAll(account); // what is left can't be saved any more
 }
 
 /** Signs out, and leaves nothing behind on a shared computer unless it is the only copy. */
@@ -32,7 +31,7 @@ export async function logOut(account: Account): Promise<void> {
 }
 
 /** Removes this browser's copies without saving them. */
-export function forgetAll(account: Account): void {
+function forgetAll(account: Account): void {
   forgetProgress(account);
   forgetPreferences(account);
 }
@@ -43,22 +42,15 @@ export class HalfDeleted extends Error {}
 /**
  * Deletes everything saved for someone, this browser's copies, and then their
  * sign-in. May open Google's window first, so call it straight from a press.
- * If it fails before the end, the page goes on, and a page that holds what was
- * deleted saves it again.
+ * Only for a page that saves nothing itself, or that could bring some of it back.
  */
 export async function deleteEverything(account: Account): Promise<void> {
   await confirmAccount();
-  await Promise.all([page.stop?.(), stopPreferences()]);
-  let gone = false;
+  await deleteStored(account);
+  forgetAll(account);
   try {
-    await deleteStored(account);
-    forgetAll(account);
-    gone = true;
     await deleteAccount();
   } catch (e) {
-    if (gone && !page.resume) throw new HalfDeleted('The sign-in is still there', { cause: e });
-    page.resume?.();
-    resumePreferences();
-    throw e;
+    throw new HalfDeleted('The sign-in is still there', { cause: e });
   }
 }

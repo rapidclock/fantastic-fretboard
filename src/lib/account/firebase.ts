@@ -1,7 +1,8 @@
 /**
- * Google sign-in and what is saved online, through Firebase. Only locked pages
- * load this. What each person may read and write is decided by firestore.rules
- * on Google's side, not here.
+ * Google sign-in and what is saved online, through Firebase. Locked pages and
+ * the settings load this, and the menu in the top bar once it is opened. What
+ * each person may read and write is decided by firestore.rules on Google's
+ * side, not here.
  */
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, deleteUser, getAuth, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopup, reload, signInWithCredential, signInWithPopup, signOut } from 'firebase/auth';
@@ -30,7 +31,7 @@ if (PRETEND) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
   Object.assign(window, {
-    signInAs: (email: string) => signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true }))),
+    signInAs: (email: string, more = {}) => signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: email, email, email_verified: true, ...more }))),
   });
 }
 
@@ -75,7 +76,7 @@ export function signInProblem(e: unknown): string {
     case 'auth/user-mismatch':
       return 'That was a different Google account. Choose the one you are signed in with here.';
     case 'auth/requires-recent-login':
-      return 'Google wants a fresh sign-in first. Sign out, sign in again, then delete your account.';
+      return 'Google wants a fresh sign-in first. Log out, log in again, then delete your account.';
     case 'auth/user-disabled':
       return 'This account has been turned off.';
     case 'auth/unauthorized-domain':
@@ -90,12 +91,13 @@ export const isApproved = async ({ email }: Account): Promise<boolean> => (await
 
 /** Thrown when the account was deleted on another device, which this one may not have noticed yet. */
 export class AccountGone extends Error {}
+const isGone = (e: unknown): boolean => ['auth/user-token-expired', 'auth/user-not-found'].includes(codeOf(e));
 /** A sign-in outlives its account by up to an hour, so this asks Google. */
 async function checkStillThere(): Promise<void> {
   try {
     if (auth.currentUser) await reload(auth.currentUser);
   } catch (e) {
-    if (['auth/user-token-expired', 'auth/user-not-found'].includes(codeOf(e))) throw new AccountGone();
+    if (isGone(e)) throw new AccountGone();
     // as a plain error: the database's transactions never finish when they meet a code they don't know
     throw new Error('Could not check the account', { cause: e });
   }
@@ -104,6 +106,9 @@ async function checkStillThere(): Promise<void> {
 /** What the database keeps for each person: a document in each of these, with everything in one field of text. */
 const STORED = { progress: 'trainer', preferences: 'choices' } as const;
 export type Stored = keyof typeof STORED;
+
+/** What is saved for someone, or null. */
+export const readStored = async (what: Stored, { uid }: Account): Promise<string | null> => ((await getDoc(doc(db, what, uid))).data()?.[STORED[what]] as string | undefined) ?? null;
 
 /**
  * Reads something of someone's and replaces it in one step, so that two
@@ -142,5 +147,10 @@ export async function deleteStored({ uid }: Account): Promise<void> {
   }
 }
 export async function deleteAccount(): Promise<void> {
-  if (auth.currentUser) await deleteUser(auth.currentUser);
+  try {
+    if (auth.currentUser) await deleteUser(auth.currentUser);
+  } catch (e) {
+    if (isGone(e)) await leave(); // deleted or shut out from elsewhere, and Google doesn't say which
+    throw e;
+  }
 }

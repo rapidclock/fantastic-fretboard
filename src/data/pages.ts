@@ -50,6 +50,12 @@ export const theory: readonly SitePage[] = [
     summary: 'Pick a key to get its chords, or pick chords to find what goes with them and what can take their place.',
     locked: true,
   },
+  {
+    slug: 'chord-progressions',
+    name: 'Chord Progressions',
+    summary: 'Progressions for every kind of song, in any key, with songs that use them, others that go well with them, and ones to try instead.',
+    locked: true,
+  },
 ];
 
 export const sections: readonly Section[] = [

@@ -32,10 +32,34 @@ export async function onlineChoices(uid: string): Promise<Record<string, unknown
   return Object.fromEntries(Object.entries(kept).map(([key, [value]]) => [key, value]));
 }
 
-/** Signs in without Google's window. Gives the account's id. */
-export async function signInAs(page: Page, email: string): Promise<string> {
+/** Signs in without Google's window, on a page that has loaded Firebase. `more` can hold a name and a picture. Gives the account's id. */
+export async function signInAs(page: Page, email: string, more: { name?: string; picture?: string } = {}): Promise<string> {
   await page.waitForFunction(() => 'signInAs' in window);
-  return page.evaluate(async (e) => (await (window as unknown as { signInAs(e: string): Promise<{ user: { uid: string } }> }).signInAs(e)).user.uid, email);
+  type Pretend = { signInAs(email: string, more: object): Promise<{ user: { uid: string } }> };
+  return page.evaluate(async ([e, m]) => (await (window as unknown as Pretend).signInAs(e, m)).user.uid, [email, more] as const);
+}
+
+/** The button at the top right of every page: "Log in", or someone's picture. */
+export const accountButton = (page: Page) => page.locator('#account-menu > summary');
+export async function logOut(page: Page): Promise<void> {
+  // phones hide the top bar during a round
+  if (!(await accountButton(page).isVisible())) await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  if (!(await page.locator('#account-menu[open]').count())) await accountButton(page).click();
+  await page.getByRole('button', { name: 'Log out' }).click();
+}
+
+export const DELETED = 'Your account and everything saved in it are deleted.';
+/** Opens the settings and goes through the steps up to the last press. */
+export async function startDeleting(page: Page): Promise<void> {
+  await page.goto('settings/');
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('I confirm Deletion').fill('I confirm Deletion');
+}
+export async function deleteAccount(page: Page): Promise<void> {
+  await startDeleting(page);
+  await page.getByRole('button', { name: 'Delete forever' }).click();
+  await expect(page.locator('#settings-say')).toHaveText(DELETED);
 }
 
 /**
