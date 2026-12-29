@@ -196,22 +196,64 @@ test('makes no sound before the first press, and none left over after it', async
 });
 
 test.describe('with a microphone', () => {
-  /** A pretend microphone that is silent until pick(), and waits to be allowed. */
-  const microphone = async (page: Page, answer: 'allow' | 'refuse') => {
+  interface Pretend {
+    tracks: MediaStreamTrack[];
+    /** Answers the browser's question. */
+    decide: () => void;
+    sound: (hz: number) => void;
+    lasted: () => number;
+    /** For each note the page played, whether a microphone was on. */
+    played: boolean[];
+    /** How loud the page's speakers are, from 0 to 1. */
+    loudness: () => number;
+  }
+  /** A pretend microphone that is silent until pick(), hears the page's own speakers, and waits to be allowed. */
+  const microphone = async (page: Page, answer: 'allow' | 'refuse' | 'busy', snd = 'off') => {
     await page.addInitScript((answer) => {
-      const w = window as unknown as { tracks: MediaStreamTrack[]; decide: () => void; sound: (hz: number) => void; lasted: () => number };
+      const w = window as unknown as Pretend;
+      let busy = answer === 'busy'; // only the first time
       w.tracks = [];
+      w.played = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...a: Parameters<typeof start>) {
+        w.played.push(w.tracks.some((t) => t.readyState === 'live'));
+        return start.apply(this, a);
+      };
+      // what the page plays reaches the microphone too, a fifth of a second late, as from a Bluetooth speaker
+      let room: MediaStreamAudioDestinationNode;
+      const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
+      AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
+        if (to instanceof AudioDestinationNode) {
+          const { context } = this;
+          const late = context.createDelay();
+          const meter = context.createAnalyser();
+          const wave = new Float32Array((meter.fftSize = 4096));
+          late.delayTime.value = 0.2;
+          room = (context as AudioContext).createMediaStreamDestination();
+          connect.call(this, late);
+          connect.call(late, room);
+          connect.call(this, meter);
+          w.loudness = () => {
+            meter.getFloatTimeDomainData(wave);
+            return wave.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+          };
+        }
+        return connect.call(this, to);
+      } as typeof AudioNode.prototype.connect;
       navigator.mediaDevices.getUserMedia = () =>
         new Promise((yes, no) => {
           w.decide = () => {
             if (answer === 'refuse') return no(new DOMException('no', 'NotAllowedError'));
+            if (busy) return (busy = false), no(new DOMException('in use', 'NotReadableError'));
             const context = new AudioContext();
             const tone = context.createOscillator();
             const out = context.createMediaStreamDestination();
             const volume = context.createGain();
             tone.type = 'sawtooth';
             volume.gain.value = 1e-5; // a real one is never quite silent
-            tone.connect(volume).connect(out);
+            connect.call(tone, volume);
+            connect.call(volume, out);
+            connect.call(context.createMediaStreamSource(room.stream), out);
             tone.start();
             w.sound = (hz) => {
               tone.frequency.value = hz || 440;
@@ -225,24 +267,32 @@ test.describe('with a microphone', () => {
         });
     }, answer);
     const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
-    await practiceFrom(page, uid, { v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: '2027-01-09' }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd: 'off', hand: 'r', mode: 'play', u: 1 }, x: null });
+    await practiceFrom(page, uid, { v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: '2027-01-09' }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd, hand: 'r', mode: 'play', u: 1 }, x: null });
     await page.getByRole('button', { name: 'Start today' }).click();
     await expect(page.locator('#ask')).toHaveText('Play C on the A string');
   };
-  const live = (page: Page) => page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.map((t) => t.readyState));
-  const decide = (page: Page) => page.evaluate(() => (window as unknown as { decide: () => void }).decide());
+  const pretend = <T,>(page: Page, fn: (w: Pretend) => T) => page.evaluate(`(${fn})(window)`) as Promise<T>;
+  const live = (page: Page) => pretend(page, (w) => w.tracks.map((t) => t.readyState));
+  const decide = (page: Page) => pretend(page, (w) => w.decide());
   const listening = (page: Page) => page.locator('#ear-on');
   const use = (page: Page) => page.getByRole('button', { name: 'Use microphone' });
   /** Picks a string after a moment of silence. The page's clock stands still, but its sound doesn't. */
   const pick = async (page: Page, hz: number) => {
     for (const now of [0, hz]) {
-      await page.evaluate((hz) => (window as unknown as { sound: (hz: number) => void }).sound(hz), now);
+      await page.evaluate((hz) => (window as unknown as Pretend).sound(hz), now);
       // by the sound's own clock, because a busy machine falls behind
-      await expect.poll(() => page.evaluate(() => (window as unknown as { lasted: () => number }).lasted())).toBeGreaterThan(0.25);
+      await expect.poll(() => pretend(page, (w) => w.lasted())).toBeGreaterThan(0.25);
       await page.clock.runFor(420);
     }
   };
   const C = 130.813; // A string, fret 3
+  const loudness = (page: Page) => pretend(page, (w) => w.loudness());
+  /** Does something that should sound a note, in silence, and waits for it to come out of the speakers. */
+  const hears = async (page: Page, act: () => Promise<void>) => {
+    await expect.poll(() => loudness(page), { timeout: 15_000 }).toBeLessThan(0.005);
+    await act();
+    await expect.poll(() => loudness(page)).toBeGreaterThan(0.02);
+  };
 
   test('hears the right note and moves on', async ({ page }) => {
     await microphone(page, 'allow');
@@ -253,6 +303,102 @@ test.describe('with a microphone', () => {
     await pick(page, C);
     // right at the first try, so it moves up a level and stays away for three days
     expect((await saved(page)).it['1-3']).toMatchObject({ n: 4, k: 4, need: 0, lv: 2, due: '2027-01-07' });
+  });
+
+  test('is on only while a question waits for a guitar, and every note the page shows can be heard', async ({ page }) => {
+    test.slow(); // it waits for each note to die away before the next
+    await microphone(page, 'allow', 'acoustic');
+    await use(page).click();
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+    await pick(page, C);
+    await expect(page.locator('#sub')).toContainText('Right, C');
+    await expect(listening(page)).toBeHidden();
+    expect(await live(page)).toEqual(['ended']);
+    expect(await pretend(page, (w) => w.played)).toEqual([]); // their own guitar is still ringing
+
+    await page.clock.runFor(1600);
+    await expect(page.locator('#ask')).toHaveText('Done for today');
+    const map = (s: number, f: number) => page.locator(`#map .nk-press[data-s="${s}"][data-f="${f}"]`).click();
+    const press = (name: string) => page.getByRole('button', { name }).click();
+    await hears(page, () => map(4, 1));
+    await hears(page, () => press('Learn 4 more'));
+    await expect(page.locator('#ask')).toContainText('New spot');
+    await hears(page, () => map(2, 5));
+    await page.locator('#snd').selectOption('off');
+    await map(4, 1);
+    await expect(page.locator('#map-say')).toContainText('C, ');
+    expect(await pretend(page, (w) => w.played.length)).toBe(3);
+    await hears(page, async () => void (await page.locator('#snd').selectOption('crunch'))); // a sample of the sound
+    while ((await page.locator('#ask').textContent())!.startsWith('New spot')) await press('Got it, test me');
+    await expect(page.locator('#ask')).toContainText('Play ');
+    await decide(page); // it came back by itself
+    await expect(listening(page)).toBeVisible();
+    await press('Show me');
+    expect(await live(page)).toEqual(['ended', 'ended']);
+    await hears(page, () => press('I missed it'));
+    expect(await pretend(page, (w) => w.played.some(Boolean)), 'a note was played with the microphone on').toBe(false);
+  });
+
+  for (const snd of ['acoustic', 'clean', 'crunch'])
+    test(`plays a note in the middle of a question without taking it for an answer (${snd})`, async ({ page }) => {
+      await microphone(page, 'allow', snd);
+      await use(page).click();
+      await decide(page);
+      await expect(listening(page)).toBeVisible();
+      await hears(page, () => page.locator('#map .nk-press[data-s="1"][data-f="3"]').click()); // the very note it asks for
+      await expect(listening(page)).toBeHidden();
+      await expect(page.locator('#sub')).toHaveText('Listening again in a moment.');
+      // once it has died away, the microphone comes back
+      await expect.poll(async () => (await page.clock.runFor(60), page.locator('#sub').textContent()), { timeout: 15_000 }).toBe('Turning the microphone on.');
+      await decide(page);
+      await expect(listening(page)).toBeVisible();
+      await page.clock.runFor(2000);
+      expect(await pretend(page, (w) => w.played)).toEqual([false]);
+      await expect(page.locator('#ask')).toHaveText('Play C on the A string');
+      await expect(page.locator('#sub')).toHaveText('Listening. Let the note ring.');
+      await pick(page, C);
+      await expect(page.locator('#sub')).toContainText('Right, C');
+    });
+
+  test('does not take its own note for an answer when it only starts once the microphone is on', async ({ page }) => {
+    // a slow connection holds back the recording of the very note it asks for
+    let send = () => {};
+    const sent = new Promise<void>((done) => (send = done));
+    await page.route('**/notes/1-3.mp3', async (route) => (await sent, route.continue()));
+    await microphone(page, 'allow', 'acoustic');
+    await use(page).click();
+    await page.locator('#map .nk-press[data-s="1"][data-f="3"]').click();
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+    for (let i = 0; i < 6; i++) await Promise.all([page.clock.runFor(60), page.waitForTimeout(60)]); // it listens to a quiet room first
+    send();
+    await expect.poll(() => loudness(page)).toBeGreaterThan(0.02);
+    for (let i = 0; i < 30; i++) await Promise.all([page.clock.runFor(60), page.waitForTimeout(60)]);
+    await expect(page.locator('#sub')).toHaveText('Listening. Let the note ring.');
+    expect((await saved(page)).it['1-3'].n).toBe(3);
+  });
+
+  test('is turned on once by a double click', async ({ page }) => {
+    await microphone(page, 'allow');
+    await use(page).dblclick();
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+  });
+
+  test('is tried again at the next question when it was busy', async ({ page }) => {
+    await microphone(page, 'busy');
+    await use(page).click();
+    await decide(page);
+    await expect(page.locator('#tip')).toContainText("The microphone can't be used right now.");
+    await expect(use(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Show me' }).click();
+    await page.getByRole('button', { name: 'I missed it' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.locator('#ask')).toContainText('Play ');
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+    await expect(page.locator('#tip')).toBeHidden();
   });
 
   test('says what it heard when the note is wrong, and counts the answer as slow', async ({ page }) => {
@@ -284,7 +430,7 @@ test.describe('with a microphone', () => {
     await decide(page);
     await expect(listening(page)).toBeVisible();
     // the browser takes it back
-    await page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks[1].dispatchEvent(new Event('ended')));
+    await pretend(page, (w) => w.tracks[1].dispatchEvent(new Event('ended')));
     await expect(listening(page)).toBeHidden();
     await expect(page.locator('#sub')).toHaveText('The microphone was turned off.');
     await expect(use(page)).toBeVisible();
@@ -297,8 +443,9 @@ test.describe('with a microphone', () => {
     await decide(page);
     await expect.poll(() => live(page)).toEqual(['ended']);
     await expect(page.locator('#sub')).not.toContainText('Listening');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await use(page).click();
+    await page.getByRole('button', { name: 'Continue' }).click(); // it was wanted, so it is asked for again
+    await page.clock.runFor(300);
+    await expect(page.locator('#sub')).toHaveText('Turning the microphone on.');
     await page.getByRole('radio', { name: 'Name it' }).check({ force: true });
     await decide(page);
     await expect.poll(() => live(page)).toEqual(['ended', 'ended']);
@@ -365,6 +512,12 @@ test.describe('with a microphone', () => {
     await decide(page);
     await expect(page.locator('#tip')).toContainText('The microphone is not available.');
     await expect(page.getByRole('button', { name: 'Show me' })).toBeVisible();
+    await expect(use(page)).toBeVisible(); // for when they have allowed it after all
+    await page.getByRole('button', { name: 'Show me' }).click();
+    await page.getByRole('button', { name: 'I missed it' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.locator('#sub')).toHaveText('Say it, play it, then check.'); // it doesn't ask again by itself
+    await expect(use(page)).toBeVisible();
   });
 });
 
@@ -411,6 +564,20 @@ test('sets the note and the string apart, on one line', async ({ page }) => {
   expect(string[0]).not.toBe(note[0]);
   expect(string[1]).not.toBe(note[1]);
   await fitsOneLine(page, 'the longest question');
+});
+
+test('gives each idea in a hint a line of its own', async ({ page }) => {
+  const spot = { lv: 5, n: 9, k: 9, rt: 2000, born: '2026-12-01', d: '2027-01-03', need: 0, miss: 0, due: '2027-02-01', u: 1 };
+  const it = Object.fromEntries(Array.from({ length: 72 }, (_, i) => [`${Math.floor(i / 12)}-${i % 12}`, spot]));
+  delete it['2-10'];
+  await practiceFrom(page, uid, { v: 1, rs: 0, it, set: { per: 4, snd: 'off', hand: 'r', mode: 'name', u: 1 }, x: null });
+  await page.getByRole('button', { name: 'Start today' }).click();
+  await expect(page.locator('#ask')).toHaveText('New spot: C on the D string');
+  const ideas = page.locator('#tip > span');
+  await expect(ideas).toHaveText(['One fret above B. E to F and B to C have no note between them.', 'Octave shape: C on the low E string, two frets back.']);
+  const [first, second] = await ideas.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map(({ x, top, bottom }) => ({ x, top, bottom })));
+  expect(second.x).toBe(first.x);
+  expect(second.top).toBeGreaterThanOrEqual(first.bottom);
 });
 
 test('fits every question on a phone without scrolling', async ({ page, isMobile }) => {

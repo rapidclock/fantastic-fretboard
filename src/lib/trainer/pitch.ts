@@ -1,3 +1,5 @@
+import { isSounding } from '../audio';
+
 /** Lowest and highest pitch listened for, in Hz: a little past a guitar's low E and its high E at fret 12. */
 const LOWEST = 72;
 const HIGHEST = 720;
@@ -54,7 +56,7 @@ export interface Heard {
   midi: number;
   /** Clear enough to call it a wrong note. */
   sure: boolean;
-  /** No other string was still ringing when this one was picked. */
+  /** No other string was still ringing when this one was picked. False too when the microphone had only just turned on. */
   alone: boolean;
 }
 
@@ -73,8 +75,13 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
   const source = context.createMediaStreamSource(stream);
   source.connect(analyser);
   const buffer = new Float32Array(4096);
-  const follower = new NoteFollower();
+  let follower = new NoteFollower();
   const timer = setInterval(() => {
+    if (isSounding()) {
+      // or the page would answer its own question: what is left of its note after this only gets quieter, so it can't pass for a stroke
+      follower = new NoteFollower();
+      return;
+    }
     analyser.getFloatTimeDomainData(buffer);
     const note = follower.hear(buffer, context.sampleRate);
     if (note && onNote(note)) follower.accept();
@@ -106,6 +113,7 @@ export class NoteFollower {
   private steady = 0;
   /** The note that was already sounding when the last stroke came. */
   private ringing = 0;
+  private alone = false;
 
   hear(samples: Float32Array, sampleRate: number): Heard | null {
     // not full yet: what begins as the microphone opens is the room, not a string
@@ -117,6 +125,7 @@ export class NoteFollower {
       this.since = 0;
       this.picked = true;
       this.ringing = this.steady;
+      this.alone = !this.steady && this.notes.length > 3; // just turned on, it can't know
     }
     this.levels = [level, ...this.levels].slice(0, 3);
 
@@ -132,7 +141,7 @@ export class NoteFollower {
     if (!midi || held < 3 || !this.picked || this.since > LATEST) return null;
     // saying a wrong note aloud, or an older string still ringing, must not count as playing one
     const sure = midi !== this.ringing && this.notes.length > 4 && this.notes.every((n) => n === midi) && this.doubts.every((d) => d < 0.1);
-    return { midi, sure, alone: !this.ringing };
+    return { midi, sure, alone: this.alone };
   }
 
   /** The note was dealt with: nothing more until the next stroke. */

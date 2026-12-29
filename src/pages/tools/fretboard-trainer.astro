@@ -225,6 +225,9 @@ const doi = (id: string) => `https://doi.org/${id}`;
   :global(#answers .note) { min-height: 60px; padding: 4px 2px; font-weight: 750; font-size: var(--t-7); line-height: 1; background: var(--raised); display: flex; flex-wrap: wrap; gap: 3px 9px; }
   :global(.all #answers .note) { font-size: var(--t-3); }
   #tip { font-size: var(--t-0); max-width: 74ch; padding-top: 4px; }
+  :global(#tip > span) { display: block; text-wrap: balance; }
+  :global(#tip > span + span) { margin-top: 0.2em; }
+  :global(#tip > span > span) { display: inline-block; }
   .resting .band { display: none; }
   .resting .mid { min-height: 0; }
   .resting #low { padding-top: 0; }
@@ -302,7 +305,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
     :global(.practicing body > header) { display: none; }
     .bar { padding-top: 6px; } h1 { font-size: var(--t-3); }
     .prompt { padding-block: 6px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; } #ask { --size: 1.5rem; } #sub { font-size: 1rem; line-height: 1.25; } .side { grid-area: 1 / 3; }
-    #low { display: flex; gap: 14px; padding-top: 6px; } .mid { flex: 1; min-height: 48px; } .foot { padding: 0; min-height: 48px; } #left { display: none; }
+    #low { display: flex; align-items: flex-start; gap: 14px; padding-top: 6px; } .mid { flex: 1; min-height: 48px; } .foot { padding: 0; min-height: 48px; } #left { display: none; }
     :global(#answers .note) { min-height: 48px; font-size: var(--t-3); }
   }
   @media (max-height: 500px) and (orientation: landscape) and (max-width: 760px) {

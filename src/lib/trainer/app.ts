@@ -1,10 +1,10 @@
 /** The trainer's page: questions, answers, the progress map and settings. */
 import { Engine, ORDER, parse, PLAY_GOAL_MS, STEPS, type Kind, type Saved, type Settings, type SpotId } from './engine';
-import { hint } from './hints';
+import { hints } from './hints';
 import { listen, type Heard, type Listener } from './pitch';
 import { isSame, load, mergeBackup, mergeDevices, parseState, rememberMicrophone, save, wantsMicrophone } from './storage';
 import type { SyncResult } from './sync';
-import { play, preload, silence, wakeAudio } from '../audio';
+import { isSounding, play, preload, silence, wakeAudio } from '../audio';
 import { drawNeck, geometry, type Mark, type MarkKind, type NeckOptions } from '../neck';
 import { swing } from '../pluck-motion';
 import { isShort, isTall } from '../screen';
@@ -18,6 +18,8 @@ interface Said {
   name?: string;
   twelfth?: boolean;
   self?: boolean;
+  /** Played on their own guitar, and heard by the microphone. */
+  heard?: boolean;
 }
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -69,9 +71,12 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   /** Counts requests for the microphone, so that one answered too late is turned off again. */
   let earRequest = 0;
   let asking = false;
-  let earProblem = '';
+  /** Times in a row that the microphone couldn't be turned on. */
+  let failures = 0;
   /** They turned the microphone on, so it comes back by itself with every question that needs it. */
   let earWanted = false;
+  /** Set while the microphone is off for a note that the page plays in the middle of a question. */
+  let pause: ReturnType<typeof setTimeout> | undefined;
   let board: Board = {};
 
   const settings = () => engine.state.set;
@@ -189,9 +194,20 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     $('sub').textContent = t;
     if (aside) $('sub').append(Object.assign(document.createElement('span'), { className: 'sr-only', textContent: ` ${aside}` }));
   };
-  const tip = (t: string) => {
-    $('tip').textContent = t;
-    $('tip').hidden = !t;
+  /** Each idea gets a line of its own. Where that is too long, it breaks between sentences first, and never inside "C♯ / D♭". */
+  const tip = (...ideas: string[]) => {
+    const span = (...inside: (string | Node)[]) => {
+      const el = document.createElement('span');
+      el.append(...inside);
+      return el;
+    };
+    const sentences = (idea: string) =>
+      idea
+        .replaceAll(' / ', '\u00a0/\u00a0')
+        .split('. ')
+        .flatMap((t, i, all) => [span(i < all.length - 1 ? `${t}.` : t), ' ']);
+    $('tip').replaceChildren(...ideas.filter(Boolean).flatMap((idea) => [span(...sentences(idea)), ' ']));
+    $('tip').hidden = !$('tip').firstChild;
   };
 
   interface Button {
@@ -283,10 +299,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
           const all = engine.hasSharpsOrFlats();
           return controls([unsure], [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8].filter((pc) => all || isNatural(pc)));
         }
-        const canHear = !ear && !asking && !earProblem && !!navigator.mediaDevices?.getUserMedia;
+        const on = ear || pause !== undefined || (asking && earWanted);
+        const canHear = !asking && !!navigator.mediaDevices?.getUserMedia;
         return controls([
           { text: 'Show me', act: 'show', go: true },
-          ...(canHear ? [{ text: 'Use microphone', act: 'listen' }] : ear ? [{ text: 'Stop listening', act: 'hush' }] : []),
+          ...(on ? [{ text: 'Stop listening', act: 'hush' }] : canHear ? [{ text: 'Use microphone', act: 'listen' }] : []),
         ]);
       }
     }
@@ -312,8 +329,29 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   }
 
   /* ---------- a round ---------- */
+  /**
+   * Sounds a note. If the microphone was on, it goes off for it: the note is
+   * kept short, and listening goes on after it.
+   */
+  const sound = (s: number, f: number) => {
+    const { snd } = settings();
+    const listening = !!ear || pause !== undefined;
+    if (listening && snd !== 'off') hush();
+    let started = false;
+    void play(s, f, snd, listening || asking).then(() => (started = true));
+    if (!listening || snd === 'off') return;
+    sub('Listening again in a moment.');
+    const wait = () => {
+      pause = setTimeout(() => {
+        if (!started || isSounding()) return wait();
+        pause = undefined;
+        void hear(true);
+      }, 60);
+    };
+    wait();
+  };
   const pluck = (s: number, f: number) => {
-    if (!ear) void play(s, f, settings().snd);
+    sound(s, f);
     swing(boardSvg, geometry(drawn), s, f);
   };
 
@@ -323,6 +361,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     paused = false;
     title = '';
     clearTimeout(advance);
+    hush();
     slips = 0;
     tip('');
     const chosen = engine.next();
@@ -341,7 +380,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (view === 'intro') {
       askAbout('New spot:', nameAt(s, f), s);
       sub(f ? `Fret ${f}.` : 'Played open.');
-      tip(hint(s, f));
+      tip(...hints(s, f));
       show({ marks: [{ string: s, fret: f, kind: 'hit', label: labelAt(s, f) }] });
       pluck(s, f);
     } else {
@@ -351,21 +390,21 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
         sub('Pick its name below.', f ? `Fret ${f}.` : 'Played open.');
       } else {
         askAbout(kind === 'find' ? 'Find' : 'Play', nameAt(s, f), s);
-        sub(kind === 'find' ? 'Tap its fret.' : ear ? 'Listening.' : asking ? TURNING_ON : BY_HAND);
+        sub(kind === 'find' ? 'Tap its fret.' : earWanted ? '' : BY_HAND);
       }
-      if (kind === 'play' && !ear && earProblem) tip(earProblem);
       show(kind === 'name' ? { marks: [{ string: s, fret: f, kind: 'hit', label: '?' }] } : { litString: s, press: kind === 'find' ? 'frets' : null });
       askedAt = performance.now();
       timed = !document.hidden;
     }
     buttons();
-    if (earWanted && waitingToHear()) void hear();
+    if (earWanted && waitingToHear()) void hear(true);
   }
 
   const elapsed = () => (timed ? performance.now() - askedAt : null);
 
   function answer(ok: boolean, said: Said | null, ms: number | null = elapsed()) {
     if ((view !== 'question' && view !== 'self') || !current) return;
+    hush();
     const [s, f] = parse(current);
     const slow = engine.grade(current, ok, ms, kind, slips);
     keep();
@@ -373,7 +412,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (said?.twelfth) marks.push({ string: s, fret: 12, kind: 'hit', label: labelAt(s, f) });
     if (!ok && said?.fret != null) marks.push({ string: s, fret: said.fret, kind: 'bad', label: labelAt(s, said.fret) });
     show({ marks, litString: kind === 'name' ? null : s });
-    pluck(s, f);
+    if (said?.heard) swing(boardSvg, geometry(drawn), s, f); // their own guitar is still ringing
+    else pluck(s, f);
     paint();
     if (ok) {
       view = 'right';
@@ -388,7 +428,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       const place = f ? `fret ${f}` : 'the open string';
       if (kind === 'name') sub(`${said?.name ? `Not ${said.name}. ` : ''}This is ${nameAt(s, f)}, ${place}.`);
       else sub(`${said?.name ? `That was ${said.name}. ` : ''}${nameAt(s, f)} is ${place}.`);
-      tip(hint(s, f));
+      tip(...hints(s, f));
       buttons();
       $('actions').querySelector('button')?.focus({ preventScroll: true });
     }
@@ -482,19 +522,22 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       .then(({ state }) => {
         if (state !== 'granted' || !wantsMicrophone(place)) return;
         earWanted = true;
-        if (waitingToHear()) void hear();
+        if (waitingToHear()) void hear(true);
       })
       .catch(() => {}); // a browser that can't say
   const wantEar = (on: boolean) => {
     earWanted = on;
     rememberMicrophone(place, on);
   };
-  async function hear() {
+  /** Turns the microphone on. When it comes back by itself, that is only worth a word if it takes long. */
+  async function hear(byItself = false) {
     if (ear || asking) return;
     const context = wakeAudio();
     const mine = ++earRequest;
     asking = true;
-    sub(TURNING_ON);
+    if (byItself) setTimeout(() => mine === earRequest && asking && sub(TURNING_ON), 300);
+    else sub(TURNING_ON);
+    tip('');
     buttons();
     try {
       if (!context) throw new Error('no audio');
@@ -502,37 +545,40 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       soundSession('play-and-record');
       const listener = await listen(context, heard, () => {
         // the browser or the device turned the microphone off
-        if (mine !== earRequest || !ear) return;
+        if (mine !== earRequest) return;
         wantEar(false);
         hush();
-        if (!waitingToHear()) return;
         sub('The microphone was turned off.');
         buttons();
       });
-      // the browser's question can stay open for a while: the learner may have stopped or changed mode since
+      // the browser's question can stay open for a while: the learner may have stopped or moved on since
       if (mine !== earRequest) return listener.stop();
       asking = false;
       ear = listener;
+      failures = 0;
       $('ear-on').hidden = false;
-      wantEar(true);
-      if (!waitingToHear()) return;
       sub('Listening. Let the note ring.');
       buttons();
-    } catch {
+    } catch (e) {
       if (mine !== earRequest) return;
       asking = false;
-      wantEar(false);
       soundSession('playback');
-      earProblem = 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.';
-      if (!waitingToHear()) return;
       sub(BY_HAND);
-      tip(earProblem);
+      const refused = e instanceof DOMException && e.name === 'NotAllowedError';
+      if (refused || ++failures > 1) wantEar(false); // one that was only busy is tried again at the next question
+      tip(refused ? 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.' : "The microphone can't be used right now. Press Show me and mark yourself.");
       buttons();
     }
   }
-  /** Turns the microphone off, and calls off a request that hasn't been answered yet. */
+  /**
+   * Turns the microphone off, and calls off a request that hasn't been answered
+   * yet. Whatever ends a question calls this: it is on only while one waits for
+   * their guitar.
+   */
   function hush() {
     earRequest++;
+    clearTimeout(pause);
+    pause = undefined;
     if (!ear && !asking) return;
     ear?.stop();
     ear = null;
@@ -546,7 +592,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const [s, f] = parse(current);
     const above = midiAt(s, f) - midi;
     if (!above) {
-      answer(true, null);
+      answer(true, { heard: true });
       return true;
     }
     if (!sure || performance.now() - askedAt <= 500) return false;
@@ -606,6 +652,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   $('low').addEventListener('click', (e) => {
     const b = (e.target as Element).closest('button');
     if (!b || b.disabled) return;
+    // these two take each other's place, so a double click would undo itself
+    if (e.detail > 1 && /^(listen|hush)$/.test(b.dataset.act ?? '')) return;
     wakeAudio();
     if (!b.dataset.act?.match(/^(mix|listen|hush)$/)) started = true;
     if (b.dataset.pc) return answerName(Number(b.dataset.pc));
@@ -635,7 +683,10 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       return next();
     }
     if (what === 'unsure') return answer(false, null);
-    if (what === 'listen') return void hear();
+    if (what === 'listen') {
+      wantEar(true);
+      return void hear();
+    }
     if (what === 'hush') {
       wantEar(false);
       hush();
@@ -643,6 +694,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       return buttons();
     }
     if (what === 'show') {
+      hush();
       selfTime = elapsed();
       const [s, f] = parse(current!);
       view = 'self';
@@ -695,7 +747,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const s = Number(el.dataset.s);
     const f = Number(el.dataset.f);
     const r = engine.state.it[`${s}-${f % 12}`];
-    if (!ear) void play(s, f, settings().snd);
+    sound(s, f);
     swing(mapSvg, geometry(mapDrawn), s, f);
     const when = r && new Date(`${r.due}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const history = !r
@@ -730,7 +782,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   $('snd').addEventListener('change', (e) => {
     change({ snd: (e.target as HTMLSelectElement).value as Settings['snd'] });
     wakeAudio();
-    if (!ear) void play(1, 0, settings().snd);
+    sound(1, 0);
   });
   $('hand').addEventListener('change', (e) => {
     change({ hand: (e.target as HTMLSelectElement).value as Settings['hand'] });

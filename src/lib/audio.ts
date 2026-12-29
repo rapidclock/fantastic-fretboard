@@ -18,6 +18,10 @@ const sounding = new Map<number, { gain: GainNode; source: AudioBufferSourceNode
 /** The latest press on each string: a clip that arrives after a newer one stays silent. */
 const latest = new Map<number, number>();
 let presses = 0;
+/** When the last note will have died away, by the sound's own clock. */
+let quietFrom = -1;
+/** How long a generated note rings before it fades, and a recorded one that has to be short. */
+const SHORT = 1.1;
 
 /** Call from a click or key press: browsers only allow sound to start there. */
 export function wakeAudio(): AudioContext | null {
@@ -159,6 +163,16 @@ function start(string: number, buffer: AudioBuffer, level: number, shape?: 'crun
     gain.disconnect();
   };
   source.start(now);
+  quietFrom = Math.max(quietFrom, now + (release ? Math.min(buffer.duration, release + 0.6) : buffer.duration));
+}
+
+/**
+ * True while a microphone could still hear the page's own guitar. The speakers
+ * are a little behind, Bluetooth ones by about a fifth of a second, and not
+ * every browser says by how much.
+ */
+export function isSounding(): boolean {
+  return !!context && context.currentTime < quietFrom + Math.max(context.outputLatency || 0, 0.2);
 }
 
 /** Stops every note, and any that is still loading. */
@@ -171,6 +185,7 @@ export function silence(): void {
     gain.gain.setTargetAtTime(0, now, 0.02);
     source.stop(now + 0.15);
   }
+  quietFrom = Math.min(quietFrom, now + 0.15);
 }
 
 function generate(string: number, fret: number, voice: 'clean' | 'crunch'): void {
@@ -178,16 +193,17 @@ function generate(string: number, fret: number, voice: 'clean' | 'crunch'): void
   const samples = pluckedString(frequencyOf(midiAt(string, fret)), context.sampleRate);
   const buffer = context.createBuffer(1, samples.length, context.sampleRate);
   buffer.copyToChannel(samples, 0);
-  if (voice === 'crunch') start(string, buffer, 0.16, 'crunch', 1.1);
-  else start(string, buffer, 0.45, undefined, 1.1);
+  if (voice === 'crunch') start(string, buffer, 0.16, 'crunch', SHORT);
+  else start(string, buffer, 0.45, undefined, SHORT);
 }
 
 /**
  * Play one spot. Resolves to the voice that sounded, for tests. Silent until
  * wakeAudio() has been called from a click or key press, because browsers would
- * hold the note back and let it out at the next click.
+ * hold the note back and let it out at the next click. A short note fades after
+ * about a second instead of ringing out.
  */
-export async function play(string: number, fret: number, voice: Voice = 'acoustic'): Promise<Voice> {
+export async function play(string: number, fret: number, voice: Voice = 'acoustic', short = false): Promise<Voice> {
   const mine = ++presses;
   latest.set(string, mine);
   if (voice === 'off' || !context) return 'off';
@@ -197,7 +213,7 @@ export async function play(string: number, fret: number, voice: Voice = 'acousti
   }
   const have = ready.get(key(string, fret));
   if (have) {
-    start(string, have, 1);
+    start(string, have, 1, undefined, short ? SHORT : undefined);
     return 'acoustic';
   }
   // a slow connection must not leave a press silent
@@ -205,7 +221,7 @@ export async function play(string: number, fret: number, voice: Voice = 'acousti
   const got = await Promise.race([clip(string, fret), late]);
   if (latest.get(string) !== mine) return 'off';
   if (got && got !== 'late') {
-    start(string, got, 1);
+    start(string, got, 1, undefined, short ? SHORT : undefined);
     return 'acoustic';
   }
   generate(string, fret, 'clean');
