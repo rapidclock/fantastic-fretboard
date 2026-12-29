@@ -29,11 +29,11 @@ test("signs in through Google's window", async ({ page }) => {
   }).toPass();
   await google.locator('#email-input').fill(email);
   await google.locator('#sign-in').click();
-  await expect(page.locator('#ask')).toHaveText('New spot: E');
+  await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
   await expect(page.locator('#account-email')).toHaveText(email);
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('trainer-title');
   await page.reload(); // stays signed in
-  await expect(page.locator('#ask')).toHaveText('New spot: E');
+  await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
 });
 
 test('says nothing when the window is closed, and what to do when it is blocked', async ({ page }) => {
@@ -57,7 +57,7 @@ test('someone who is not on the list sees a message, and gets in once they are a
   expect(violations.map((v) => v.id)).toEqual([]);
   await approve(email);
   await button(page, 'Check again').click();
-  await expect(page.locator('#ask')).toHaveText('New spot: E');
+  await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
 });
 
 test('progress follows the account to another device', async ({ page, browser }) => {
@@ -114,7 +114,7 @@ test('starting over clears the account too, and a backup still brings it back', 
   await button(page, 'Yes, erase my progress').click();
   await expect.poll(async () => (await onlineProgress(uid)).it).toEqual({});
   await page.reload();
-  await expect(page.locator('#ask')).toHaveText('New spot: E');
+  await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
   await page.locator('#restore-file').setInputFiles(file);
   await expect.poll(async () => Object.keys((await onlineProgress(uid)).it).sort()).toEqual(['0-0', '0-5']);
   await page.reload();
@@ -159,7 +159,7 @@ test('progress from before there were accounts is taken only once', async ({ pag
   await button(page, 'Yes, erase my progress').click();
   await expect.poll(async () => (await onlineProgress(uid)).it).toEqual({});
   await page.reload();
-  await expect(page.locator('#ask')).toHaveText('New spot: E');
+  await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
   await expect(page.locator('#count-met')).toHaveText('0');
 });
 
@@ -172,7 +172,7 @@ test('someone new without a connection is told so, and can try again', async ({ 
   await expect(page.locator('#trouble-why')).toContainText("couldn't be reached", { timeout: 20_000 });
   await page.unroute('http://127.0.0.1:8080/**');
   await button(page, 'Try again').click();
-  await expect(page.locator('#ask')).toHaveText('New spot: E');
+  await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
 });
 
 test('someone taken off the list keeps what they have here, but it is not saved online', async ({ page }) => {
@@ -219,7 +219,7 @@ test('signing out leaves nothing for the next person on the same computer', asyn
   expect(Object.keys((await onlineProgress(uid)).it)).toEqual(['0-0']); // saved on the way out
   expect(await saved(page)).toBeNull();
   await openTrainer(page); // someone else
-  await expect(page.locator('#ask')).toHaveText('New spot: E');
+  await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
   await expect(page.locator('#count-met')).toHaveText('0');
 });
 
@@ -227,7 +227,7 @@ test('an answer in one tab is saved when signing out in another', async ({ page,
   const { uid } = await openTrainer(page);
   const other = await context.newPage();
   await other.goto(TRAINER);
-  await expect(other.locator('#ask')).toHaveText('New spot: E');
+  await expect(other.locator('#ask')).toHaveText('New spot: E on the low E string');
   await learnFirst(page);
   await expect(other.locator('#count-met')).toHaveText('1');
   await button(other, 'Sign out').click();
@@ -248,7 +248,7 @@ test('signing out in one tab closes the trainer in the other', async ({ page, co
   await openTrainer(page);
   const other = await context.newPage();
   await other.goto(TRAINER);
-  await expect(other.locator('#ask')).toHaveText('New spot: E');
+  await expect(other.locator('#ask')).toHaveText('New spot: E on the low E string');
   await button(other, 'Sign out').click();
   await expect(button(page, 'Sign in with Google')).toBeVisible();
 });

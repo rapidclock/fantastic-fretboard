@@ -1,4 +1,4 @@
-/** Every tool on the site. The Tools page, the home page and the footer read this list. */
+/** Every tool on the site. The Tools menu, the Tools page, the home page and the footer read this list. */
 export interface Tool {
   slug: string;
   name: string;

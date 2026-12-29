@@ -56,11 +56,12 @@ const doi = (id: string) => `https://doi.org/${id}`;
       <div class="view"><NeckBand still id="gate-neck" label="A guitar neck with one spot marked by a question mark" options={{ marks: [{ string: 2, fret: 3, kind: 'hit', label: '?' }], firstFret: 1, lastFret: 5, width: 400, across: 174, numbers: false, litString: 2 }} /></div>
     </div>
     <div class="wrap prompt">
-      <div aria-live="polite">
-        <h2 id="ask">Which note is this?</h2>
-        <p id="sub">On the D string.</p>
+      <h2 id="ask" aria-live="polite">Fretboard Trainer</h2>
+      <p id="sub" aria-live="polite"></p>
+      <div class="side">
+        <span id="ear-on" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.2" y="2" width="5.6" height="9.6" rx="2.8" fill="currentColor"/><path d="M4.4 9.2a5.6 5.6 0 0 0 11.2 0M10 14.8V18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Microphone on</span></span>
+        <button id="stop" class="btn" type="button" hidden>Stop</button>
       </div>
-      <button id="stop" class="btn" type="button" hidden>Stop</button>
     </div>
     <div class="band"><NeckBand id="board" label="Guitar neck, open strings to fret 12" options={{ marks: [] }} /></div>
     <div id="low" class="wrap">
@@ -207,9 +208,16 @@ const doi = (id: string) => `https://doi.org/${id}`;
   .group [role='status'] { align-self: center; } .group [role='status']:empty { display: none; }
   .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
 
-  .prompt { display: flex; align-items: start; justify-content: space-between; gap: 20px; padding-block: clamp(16px, 2.2vw, 34px) clamp(14px, 1.5vw, 24px); }
-  #ask { font-size: clamp(1.75rem, 3.9vw, 3.184rem); }
-  #sub { font-size: var(--t-3); line-height: 1.4; color: var(--soft); margin-top: 6px; min-height: 1.4em; }
+  .prompt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; align-items: start; padding-block: clamp(16px, 2.2vw, 34px) clamp(14px, 1.5vw, 24px); }
+  #ask { --size: clamp(1.75rem, 3.9vw, 3.184rem); font-size: calc(var(--size) * var(--fit, 1)); }
+  #ask.about { font: 500 calc(var(--size) * var(--fit, 1) * 0.8) / 1.3 var(--text); letter-spacing: 0; white-space: nowrap; color: var(--soft); }
+  :global(#ask .the-note) { font: 800 1.25em / 1 var(--display); font-stretch: 112%; color: var(--ink); }
+  :global(#ask .the-string) { font-size: 1.15em; font-weight: 800; color: var(--accent); }
+  #sub { font-size: var(--t-3); line-height: 1.4; color: var(--soft); min-height: 1.4em; }
+  .side { grid-area: 1 / 2 / 3; display: flex; align-items: center; gap: 16px; }
+  #ear-on { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+  #ear-on svg { width: 22px; height: 22px; color: var(--accent); animation: hearing 1.6s ease-in-out infinite alternate; }
+  @keyframes hearing { to { opacity: 0.45; } }
   #low { padding-top: 14px; }
   .mid { min-height: 60px; }
   #answers { display: grid; gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -258,14 +266,18 @@ const doi = (id: string) => `https://doi.org/${id}`;
   .reasons h3 { margin-bottom: 8px; } .reasons p + p { margin-top: 8px; }
   ul { margin: 22px 0 30px; padding-left: 1.15em; max-width: 78ch; display: grid; gap: 14px; }
 
+  @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
+    #ear-on > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     :global(.practicing body > header) { display: none; }
     :not(.locked) > .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     #gate { grid-template-columns: 1fr; } .door { min-height: 0; }
     .modes { width: 100%; grid-template-columns: 0.85fr 0.95fr 0.85fr 1.45fr; }
     .modes span { padding: 4px 2px; font-size: 0.9375rem; min-height: 40px; }
-    .prompt { padding-block: 12px 8px; }
-    #ask { font-size: 1.5rem; } #sub { font-size: 1rem; margin-top: 2px; }
+    .prompt { padding-block: 10px 8px; gap: 0 12px; align-items: center; }
+    #ask { --size: 1.75rem; grid-column: 1 / -1; } #sub { font-size: 1rem; line-height: 1.25; }
+    .side { grid-area: 2 / 2; min-height: 40px; gap: 12px; } .side:not(:has(> :not([hidden]))) { display: none; }
     #stop { min-height: 40px; padding: 4px 14px; font-size: 0.9375rem; }
     .band { padding-inline: 8px 14px; }
     #low { padding-top: 8px; }
@@ -289,7 +301,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
   @media (max-height: 500px) and (orientation: landscape) {
     :global(.practicing body > header) { display: none; }
     .bar { padding-top: 6px; } h1 { font-size: var(--t-3); }
-    .prompt { padding-block: 6px; } .prompt > div { display: flex; align-items: baseline; gap: 16px; } #ask { font-size: 1.4rem; }
+    .prompt { padding-block: 6px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; } #ask { --size: 1.5rem; } #sub { font-size: 1rem; line-height: 1.25; } .side { grid-area: 1 / 3; }
     #low { display: flex; gap: 14px; padding-top: 6px; } .mid { flex: 1; min-height: 48px; } .foot { padding: 0; min-height: 48px; } #left { display: none; }
     :global(#answers .note) { min-height: 48px; font-size: var(--t-3); }
   }
@@ -297,14 +309,14 @@ const doi = (id: string) => `https://doi.org/${id}`;
     .bar { padding-top: 4px; } :not(.locked) > .bar { justify-content: center; } :not(.locked) > .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .modes { padding: 2px; } .modes span { min-height: 34px; font-size: 0.9375rem; }
     #stop { min-height: 36px; padding: 2px 14px; font-size: 0.9375rem; }
-    #ask { font-size: 1.25rem; } #sub { font-size: 1rem; }
+    #ask { --size: 1.375rem; }
     :global(#answers .note), :global(#actions .btn) { min-height: 42px; } :global(#answers .note) { padding: 2px 0; font-size: 1rem; }
     .mid, .foot { min-height: 42px; } #answers { gap: 5px; } #tip { font-size: 0.875rem; line-height: 1.3; padding-top: 0; }
   }
   @media (max-width: 760px) and (max-height: 600px) and (orientation: portrait) {
-    .prompt { padding-block: 8px 6px; } #ask { font-size: 1.375rem; }
+    .prompt { padding-block: 6px; } #ask { --size: 1.5rem; } #stop { min-height: 36px; }
     .mid, .all .mid { min-height: 44px; } #answers { gap: 5px; }
     :global(#answers .note) { min-height: 44px; } .foot { padding-top: 6px; min-height: 50px; } :global(#actions .btn) { min-height: 44px; }
   }
-  @media (prefers-reduced-motion: reduce) { ol b { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { ol b { transition: none; } #ear-on svg { animation: none; } }
 </style>
