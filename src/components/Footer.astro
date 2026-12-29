@@ -1,19 +1,22 @@
 ---
 import Letters from './Letters.astro';
-import { tools } from '../data/tools';
+import Padlock from './Padlock.astro';
+import { sections } from '../data/pages';
 import { to } from '../lib/url';
 interface Props { bare?: boolean }
 const { bare = false } = Astro.props;
 ---
 <footer class:list={{ bare }}>
   <div class="wrap top">
-    {!bare && <nav aria-label="Tools">
-      <p><a href={to('/tools/')}>Tools</a></p>
-      <ul>{tools.map((t) => <li><a href={to(`/tools/${t.slug}/`)}>{t.name}</a></li>)}</ul>
+    {!bare && <nav aria-label="Pages">
+      {sections.map((s) => <div>
+        <p><a href={to(`/${s.id}/`)}>{s.name}</a></p>
+        <ul>{s.pages.map((p) => <li><a href={to(`/${s.id}/${p.slug}/`)}>{p.name}{p.locked && <Padlock size={17} />}</a></li>)}</ul>
+      </div>)}
     </nav>}
     <div class="small soft credits">
       <p>Guitar recordings: <a href="https://theremin.music.uiowa.edu/MISguitar.html">University of Iowa Electronic Music Studios</a>, performed by Brian Penkrot, trimmed and tuned to A = 440 Hz for this site.</p>
-      <p>No ads and no analytics. The <a href={to('/privacy/')}>privacy page</a> says what the trainer stores. The code is on <a href="https://github.com/rapidclock/fantastic-fretboard">GitHub</a>.</p>
+      <p>No ads and no analytics. The <a href={to('/privacy/')}>privacy page</a> says what the site stores about people who sign in. The code is on <a href="https://github.com/rapidclock/fantastic-fretboard">GitHub</a>.</p>
     </div>
   </div>
   {!bare && <div class="wrap big" aria-hidden="true"><Letters set="mark" word="FANTASTIC" wires /><Letters set="mark" word="FRETBOARD" wires /></div>}
@@ -21,9 +24,11 @@ const { bare = false } = Astro.props;
 <style>
   footer { margin-top: clamp(64px, 9vw, 128px); background: var(--page-2); padding-top: 48px; overflow: clip; }
   .top { display: grid; grid-template-columns: 1fr 1.7fr; gap: 28px 48px; }
+  nav { display: flex; flex-wrap: wrap; gap: 28px 64px; }
   nav p { font: 800 var(--t-3) / 1.2 var(--display); }
   ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-weight: 600; }
   nav a { display: inline-block; padding-block: 6px; }
+  nav :global(.padlock) { margin-left: 0.35em; }
   .credits { display: grid; gap: 10px; }
   .big { display: grid; gap: 1.6vw; padding-block: clamp(36px, 5vw, 72px) clamp(24px, 3vw, 44px); color: var(--ink); }
   .bare { margin-top: 0; padding-block: 28px; }

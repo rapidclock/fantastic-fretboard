@@ -1,19 +1,19 @@
 @import '@fontsource-variable/anybody/wdth.css';
 @import '@fontsource-variable/mona-sans/wdth.css';
 
-/* Sharp and flat signs drawn for this site: see scripts/build-signs.py. */
+/* Sharp, flat, natural and double sharp signs drawn for this site: see scripts/build-signs.py. */
 @font-face {
   font-family: 'Signs';
   src: url('./signs-regular.woff2') format('woff2');
   font-weight: 100 599;
-  unicode-range: U+266D-266F;
+  unicode-range: U+266D-266F, U+1D12A;
   font-display: swap;
 }
 @font-face {
   font-family: 'Signs';
   src: url('./signs-bold.woff2') format('woff2');
   font-weight: 600 900;
-  unicode-range: U+266D-266F;
+  unicode-range: U+266D-266F, U+1D12A;
   font-display: swap;
 }
 
@@ -123,6 +123,25 @@ a:hover { text-decoration-thickness: 2px; }
 .btn.go:hover { background: color-mix(in oklab, var(--accent), var(--ink) 14%); border-color: transparent; }
 .btn:disabled { opacity: 0.55; cursor: default; }
 
+/* A few choices side by side: a fieldset of labels, each with a radio button and a span */
+.modes { display: inline-grid; grid-auto-flow: column; grid-auto-columns: auto; border: 0; margin: 0; padding: 4px; min-width: 0; background: var(--page-2); border-radius: 9px; }
+.modes label { position: relative; cursor: pointer; }
+.modes input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.modes span { display: grid; place-items: center; min-height: 42px; padding: 6px 16px; border-radius: 6px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+.modes input:hover + span { color: var(--ink); }
+.modes input:checked + span { background: var(--ink); color: var(--page); }
+.modes input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* A switch: a label with a checkbox and a .track */
+.toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; position: relative; }
+.toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.track { width: 50px; height: 28px; border-radius: 14px; background: var(--line); border: 1.5px solid var(--strong-line); position: relative; transition: background 0.15s; }
+.track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: var(--ink); transition: translate 0.18s; }
+.toggle input:checked + .track { background: var(--accent); border-color: var(--accent); }
+.toggle input:checked + .track::after { translate: 22px 0; background: var(--on-accent); }
+.toggle input:focus-visible + .track { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .track, .track::after { transition: none; } }
+
 /* The drawn neck */
 .neck { display: block; width: 100%; height: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .nk-w1 { stop-color: var(--wood-1); } .nk-w2 { stop-color: var(--wood-2); } .nk-w3 { stop-color: var(--wood-3); }
@@ -143,14 +162,19 @@ a:hover { text-decoration-thickness: 2px; }
 .nk-mark text { font-family: var(--text); font-weight: 700; pointer-events: none; }
 .nk-dot { stroke-width: 2; }
 .nk-reach { fill: transparent; }
+.nk-barre { fill: var(--dot); opacity: 0.55; }
+.nk-mute { fill: none; stroke: var(--dot); stroke-width: 2.6; stroke-linecap: round; }
 .nk-natural .nk-dot, .nk-met .nk-dot { fill: var(--dot); stroke: var(--dot); }
 .nk-natural text, .nk-met text { fill: var(--on-dot); }
 .nk-accidental .nk-dot, .nk-bad .nk-dot { fill: var(--dot-open); stroke: var(--dot); }
 .nk-accidental text, .nk-bad text { fill: var(--dot); }
 .nk-unmet .nk-dot { fill: var(--dot-open); fill-opacity: 0.82; stroke: var(--dot); stroke-dasharray: 3 3.4; stroke-width: 1.4; }
 .nk-unmet text { fill: var(--dot); font-weight: 550; }
-.nk-hit .nk-dot, .nk-locked .nk-dot, .nk-mark.is-on .nk-dot { fill: var(--accent); stroke: var(--accent); }
-.nk-hit text, .nk-locked text, .nk-mark.is-on text { fill: var(--on-accent); }
+.nk-tone .nk-dot { fill: var(--dot); stroke: var(--dot); } .nk-tone text { fill: var(--on-dot); }
+.nk-ghost .nk-dot { fill: var(--dot-open); fill-opacity: 0.5; stroke: var(--dot); stroke-opacity: 0.55; stroke-width: 1.4; }
+.nk-ghost text { fill: var(--dot); font-weight: 550; }
+.nk-hit .nk-dot, .nk-root .nk-dot, .nk-locked .nk-dot, .nk-mark.is-on .nk-dot { fill: var(--accent); stroke: var(--accent); }
+.nk-hit text, .nk-root text, .nk-locked text, .nk-mark.is-on text { fill: var(--on-accent); }
 .nk-mark[role='button'], rect.nk-press { cursor: pointer; }
 rect.nk-press { fill: transparent; }
 .nk-mark[role='button']:hover .nk-dot { stroke: var(--accent); stroke-width: 4; }
@@ -167,3 +191,29 @@ rect.nk-press:focus-visible { stroke: var(--accent); stroke-width: 4; }
 @media (forced-colors: active) {
   .nk-dot { stroke: CanvasText; } .nk-mark text, .nk-num { fill: CanvasText; } .nk-dot { fill: Canvas; }
 }
+
+/* Chord boxes: see src/lib/chord-box.ts */
+.box { display: block; width: 100%; height: auto; overflow: visible; }
+.cb-wood { fill: var(--wood-2); }
+.cb-fret { stroke: var(--fret); stroke-width: 2; }
+.cb-nut { fill: var(--ink); }
+.cb-string { stroke: var(--plain); }
+.cb-number { fill: var(--ink); font: 700 14px var(--text); }
+.cb-mute { stroke: var(--soft); stroke-width: 1.8; stroke-linecap: round; fill: none; }
+.cb-barre { fill: var(--dot); opacity: 0.55; }
+.cb-dot circle { fill: var(--dot); stroke: var(--dot); stroke-width: 1.6; }
+.cb-dot text { fill: var(--on-dot); font-family: var(--text); font-weight: 750; }
+.cb-root circle { fill: var(--accent); stroke: var(--accent); }
+.cb-root text { fill: var(--on-accent); }
+.cb-open circle { fill: none; stroke: var(--ink); }
+.cb-open text { fill: var(--ink); }
+.cb-open.cb-root circle { stroke: var(--accent); }
+.cb-open.cb-root text { fill: var(--accent); }
+/* A chord with arrows: see src/lib/chord-card.ts */
+.chord-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 8px 10px; }
+.cc-step { width: 48px; padding: 0; }
+.cc-box { position: relative; width: 100%; max-width: 230px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.cc-place { grid-column: 1 / -1; text-align: center; font-weight: 600; }
+.cc-count { margin-left: 8px; font-weight: 400; color: var(--soft); white-space: nowrap; }
+
+@media (forced-colors: active) { .cb-dot circle { fill: Canvas; stroke: CanvasText; } .cb-dot text { fill: CanvasText; } .cb-string, .cb-fret { stroke: CanvasText; } }

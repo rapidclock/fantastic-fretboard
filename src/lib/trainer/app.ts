@@ -1,4 +1,5 @@
 /** The trainer's page: questions, answers, the progress map and settings. */
+import { downloadBackup } from './backup';
 import { Engine, ORDER, parse, PLAY_GOAL_MS, STEPS, type Kind, type Saved, type Settings, type SpotId } from './engine';
 import { hints } from './hints';
 import { listen, type Heard, type Listener } from './pitch';
@@ -811,13 +812,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   });
 
   $('backup').addEventListener('click', () => {
-    const file = new Blob([JSON.stringify(engine.state)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(file);
-    a.download = `fretboard-trainer-${engine.today}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // an iPhone asks before it downloads
-    say(`Saving your backup as ${a.download}. To bring it back later, choose Restore a backup.`);
+    const name = downloadBackup(engine.state, engine.today);
+    say(`Saving your backup as ${name}. To bring it back later, choose Restore a backup.`);
   });
   const file = $<HTMLInputElement>('restore-file');
   $('restore').addEventListener('click', () => file.click());

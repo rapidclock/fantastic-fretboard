@@ -481,7 +481,7 @@ test.describe('with a microphone', () => {
     await expect(listening(page)).toBeVisible();
     const again = async () => {
       await page.reload();
-      await page.locator('#practice:not(.locked)').waitFor();
+      await page.locator('#inside:not([hidden])').waitFor();
       await page.getByRole('button', { name: 'Start today' }).click();
       await expect(page.locator('#ask')).toHaveText('Play C on the A string');
     };

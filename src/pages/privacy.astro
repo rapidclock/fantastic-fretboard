@@ -6,7 +6,7 @@ const firebase = 'https://firebase.google.com/support/privacy';
 <Base title="Privacy | Fantastic Fretboard" description="What Fantastic Fretboard stores about you, who can see it, and how to delete it.">
   <div class="wrap page">
     <h1>Privacy</h1>
-    <p class="lede">Most of this site keeps nothing about you. The <a href={to('/tools/fretboard-trainer/')}>Fretboard Trainer</a> needs an account to remember your progress, and this page says what that involves.</p>
+    <p class="lede">The <a href={to('/tools/guitar-fretboard/')}>Guitar Fretboard</a> and the other open pages keep nothing about you. Pages with a padlock need an account, and this page says what that involves.</p>
 
     <section aria-labelledby="browsing">
       <h2 id="browsing">Looking around</h2>
@@ -17,14 +17,15 @@ const firebase = 'https://firebase.google.com/support/privacy';
     </section>
 
     <section aria-labelledby="account">
-      <h2 id="account">Your trainer account</h2>
+      <h2 id="account">Your account</h2>
       <ul>
-        <li>Accounts and progress are stored with Firebase, a Google service. Opening the trainer's page can connect your browser to Google even before you sign in.</li>
+        <li>Accounts, progress and preferences are stored with Firebase, a Google service. Opening a page with a padlock can connect your browser to Google even before you sign in.</li>
         <li>When you sign in, Google passes on your name, your email address and the web address of your profile picture. Firebase stores those with your Google account's ID, an ID of its own, and the times you first and last signed in. This site never sees your password.</li>
         <li>Firebase also uses IP addresses and browser details to prevent abuse, and <a href={firebase}>keeps the IP addresses it logs for a few weeks</a>. It handles sign-ins in the United States.</li>
         <li>Your progress is how well you know each spot: how often you were asked and got it right, your typical answer time, when you met it and last practiced it, and the day it comes back. Your trainer settings, and when you last changed them or started over, are saved with it.</li>
-        <li>The trainer is in a limited release, so there is also a list of the email addresses that may use it.</li>
-        <li>Your browser keeps you signed in and holds a copy of your progress. Signing out removes both, unless some progress hasn't reached your account yet. Then the copy stays until you sign in there again. If you have been taken off the list, signing out always removes it.</li>
+        <li>Your preferences are choices you make on the other pages, such as your favorite shape for a chord and what the dots show, and when you made them.</li>
+        <li>These pages are in a limited release, so there is also a list of the email addresses that may use them.</li>
+        <li>Your browser keeps you signed in and holds a copy of your progress and preferences. It also remembers your name, your email address, the address of your picture and whether you are on the list, so that pages can show at once that you are signed in. Signing out removes all of it. Only if your progress or preferences can't be saved to your account at that moment, their copy stays until you sign in there again. If you have been taken off the list, the page that says so removes the copy when you sign out there.</li>
         <li>If you turn on the microphone, it is on only while a question waits for your guitar, and the listening happens in your browser. The sound is not recorded and never leaves your device. Your browser remembers that you turned it on, so that it can come back on when you practice there again. Pressing <strong>Stop listening</strong> or signing out clears that.</li>
       </ul>
     </section>
@@ -32,18 +33,18 @@ const firebase = 'https://firebase.google.com/support/privacy';
     <section aria-labelledby="who">
       <h2 id="who">Who can see it</h2>
       <ul>
-        <li>You, and the owner of this site, who runs its Firebase project. The database refuses to show your progress to anyone else who signs in.</li>
-        <li>It is used to run the trainer and nothing else. It is not sold or used for ads.</li>
+        <li>You, and the owner of this site, who runs its Firebase project. The database refuses to show what you saved to anyone else who signs in.</li>
+        <li>It is used to run this site and nothing else. It is not sold or used for ads.</li>
       </ul>
     </section>
 
     <section aria-labelledby="deleting">
       <h2 id="deleting">Deleting it</h2>
       <ul>
-        <li>In the trainer, under Your neck so far, choose <strong>Delete my account</strong>. That deletes your saved progress and your sign-in details. If you signed in but aren't on the list, the page you see lets you delete your sign-in details.</li>
+        <li>At the bottom of any page with a padlock, choose <strong>Delete my account</strong>. That deletes your saved progress, your preferences and your sign-in details. If you signed in but aren't on the list, the page you see lets you delete your sign-in details.</li>
         <li>Google says deleted sign-in details are <a href={firebase}>gone from its systems and backups within 180 days</a>.</li>
         <li>Deleting your account doesn't take your address off the list of approved people. Ask the person who invited you to do that.</li>
-        <li>Another browser where you were signed in can still hold its own copy of your progress. Clearing this site's data there removes it. Backup files you saved are yours to delete too.</li>
+        <li>Another browser where you were signed in can still hold its own copy of what you saved. Clearing this site's data there removes it. Backup files you saved are yours to delete too.</li>
       </ul>
     </section>
 
@@ -51,7 +52,7 @@ const firebase = 'https://firebase.google.com/support/privacy';
       <h2 id="questions">Questions</h2>
       <p>The code is public <a href="https://github.com/rapidclock/fantastic-fretboard">on GitHub</a>, including the rules that guard the database. You can also <a href="https://github.com/rapidclock/fantastic-fretboard/issues">ask a question there</a>. Anything you post on GitHub is public.</p>
     </section>
-    <p class="small soft">Last changed on December 28, 2026.</p>
+    <p class="small soft">Last changed on December 29, 2026.</p>
   </div>
 </Base>
 <style>
