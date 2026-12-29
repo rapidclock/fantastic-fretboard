@@ -54,13 +54,17 @@ export interface StepChord {
 }
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-const SIGN: Record<string, string> = { maj: '', m: '', dim: '°', aug: '+', maj7: 'maj7', m7: '7', 7: '7', m7b5: 'ø7', dim7: '°7', mmaj7: '(maj7)', maj7s5: '+maj7', '7s5': '+7', '7b5': '7♭5', 6: '6', m6: '6' };
+const SIGN: Record<string, string> = { maj: '', m: '', dim: '°', aug: '+', maj7: 'maj7', m7: '7', 7: '7', m7b5: 'ø7', dim7: '°7', mmaj7: '(maj7)', maj7s5: '+maj7', '7s5': '+7', '7b5': '7♭5', 6: '(add6)', m6: '(add6)', m9: '9', m11: '11', m13: '13', madd9: 'add9', m69: '6/9', mmaj9: '(maj9)' };
 
-/** "V7" for a dominant 7 on 5, "♭iii°" for a diminished chord on ♭3. */
-export function romanOf(degree: Degree, type: ChordType): string {
+/**
+ * "V7" for a dominant 7 on 5, "♭iii°" for a diminished chord on ♭3. A chord
+ * without a third is written like the step's own chord: small if that is minor.
+ */
+export function romanOf(degree: Degree, type: ChordType, onMinor = false): string {
   const [, sign, number] = /^([♭♯]*)(\d)$/.exec(degree)!;
   const numeral = ROMAN[Number(number) - 1];
-  return sign + (type.formula.includes('♭3') ? numeral.toLowerCase() : numeral) + (SIGN[type.id] ?? type.symbol);
+  const small = type.formula.includes('♭3') || (onMinor && !type.formula.includes('3'));
+  return sign + (small ? numeral.toLowerCase() : numeral) + (SIGN[type.id] ?? type.symbol);
 }
 
 /**

@@ -8,6 +8,8 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 
 - **Guitar Fretboard**: a six-string neck in standard tuning, open strings to fret 12. Press a note to hear it. It shows the natural notes, with switches for sharps and flats.
 - **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root, their formulas, and moveable, open and small shapes for each. The reverse lookup names the notes someone puts on the neck, likeliest name first.
+- **Circle of Fifths** 🔒: twelve major and twelve minor keys around a circle that turns by fifths or fourths. Pointing at a key shows its seven notes and their numbers around the rim, its major, minor, dominant and diminished chords in place, its signature, and its relative and parallel key.
+- **Harmonizer** 🔒: pick a key to get every chord it offers, from the main ones to borrowed chords and substitutes. Or pick chords: it finds the likely keys, what goes with the chords and what can take the place of each one, most usual first. Every chord comes with the reason it fits and moveable shapes.
 - **Fretboard Trainer** 🔒: teaches all 72 spots (six strings, frets 0 to 11) a few at a time and brings each one back on later days until it is locked in.
 
 Pages with 🔒 are in a limited release: people sign in with Google, the owner approves the accounts, and progress and preferences are saved online.
@@ -63,6 +65,10 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/harmony/` | `notes.ts` spells notes from a root and a degree, `chords.ts` and `scales.ts` hold the formulas, `shapes.ts` the chord shapes, `identify.ts` names notes, `favorites.ts` and `links.ts` keep and link to them |
 | `src/lib/chord-card.ts`, `chord-box.ts` | A chord with arrows through its shapes, and the box it is drawn in |
 | `src/lib/chord-lookup/` | The Chord Lookup page |
+| `src/lib/harmony/keys.ts`, `palette.ts`, `why.ts` | A key and its relatives, every chord that it offers, and the reason each one fits, worked out from the notes |
+| `src/lib/harmony/suggest.ts`, `songs.ts`, `guess-key.ts` | What goes with some chords and what can replace one, how many songs use a chord, and the likely keys of some chords |
+| `src/lib/circle/`, `src/lib/harmonizer/` | The two Theory pages. Both show a chord with `src/components/ChordPanel.astro` and `src/lib/chord-panel.ts` |
+| `src/data/song-chords.ts` | The kinds of chord in each of 910 songs, made by `scripts/build-song-chords.py` |
 | `src/lib/theory.ts` | Tuning, note names, frequencies |
 | `src/lib/neck.ts`, `neck-view.ts` | Draws the neck, wide or tall, left- or right-handed, and runs it on a page |
 | `src/lib/strings/` | The moving strings on the home page: `motion.ts` works out how a plucked string moves, `scene.ts` draws it (WebGL 2), `mount.ts` runs it |
@@ -79,5 +85,7 @@ To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/p
 ## Credits
 
 - Guitar: [University of Iowa Electronic Music Studios](https://theremin.music.uiowa.edu/MISguitar.html), a Raimundo 118 played by Brian Penkrot. The studio lets anyone use the recordings [for any project, without restrictions](https://theremin.music.uiowa.edu/MIS.html). `scripts/build-samples.py` lists every change made to them, including the one clip (A string, fret 12) that is a neighboring note raised by two semitones.
+- How usual a chord is in the Harmonizer: counted in 910 songs from the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0). `src/data/song-chords.ts` keeps only which kinds of chord each song has, without titles.
+- The rules behind the Harmonizer were checked against [Open Music Theory](https://viva.pressbooks.pub/openmusictheory). The clef, sharps and flats on the staff are from [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License 1.1.
 - Type: [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Mona Sans](https://github.com/github/mona-sans), both under the SIL Open Font License 1.1.
 - The research behind the trainer is cited on [its page](https://rapidclock.github.io/fantastic-fretboard/tools/fretboard-trainer/).

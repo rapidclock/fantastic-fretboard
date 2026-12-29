@@ -37,7 +37,20 @@ export const tools: readonly SitePage[] = [
     locked: true,
   },
 ];
-export const theory: readonly SitePage[] = [];
+export const theory: readonly SitePage[] = [
+  {
+    slug: 'circle-of-fifths',
+    name: 'Circle of Fifths',
+    summary: 'Point at any key to see its notes, its chords and its relative minor around the circle.',
+    locked: true,
+  },
+  {
+    slug: 'harmonizer',
+    name: 'Harmonizer',
+    summary: 'Pick a key to get its chords, or pick chords to find what goes with them and what can take their place.',
+    locked: true,
+  },
+];
 
 export const sections: readonly Section[] = [
   { id: 'tools', name: 'Tools', all: 'All tools', pages: tools },

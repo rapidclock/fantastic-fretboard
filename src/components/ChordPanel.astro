@@ -1,0 +1,65 @@
+---
+/** One chord up close: what it is, why it is here, and the shapes that play it. Runs with src/lib/chord-panel.ts. */
+interface Props { id: string }
+const { id } = Astro.props;
+---
+<section id={id} class="chord-panel" aria-label="Chord">
+  <div class="cp-in">
+    <div class="cp-head">
+      <h3 class="cp-name"></h3>
+      <p class="cp-words"></p>
+    </div>
+    <dl class="cp-notes" aria-label="Formula and notes"></dl>
+    <div class="cp-card"></div>
+    <div class="cp-doing">
+      <slot />
+      <button type="button" class="btn cp-strum">Strum</button>
+      <button type="button" class="btn cp-favorite" aria-pressed="false" aria-label="Favorite shape" title="Favorite shape"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.7.7-4.2 4 1.1 5.7L10 14.7 4.9 17.5 6 11.8l-4.2-4 5.7-.7z" /></svg><span class="long">Favorite</span></button>
+      <a class="btn cp-all" href="">All shapes</a>
+    </div>
+    <div class="cp-text" aria-live="polite"><p class="cp-why"></p><p class="cp-more"></p></div>
+  </div>
+</section>
+<style is:global>
+  .chord-panel { container-type: inline-size; }
+  .cp-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 20px; }
+  .chord-panel .chord-card { gap: 6px; }
+  @container (min-width: 450px) {
+    .cp-in { grid-template-columns: min(258px, 52%) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; }
+    .cp-in > * { grid-column: 2; } .cp-in > .cp-card { grid-area: 1 / 1 / 4 / 2; align-self: start; }
+    .cp-in > .cp-text { grid-row: 3; } .cp-in > .cp-doing { grid-row: 4; grid-column: 1 / 3; }
+  }
+  /* names have a line each and the reasons come last, so that nothing above them moves from chord to chord */
+  .cp-name { font: 800 var(--t-12) / 1.05 var(--display); white-space: nowrap; }
+  .cp-words { margin-top: 3px; line-height: 1.35; color: var(--soft); }
+  .cp-notes { display: flex; gap: 3px; margin: 0; }
+  .cp-notes div { display: grid; justify-items: center; flex: 1; max-width: 72px; padding: 5px 2px 6px; background: var(--page-2); line-height: 1.2; }
+  .cp-notes div:first-child { border-radius: 7px 0 0 7px; } .cp-notes div:last-child { border-radius: 0 7px 7px 0; }
+  .cp-notes dt { font: 800 var(--t-0) / 1.2 var(--display); }
+  .cp-notes dd { margin: 0; font-size: var(--t-s); font-weight: 600; color: var(--soft); }
+  .cp-notes .root { background: var(--accent); color: var(--on-accent); } .cp-notes .root dd { color: inherit; }
+  .cp-text { min-height: 6em; line-height: 1.45; }
+  .cp-more { margin-top: 4px; font-size: var(--t-s); color: var(--soft); }
+  .cp-card .cc-box { max-width: 190px; }
+  .cp-card .cc-place { min-height: 3.2em; font-size: var(--t-s); text-wrap: balance; }
+  .cp-doing { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cp-doing .btn { padding-inline: 12px; }
+  .cp-favorite { gap: 6px; }
+  .cp-favorite path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+  .cp-favorite[aria-pressed='true'] path { fill: var(--accent); stroke: var(--accent); }
+
+  /* a chord to press: the colors are those of the circle */
+  :root { --dim-chord: light-dark(#a9c9bb, #24564c); }
+  .tile { position: relative; display: grid; align-content: center; justify-items: start; min-height: 58px; padding: 6px 10px 7px; border: 0; border-radius: 7px; background: var(--page-2); color: var(--ink); font: inherit; line-height: 1.15; text-align: left; cursor: pointer; }
+  .tile .eyes { display: grid; }
+  .tile b { font-weight: 750; font-size: var(--t-3); } .tile i { font-style: normal; font-size: var(--t-s); font-weight: 600; opacity: 0.85; white-space: nowrap; }
+  .tile.is-home { background: var(--accent); color: var(--on-accent); }
+  .tile.is-major { background: var(--ink); color: var(--page); }
+  .tile.is-minor { background: var(--wood-2); color: var(--dot); }
+  .tile.is-dim { background: var(--dim-chord); }
+  .tile.is-extra { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .tile:hover { filter: brightness(1.08); }
+  .tile[aria-pressed='true'] { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .tile.is-home[aria-pressed='true'] { outline-color: var(--ink); }
+  .tile:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 7px; }
+</style>
