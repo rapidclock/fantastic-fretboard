@@ -1,5 +1,23 @@
 /** Works the pretend Firebase that the tests run against. */
-import type { Page } from '@playwright/test';
+import { test as base, type Page, type Route } from '@playwright/test';
+
+/**
+ * Google's sign-in window needs scripts from apis.google.com: the one thing the tests fetch from the internet.
+ * Now and then a request there seems to hang for half a minute, so give each a few seconds and ask again.
+ */
+async function fromGoogle(route: Route) {
+  for (let i = 0; i < 3; i++) {
+    const response = await route.fetch({ timeout: 4000 }).catch(() => null);
+    if (response?.ok()) return route.fulfill({ response }).catch(() => {}); // the page may be gone by now
+  }
+  await route.continue().catch(() => {});
+}
+export const test = base.extend({
+  context: async ({ context }, use) => {
+    await context.route('https://apis.google.com/**', fromGoogle);
+    await use(context);
+  },
+});
 
 const DOCS = 'http://127.0.0.1:8080/v1/projects/demo-fretboard/databases/(default)/documents';
 /** The pretend database lets this name past the rules, as the console does for the owner. */

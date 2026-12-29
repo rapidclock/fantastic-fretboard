@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { approve, newEmail, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress, signInAs, unapprove } from './pretend';
+import { expect, type Page } from '@playwright/test';
+import { approve, newEmail, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress, signInAs, test, unapprove } from './pretend';
 
 const TRAINER = 'tools/fretboard-trainer/';
 const spot = (more = {}) => ({ lv: 1, n: 3, k: 3, rt: 2000, born: '2026-01-04', d: '2026-01-04', need: 0, miss: 0, due: '2026-01-05', u: 1000, ...more });
