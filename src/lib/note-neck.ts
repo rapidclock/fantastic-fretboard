@@ -1,4 +1,4 @@
-/** A neck whose notes can be pressed and heard. Used on the home page and by Guitar Fretboard. */
+/** A neck whose notes can be pressed and heard, used by Guitar Fretboard. */
 import { play, preload, preloadAll, wakeAudio } from './audio';
 import { drawNeck, geometry, noteMarks, type NeckOptions } from './neck';
 import { swing } from './pluck-motion';
@@ -15,14 +15,12 @@ export function mountNoteNeck(svg: SVGSVGElement, readout: HTMLElement | null) {
   let on: { s: number; f: number } | null = null;
   let options: NeckOptions;
   let focus = '0-0';
-  const shortFrets = svg.dataset.short === 'yes';
 
   const draw = () => {
     const width = Math.round(svg.getBoundingClientRect().width) || 1200;
     const narrow = isTall();
-    const lastFret = narrow && shortFrets ? 4 : 12;
-    options = { id: svg.id, width, lastFret, across: svg.dataset.across && !narrow ? Number(svg.dataset.across) : undefined, marks: noteMarks(state.sharps, state.flats, lastFret), press: 'marks' };
-    if (narrow && !shortFrets) Object.assign(options, { tall: true, length: Math.max(560, Math.min(760, innerHeight - (svg.getBoundingClientRect().top + scrollY) - (readout?.offsetHeight ?? 0) - 6)) });
+    options = { id: svg.id, width, marks: noteMarks(state.sharps, state.flats), press: 'marks' };
+    if (narrow) Object.assign(options, { tall: true, length: Math.max(560, Math.min(760, innerHeight - (svg.getBoundingClientRect().top + scrollY) - (readout?.offsetHeight ?? 0) - 6)) });
     const { inner, height } = drawNeck(options);
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.style.height = `${height}px`;

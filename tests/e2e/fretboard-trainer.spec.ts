@@ -199,7 +199,7 @@ test.describe('with a microphone', () => {
   /** A pretend microphone that is silent until pick(), and waits to be allowed. */
   const microphone = async (page: Page, answer: 'allow' | 'refuse') => {
     await page.addInitScript((answer) => {
-      const w = window as unknown as { tracks: MediaStreamTrack[]; decide: () => void; sound: (hz: number) => void };
+      const w = window as unknown as { tracks: MediaStreamTrack[]; decide: () => void; sound: (hz: number) => void; lasted: () => number };
       w.tracks = [];
       navigator.mediaDevices.getUserMedia = () =>
         new Promise((yes, no) => {
@@ -216,6 +216,8 @@ test.describe('with a microphone', () => {
             w.sound = (hz) => {
               tone.frequency.value = hz || 440;
               volume.gain.value = hz ? 0.02 : 1e-5;
+              const since = context.currentTime;
+              w.lasted = () => context.currentTime - since;
             };
             w.tracks.push(...out.stream.getTracks());
             yes(out.stream);
@@ -235,7 +237,8 @@ test.describe('with a microphone', () => {
   const pick = async (page: Page, hz: number) => {
     for (const now of [0, hz]) {
       await page.evaluate((hz) => (window as unknown as { sound: (hz: number) => void }).sound(hz), now);
-      await page.waitForTimeout(250);
+      // by the sound's own clock, because a busy machine falls behind
+      await expect.poll(() => page.evaluate(() => (window as unknown as { lasted: () => number }).lasted())).toBeGreaterThan(0.25);
       await page.clock.runFor(420);
     }
   };
