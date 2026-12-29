@@ -50,7 +50,7 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
   },
   6: {
     E: ['0 x -1 1 0 x / 2 x 1 4 3 x', '0 2 2 1 2 0 / 1 3 3 2 4 1'],
-    A: ['x 0 2 2 2 2 / x 1 3 3 3 3', 'x 0 2 -1 2 x / x 2 3 1 4 x'],
+    A: ['x 0 2 2 2 2 / x 1 3 3 3 3', 'x 0 -1 -1 -2 x / x 4 2 3 1 x'],
     D: ['x x 0 2 0 2 / x x 1 3 1 4'],
   },
   69: {
@@ -78,9 +78,14 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     D: ['x x 0 1 2 2 / x x 1 2 3 4'],
   },
   add9: {
-    E: ['0 2 4 1 0 0 / 1 3 4 2 1 1'],
+    E: ['0 x 2 1 0 2 / 1 x 3 2 1 4'],
     A: ['x 0 -1 -3 0 x / x 3 2 1 4 x', 'x 0 2 4 2 0 / x 1 2 4 3 1'],
     D: ['x x 0 -1 -2 0 / x x 3 2 1 4'],
+  },
+  add11: {
+    E: ['0 0 2 1 0 0 / 1 1 3 2 1 1'],
+    A: ['x 0 -1 -3 -2 -2 / x 4 3 1 2 2', 'x 0 0 2 2 0 / x 1 1 3 4 1'],
+    D: ['x x 0 0 3 2 / x x 1 1 4 3'],
   },
   m: {
     E: ['0 2 2 0 0 0 / 1 3 4 1 1 1'],
@@ -88,7 +93,7 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     D: ['x x 0 2 3 1 / x x 1 3 4 2', 'x x 0 -2 -2 -2 / x x 3 1 1 1'],
   },
   m6: {
-    E: ['0 x -1 0 0 x / 2 x 1 3 4 x'],
+    E: ['0 x -1 0 0 x / 2 x 1 3 4 x', '0 2 2 0 2 0 / 1 2 3 1 4 1'],
     A: ['x 0 -2 -1 -2 0 / x 3 1 2 1 4', 'x 0 2 2 1 2 / x 1 3 3 2 4'],
     D: ['x x 0 2 0 1 / x x 1 3 1 2'],
   },
@@ -113,11 +118,11 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     D: ['x x 0 0 1 1 / x x 1 1 2 3'],
   },
   m13: {
-    E: ['0 2 0 0 2 2 / 1 2 1 1 3 4', '0 x 0 0 2 x / 1 x 2 3 4 x'],
+    E: ['0 2 0 0 2 2 / 1 3 1 1 4 4', '0 x 0 0 2 x / 1 x 2 3 4 x'],
     A: ['x 0 2 0 1 2 / x 1 3 1 2 4'],
   },
   madd9: {
-    E: ['0 2 4 0 0 0 / 1 3 4 1 1 1'],
+    E: ['0 x 2 0 0 2 / 1 x 3 1 1 4'],
     A: ['x 0 -2 -3 0 x / x 3 2 1 4 x', 'x 0 2 4 1 0 / x 1 3 4 2 1'],
     D: ['x x 0 -2 -2 0 / x x 3 1 1 4'],
   },
@@ -125,6 +130,11 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     E: ['0 2 1 0 0 0 / 1 3 2 1 1 1'],
     A: ['x 0 2 1 1 0 / x 1 4 2 3 1'],
     D: ['x x 0 2 2 1 / x x 1 3 4 2'],
+  },
+  mmaj9: {
+    E: ['0 2 1 0 0 2 / 1 3 2 1 1 4'],
+    A: ['x 0 -2 1 0 x / x 2 1 4 3 x'],
+    D: ['x x 0 -2 2 0 / x x 2 1 4 3'],
   },
   7: {
     E: ['0 2 0 1 0 0 / 1 3 1 2 1 1', '0 2 0 1 3 0 / 1 3 1 2 4 1'],
@@ -137,7 +147,7 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     D: ['x x 0 -1 1 0 / x x 2 1 4 3'],
   },
   11: {
-    E: ['0 0 0 1 0 2 / 1 1 1 2 1 4'],
+    E: ['0 x 0 -1 -2 -2 / 3 x 4 2 1 1', '0 0 0 1 0 2 / 1 1 1 2 1 4'],
     A: ['x 0 0 0 0 0 / x 1 1 1 1 1', 'x 0 0 0 2 0 / x 1 1 1 3 1'],
     D: ['x x 0 0 1 0 / x x 1 1 2 1'],
   },
@@ -156,14 +166,47 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     D: ['x x 0 3 1 2 / x x 1 4 2 3'],
   },
   '7b9': {
-    E: ['0 2 0 1 0 1 / 1 3 1 2 1 4', '0 -1 0 -2 x x / 3 2 4 1 x x'],
+    E: ['0 -1 0 -2 x x / 3 2 4 1 x x', '0 2 0 1 0 1 / 1 3 1 2 1 4'],
     A: ['x 0 -1 0 -1 0 / x 2 1 3 1 4'],
     D: ['x x 0 -1 1 -1 / x x 2 1 3 1'],
   },
   '7s9': {
-    E: ['0 2 0 1 0 3 / 1 3 1 2 1 4'],
+    E: ['0 -1 0 0 x x / 2 1 3 4 x x', '0 2 0 1 0 3 / 1 3 1 2 1 4'],
     A: ['x 0 -1 0 1 x / x 2 1 3 4 x'],
     D: ['x x 0 -1 1 1 / x x 2 1 3 4'],
+  },
+  '7s11': {
+    E: ['0 1 0 1 0 0 / 1 2 1 3 1 1'],
+    A: ['x 0 1 0 2 0 / x 1 2 1 4 1'],
+    D: ['x x 0 1 1 2 / x x 1 2 3 4'],
+  },
+  '9s5': {
+    E: ['0 x 0 1 1 2 / 1 x 1 2 3 4'],
+    A: ['x 0 -1 0 0 1 / x 2 1 3 3 4'],
+  },
+  '9s11': {
+    E: ['0 1 0 1 0 2 / 1 2 1 3 1 4'],
+    A: ['x 0 -1 0 0 -1 / x 2 1 3 4 1'],
+  },
+  '7b5b9': {
+    E: ['0 1 0 1 x 1 / 1 2 1 3 x 4'],
+    A: ['x 0 -1 0 -1 -1 / x 2 1 3 1 1'],
+  },
+  '7b5s9': {
+    E: ['0 1 0 1 x 3 / 1 2 1 3 x 4'],
+    A: ['x 0 -1 0 1 -1 / x 2 1 3 4 1'],
+  },
+  '7s5b9': {
+    E: ['0 x 0 1 1 1 / 1 x 2 3 3 3'],
+    A: ['x 0 -1 0 -1 1 / x 2 1 3 1 4'],
+  },
+  '7s5s9': {
+    E: ['0 x 0 1 1 3 / 1 x 1 2 3 4'],
+    A: ['x 0 -1 0 1 1 / x 2 1 3 4 4'],
+  },
+  '13b9': {
+    E: ['0 x 0 1 2 1 / 1 x 1 2 4 3'],
+    A: ['x 0 -1 0 -1 2 / x 2 1 3 1 4'],
   },
   5: {
     E: ['0 2 2 x x x / 1 3 4 x x x', '0 2 x x x x / 1 3 x x x x'],
@@ -189,6 +232,10 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     E: ['0 2 0 2 0 2 / 1 2 1 3 1 4', '0 x 0 -1 -2 -2 / 3 x 4 2 1 1'],
     A: ['x 0 0 0 0 0 / x 1 1 1 1 1'],
     D: ['x x 0 0 1 0 / x x 1 1 2 1'],
+  },
+  '13sus4': {
+    E: ['0 2 0 2 2 0 / 1 2 1 3 4 1', '0 x 0 2 2 2 / 1 x 1 3 3 3'],
+    A: ['x 0 0 0 0 2 / x 1 1 1 1 3'],
   },
   dim: {
     E: ['0 1 2 0 x x / 1 2 3 1 x x', '0 x 2 0 -1 x / 2 x 4 3 1 x'],
@@ -230,7 +277,12 @@ const OPEN: Record<string, string[]> = {
   'C maj9': ['x 3 0 0 0 0 / x 3 0 0 0 0'],
   'G maj9': ['3 x 0 2 0 2 / 3 x 0 1 0 2'],
   'C add9': ['x 3 2 0 3 0 / x 2 1 0 3 0', 'x 3 2 0 3 3 / x 2 1 0 3 4'],
-  'G add9': ['3 x 0 2 0 3 / 2 x 0 1 0 3'],
+  'G add9': ['3 2 0 2 0 3 / 3 1 0 2 0 4', '3 x 0 2 0 3 / 2 x 0 1 0 3'],
+  'E add9': ['0 2 2 1 0 2 / 0 2 3 1 0 4', '0 2 4 1 0 0 / 0 2 4 1 0 0'],
+  'E madd9': ['0 2 2 0 0 2 / 0 1 2 0 0 3', '0 2 4 0 0 0 / 0 1 3 0 0 0'],
+  'C add11': ['x 3 3 0 1 0 / x 3 4 0 1 0'],
+  'G add11': ['3 2 0 0 1 3 / 3 2 0 0 1 4'],
+  'A 7': ['x 0 2 2 2 3 / x 0 1 1 1 2'],
   'A m6': ['x 0 2 2 1 2 / x 0 2 3 1 4'],
   'E m7': ['0 2 2 0 3 0 / 0 1 2 0 3 0'],
   'B m7': ['x 2 0 2 0 2 / x 1 0 2 0 3'],
@@ -242,7 +294,7 @@ const OPEN: Record<string, string[]> = {
   'G 9': ['3 x 0 2 0 1 / 3 x 0 2 0 1'],
   'E sus2': ['0 2 4 4 0 0 / 0 1 3 4 0 0'],
   'C sus2': ['x 3 0 0 1 x / x 3 0 0 1 x'],
-  'G sus2': ['3 0 0 0 3 3 / 1 0 0 0 3 4'],
+  'G sus2': ['3 0 0 0 3 3 / 2 0 0 0 3 4'],
   'C sus4': ['x 3 3 0 1 1 / x 3 4 0 1 1'],
   'G sus4': ['3 3 0 0 1 3 / 2 3 0 0 1 4'],
   'G 7sus4': ['3 3 0 0 1 1 / 3 4 0 0 1 1'],
@@ -256,6 +308,9 @@ function place({ frets, fingers }: Pattern, at: number): Pattern | null {
   const lowest = Math.min(...moved.filter((f) => f != null));
   if (lowest < 0) return null;
   if (lowest > 0) return { frets: moved, fingers };
+  const held = fingers.filter((_, s) => moved[s]);
+  // one finger across several strings is the index finger, as in an open A6
+  if (held.length > 2 && new Set(held).size === 1) return { frets: moved, fingers: moved.map((f) => (f == null ? null : f && 1)) };
   const spare = fingers.every((g, s) => g !== 1 || moved[s] === 0);
   return { frets: moved, fingers: fingers.map((g, s) => (g == null ? null : moved[s] === 0 ? 0 : spare ? g - 1 : g)) };
 }
@@ -266,14 +321,15 @@ function fingerSmall(frets: Frets): Fingers {
   const fingers: (number | null)[] = frets.map((f) => (f == null ? null : 0));
   if (!pressed.length) return fingers;
   const low = pressed[0].f;
-  // three or more notes on the lowest fret are held down with one finger, if nothing between them has to ring open
+  // three or more notes on the lowest fret are held down with one finger, if nothing between them has to ring open. So are the two of a small power chord
   const level = pressed.filter((p) => p.f === low);
+  const enough = frets.filter((f) => f != null).length === 2 ? 2 : 3;
   const across = frets.slice(level[0].s, level[level.length - 1].s + 1);
-  if (level.length > 2 && across.every((f) => f != null && f >= low)) {
+  if (level.length >= enough && across.every((f) => f != null && f >= low)) {
     for (const p of level) fingers[p.s] = 1;
     pressed.splice(0, level.length);
   }
-  let used = level.length > 2 && !pressed.includes(level[0]) ? 1 : 0;
+  let used = level.length >= enough && !pressed.includes(level[0]) ? 1 : 0;
   pressed.forEach((p, i) => {
     const room = 4 - (pressed.length - 1 - i);
     used = Math.min(room, Math.max(used + 1, 1 + p.f - low));

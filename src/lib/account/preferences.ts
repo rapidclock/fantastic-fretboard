@@ -3,8 +3,8 @@
  * such as their favorite shape for a kind of chord. Each has the time it was
  * made, and when two devices disagree, the later choice counts.
  *
- * Losing one is no disaster, so nothing here ever stops a page: without a
- * connection, choices are kept in this browser and saved the next time.
+ * Nothing here ever stops a page. While the account can't take them, choices
+ * are kept in this browser, and saved the next time.
  */
 import { leaveFarewell } from './farewell';
 import { AccountGone, codeOf, leave, updateStored, type Account } from './firebase';
@@ -14,6 +14,8 @@ type Choices = Record<string, [value: Choice, at: number]>;
 
 const placeFor = (uid: string) => `fantastic-fretboard.preferences.${uid}`;
 const SAVE_AFTER = 1500;
+/** How long a page waits for choices made elsewhere before it opens without them. */
+const LONGEST = 4000;
 /** The database takes 10,000 characters. Far fewer are ever needed. */
 const MOST = 9000;
 
@@ -68,26 +70,33 @@ async function exchange(account: Account, mine: () => Choices): Promise<Choices>
     const online = readChoices(text);
     merged = mergeChoices(online, mine());
     const next = writeChoices(merged);
-    return isSame(merged, online) || next.length > MOST ? null : next;
+    if (next.length > MOST) throw new Error('Too many choices to save');
+    return isSame(merged, online) ? null : next;
   });
   return merged;
 }
 
+/** The ones that the open page works with. */
+let current: Preferences | null = null;
+/** Stops saving, for signing out or deleting. Settles once nothing is on its way any more. */
+export const stopPreferences = async (): Promise<void> => current?.stop();
+export const resumePreferences = (): void => current?.resume();
+
 /** For signing out: whatever this browser holds goes into the account first. */
 export async function tidyPreferences(account: Account): Promise<void> {
+  await stopPreferences();
   try {
     if (Object.keys(here(account)).length) await exchange(account, () => here(account));
     forgetPreferences(account);
-  } catch (e) {
-    // refused for good: keeping the copy would only leave it to the next person here
-    if (codeOf(e) === 'permission-denied') forgetPreferences(account);
-  }
+  } catch {} // they stay here until they sign in again
 }
 
 export class Preferences {
   private choices: Choices;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private refused = false;
+  private stopped = false;
+  private saving: Promise<void> = Promise.resolve();
 
   private constructor(private readonly account: Account) {
     this.choices = here(account);
@@ -95,8 +104,8 @@ export class Preferences {
 
   /** Reads someone's choices from their account, or from this browser if that doesn't work. */
   static async of(account: Account): Promise<Preferences> {
-    const p = new Preferences(account);
-    await p.save();
+    const p = (current = new Preferences(account));
+    await Promise.race([p.save(), new Promise((done) => setTimeout(done, LONGEST))]);
     document.addEventListener('visibilitychange', () => document.hidden && p.timer && void p.save());
     return p;
   }
@@ -110,14 +119,29 @@ export class Preferences {
     if (this.choices[key]?.[0] === value) return;
     // never earlier than the choice it replaces, even if a device's clock is wrong
     this.choices[key] = [value, Math.max(Date.now(), (this.choices[key]?.[1] ?? 0) + 1)];
+    if (this.stopped) return; // leaving: this browser's copy may be gone already
     keepHere(this.account, this.choices);
     if (this.timer || this.refused) return;
     this.timer = setTimeout(() => void this.save(), SAVE_AFTER);
   }
 
-  private async save(): Promise<void> {
+  async stop(): Promise<void> {
+    this.stopped = true;
     clearTimeout(this.timer);
     this.timer = undefined;
+    await this.saving;
+  }
+  resume(): void {
+    this.stopped = false;
+    void this.save();
+  }
+
+  private save(): Promise<void> {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    return (this.saving = this.send());
+  }
+  private async send(): Promise<void> {
     try {
       const merged = await exchange(this.account, () => this.choices);
       this.choices = mergeChoices(merged, this.choices);

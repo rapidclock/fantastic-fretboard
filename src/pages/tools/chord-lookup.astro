@@ -10,6 +10,7 @@ const families: [Family, string][] = [
   ['major', 'Major'],
   ['minor', 'Minor'],
   ['dominant', 'Dominant'],
+  ['altered', 'Altered dominant'],
   ['suspended', 'Suspended and power'],
   ['diminished', 'Diminished'],
   ['augmented', 'Augmented'],
@@ -116,7 +117,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .pick { position: sticky; top: 14px; max-height: calc(100dvh - 28px); overflow-y: auto; padding: 4px; margin: -4px; }
   .keys, .kinds { display: grid; gap: 4px; }
   .keys { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 14px; }
-  #kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 4px; }
+  #kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 4px; }
   .kinds { grid-column: span 5; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .kinds:nth-last-of-type(2) { grid-column: span 3; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kinds:last-of-type { grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -126,7 +127,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .keys span, .kinds span { display: flex; align-items: center; justify-content: center; height: 100%; border-radius: 6px; background: var(--page-2); font-weight: 600; white-space: nowrap; }
   .keys span { min-height: 48px; flex-direction: column; line-height: 1.15; }
   .keys b { font-weight: 750; font-size: var(--t-3); } .keys b + b, .keys b:not(:only-child) { font-size: 0.9375rem; }
-  .kinds span { min-height: 38px; padding: 0 1px; font-size: 0.875rem; }
+  .kinds span { min-height: 34px; padding: 0 1px; font-size: 0.875rem; }
   .keys input:hover + span, .kinds input:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
   .keys input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: none; }
   .kinds input:checked + span { background: var(--ink); color: var(--page); box-shadow: none; }
@@ -135,6 +136,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
 
   /* its name and formula */
   .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 40px; }
+  .names h2, .line h2 { position: relative; }
   .names h2 { font-size: clamp(2.5rem, 4.6vw, 4.25rem); line-height: 1; }
   .names p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 10px; color: var(--soft); font-size: var(--t-3); line-height: 1.3; }
   .link { padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-0); color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; white-space: nowrap; }

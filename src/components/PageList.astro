@@ -15,7 +15,7 @@ const { section, views } = Astro.props;
         <span class="view" aria-hidden="true">
           <NeckBand still id={`view-${p.slug}`} label="" options={{ firstFret: 1, lastFret: 5, width: 400, across: 174, numbers: false, ...views[p.slug] }} />
         </span>
-        <strong>{p.name}{p.locked && <> <Padlock size={28} /></>}</strong>
+        <strong>{p.name}{p.locked && <Padlock size={28} />}</strong>
       </a>
       <p>{p.summary}</p>
       {p.locked && <p class="small">In limited release, for approved Google accounts.</p>}
@@ -30,6 +30,7 @@ const { section, views } = Astro.props;
   a:hover .view :global(.neck) { scale: 1.035; }
   strong { font: 800 var(--t-7) / 1.1 var(--display); font-stretch: 112%; letter-spacing: -0.012em; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: 0.16em; }
   a:hover strong { text-decoration-color: var(--accent); }
+  strong :global(.padlock) { margin-left: 0.3em; }
   p { margin-top: 10px; color: var(--soft); max-width: 52ch; }
   @media (prefers-reduced-motion: reduce) { .view :global(.neck) { transition: none; } a:hover .view :global(.neck) { scale: 1; } }
 </style>

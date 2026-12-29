@@ -118,8 +118,24 @@ for (const { path, name } of LOCKED)
     await signInAs(page, newEmail());
     await expect(page.getByRole('heading', { name: "You're not on the list yet" })).toBeVisible();
     await expect(inside(page)).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-inside'); // so the padlocks stay shut
     expect((await seen()).split(/\s+/).length).toBeLessThan(80);
   });
+
+test('locked pages stay out of the sitemap, and closed without JavaScript', async ({ browser, request, page }) => {
+  await page.goto('');
+  const map = await (await request.get(new URL('sitemap-0.xml', page.url()).href)).text();
+  expect(map).toContain('/tools/guitar-fretboard/');
+  for (const { path } of LOCKED) expect(map).not.toContain(path);
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const without = await plain.newPage();
+  for (const { path } of LOCKED) {
+    await without.goto(new URL(path, page.url()).href);
+    await expect(without.locator('noscript p')).toBeVisible(); // Playwright's getByText passes over a noscript
+    await expect(without.locator('#inside')).toBeHidden();
+  }
+  await plain.close();
+});
 
 test('padlocks open for someone who is approved, and close when they sign out', async ({ page }) => {
   const locked = page.locator('main').getByText('needs sign-in');

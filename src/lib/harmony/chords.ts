@@ -2,7 +2,7 @@
 import type { PitchClass } from '../theory';
 import { bestRoot, notesOf, pitchOf, rootNames, semitonesOf, spoken, type Degree, type NoteName } from './notes';
 
-export type Family = 'major' | 'minor' | 'dominant' | 'suspended' | 'diminished' | 'augmented';
+export type Family = 'major' | 'minor' | 'dominant' | 'altered' | 'suspended' | 'diminished' | 'augmented';
 
 export interface ChordType {
   id: string;
@@ -34,6 +34,7 @@ export const CHORD_TYPES: readonly ChordType[] = [
   type('maj13', 'major', 'maj13', 'major 13', '1 3 5 7 9 13', 1.4, '5 9', 'M13 Δ13'),
   type('maj7s11', 'major', 'maj7♯11', 'major 7 sharp 11', '1 3 5 7 ♯11', 1.5, '5', 'M7♯11 Δ♯11'),
   type('add9', 'major', 'add9', 'add 9', '1 3 5 9', 0.8, '5', 'add2'),
+  type('add11', 'major', 'add11', 'add 11', '1 3 5 11', 1.1, '5', 'add4'),
 
   type('m', 'minor', 'm', 'minor', '1 ♭3 5', 0.1, '5', 'min -'),
   type('m6', 'minor', 'm6', 'minor 6', '1 ♭3 5 6', 1.1, '5', 'min6 -6'),
@@ -44,21 +45,32 @@ export const CHORD_TYPES: readonly ChordType[] = [
   type('m13', 'minor', 'm13', 'minor 13', '1 ♭3 5 ♭7 9 11 13', 1.6, '5 9 11', 'min13 -13'),
   type('madd9', 'minor', 'm(add9)', 'minor add 9', '1 ♭3 5 9', 1, '5', 'min(add9)'),
   type('mmaj7', 'minor', 'm(maj7)', 'minor major 7', '1 ♭3 5 7', 1.3, '5', 'mM7 -Δ7'),
+  type('mmaj9', 'minor', 'm(maj9)', 'minor major 9', '1 ♭3 5 7 9', 1.6, '5', 'mM9 -Δ9'),
 
   type('7', 'dominant', '7', 'dominant 7', '1 3 5 ♭7', 0.3, '5', 'dom7'),
   type('9', 'dominant', '9', 'dominant 9', '1 3 5 ♭7 9', 0.8, '5', 'dom9'),
   type('11', 'dominant', '11', 'dominant 11', '1 3 5 ♭7 9 11', 1.7, '3 5 9', 'dom11'),
   type('13', 'dominant', '13', 'dominant 13', '1 3 5 ♭7 9 13', 1.2, '5 9', 'dom13'),
-  type('7b5', 'dominant', '7♭5', 'dominant 7 flat 5', '1 3 ♭5 ♭7', 1.6, '', '7(♭5)'),
-  type('7s5', 'dominant', '7♯5', 'augmented 7', '1 3 ♯5 ♭7', 1.4, '', '+7 aug7'),
-  type('7b9', 'dominant', '7♭9', 'dominant 7 flat 9', '1 3 5 ♭7 ♭9', 1.4, '5', '7(♭9)'),
-  type('7s9', 'dominant', '7♯9', 'dominant 7 sharp 9', '1 3 5 ♭7 ♯9', 1.4, '5', '7(♯9)'),
+
+  type('7b5', 'altered', '7♭5', 'dominant 7 flat 5', '1 3 ♭5 ♭7', 1.6, '', '7(♭5)'),
+  type('7s5', 'altered', '7♯5', 'augmented 7', '1 3 ♯5 ♭7', 1.4, '', '+7 aug7'),
+  type('7b9', 'altered', '7♭9', 'dominant 7 flat 9', '1 3 5 ♭7 ♭9', 1.4, '5', '7(♭9)'),
+  type('7s9', 'altered', '7♯9', 'dominant 7 sharp 9', '1 3 5 ♭7 ♯9', 1.4, '5', '7(♯9)'),
+  type('7s11', 'altered', '7♯11', 'dominant 7 sharp 11', '1 3 5 ♭7 ♯11', 1.5, '5', '7(♯11)'),
+  type('9s5', 'altered', '9♯5', 'augmented 9', '1 3 ♯5 ♭7 9', 1.7, '', '+9 aug9'),
+  type('9s11', 'altered', '9♯11', 'dominant 9 sharp 11', '1 3 5 ♭7 9 ♯11', 1.7, '5', '9(♯11)'),
+  type('7b5b9', 'altered', '7♭5♭9', 'dominant 7 flat 5 flat 9', '1 3 ♭5 ♭7 ♭9', 1.8, '', '7(♭5♭9)'),
+  type('7b5s9', 'altered', '7♭5♯9', 'dominant 7 flat 5 sharp 9', '1 3 ♭5 ♭7 ♯9', 1.8, '', '7(♭5♯9)'),
+  type('7s5b9', 'altered', '7♯5♭9', 'dominant 7 sharp 5 flat 9', '1 3 ♯5 ♭7 ♭9', 1.8, '', '7(♯5♭9)'),
+  type('7s5s9', 'altered', '7♯5♯9', 'dominant 7 sharp 5 sharp 9', '1 3 ♯5 ♭7 ♯9', 1.8, '', '7(♯5♯9)'),
+  type('13b9', 'altered', '13♭9', 'dominant 13 flat 9', '1 3 5 ♭7 ♭9 13', 1.8, '5', '13(♭9)'),
 
   type('5', 'suspended', '5', 'power chord', '1 5', 0.2),
   type('sus2', 'suspended', 'sus2', 'suspended 2', '1 2 5', 0.8),
   type('sus4', 'suspended', 'sus4', 'suspended 4', '1 4 5', 0.7, '', 'sus'),
   type('7sus4', 'suspended', '7sus4', 'dominant 7 suspended 4', '1 4 5 ♭7', 1, '5', '7sus'),
   type('9sus4', 'suspended', '9sus4', 'dominant 9 suspended 4', '1 4 5 ♭7 9', 1.3, '5', '9sus'),
+  type('13sus4', 'suspended', '13sus4', 'dominant 13 suspended 4', '1 4 5 ♭7 9 13', 1.5, '5 9', '13sus'),
 
   type('dim', 'diminished', 'dim', 'diminished', '1 ♭3 ♭5', 0.8, '', '°'),
   type('dim7', 'diminished', 'dim7', 'diminished 7', '1 ♭3 ♭5 ♭♭7', 1, '', '°7'),
@@ -93,6 +105,8 @@ export const chordOn = (pitch: PitchClass, type: ChordType | string): Chord => {
 };
 
 export const symbolOf = (c: Pick<Chord, 'root' | 'type'>): string => c.root + c.type.symbol;
+/** The same over another bass: "C/E". A 6/9 chord loses its own slash there: "C69/D". */
+export const overBass = (c: Pick<Chord, 'root' | 'type'>, bass: NoteName | null): string => (bass ? `${symbolOf(c).replace('6/9', '69')}/${bass}` : symbolOf(c));
 export const nameOf = (c: Pick<Chord, 'root' | 'type'>): string => `${c.root} ${c.type.name}`;
 export const spokenChord = (c: Pick<Chord, 'root' | 'type'>): string => spoken(`${c.root} ${c.type.name}`);
 

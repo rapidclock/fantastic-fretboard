@@ -21,3 +21,10 @@ export function choose(group: HTMLElement, value: string): void {
   const input = [...group.querySelectorAll<HTMLInputElement>('input')].find((i) => i.value === value);
   if (input) input.checked = true;
 }
+
+/** Writes a symbol for the eyes and its name for screen readers. */
+export function write(at: HTMLElement, symbol: string, words: string): void {
+  at.innerHTML = '<span class="sr-only"></span><span aria-hidden="true"></span>';
+  at.children[0].textContent = words;
+  at.children[1].textContent = symbol;
+}

@@ -6,7 +6,7 @@
 import type { Preferences } from './account/preferences';
 import { preload, strum, wakeAudio } from './audio';
 import { drawBox, spokenBox, type BoxLabels } from './chord-box';
-import { symbolOf, type Chord } from './harmony/chords';
+import { overBass, type Chord } from './harmony/chords';
 import { favoriteIndex } from './harmony/favorites';
 import { noteAt, plainly } from './harmony/notes';
 import { shapesFor, voicesOf, type Frets, type Shape } from './harmony/shapes';
@@ -31,7 +31,7 @@ export function fretsOf(s: Pick<Shape, 'frets'>): string {
 export const without = (degrees: readonly string[]): string =>
   degrees.length ? `without the ${degrees.length > 1 ? `${degrees.slice(0, -1).join(', ')} and ${degrees[degrees.length - 1]}` : degrees[0]}` : '';
 /** The symbol with the lowest note, if that isn't the root: "C/E". */
-export const slashOf = (c: Chord, s: Shape): string => symbolOf(c) + (s.bass === '1' ? '' : `/${plainly(noteAt(c.root, s.bass))}`);
+export const slashOf = (c: Chord, s: Shape): string => overBass(c, s.bass === '1' ? null : plainly(noteAt(c.root, s.bass)));
 
 /** Plays the strings of a shape one after another, low to high. */
 export function strumFrets(frets: Frets): void {

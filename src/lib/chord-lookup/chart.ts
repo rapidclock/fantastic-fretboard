@@ -1,5 +1,5 @@
 /** The chord chart: pick a root and a kind of chord, and step through the shapes that play it. */
-import { $, choose, chosen, formulaCells } from './parts';
+import { $, choose, chosen, formulaCells, write } from './parts';
 import type { Preferences } from '../account/preferences';
 import { play, preload, wakeAudio } from '../audio';
 import { drawBox, spokenBox, type BoxLabels } from '../chord-box';
@@ -55,7 +55,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
         const note = noteAt(current.root, degree);
         const finger = played && labels === 'fingers' ? s.fingers[string] : null;
         const label = labels === 'degrees' ? degree : finger != null ? String(finger) : note;
-        all.push({ string, fret, kind: played ? (degree === '1' ? 'root' : 'tone') : 'ghost', label, spoken: [spoken(note), spoken(degree), finger != null && `finger ${finger}`, placeName(string, fret)].filter(Boolean).join(', ') });
+        all.push({ string, fret, kind: played ? (degree === '1' ? 'root' : 'tone') : 'ghost', label, spoken: [spoken(note), spoken(degree), finger != null && (finger ? `finger ${finger}` : '0, no finger'), placeName(string, fret)].filter(Boolean).join(', ') });
       }
     return all;
   }
@@ -84,8 +84,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
   /** What changes with the chord, or with what the dots say. */
   function paint() {
     const { type, root } = current;
-    $('chord-name').textContent = symbolOf(current);
-    $('chord-name').setAttribute('aria-label', spokenChord(current));
+    write($('chord-name'), symbolOf(current), spokenChord(current));
     $('chord-words').textContent = nameOf(current) + (type.also.length ? `, also ${type.also.slice(0, 2).map((a) => root + a).join(' or ')}` : '');
     const other = otherSpelling(current);
     const flip = $<HTMLButtonElement>('respell');

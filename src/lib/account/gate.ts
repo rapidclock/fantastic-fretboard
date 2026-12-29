@@ -6,7 +6,7 @@
  */
 import { leaveFarewell, takeFarewell } from './farewell';
 import { AccountGone, codeOf, isApproved, leave, signIn, signInProblem, watchAccount, type Account } from './firebase';
-import { deleteEverything, forgetAll, logOut, setInside, type Inside } from './leaving';
+import { deleteEverything, forgetAll, HalfDeleted, logOut, setInside, type Inside } from './leaving';
 import { writeNote } from './note';
 
 type Door = 'checking' | 'out' | 'denied' | 'trouble';
@@ -100,7 +100,7 @@ export function openGate(page: LockedPage): void {
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>('.open-google')) b.addEventListener('click', () => void openGoogle(b));
   for (const b of document.querySelectorAll<HTMLButtonElement>('.check-again')) b.addEventListener('click', () => current && void enter(current));
-  $('trouble-out').addEventListener('click', () => void leave());
+  $('trouble-out').addEventListener('click', () => void (current ? logOut(current) : leave()));
   $('denied-out').addEventListener('click', () => {
     if (current) forgetAll(current); // it can't be saved online any more
     void leave();
@@ -128,7 +128,7 @@ export function openGate(page: LockedPage): void {
       try {
         if (current) await deleteEverything(current);
       } catch (e) {
-        note.textContent = signInProblem(e) || 'Nothing was deleted.';
+        note.textContent = e instanceof HalfDeleted ? 'What you saved is deleted, but your sign-in is still there. Try again in a moment.' : signInProblem(e) || 'Nothing was deleted.';
         leaveFarewell(null);
       }
       const had = document.activeElement === sure || document.activeElement === document.body;

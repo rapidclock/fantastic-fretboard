@@ -1,7 +1,7 @@
 /** Signing out and deleting an account, from any page. */
 import { forgetProgress, tidyProgress } from '../trainer/online';
 import { confirmAccount, deleteAccount, deleteStored, leave, type Account } from './firebase';
-import { forgetPreferences, tidyPreferences } from './preferences';
+import { forgetPreferences, resumePreferences, stopPreferences, tidyPreferences } from './preferences';
 
 /** What an open page can be asked to do. */
 export interface Inside {
@@ -37,20 +37,28 @@ export function forgetAll(account: Account): void {
   forgetPreferences(account);
 }
 
+/** Thrown when what someone saved is gone, but their sign-in isn't. */
+export class HalfDeleted extends Error {}
+
 /**
  * Deletes everything saved for someone, this browser's copies, and then their
  * sign-in. May open Google's window first, so call it straight from a press.
- * If it fails before the end, the page goes on as before.
+ * If it fails before the end, the page goes on, and a page that holds what was
+ * deleted saves it again.
  */
 export async function deleteEverything(account: Account): Promise<void> {
   await confirmAccount();
-  await page.stop?.();
+  await Promise.all([page.stop?.(), stopPreferences()]);
+  let gone = false;
   try {
     await deleteStored(account);
     forgetAll(account);
+    gone = true;
     await deleteAccount();
   } catch (e) {
+    if (gone && !page.resume) throw new HalfDeleted('The sign-in is still there', { cause: e });
     page.resume?.();
+    resumePreferences();
     throw e;
   }
 }

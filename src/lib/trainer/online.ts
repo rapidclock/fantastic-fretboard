@@ -2,7 +2,7 @@
 import { leaveFarewell } from '../account/farewell';
 import { AccountGone, leave, updateStored, type Account } from '../account/firebase';
 import type { Saved } from './engine';
-import { forget, isSame, load, mergeDevices, parseState, placeFor } from './storage';
+import { forget, isSame, load, mergeDevices, parseState, placeFor, rememberMicrophone } from './storage';
 
 /** Merges `mine` with the account's copy, stores the result there and gives it back. */
 export async function exchangeProgress(account: Account, mine: () => Saved): Promise<Saved> {
@@ -30,6 +30,7 @@ export const forgetProgress = (account: Account): void => forget(placeFor(accoun
 /** For signing out on another page: whatever progress this browser holds goes into the account first. */
 export async function tidyProgress(account: Account): Promise<void> {
   const place = placeFor(account.uid);
+  rememberMicrophone(place, false);
   try {
     if (localStorage.getItem(place) != null) await exchangeProgress(account, () => load(place));
     forget(place);

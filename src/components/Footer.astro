@@ -11,7 +11,7 @@ const { bare = false } = Astro.props;
     {!bare && <nav aria-label="Pages">
       {sections.map((s) => <div>
         <p><a href={to(`/${s.id}/`)}>{s.name}</a></p>
-        <ul>{s.pages.map((p) => <li><a href={to(`/${s.id}/${p.slug}/`)}>{p.name}{p.locked && <> <Padlock size={17} /></>}</a></li>)}</ul>
+        <ul>{s.pages.map((p) => <li><a href={to(`/${s.id}/${p.slug}/`)}>{p.name}{p.locked && <Padlock size={17} />}</a></li>)}</ul>
       </div>)}
     </nav>}
     <div class="small soft credits">
@@ -28,6 +28,7 @@ const { bare = false } = Astro.props;
   nav p { font: 800 var(--t-3) / 1.2 var(--display); }
   ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-weight: 600; }
   nav a { display: inline-block; padding-block: 6px; }
+  nav :global(.padlock) { margin-left: 0.35em; }
   .credits { display: grid; gap: 10px; }
   .big { display: grid; gap: 1.6vw; padding-block: clamp(36px, 5vw, 72px) clamp(24px, 3vw, 44px); color: var(--ink); }
   .bare { margin-top: 0; padding-block: 28px; }

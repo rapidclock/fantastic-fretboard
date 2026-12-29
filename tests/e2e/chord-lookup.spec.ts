@@ -5,13 +5,14 @@ import { inside, newEmail, onlineChoices, onlineProgress, openLocked, openTraine
 const PATH = 'tools/chord-lookup/';
 const open = (page: Page, hash = '', email?: string) => openLocked(page, PATH + hash, email);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const name = (page: Page) => page.locator('#chord-name');
+const name = (page: Page) => page.locator('#chord-name [aria-hidden]');
 const formula = (page: Page, id = 'formula') => page.locator(`#${id} > div`).allInnerTexts().then((t) => t.map((c) => c.replace(/\s+/g, ' ')).join(', '));
 const cards = (page: Page) => page.locator('#shapes .shape');
 const place = (page: Page) => page.locator('.cc-place');
 /** Presses a spot on the neck of the reverse lookup. */
 const put = (page: Page, spot: string) => page.locator(`#lookup-neck .nk-press[data-s="${spot[0]}"][data-f="${spot.slice(2)}"]`).click();
-const guess = (page: Page) => page.locator('#guess');
+/** The name as written, or the question while there are no notes. */
+const guess = (page: Page) => page.locator('#guess [aria-hidden], #guess:not(:has(*))');
 const others = (page: Page) => page.locator('#others .name');
 /** On a phone the kinds of chord are folded away. */
 async function pick(page: Page, kind: string) {
@@ -142,7 +143,7 @@ test('names the notes that are put on the neck, likeliest first', async ({ page 
 });
 
 test('opens where an address points, and says when no chord fits', async ({ page }) => {
-  await open(page, '#notes=0-1-x-5-7-11');
+  await open(page, '#notes=x-3-x-6-3-11');
   await expect(page.locator('#guess-words')).toHaveText('No common chord has exactly these notes.');
   await expect(button(page, 'All its shapes')).toBeDisabled();
   await page.evaluate(() => (location.hash = '#chord=Bb-7'));
@@ -182,6 +183,18 @@ test('signing out here also saves and clears what other pages left in the browse
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('fantastic-fretboard')))).toEqual([]);
 });
 
+test('deletes the preferences with the account', async ({ page }) => {
+  const { uid } = await open(page);
+  await page.locator('#labels').getByRole('radio', { name: 'Notes' }).click({ force: true });
+  await expect.poll(async () => (await onlineChoices(uid))['chords.labels']).toBe('notes');
+  await page.locator('#labels').getByRole('radio', { name: 'Degrees' }).click({ force: true }); // on its way when the account goes
+  await button(page, 'Delete my account').click();
+  await button(page, 'Yes, delete everything').click();
+  await expect(page.locator('#gate-note')).toHaveText('Your account and everything saved in it are deleted.');
+  expect(await onlineChoices(uid)).toEqual({});
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('fantastic-fretboard')))).toEqual([]);
+});
+
 test('works before the database knows about preferences, and an account can still be deleted', async ({ page }) => {
   // the published rules may be older than the page: Google then refuses these
   await page.route('http://127.0.0.1:8080/**', (route) => {
@@ -193,10 +206,12 @@ test('works before the database knows about preferences, and an account can stil
     const error = { error: { code: 403, message: 'Missing or insufficient permissions.', status: 'PERMISSION_DENIED' } };
     return url.includes(':batchGet') ? [error] : error;
   };
-  await open(page, '#chord=E-7');
+  const { email } = await open(page, '#chord=E-7');
   await expect(name(page)).toHaveText('E7');
   await page.locator('#labels').getByRole('radio', { name: 'Notes' }).click({ force: true });
-  await page.reload();
+  await button(page, 'Sign out').click();
+  await expect(button(page, 'Sign in with Google')).toBeVisible();
+  await signInAs(page, email);
   await inside(page).waitFor();
   await expect(page.locator('#labels').getByRole('radio', { name: 'Notes' })).toBeChecked(); // this browser remembers
   await button(page, 'Delete my account').click();
@@ -208,7 +223,7 @@ for (const colorScheme of ['light', 'dark'] as const)
   test(`is accessible and fits in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await open(page, '#chord=Cs-m7b5', `${'long'.repeat(12)}-${newEmail()}`);
-    for (const view of ['#chord=Cs-m7b5', '#chord=F-maj13', '#notes=3-x-0-0-1-0', '#notes=0-1-x-5-7-11']) {
+    for (const view of ['#chord=Cs-m7b5', '#chord=F-maj13', '#notes=3-x-0-0-1-0', '#notes=x-3-x-6-3-11']) {
       await page.evaluate((h) => (location.hash = h), view);
       await expect(page.locator(view.startsWith('#chord') ? '#chart' : '#reverse')).toBeVisible();
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();

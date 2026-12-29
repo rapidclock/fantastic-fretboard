@@ -1,5 +1,5 @@
 /** The reverse lookup: put notes on the neck and see what they are called. */
-import { $, choose, chosen, formulaCells } from './parts';
+import { $, choose, chosen, formulaCells, write } from './parts';
 import type { Preferences } from '../account/preferences';
 import { play, preload, wakeAudio } from '../audio';
 import { strumFrets, without } from '../chord-card';
@@ -67,10 +67,10 @@ export function mountReverse(kept: Preferences, onChange: () => void, openChart:
     const g = guess();
     const title = $('guess');
     const words = $('guess-words');
-    title.textContent = g ? g.symbol : pitches.length ? pitches.map(fullName).join(', ') : 'What chord is this?';
+    if (g) write(title, g.symbol, spoken(g.name));
+    else if (pitches.length) write(title, pitches.map(fullName).join(', '), pitches.map(spokenName).join(', '));
+    else title.textContent = 'What chord is this?';
     title.className = g || !placed ? '' : 'plain';
-    if (g) title.setAttribute('aria-label', spoken(g.name));
-    else title.setAttribute('aria-label', pitches.length ? pitches.map(spokenName).join(', ') : title.textContent);
     if (g) words.textContent = [nameOf(g.chord) + (g.bass ? ` over ${g.bass}` : ''), without(g.missing)].filter(Boolean).join(', ');
     else if (!placed) words.textContent = 'Press the frets you are playing. Fret 0 is the open string.';
     else if (pitches.length < 2) words.textContent = 'Add another note.';

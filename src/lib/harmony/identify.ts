@@ -5,7 +5,7 @@
  * call these chords.
  */
 import { OPEN_STRINGS, type PitchClass } from '../theory';
-import { chordOn, CHORD_TYPES, degreeOf, symbolOf, nameOf, type Chord, type ChordType } from './chords';
+import { chordOn, CHORD_TYPES, degreeOf, nameOf, overBass, type Chord, type ChordType } from './chords';
 import { noteAt, plainly, rootNames, semitonesOf, type Degree, type NoteName } from './notes';
 import type { Frets } from './shapes';
 
@@ -26,15 +26,22 @@ export interface Guess {
 
 /** What it costs to leave a note out, use another bass than the root, and so on, next to a type's own rarity. */
 const COST = { noFifth: 1.2, noFifthSixth: 2.5, noFifthSus: 2.5, noExtension: 0.3, noThird: 2, noRoot: 6, bassInTriad: 2, bassSeventh: 2.4, bassExtension: 3, bassSus: 0.7, bassOutside: 3.6 };
+/** The same chord with its own 7 as the only low note, as in Am/G, is far more common than other notes in the bass. */
+const BASS_WALKS_DOWN = 2;
 /** Names much less likely than the best one only get in the way. */
 const FAR = 5;
+/** Beyond this, a name says less than the notes do. */
+const TOO_FAR = 9;
 export const MOST_GUESSES = 6;
 
+/** Chords that stay recognizable without a 3, by their 7. They are written "C7 (no 3)". */
+const WITHOUT_THIRD = new Set(['7', 'maj7']);
 /** Chords that people write over a foreign bass. */
 const OVER_BASS = new Set(['maj', 'm', '7', 'maj7', 'm7']);
 
 function costOfMissing(t: ChordType, d: Degree): number {
   if (d === '1') return COST.noRoot;
+  if (d === '3' && WITHOUT_THIRD.has(t.id)) return COST.noThird;
   if (!t.optional.includes(d)) return Infinity;
   if (d === '3') return COST.noThird;
   // C E A is A minor over C before it is a C6 without its fifth
@@ -61,8 +68,7 @@ export function identify(midis: readonly number[]): Guess[] {
     const atRoot = degree === '1';
     // a bass outside the chord is spelled by its distance from the root, with the simplest sign
     const note = atRoot ? null : degree ? plainly(noteAt(c.root, degree)) : spellOutside(c, bass);
-    const symbol = symbolOf(c) + (note ? `/${note}` : '');
-    guesses.push({ chord: c, bass: note, outside, symbol, name: nameOf(c) + (note ? ` over ${note}` : ''), missing, cost });
+    guesses.push({ chord: c, bass: note, outside, symbol: overBass(c, note), name: nameOf(c) + (note ? ` over ${note}` : ''), missing, cost });
   };
 
   for (const t of CHORD_TYPES)
@@ -73,23 +79,27 @@ export function identify(midis: readonly number[]): Guess[] {
 
       // without its root, a chord needs three notes to be recognized at all
       if (holds(all) && !(missing.includes('1') && all.length < 3)) {
+        // with neither a 3 nor a 5, a 7 could belong to anything
+        if (WITHOUT_THIRD.has(t.id) && missing.includes('3') && missing.length > 1) continue;
         const cost = t.rarity + missing.reduce((sum, d) => sum + costOfMissing(t, d), 0);
         const at = tones.indexOf(bass);
         const bassCost = at ? costOfBass(t, t.formula[at]) : 0;
         if (cost < Infinity) add(chordOn(root, t), cost + bassCost, false, missing);
       } else if (!tones.includes(bass) && OVER_BASS.has(t.id) && holds(upper) && tones.every((p) => upper.includes(p))) {
-        add(chordOn(root, t), t.rarity + COST.bassOutside, true, []);
+        const below = (bass - root + 12) % 12;
+        const isTriad = t.id === 'maj' || t.id === 'm';
+        add(chordOn(root, t), t.rarity + (isTriad && below > 9 ? BASS_WALKS_DOWN : COST.bassOutside), true, []);
       }
     }
 
-  // C/D already says what Cadd9/D says. Only a sixth is known by its own name: Am7 is C6, more than it is C/A
+  // C/D already says what Cadd9/D says, and Am/G what Am7/G says. Only a sixth is known by its own name: Am7 is C6, more than it is C/A
   const inside = (g: Guess) => (g.bass && !g.outside ? degreeOf(g.chord, bass)! : '1');
   const isSixth = (g: Guess) => inside(g) === '6' && /^m?6$/.test(g.chord.type.id);
   const alike = (g: Guess, test: (o: Guess) => boolean) => guesses.some((o) => o.chord.root === g.chord.root && test(o));
-  const said = (g: Guess) => (g.outside ? alike(g, isSixth) : !isSixth(g) && !/^[♭♯]*[1357]$/.test(inside(g)) && alike(g, (o) => o.outside));
+  const said = (g: Guess) => (g.outside ? alike(g, isSixth) : !isSixth(g) && !/^[♭♯]*[135]$/.test(inside(g)) && alike(g, (o) => o.outside));
   const best = Math.min(...guesses.map((g) => g.cost));
   return guesses
-    .filter((g) => !said(g) && g.cost <= best + FAR)
+    .filter((g) => !said(g) && g.cost <= Math.min(best + FAR, TOO_FAR))
     .sort((a, b) => a.cost - b.cost)
     .slice(0, MOST_GUESSES);
 }
