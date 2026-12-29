@@ -1,0 +1,95 @@
+---
+import LockedPage from '../../layouts/LockedPage.astro';
+import KeyPicker from '../../components/KeyPicker.astro';
+import PickList from '../../components/PickList.astro';
+import { pageOf, theory } from '../../data/pages';
+import { chordType } from '../../lib/harmony/chords';
+import { CHART } from '../../lib/patterns/chart-kinds';
+
+const groups = CHART.map(({ title, ids }) => ({
+  title,
+  items: ids.map(chordType).map((t) => ({ value: t.id, name: t.name[0].toUpperCase() + t.name.slice(1), also: t.symbol, href: `#chart=${t.id}` })),
+}));
+---
+<LockedPage page={pageOf(theory, 'chord-chart')} title="Chord Chart: moveable guitar chord shapes with their formulas | Fantastic Fretboard" description="Moveable shapes for major, minor, dominant, diminished, augmented and suspended guitar chords, with the root on the low E, A or D string, as patterns or in any key. In limited release.">
+  <div id="chart-bar" class="wrap bar">
+    <h1 tabindex="-1">Chord Chart</h1>
+    <KeyPicker />
+  </div>
+  <div class="wrap panes">
+    <PickList id="chart" legend="Go to" now="Go to a chord" {groups} />
+    <div class="chart">
+      <div id="chart-heads" class="heads">
+        <fieldset id="chart-labels" class="modes">
+          <legend class="sr-only">What the dots say</legend>
+          <label><input type="radio" name="labels" value="degrees" checked /><span>Degrees</span></label>
+          <label><input type="radio" name="labels" value="fingers" /><span>Fingers</span></label>
+          <label id="chart-notes" hidden><input type="radio" name="labels" value="notes" /><span>Notes</span></label>
+        </fieldset>
+        <p aria-hidden="true">Root on the low E string</p><p aria-hidden="true">Root on the A string</p><p aria-hidden="true">Root on the D string</p>
+      </div>
+      <div id="chart-rows"></div>
+    </div>
+  </div>
+</LockedPage>
+
+<script>
+  import { openChordChart } from '../../lib/patterns/chart';
+  openChordChart();
+</script>
+
+<style>
+  /* the keys stay in reach all the way down the chart */
+  :global(html) { --bar: 68px; --covered: calc(var(--bar) + 66px); }
+  .chart :global(:is(.kind, .shape, .links a)) { scroll-margin-top: var(--covered); }
+  .bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px 40px; height: var(--bar); margin-bottom: clamp(4px, 1vw, 16px); background: var(--page); }
+  h1 { font-size: var(--t-7); }
+  h1:focus { outline: none; }
+  .panes { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: clamp(24px, 3vw, 52px); align-items: start; }
+  .chart { --columns: minmax(226px, 1fr) repeat(3, minmax(0, 1.05fr)); --between: clamp(14px, 1.8vw, 28px); min-width: 0; }
+
+  .panes :global(.pick) { top: calc(var(--bar) + 6px); max-height: calc(100dvh - var(--bar) - 20px); }
+  .heads { position: sticky; top: var(--bar); z-index: 2; display: grid; grid-template-columns: var(--columns); gap: var(--between); align-items: center; padding-block: 10px; background: var(--page); border-bottom: 1.5px solid var(--strong-line); }
+  .heads p { font-weight: 600; line-height: 1.25; }
+  .heads .modes { justify-self: start; } .heads .modes span { min-height: 38px; padding: 5px 10px; font-size: var(--t-s); }
+
+  .chart :global(h2) { font-size: var(--t-7); margin-top: 34px; padding-bottom: 10px; }
+  .chart :global(.kind) { display: grid; grid-template-columns: var(--columns); gap: var(--between); padding-block: 16px 12px; border-top: 1px solid var(--line); }
+  .chart :global(.what) { display: grid; align-content: start; justify-items: start; }
+  .chart :global(h3) { font-size: var(--t-7); font-stretch: 100%; overflow-wrap: anywhere; } .chart :global(h3:focus:not(:focus-visible)) { outline: none; }
+  .chart :global(.also) { margin-top: 3px; color: var(--soft); line-height: 1.35; }
+  .chart :global(.cells) { display: flex; gap: 2px; margin-top: 11px; }
+  .chart :global(.cells span) { display: grid; justify-items: center; min-width: 38px; padding: 5px 5px 6px; border-radius: 4px; background: var(--page-2); line-height: 1.2; }
+  .chart :global(.cells b) { font-weight: 750; } .chart :global(.cells i) { font-style: normal; font-size: var(--t-s); }
+  .chart :global(.cells .root) { background: var(--accent); color: var(--on-accent); }
+  .chart :global(.links) { display: flex; gap: 18px; margin-top: 6px; font-size: var(--t-s); font-weight: 600; } .chart :global(.links a) { padding-block: 7px; }
+  .chart :global(.shapes) { display: grid; grid-template-columns: repeat(2, minmax(0, 132px)); align-content: start; margin-left: -8px; }
+  .chart :global(.where) { display: none; }
+  .chart :global(.shape) { display: grid; align-content: start; padding: 8px 8px 9px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+  .chart :global(.shape:hover) { background: var(--page-2); } .chart :global(.shape:active) { background: var(--raised); }
+  .chart :global(.cap) { padding-top: 7px; font-size: 0.875rem; font-weight: 600; line-height: 1.25; text-align: center; }
+
+  @media (max-width: 1240px) { .chart :global(.shapes) { grid-template-columns: minmax(0, 132px); } }
+  @media (max-width: 820px) { :global(html) { --bar: 118px; } .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+  @media (max-height: 560px) { :global(html) { --covered: 66px; } .bar { position: relative; } .heads { top: 0; } .panes :global(.pick) { top: 14px; } }
+  @media (max-width: 980px) { .panes :global(.pick) { max-height: none; } .panes { grid-template-columns: minmax(0, 1fr); gap: 14px; } .chart :global(.shapes) { grid-template-columns: repeat(2, minmax(0, 132px)); } }
+  @media (max-width: 860px) { .chart :global(.shapes) { grid-template-columns: minmax(0, 132px); } }
+  @media (max-width: 640px) {
+    :global(html) { --bar: 104px; --covered: calc(var(--bar) + 8px); }
+    .bar { margin-bottom: 4px; } .bar :global(.keys span) { min-height: 42px; }
+    .heads { position: static; display: block; border: 0; padding: 0; } .heads p { display: none; } .heads .modes { display: grid; width: 100%; grid-auto-columns: 1fr; }
+    .chart :global(h2) { margin-top: 26px; }
+    .chart :global(.kind) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 0; }
+    .chart :global(.what) { grid-column: 1 / -1; grid-template-columns: 1fr auto; column-gap: 16px; align-items: baseline; }
+    .chart :global(.also) { justify-self: end; margin: 0; text-align: right; }
+    .chart :global(.cells) { grid-column: 1; } .chart :global(.links) { grid-column: 2; grid-row: 2; align-self: center; }
+    .chart :global(.shapes) { margin: 0 -4px; grid-template-columns: minmax(0, 1fr); }
+    .chart :global(.where) { display: block; text-align: center; font-size: var(--t-s); font-weight: 600; }
+    .chart :global(.shape) { padding: 6px 4px 8px; }
+  }
+  @media (max-width: 374px) {
+    .chart :global(.what) { grid-template-columns: minmax(0, 1fr); }
+    .chart :global(.also) { justify-self: start; text-align: left; }
+    .chart :global(.links) { grid-column: 1; grid-row: auto; }
+  }
+</style>

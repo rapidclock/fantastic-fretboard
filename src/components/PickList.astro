@@ -1,0 +1,52 @@
+---
+/** What there is to choose from, in groups down the side of the page. On a small screen it folds away under the name of the chosen one. */
+interface Item { value: string; name: string; /** A second, quieter line of text beside the name. */ also?: string; /** Stands out from the others. */ main?: boolean; /** Leads somewhere instead of being chosen. */ href?: string }
+interface Props { id: string; legend: string; /** What the folded list says before anything is chosen. */ now?: string; groups: { title?: string; items: Item[]; columns?: 1 | 2 }[] }
+const { id, legend, groups, now = groups[0].items[0].name } = Astro.props;
+---
+<div class="pick">
+  <details id={`${id}-fold`}>
+    <summary><span>{groups[0].items[0].href ? '' : <span class="sr-only">{legend}: </span>}<span id={`${id}-now`}>{now}</span></span><svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg></summary>
+  </details>
+  <div id={`${id}-picks`} class="picks" role="group" aria-label={legend}>
+    {groups.map(({ title, items, columns = 1 }, g) => (
+      <fieldset class:list={{ two: columns === 2 }}>
+        <legend class:list={{ 'sr-only': !title }}>{title ?? legend}</legend>
+        {items.map((item, i) => item.href ? <a href={item.href} data-value={item.value}><span><b>{item.name}</b>{item.also && <i>{item.also}</i>}</span></a> : (
+          <label class:list={{ main: item.main }}><input type="radio" name={id} value={item.value} checked={!g && !i} /><span><b>{item.name}</b>{item.also && <i>{item.also}</i>}</span></label>
+        ))}
+      </fieldset>
+    ))}
+  </div>
+</div>
+<style>
+  .pick { position: sticky; top: 14px; max-height: calc(100dvh - 28px); overflow-y: auto; padding: 4px; margin: -4px; }
+  .picks { display: grid; gap: 13px; }
+  fieldset { display: grid; gap: 3px; border: 0; margin: 0; padding: 0; min-width: 0; }
+  .two { grid-template-columns: 1fr 1fr; }
+  legend { padding: 0; margin-bottom: 3px; line-height: 1.3; font-size: var(--t-s); color: var(--soft); }
+  label { position: relative; }
+  input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  a { text-decoration: none; }
+  :is(label, a) span { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 36px; padding: 6px 12px; border-radius: 6px; background: var(--page-2); line-height: 1.4; }
+  b { font-weight: 600; } i { font-style: normal; font-size: var(--t-s); color: var(--soft); }
+  a:hover span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
+  a[aria-current] span { background: var(--ink); color: var(--page); } a[aria-current] i { color: inherit; }
+  .main span { min-height: 42px; align-items: center; background: var(--line); }
+  .main b { font: 800 var(--t-3) / 1.1 var(--display); font-stretch: 106%; } .main i { color: inherit; }
+  input:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
+  input:checked + span { background: var(--ink); color: var(--page); box-shadow: none; } input:checked + span i { color: inherit; }
+  input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  details { display: none; }
+  @media (forced-colors: active) { input:checked + span, a[aria-current] span { outline: 3px solid Highlight; } }
+  @media (max-width: 980px) {
+    .pick { position: static; max-height: none; overflow: visible; margin: 0; padding: 0; }
+    details { display: block; }
+    summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 8px 16px; border-radius: 7px; background: var(--ink); color: var(--page); font-weight: 650; list-style: none; cursor: pointer; }
+    summary::-webkit-details-marker { display: none; }
+    details[open] summary svg { rotate: 180deg; }
+    details:not([open]) + .picks { display: none; }
+    details[open] + .picks { margin-top: 12px; }
+    :is(label, a) span { min-height: 44px; align-items: center; }
+  }
+</style>

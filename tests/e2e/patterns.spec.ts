@@ -1,0 +1,311 @@
+/** Scales, Arpeggios and Chord Chart: the pages that show a pattern first and put it in a key when asked. */
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { inside, onlineChoices, openLocked } from './pretend';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const key = (page: Page, name: string) => page.locator('#keys').getByRole('radio', { name, exact: true }).click({ force: true });
+const choice = (page: Page, group: string, name: string) => page.locator(group).getByRole('radio', { name, exact: true }).click({ force: true });
+/** On a small screen the list is folded away. */
+async function pick(page: Page, list: 'scale' | 'arpeggio', name: string) {
+  const fold = page.locator(`#${list}-fold summary`);
+  if (await fold.isVisible()) await fold.click();
+  await page.locator(`#${list}-picks`).getByRole('radio', { name }).click({ force: true });
+}
+const title = (page: Page) => page.locator('#pattern-name [aria-hidden]');
+const formula = (page: Page) => page.locator('#pattern-formula .sr-only');
+const marks = (page: Page, kinds = '.nk-root, .nk-tone, .nk-blue') => page.locator(`#pattern-neck .nk-mark:is(${kinds})`);
+/** Where the pattern is: the frets on each string, from the low E string up. */
+const frets = (page: Page) =>
+  marks(page).evaluateAll((all) => {
+    const strings = Array.from({ length: 6 }, (_, s) => all.filter((m) => (m as SVGElement).dataset.s === String(s)).map((m) => Number((m as SVGElement).dataset.f)));
+    return strings.map((f) => f.sort((a, b) => a - b).join(' ')).join(', ');
+  });
+const symbols = (page: Page, list: string) => page.locator('#chord-lists section').filter({ has: page.getByRole('heading', { name: list }) }).locator('li b').allInnerTexts();
+const kind = (page: Page, id: string) => page.locator(`#kind-${id}`);
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+let problems: string[];
+test.beforeEach(({ page }) => {
+  problems = [];
+  page.on('pageerror', (e) => problems.push(String(e)));
+});
+test.afterEach(() => expect(problems).toEqual([]));
+
+test('shows a scale on both sides of its root, and then in a key', async ({ page }) => {
+  await openLocked(page, 'theory/scales/');
+  await expect(title(page)).toHaveText('Major');
+  await expect(formula(page)).toHaveText('Formula: 1, 2, 3, 4, 5, 6, 7');
+  await pick(page, 'scale', 'Minor pentatonic');
+  await expect(title(page)).toHaveText('Minor pentatonic');
+  await expect(page.locator('#pattern-words')).toHaveText('Minor without the 2 and ♭6');
+  await expect(formula(page)).toHaveText('Formula: 1, flat 3, 4, 5, flat 7');
+  await expect(page.locator('#scale-now')).toHaveText('Minor pentatonic');
+  // the root is in the middle of the neck, at a pretend fret 8, with four frets of the pattern on each side
+  expect(await frets(page)).toBe('6 8 11, 6 8 10, 5 8 10, 5 8 10, 6 8 11, 6 8 11');
+  await expect(marks(page).locator('text').first()).toHaveText('♭7');
+  await expect(page.locator('#pattern-labels')).toBeHidden();
+
+  await key(page, 'A');
+  await expect(title(page)).toHaveText('A minor pentatonic');
+  await expect(formula(page)).toHaveText('Formula: 1 is A, flat 3 is C, 4 is D, 5 is E, flat 7 is G');
+  await expect(page).toHaveURL(/#scale=A-minor-pentatonic$/);
+  expect(new Set(await page.locator('#pattern-neck .nk-mark text').allTextContents())).toEqual(new Set(['A', 'C', 'D', 'E', 'G']));
+  await choice(page, '#pattern-sides', 'Higher frets');
+  expect(await frets(page)).toBe('5 8, 5 7, 5 7, 5 7, 5 8, 5 8'); // the box that everyone learns first
+  await choice(page, '#pattern-sides', 'Lower frets');
+  expect(await frets(page)).toBe('3 5, 3 5, 2 5, 2 5, 3 5, 3 5');
+
+  await choice(page, '#pattern-roots', 'Root on the A string');
+  await choice(page, '#pattern-sides', 'Higher frets');
+  expect(await frets(page)).toBe('0 3 12 15, 0 3 12 15, 0 2 12 14, 0 2 12 14, 1 3 13 15, 0 3 12 15');
+  await expect(page.locator('#pattern-roots [data-at="1"]')).toHaveText('frets 0 and 12');
+
+  await button(page, 'Same notes as C major pentatonic').click();
+  await expect(title(page)).toHaveText('C major pentatonic');
+  await expect(page.locator('#keys input:checked')).toHaveAttribute('value', '0');
+  await key(page, 'Generic');
+  await expect(title(page)).toHaveText('Major pentatonic');
+  await expect(page).toHaveURL(/#scale=major-pentatonic$/);
+});
+
+test('writes a key in both ways where it has two names', async ({ page }) => {
+  await openLocked(page, 'theory/scales/#scale=Cs-minor');
+  await expect(title(page)).toHaveText('C♯ minor');
+  await expect(formula(page)).toHaveText('Formula: 1 is C sharp, 2 is D sharp, flat 3 is E, 4 is F sharp, 5 is G sharp, flat 6 is A, flat 7 is B');
+  await key(page, 'F sharp or G flat');
+  await pick(page, 'scale', 'Major Ionian');
+  await expect(title(page)).toHaveText('F♯ major');
+  await button(page, 'Write it as G♭ major').click();
+  await expect(title(page)).toHaveText('G♭ major');
+  await expect(formula(page)).toContainText('4 is C flat');
+  await page.reload();
+  await inside(page).waitFor();
+  await expect(title(page)).toHaveText('G♭ major');
+});
+
+test('lists the chords of a scale, and shows each of them on a small neck', async ({ page, isMobile }) => {
+  await openLocked(page, 'theory/scales/#scale=major');
+  expect(await symbols(page, 'Triads')).toEqual(['major', 'minor', 'minor', 'major', 'major', 'minor', 'dim']);
+  expect(await symbols(page, 'Seventh chords')).toEqual(['maj7', 'm7', 'm7', 'maj7', '7', 'm7', 'm7♭5']);
+  await expect(page.locator('.cc-place')).toContainText('Root on the low E string');
+
+  await key(page, 'G');
+  expect(await symbols(page, 'Triads')).toEqual(['G', 'Am', 'Bm', 'C', 'D', 'Em', 'F♯dim']);
+  expect(await symbols(page, 'Seventh chords')).toEqual(['Gmaj7', 'Am7', 'Bm7', 'Cmaj7', 'D7', 'Em7', 'F♯m7♭5']);
+  const shown = page.locator('#chord-title');
+  await expect(shown).toHaveText('G');
+  const d7 = page.getByRole('button', { name: /^D dominant 7, on 5/ });
+  if (!isMobile) {
+    await d7.hover(); // pointing at it is enough
+    await expect(shown).toHaveText('D7');
+    await page.locator('#chord-title').hover(); // but it doesn't stay
+    await expect(shown).toHaveText('G');
+  }
+  await (isMobile ? d7.tap() : d7.click());
+  await expect(shown).toHaveText('D7');
+  await expect(d7).toHaveAttribute('aria-pressed', 'true');
+  if (!isMobile) {
+    await page.getByRole('button', { name: /^E minor 7,/ }).hover(); // on the way to the arrows
+    await expect(shown).toHaveText('Em7');
+    await page.locator('#chord-title').hover();
+    await expect(shown).toHaveText('D7');
+    await d7.press('Tab');
+    await expect(shown).toHaveText('Em7');
+    await page.keyboard.press('Shift+Tab');
+  }
+  await expect(page.locator('#chord-notes')).toHaveText(/1\s*D\s*3\s*F♯\s*5\s*A\s*♭7\s*C/);
+  await expect(page.locator('#chord-card')).toBeInViewport({ ratio: 0.9 });
+  await expect(d7).toBeInViewport({ ratio: 0.9 });
+  await expect(page.locator('#chord-all')).toHaveAttribute('href', /tools\/chord-lookup\/#chord=D-7$/);
+  await key(page, 'A');
+  await expect(shown).toHaveText('E7'); // still the chord on 5
+  await page.locator('#chord-arpeggio').click();
+  await expect(title(page)).toHaveText('E7');
+  await expect(page).toHaveURL(/theory\/arpeggios\/#arpeggio=E-7$/);
+});
+
+test('names the chords of the unusual scales by what they sound like', async ({ page }) => {
+  await openLocked(page, 'theory/scales/#scale=A-hungarian-minor');
+  expect(await symbols(page, 'Triads')).toEqual(['Am', 'B(♭5)', 'Caug', 'D♯sus2♭5', 'E', 'F', 'G♯m']);
+  await page.getByRole('button', { name: /^G sharp minor 6,/ }).click();
+  await expect(page.locator('#chord-notes')).toHaveText(/1\s*G♯\s*♭3\s*B\s*5\s*D♯\s*♭♭7\s*F/); // F, as in the scale
+  await expect(page.locator('#chord-plain')).toHaveText('♭♭7 sounds like 6');
+  await expect(page.locator('#chord-all')).toHaveAttribute('href', /#chord=Gs-m6$/);
+  await page.getByRole('button', { name: /^B major flat 5,/ }).click();
+  await expect(page.locator('.cc-place')).toContainText('of 3');
+  await expect(page.locator('#chord-all')).toBeHidden(); // Chord Lookup doesn't have it
+
+  await pick(page, 'scale', 'Minor blues');
+  await expect(marks(page, '.nk-blue').first().locator('text')).toHaveText('E♭');
+  await pick(page, 'scale', 'Harmonic minor');
+  await expect(page.locator('#pattern-relative')).toBeHidden();
+  await key(page, 'G sharp or A flat');
+  await page.getByRole('button', { name: /^F double sharp diminished,/ }).click();
+  await page.locator('#chord-arpeggio').click();
+  await expect(title(page)).toHaveText('F𝄪dim');
+  await button(page, 'Write it as Gdim').click();
+  await expect(title(page)).toHaveText('Gdim');
+});
+
+test('plays the pattern, and stops when asked or when something changes', async ({ page }) => {
+  await openLocked(page, 'theory/arpeggios/#arpeggio=G-maj');
+  // time stands still here, so nothing ends by itself
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  const on = page.locator('#pattern-neck .is-on');
+  const lit = () => on.evaluate((m) => `${(m as SVGElement).dataset.s}-${(m as SVGElement).dataset.f}`);
+  await choice(page, '#pattern-roots', 'Root on the D string');
+  await choice(page, '#pattern-sides', 'Higher frets');
+  await button(page, 'Play').click();
+  await expect(button(page, 'Stop')).toBeVisible();
+  const heard = [await lit()];
+  for (let i = 0; i < 8; i++) {
+    await page.clock.runFor(260);
+    heard.push(await lit());
+  }
+  // G, B, D, G and B from the D string up, and back to the root
+  expect(heard).toEqual(['2-5', '2-9', '3-7', '4-8', '5-7', '4-8', '3-7', '2-9', '2-5']);
+  await page.clock.runFor(1000);
+  await expect(button(page, 'Play')).toBeVisible();
+  await expect(on).toHaveCount(0);
+
+  await button(page, 'Play').click();
+  await button(page, 'Stop').click();
+  await expect(button(page, 'Play')).toBeVisible();
+  await expect(on).toHaveCount(0);
+  await button(page, 'Play').click();
+  await expect(on).toHaveCount(1);
+  await key(page, 'C');
+  await expect(button(page, 'Play')).toBeVisible();
+  await expect(on).toHaveCount(0);
+  await page.locator('#pattern-neck .nk-root').first().click(); // any note can be pressed too
+  await expect(on).toHaveCount(1);
+});
+
+test('keeps what the dots say in the account', async ({ page }) => {
+  const { uid } = await openLocked(page, 'theory/arpeggios/#arpeggio=Bb-m7');
+  await choice(page, '#pattern-labels', 'Degrees');
+  expect(new Set(await page.locator('#pattern-neck .nk-mark text').allTextContents())).toEqual(new Set(['1', '♭3', '5', '♭7']));
+  await expect.poll(async () => (await onlineChoices(uid))['patterns.labels']).toBe('degrees');
+  await page.goto('theory/chord-chart/#chart=C-');
+  await inside(page).waitFor();
+  await choice(page, '#chart-labels', 'Fingers');
+  await expect.poll(async () => (await onlineChoices(uid))['chart.labels']).toBe('fingers');
+  await page.goto('theory/scales/#scale=D-dorian');
+  await inside(page).waitFor();
+  await expect(page.locator('#pattern-labels').getByRole('radio', { name: 'Degrees' })).toBeChecked();
+});
+
+test('shows all ten arpeggios from three strings', async ({ page }) => {
+  await openLocked(page, 'theory/arpeggios/');
+  await expect(page.locator('#arpeggio-picks input')).toHaveCount(10);
+  await choice(page, '#pattern-sides', 'Higher frets');
+  // a major arpeggio, with its root at a pretend fret 8 of each string
+  for (const [string, where] of [['low E', '8 12, 10, 10, 9, 8, 8 12'], ['A', ', 8 12, 10, 10, 10, 8'], ['D', ', , 8 12, 10, 11, 10']]) {
+    await choice(page, '#pattern-roots', `Root on the ${string} string`);
+    expect((await frets(page)).split(', ').join(', '), string).toBe(where);
+  }
+  await pick(page, 'arpeggio', 'Augmented 7');
+  await expect(title(page)).toHaveText('Augmented 7');
+  await expect(page.locator('#pattern-words')).toContainText('Written 7♯5');
+  await expect(formula(page)).toHaveText('Formula: 1, 3, sharp 5, flat 7');
+  await key(page, 'E');
+  await expect(title(page)).toHaveText('E7♯5');
+  await page.locator('#arpeggio-chord').click();
+  await expect(page).toHaveURL(/theory\/chord-chart\/#chart=E-7s5$/);
+  await expect(kind(page, '7s5').locator('h3')).toHaveText('E7♯5');
+  await expect(kind(page, '7s5')).toBeInViewport();
+});
+
+test('charts every kind of chord by the string of its root', async ({ page }) => {
+  await openLocked(page, 'theory/chord-chart/');
+  const major = kind(page, 'maj');
+  await expect(major.locator('h3')).toHaveText('Major');
+  await expect(major.locator('.cells')).toHaveText(/^\s*1\s*3\s*5\s*$/);
+  await expect(page.locator('.kind')).toHaveCount(25);
+  for (const row of await page.locator('.kind').all()) for (const cell of await row.locator('.shapes').all()) expect(await cell.locator('.shape').count(), await row.getAttribute('id') ?? '').toBeGreaterThan(0);
+  await expect(page.locator('#chart-notes')).toBeHidden();
+  await major.getByRole('button').first().click(); // sounds without a key, and without an error
+  await expect(major.getByRole('button').first()).toHaveAccessibleName(/^major\. root on the low E string/);
+
+  await key(page, 'G');
+  await expect(page).toHaveURL(/#chart=G$/);
+  await expect(major.locator('h3')).toHaveText('G');
+  await expect(major.locator('.cells')).toHaveText(/1\s*G\s*3\s*B\s*5\s*D/);
+  await expect(major.locator('.shape .cap').first()).toHaveText('Frets 3 to 5');
+  await choice(page, '#chart-labels', 'Notes');
+  await expect(major.locator('.shape').first()).toContainText('G');
+  await expect(kind(page, 'm7').getByRole('link', { name: /^All shapes/ })).toHaveAttribute('href', /tools\/chord-lookup\/#chord=G-m7$/);
+
+  const fold = page.locator('#chart-fold summary');
+  if (await fold.isVisible()) await fold.click();
+  await page.locator('#chart-picks').getByRole('link', { name: 'Diminished 7' }).click();
+  await expect(kind(page, 'dim7').locator('h3')).toHaveText('Gdim7');
+  await expect(kind(page, 'dim7').locator('h3')).toBeFocused();
+  await expect(kind(page, 'dim7')).toBeInViewport();
+  await expect(page).toHaveURL(/#chart=G-dim7$/);
+  await key(page, 'C sharp or D flat'); // stays there, and the whole group has one name for the root
+  await expect(page).toHaveURL(/#chart=(Cs|Db)-dim7$/);
+  await expect(kind(page, 'dim7').locator('h3')).toHaveText('C♯dim7');
+  await expect(kind(page, 'dim7').locator('h3')).toBeInViewport();
+  await expect(page.locator('#kind-m h3, #kind-m6 h3, #kind-mmaj7 h3')).toHaveText(['C♯m', 'C♯m6', 'C♯m(maj7)']);
+  await expect(page.locator('#kind-7 h3, #kind-7b9 h3')).toHaveText(['D♭7', 'D♭7♭9']);
+});
+
+test('marks where someone is in the chart, whatever the height of the window', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the list is folded away');
+  await openLocked(page, 'theory/chord-chart/');
+  const now = page.locator('#chart-picks [aria-current]');
+  for (const [height, name] of [[700, 'Minor 6'], [1400, 'Diminished 7'], [900, 'Power chord']] as const) {
+    await page.setViewportSize({ width: 1280, height });
+    await page.locator('#chart-picks').getByRole('link', { name }).click();
+    await expect(now, `${name} at ${height}`).toContainText(name);
+    await expect(now).toBeInViewport({ ratio: 1 });
+  }
+  await kind(page, 'maj7').evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 60));
+  await expect(now).toContainText('Major 7');
+});
+
+test('leaves the focus on the folded list after a choice', async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 900 });
+  await openLocked(page, 'theory/scales/');
+  await pick(page, 'scale', 'Dorian');
+  await expect(page.locator('#scale-fold summary')).toBeFocused();
+  await expect(page.locator('#scale-fold')).not.toHaveAttribute('open');
+});
+
+test('the keys and the lists work from the keyboard', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await openLocked(page, 'theory/scales/');
+  await page.locator('#keys input:checked').focus();
+  for (const _ of [1, 2, 3]) await page.keyboard.press('ArrowRight');
+  await expect(title(page)).toHaveText('D major');
+  await page.locator('#scale-picks input:checked').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(title(page)).toHaveText('D Dorian');
+  await page.locator('#pattern-neck .nk-mark[tabindex="0"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#pattern-neck .is-on')).toHaveCount(1);
+});
+
+const VIEWS = { 'theory/scales/': ['#scale=minor-blues', '#scale=Ds-hungarian-minor'], 'theory/arpeggios/': ['#arpeggio=dim7', '#arpeggio=Cs-m7b5'], 'theory/chord-chart/': ['#chart=', '#chart=Cs'] };
+for (const [path, views] of Object.entries(VIEWS))
+  for (const colorScheme of ['light', 'dark'] as const)
+    test(`/${path} is accessible and fits in ${colorScheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await openLocked(page, path + views[0]);
+      const size = page.viewportSize()!;
+      for (const view of views) {
+        await page.evaluate((h) => (location.hash = h), view);
+        await expect(page.locator('#keys input:checked')).toHaveAttribute('value', view === views[0] ? '' : /\d/);
+        const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 160)).join(' | ')}`), view).toEqual([]);
+        for (const width of [320, 390, 667, 820, 1000, 1280, 2560]) {
+          await page.setViewportSize({ width, height: 800 });
+          // two frames later everything that follows the width is drawn again
+          expect(await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.documentElement.scrollWidth - innerWidth))))), `${view} at ${width}`).toBeLessThanOrEqual(0);
+        }
+        await page.setViewportSize(size);
+      }
+    });

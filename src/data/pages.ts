@@ -39,6 +39,24 @@ export const tools: readonly SitePage[] = [
 ];
 export const theory: readonly SitePage[] = [
   {
+    slug: 'scales',
+    name: 'Scales',
+    summary: 'Modes, pentatonics, blues and the darker minors: the pattern on both sides of the root, in any key, with the chords that belong to each scale.',
+    locked: true,
+  },
+  {
+    slug: 'arpeggios',
+    name: 'Arpeggios',
+    summary: 'Ten arpeggios from a root on the low E, A or D string, as a pattern you can move or in any key.',
+    locked: true,
+  },
+  {
+    slug: 'chord-chart',
+    name: 'Chord Chart',
+    summary: 'The moveable shapes of every basic chord side by side, by the string that has the root.',
+    locked: true,
+  },
+  {
     slug: 'chord-progressions',
     name: 'Chord Progressions',
     summary: 'Progressions for every kind of song, in any key, with songs that use them, others that go well with them, and ones to try instead.',
