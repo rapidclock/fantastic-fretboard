@@ -20,12 +20,27 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # for the pretend Firebase that the browser tests run against
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
       - run: npm ci
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - name: The published site has nothing from the pretend Firebase in it
+        run: "! grep -rlE 'demo-fretboard|signInAs' dist"
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Keep what the browser did when a test failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
 
   build:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

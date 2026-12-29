@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { openTrainer, practiceFrom, saved } from './pretend';
 
-const KEY = 'fantastic-fretboard.trainer';
 const OPEN: Record<string, number> = { 'low E': 4, A: 9, D: 2, G: 7, B: 11, 'high E': 4 };
 const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), KEY);
 
 /** Reads the question as a person would and answers it. */
 async function answer(page: Page, right = true) {
@@ -47,9 +46,10 @@ async function firstQuestion(page: Page) {
   while ((await page.locator('#ask').textContent())!.startsWith('New spot')) await step(page);
 }
 
+let uid: string;
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date('2027-01-04T10:00:00') });
-  await page.goto('tools/fretboard-trainer/');
+  ({ uid } = await openTrainer(page));
 });
 
 test('teaches a first day from the first spot to done, and picks up tomorrow', async ({ page }) => {
@@ -104,21 +104,23 @@ test('keeps settings and draws the neck for left-handers', async ({ page }) => {
 test('saves a backup and brings it back after everything was erased', async ({ page }) => {
   await firstQuestion(page);
   await firstQuestion(page);
-  const before = (await saved(page)).it;
+  /** Everything but the time of the last change, which moves on when a backup is restored. */
+  const spots = async () => Object.fromEntries(Object.entries<Record<string, unknown>>((await saved(page)).it).map(([id, { u, ...rest }]) => [id, rest]));
+  const before = await spots();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save a backup' }).click();
   const file = await (await download).path();
-  expect(JSON.parse(readFileSync(file, 'utf8')).it).toEqual(before);
+  expect(JSON.parse(readFileSync(file, 'utf8')).it).toEqual((await saved(page)).it);
 
   await page.getByRole('button', { name: 'Start over' }).click();
   await page.getByRole('button', { name: 'Yes, erase my progress' }).click();
   await expect(page.locator('#count-unmet')).toHaveText('72');
   await page.locator('#restore-file').setInputFiles(file);
-  await expect.poll(async () => (await saved(page)).it).toEqual(before);
+  await expect.poll(spots).toEqual(before);
 
   await page.locator('#restore-file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
   await expect(page.locator('#save-note')).toContainText(/isn.t|not/);
-  expect((await saved(page)).it).toEqual(before);
+  expect(await spots()).toEqual(before);
 });
 
 test('works from the keyboard alone', async ({ page, isMobile }) => {
@@ -145,11 +147,8 @@ test('works from the keyboard alone', async ({ page, isMobile }) => {
 
 test('keeps the focus on the neck and redraws the map when the window changes', async ({ page, isMobile }) => {
   test.skip(isMobile, 'phones have no keyboard');
-  await page.evaluate((k) => {
-    const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
-    localStorage.setItem(k, JSON.stringify({ v: 1, rs: 0, it: Object.fromEntries(['1-3', '1-5', '1-7', '1-0'].map((id) => [id, spot])), set: { per: 4, snd: 'off', hand: 'r', mode: 'find', u: 1 }, x: null }));
-  }, KEY);
-  await page.reload();
+  const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
+  await practiceFrom(page, uid, { v: 1, rs: 0, it: Object.fromEntries(['1-3', '1-5', '1-7', '1-0'].map((id) => [id, spot])), set: { per: 4, snd: 'off', hand: 'r', mode: 'find', u: 1 }, x: null });
   const map = () => page.locator('#map').getAttribute('viewBox');
   await expect(page.locator('#ask')).toHaveText('Ready for today?');
   expect(await map()).toMatch(/^0 0 1280 /);
@@ -212,12 +211,8 @@ test.describe('with a microphone', () => {
           };
         });
     }, answer);
-    await page.addInitScript((k) => {
-      const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
-      if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: '2027-01-09' }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd: 'off', hand: 'r', mode: 'play', u: 1 }, x: null }));
-    }, KEY);
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
+    const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
+    await practiceFrom(page, uid, { v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: '2027-01-09' }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd: 'off', hand: 'r', mode: 'play', u: 1 }, x: null });
     await page.getByRole('button', { name: 'Start today' }).click();
     await expect(page.locator('#ask')).toHaveText('Play C');
   };
@@ -294,8 +289,7 @@ test('fits every question on a phone without scrolling', async ({ page, isMobile
     for (const [mode, sharps] of [['name', false], ['name', true], ['find', true], ['play', true]] as const) {
       const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
       const ids = ['1-3', '1-5', '1-7', '1-0', ...(sharps ? ['1-4'] : [])];
-      await page.evaluate(([k, s]) => localStorage.setItem(k, s), [KEY, JSON.stringify({ v: 1, rs: 0, it: Object.fromEntries(ids.map((id) => [id, spot])), set: { per: 4, snd: 'off', hand: 'r', mode, u: 1 }, x: null })]);
-      await page.reload();
+      await practiceFrom(page, uid, { v: 1, rs: 0, it: Object.fromEntries(ids.map((id) => [id, spot])), set: { per: 4, snd: 'off', hand: 'r', mode, u: 1 }, x: null });
       await page.getByRole('button', { name: 'Start today' }).click();
       const lowest = await page.evaluate(() => Math.max(...[...document.querySelectorAll<HTMLElement>('#low button, #board')].filter((e) => e.getBoundingClientRect().height).map((e) => e.getBoundingClientRect().bottom)));
       expect(lowest, `${mode}${sharps ? ' with sharps' : ''} at ${width} by ${height}`).toBeLessThanOrEqual(height);

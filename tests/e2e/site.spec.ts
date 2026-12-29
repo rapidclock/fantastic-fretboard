@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const PAGES = ['', 'tools/', 'tools/guitar-fretboard/', 'tools/fretboard-trainer/', '404.html'];
+const PAGES = ['', 'tools/', 'tools/guitar-fretboard/', 'tools/fretboard-trainer/', 'privacy/', '404.html'];
 
 let problems: string[];
 test.beforeEach(({ page }) => {
@@ -19,6 +19,7 @@ for (const path of PAGES)
     test(`/${path} is accessible and fits in ${colorScheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.goto(path);
+      if (path.includes('trainer')) await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
       await expect(page.locator('h1')).toHaveCount(1);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
@@ -39,9 +40,10 @@ test('every internal link and image works', async ({ page, request }) => {
 
 test('fits narrow, short and very wide screens', async ({ page }) => {
   for (const [width, height] of [[320, 640], [667, 375], [820, 1180], [2560, 1300]])
-    for (const path of PAGES.slice(0, 4)) {
+    for (const path of PAGES.slice(0, 5)) {
       await page.setViewportSize({ width, height });
       await page.goto(path);
+      if (path.includes('trainer')) await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
       expect(await overflow(page), `${path} at ${width}`).toBeLessThanOrEqual(0);
     }
 });
