@@ -306,6 +306,7 @@ test.describe('with a microphone', () => {
   });
 
   test('is on only while a question waits for a guitar, and every note the page shows can be heard', async ({ page }) => {
+    test.slow(); // it waits for each note to die away before the next
     await microphone(page, 'allow', 'acoustic');
     await use(page).click();
     await decide(page);
