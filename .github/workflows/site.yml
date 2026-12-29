@@ -42,20 +42,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  build:
+  # in one job, so that a version is online before the next one is built: scripts/keep-old-files.mjs looks at what is there
+  publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: withastro/action@v6
-        with:
-          node-version: 24
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency:
@@ -65,5 +58,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v7
+      - uses: withastro/action@v6
+        with:
+          node-version: 24
+          build-cmd: npm run build && node scripts/keep-old-files.mjs
       - id: deployment
         uses: actions/deploy-pages@v5

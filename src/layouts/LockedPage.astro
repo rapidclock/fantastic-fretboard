@@ -49,6 +49,36 @@ if (!page.locked) throw new Error(`${page.name} isn't marked as locked in src/da
   <div id="inside" hidden>
     <slot />
   </div>
+  <script is:inline>
+    // While a new version is published, a script can be missing for a moment, and without it the page stays closed.
+    // So wait until every script is there and load the page again: for 20 minutes, and three times at most.
+    {
+      const MINUTE = 60_000;
+      const before = history.state?.reloaded;
+      const times = before && Date.now() - before.at < 30 * MINUTE ? before.times : 0;
+      const closed = () => !document.getElementById('gate').hidden && !document.querySelector('[data-door="checking"]').hidden;
+      const isThere = (url) => fetch(url, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok, () => false);
+      const look = async (url, wait, until) => {
+        if (!closed() || times === 3 || Date.now() > until) return;
+        // the error names the page's own script, also when the missing one is a script that it imports
+        const asked = performance.getEntriesByType('resource').map((e) => e.name).filter((name) => name.startsWith(location.origin) && name.endsWith('.js'));
+        const answers = await Promise.all([...new Set([url, ...asked])].map(isThere));
+        if (!closed()) return;
+        if (answers.includes(false)) return setTimeout(look, wait, url, Math.min(wait * 1.5, MINUTE / 2), until);
+        history.replaceState({ ...history.state, reloaded: { times: times + 1, at: Date.now() } }, '');
+        location.reload();
+      };
+      let failed = false;
+      addEventListener('error', ({ target }) => {
+        if (failed || target.tagName !== 'SCRIPT' || !target.src.startsWith(location.origin)) return;
+        failed = true;
+        setTimeout(() => {
+          if (closed()) document.getElementById('gate-note').textContent = "This is taking longer than usual. If it doesn't open, check your connection and load the page again.";
+        }, 3000);
+        setTimeout(look, 3000 * 4 ** times, target.src, 5000, Date.now() + 20 * MINUTE);
+      }, true);
+    }
+  </script>
 </Base>
 <style>
   #gate { padding-block: clamp(18px, 3.2vw, 48px) clamp(20px, 4vw, 64px); }

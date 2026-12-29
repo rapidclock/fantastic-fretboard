@@ -12,5 +12,6 @@ export default defineConfig({
   base: '/fantastic-fretboard',
   trailingSlash: 'always',
   integrations: [sitemap({ filter: (page) => !closed.some((path) => page.endsWith(path)) })],
-  build: { inlineStylesheets: 'auto' },
+  // in the page itself: as a separate file they can be missing for a moment while a new version is published
+  build: { inlineStylesheets: 'always' },
 });
