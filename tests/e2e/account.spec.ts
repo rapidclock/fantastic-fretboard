@@ -281,8 +281,7 @@ test('another device cannot bring a deleted account back', async ({ page, browse
   await button(page, 'Yes, delete everything').click();
   await expect(page.locator('#gate-note')).toContainText('are deleted');
 
-  await phone.getByLabel('New spots a day').selectOption('10');
-  await phone.evaluate(() => dispatchEvent(new Event('online'))); // saves now
+  await phone.getByLabel('New spots a day').selectOption('10'); // saves at once between rounds, and then the page loads again
   await expect(phone.locator('#gate-note')).toHaveText('This account was deleted on another device.');
   expect(await onlineProgress(uid)).toBeNull();
   expect(await saved(phone)).toBeNull();
