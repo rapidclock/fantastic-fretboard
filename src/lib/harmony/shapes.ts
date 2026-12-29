@@ -262,6 +262,22 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     A: ['x 0 3 1 2 x / x 1 4 2 3 x'],
     D: ['x x 0 3 2 2 / x x 1 4 2 3'],
   },
+  // only in the unusual scales
+  majb5: {
+    E: ['0 1 2 1 x x / 1 2 4 3 x x'],
+    A: ['x 0 1 2 2 x / x 1 2 3 4 x'],
+    D: ['x x 0 1 3 2 / x x 1 2 4 3'],
+  },
+  sus2b5: {
+    E: ['0 1 2 -1 x x / 2 3 4 1 x x'],
+    A: ['x 0 1 2 0 x / x 1 2 3 1 x'],
+    D: ['x x 0 1 3 0 / x x 1 2 4 1'],
+  },
+  '6sus2b5': {
+    E: ['0 1 -1 -1 x x / 2 3 1 1 x x'],
+    A: ['x 0 1 -1 0 x / x 2 4 1 3 x'],
+    D: ['x x 0 1 0 0 / x x 1 2 1 1'],
+  },
 };
 
 /** Open chords that aren't one of the shapes above moved down to the nut. Frets as they are on the neck. */
@@ -350,7 +366,8 @@ export function isReachable({ frets, fingers }: Pattern): boolean {
 
 /** Triads with their notes as close as they get, and seventh chords with the second note from the top dropped an octave. */
 function inversions(root: PitchClass, t: ChordType): { frets: Frets; set: number; turn: number }[] {
-  const size = t.id === '5' ? 2 : TRIADS.includes(t.id) ? 3 : DROP_2.includes(t.id) ? 4 : 0;
+  const id = t.like ?? t.id;
+  const size = id === '5' ? 2 : TRIADS.includes(id) ? 3 : DROP_2.includes(id) ? 4 : 0;
   const found: { frets: Frets; set: number; turn: number }[] = [];
   for (let low = 0; size && low + size <= 6; low++) {
     if (size === 2 && low > 2) break;
@@ -389,6 +406,7 @@ export function shapesFor(c: Chord): Shape[] {
   const known = cache.get(key);
   if (known) return known;
   const root = pitchOf(c.root);
+  const kind = c.type.like ?? c.type.id;
   const shapes: Shape[] = [];
   const seen = new Set<string>();
   const add = (id: string, group: ShapeGroup, p: Pattern) => {
@@ -399,19 +417,19 @@ export function shapesFor(c: Chord): Shape[] {
   };
   for (const [name, lines] of Object.entries(OPEN)) {
     const [note, id] = name.split(' ');
-    if (id === c.type.id && pitchOf(note) === root) lines.forEach((line, i) => add(`${id}:open${i + 1}`, 'open', pattern(line)));
+    if (id === kind && pitchOf(note) === root) lines.forEach((line, i) => add(`${id}:open${i + 1}`, 'open', pattern(line)));
   }
   for (const group of ['E', 'A', 'D'] as const)
-    (MOVEABLE[c.type.id]?.[group] ?? []).forEach((line, i) => {
+    (MOVEABLE[kind]?.[group] ?? []).forEach((line, i) => {
       const fret = (root - pitchClassAt(ROOT_STRING[group], 0) + 12) % 12;
       const p = place(pattern(line), fret) ?? place(pattern(line), fret + 12)!;
-      add(`${c.type.id}:${group}${i + 1}`, group, p);
+      add(`${kind}:${group}${i + 1}`, group, p);
     });
   // a moveable shape that has reached the nut is an open chord
   for (const s of shapes) if (s.frets.includes(0)) s.group = 'open';
   for (const { frets, set, turn } of inversions(root, c.type)) {
     const p = { frets, fingers: fingerSmall(frets) };
-    if (isReachable(p)) add(`${c.type.id}:i${set}${turn}`, 'inversion', p);
+    if (isReachable(p)) add(`${kind}:i${set}${turn}`, 'inversion', p);
   }
   const order: ShapeGroup[] = ['open', 'E', 'A', 'D', 'inversion'];
   shapes.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
@@ -430,15 +448,23 @@ export interface MoveableShape {
 }
 export function moveableShapes(type: ChordType | string): MoveableShape[] {
   const t = typeof type === 'string' ? chordType(type) : type;
+  const kind = t.like ?? t.id;
   return (['E', 'A', 'D'] as const).flatMap((group) =>
-    (MOVEABLE[t.id]?.[group] ?? []).map((line, i) => {
+    (MOVEABLE[kind]?.[group] ?? []).map((line, i) => {
       const p = pattern(line);
       const from = OPEN_STRINGS[ROOT_STRING[group]];
       const any = { root: 'C', type: t };
-      return { id: `${t.id}:${group}${i + 1}`, group, ...p, degrees: p.frets.map((f, s) => (f == null ? null : degreeOf(any, (((OPEN_STRINGS[s] + f - from) % 12) + 12) % 12))) };
+      return { id: `${kind}:${group}${i + 1}`, group, ...p, degrees: p.frets.map((f, s) => (f == null ? null : degreeOf(any, (((OPEN_STRINGS[s] + f - from) % 12) + 12) % 12))) };
     }),
   );
 }
+
+/** Whether these are the same shape at two places on the neck. */
+export const isMoved = (a: Frets, b: Frets): boolean => {
+  const away = a.map((f, s) => (f == null || b[s] == null ? null : f - b[s]!));
+  const by = away.find((d) => d != null);
+  return a.every((f, s) => (f == null) === (b[s] == null) && (f == null || away[s] === by));
+};
 
 /** What each string of a shape plays. */
 export function voicesOf(c: Chord, frets: Frets): ({ degree: Degree; note: NoteName } | null)[] {

@@ -68,14 +68,20 @@ export const plainly = (note: NoteName): NoteName => (Math.abs(read(note).alter)
 /** How much there is to read: each sign counts, and C♭, B♯, E♯ and F♭ a little more. */
 const effort = (note: NoteName): number => Math.abs(read(note).alter) + (/^(C♭|F♭|E♯|B♯)$/.test(note) ? 0.5 : 0);
 
-/** The root's name that makes these degrees easiest to read: C♯ minor, but D♭ major. */
+/**
+ * The root's name that makes these degrees easiest to read: C♯ minor, but D♭
+ * major. Where both take as much reading, it is the name that the plain minor
+ * or major triad has.
+ */
 export function bestRoot(pitch: PitchClass, degrees: readonly Degree[]): NoteName {
   let best = ROOTS[pitch][0];
   let least = Infinity;
+  const triad = ['1', degrees.includes('♭3') && !degrees.includes('3') ? '♭3' : '3', '5'];
   for (const root of ROOTS[pitch]) {
     let sum = 0;
     try {
       for (const note of notesOf(root, degrees)) sum += effort(note);
+      for (const note of notesOf(root, triad)) sum += effort(note) / 100;
     } catch {
       continue;
     }

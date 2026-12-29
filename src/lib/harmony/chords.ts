@@ -18,6 +18,8 @@ export interface ChordType {
   also: readonly string[];
   /** How far it is from an everyday chord, 0 to 2. The reverse lookup puts common ones first. */
   rarity: number;
+  /** The id of a kind that sounds the same and has the same shapes. */
+  like?: string;
 }
 
 const type = (id: string, family: Family, symbol: string, name: string, formula: string, rarity: number, optional = '', also = ''): ChordType => {
@@ -79,6 +81,25 @@ export const CHORD_TYPES: readonly ChordType[] = [
   type('aug', 'augmented', 'aug', 'augmented', '1 3 ♯5', 0.9, '', '+'),
   type('maj7s5', 'augmented', 'maj7♯5', 'major 7 sharp 5', '1 3 ♯5 7', 1.7, '', '+maj7'),
 ];
+
+/**
+ * What stacked thirds make on some steps of the Hungarian minor and double
+ * harmonic major scales. Each goes by the name of what it sounds like, and
+ * keeps the formula that its place in the scale gives it. They aren't in
+ * Chord Lookup.
+ */
+export const SCALE_ONLY: readonly ChordType[] = [
+  type('majb5', 'altered', '(♭5)', 'major flat 5', '1 3 ♭5', 2),
+  { ...type('m6-stacked', 'minor', 'm6', 'minor 6', '1 ♭3 5 ♭♭7', 2), like: 'm6' },
+  type('sus2b5', 'suspended', 'sus2♭5', 'suspended 2 flat 5', '1 ♭♭3 ♭5', 2),
+  type('6sus2b5', 'suspended', '6sus2♭5', '6 suspended 2 flat 5', '1 ♭♭3 ♭5 ♭♭7', 2),
+];
+/** "♭♭7 sounds like 6", for a chord whose name is by ear. */
+export function soundsLike({ id, formula }: ChordType): string {
+  if (!SCALE_ONLY.some((t) => t.id === id)) return '';
+  const pairs = [['♭♭3', '2'], ['♭♭7', '6']].filter(([written]) => formula.includes(written));
+  return pairs.map(([written, heard], i) => `${written} ${i ? '' : 'sounds '}like ${heard}`).join(', ');
+}
 
 const byId = new Map(CHORD_TYPES.map((t) => [t.id, t]));
 export function chordType(id: string): ChordType {

@@ -1,4 +1,4 @@
-/** Addresses inside Chord Lookup, so that any page can lead to a chord, and a chord can be shared. */
+/** Addresses of chords, scales and arpeggios, so that any page can lead to them, and they can be shared. */
 import { to } from '../url';
 import { chord, chordType, type Chord } from './chords';
 import type { NoteName } from './notes';
@@ -29,4 +29,16 @@ export function notesFromHash(hash: string, lastFret: number): Frets | null {
   if (!cells) return null;
   const frets = cells.map((c) => (c === 'x' ? null : Number(c)));
   return frets.every((f) => f == null || f <= lastFret) ? frets : null;
+}
+
+/** The Theory pages that show patterns, and what their addresses call them. */
+const PATTERN_PAGES = { scale: '/theory/scales/', arpeggio: '/theory/arpeggios/', chart: '/theory/chord-chart/' };
+export type PatternPage = keyof typeof PATTERN_PAGES;
+/** "#scale=minor-pentatonic" for the pattern, "#scale=A-minor-pentatonic" in a key. */
+export const patternHash = (page: PatternPage, key: NoteName | null, id: string): string => `#${page}=${[key && plain(key), id].filter(Boolean).join('-')}`;
+export const patternLink = (page: PatternPage, key: NoteName | null, id: string): string => to(PATTERN_PAGES[page]) + patternHash(page, key, id);
+export function patternFromHash(page: PatternPage, hash: string, ids: readonly string[]): { key: NoteName | null; id: string } | null {
+  const [, name, letter, sign, id] = /^#(\w+)=(?:([A-G])(bb?|ss?|)(?:-|$))?([a-z0-9-]*)$/.exec(hash) ?? [];
+  if (name !== page || !ids.includes(id)) return null;
+  return { key: letter ? signed(letter, sign) : null, id };
 }

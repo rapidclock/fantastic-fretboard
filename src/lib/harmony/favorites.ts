@@ -3,13 +3,13 @@
  * its kind, whatever the root. An open one exists in one place only, so it counts
  * for that chord alone and comes before the moveable one.
  */
-import type { Chord } from './chords';
+import type { Chord, ChordType } from './chords';
 import { pitchOf } from './notes';
 import type { Shape } from './shapes';
 import type { Preferences } from '../account/preferences';
 
-const everyRoot = (c: Chord) => `shape.${c.type.id}`;
-const thisRoot = (c: Chord) => `shape.${c.type.id}.${pitchOf(c.root)}`;
+const everyRoot = ({ type }: Pick<Chord, 'type'>) => `shape.${type.like ?? type.id}`;
+const thisRoot = (c: Chord) => `${everyRoot(c)}.${pitchOf(c.root)}`;
 /** Whether a shape can be moved along the neck to other roots. */
 export const isMoveable = (shape: Shape): boolean => !shape.id.includes(':open');
 
@@ -25,3 +25,5 @@ export function clearFavorite(kept: Preferences, c: Chord): void {
 
 /** Where to start in a chord's list of shapes: at the favorite if there is one, or else at the first. */
 export const favoriteIndex = (kept: Preferences, c: Chord, shapes: readonly Shape[]): number => Math.max(0, shapes.findIndex((s) => s.id === favoriteOf(kept, c)));
+/** The same in a list of moveable shapes, which belong to no root. */
+export const favoritePattern = (kept: Preferences, type: ChordType, shapes: readonly Pick<Shape, 'id'>[]): number => Math.max(0, shapes.findIndex((s) => s.id === kept.get(everyRoot({ type }), '')));
