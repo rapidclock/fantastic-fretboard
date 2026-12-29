@@ -36,6 +36,12 @@ export const tools: readonly SitePage[] = [
     summary: 'A few new spots a day, brought back over the following weeks until you can name each one in under three seconds. It asks, you answer, and it keeps track.',
     locked: true,
   },
+  {
+    slug: 'metronome',
+    name: 'Metronome',
+    summary: 'From 10 to 500 beats a minute, in every common time signature, with subdivisions, swing, drum grooves, claves and polyrhythms.',
+    locked: true,
+  },
 ];
 export const theory: readonly SitePage[] = [
   {

@@ -10,6 +10,8 @@ export type Voice = 'acoustic' | 'clean' | 'crunch' | 'off';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
+/** The last thing before the speakers. */
+let exit: GainNode | null = null;
 const safari = typeof navigator !== 'undefined' && /^Apple/.test(navigator.vendor ?? '');
 const files = new Map<string, Promise<ArrayBuffer | null>>();
 const clips = new Map<string, Promise<AudioBuffer | null>>();
@@ -36,8 +38,9 @@ export function wakeAudio(): AudioContext | null {
       limiter.threshold.value = -6;
       limiter.ratio.value = 12;
       limiter.attack.value = 0.002;
-      master.connect(limiter);
-      if (!safari || !throughElement(context, limiter)) limiter.connect(context.destination);
+      exit = context.createGain();
+      master.connect(limiter).connect(exit);
+      if (!safari || !throughElement(context, exit)) exit.connect(context.destination);
     }
     if (context.state !== 'running') void context.resume().catch(() => {});
     unmute();
@@ -46,6 +49,23 @@ export function wakeAudio(): AudioContext | null {
   }
   return context;
 }
+
+/** Lets something else than notes be heard, past the limiter. Only after wakeAudio(). */
+export function joinSound(node: AudioNode): void {
+  if (exit) node.connect(exit);
+}
+/**
+ * For sound that goes on by itself: until this is called with null, nothing
+ * sleeps, not even while the page is hidden. `cut` is called if the browser
+ * stops the sound, as it may when headphones are pulled out.
+ */
+export function keepAwake(cut: (() => void) | null): void {
+  awake = cut;
+  if (speaker) rest();
+}
+let awake: (() => void) | null = null;
+/** Resolves once the way to the speakers is open. */
+export const whenAudible = async (): Promise<void> => (await opening) ?? undefined;
 
 /*
  * Safari can lose the sound of a tab. Everything here still says "running", but
@@ -79,6 +99,11 @@ function throughElement(of: AudioContext, from: AudioNode): boolean {
     if (on) from.connect(of.destination);
     else from.disconnect(of.destination);
   };
+  speaker.addEventListener('pause', () => {
+    // a hidden page plays on, straight to the speakers if the element isn't allowed to
+    if (awake && document.hidden) unmute();
+    else awake?.();
+  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void of.resume().catch(() => {});
     rest();
@@ -104,6 +129,7 @@ function unmute(): void {
 /** Stops it after half a minute without a note, or Safari would mark the tab as playing sound for as long as it is open. A hidden page goes quiet with its last note. */
 function rest(): void {
   clearTimeout(resting);
+  if (awake) return;
   resting = setTimeout(
     () => {
       // its clock stands still while it isn't running, so a note would never be over

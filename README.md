@@ -9,6 +9,7 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 - **Guitar Fretboard**: a six-string neck in standard tuning, open strings to fret 12. Press a note to hear it. It shows the natural notes, with switches for sharps and flats.
 - **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root, their formulas, and moveable, open and small shapes for each. The reverse lookup names the notes someone puts on the neck, likeliest name first.
 - **Fretboard Trainer** 🔒: teaches all 72 spots (six strings, frets 0 to 11) a few at a time and brings each one back on later days until it is locked in.
+- **Metronome** 🔒: 10 to 500 beats a minute in time signatures of up to 16 beats, with subdivisions, swing, 12 drum grooves, 7 clave and bell patterns, polyrhythms, and drills that speed up, go silent or stop after a while. The bar is drawn as a piece of neck, and every step on it can be changed. The clicks are placed on the sound card's own clock.
 - **Circle of Fifths** 🔒: twelve major and twelve minor keys around a circle that turns by fifths or fourths. Pointing at a key shows its seven notes and their numbers around the rim, its major, minor, dominant and diminished chords in place, its signature, and its relative and parallel key.
 - **Harmonizer** 🔒: pick a key to get every chord it offers, from the main ones to borrowed chords and substitutes. Or pick chords: it finds the likely keys, what goes with the chords and what can take the place of each one, most usual first. Every chord comes with the reason it fits and moveable shapes.
 - **Scales** 🔒: 15 of them, from the modes and pentatonics to double harmonic major, each as a pattern on both sides of its root or in any key, with its formula and the chords that belong to it.
@@ -30,7 +31,7 @@ npm run dev        # http://localhost:4321/fantastic-fretboard/
 | Command | What it does |
 | --- | --- |
 | `npm run check` | Type check |
-| `npm test` | Unit tests: notes, chords, scales, every shape in every key, the reverse lookup, neck geometry, string motion, trainer rules, sound, pitch detection |
+| `npm test` | Unit tests: notes, chords, scales, every shape in every key, the reverse lookup, neck geometry, string motion, trainer rules, the metronome's clock and patterns, sound, pitch detection |
 | `npm run build` | Build the site into `dist/` |
 | `npm run test:e2e` | Browser tests, with accessibility checks and attempts to get around the database rules. They run against a pretend Firebase on your own computer, so they need Java 21 or later (first time: `npx playwright install chromium`) |
 
@@ -53,7 +54,7 @@ Setting up a new project takes these steps, once, in the [Firebase console](http
 
 Day to day:
 
-- **What is stored:** `approved/{email}` is the list of people who may use the locked pages. `progress/{account id}` holds each person's Trainer progress, in the format of the backup file. `preferences/{account id}` holds their choices on the other pages, such as a favorite shape for each kind of chord.
+- **What is stored:** `approved/{email}` is the list of people who may use the locked pages. `progress/{account id}` holds each person's Trainer progress, in the format of the backup file. `preferences/{account id}` holds their choices on the other pages, such as a favorite shape for each kind of chord, and what they saved in the metronome.
 - **Who can read it:** [`firestore.rules`](firestore.rules) decides, on Google's side. Changing that file here does nothing by itself. Paste it into the [Rules page](https://console.firebase.google.com/project/fantastic-fretboard/firestore/rules) and press **Publish**.
 - **To approve someone:** in the [`approved` collection](https://console.firebase.google.com/project/fantastic-fretboard/firestore/data), add a document whose ID is their Google account's email address, all in small letters. Delete it to shut them out. The addresses belong only there, never in this repository.
 - **The settings in `src/lib/account/firebase.ts`** are [meant to be public](https://firebase.google.com/docs/projects/api-keys). They name the project and give no access.
@@ -84,19 +85,22 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/strings/` | The moving strings on the home page: `motion.ts` works out how a plucked string moves, `scene.ts` draws it (WebGL 2), `mount.ts` runs it |
 | `src/lib/audio.ts` | Plays the recordings, or a generated string when they can't load |
 | `src/lib/trainer/` | The trainer: `engine.ts` holds the learning rules, `app.ts` the page, `door.ts` opens it with someone's progress, `sync.ts` the saving, `backup.ts` the backup file |
+| `src/lib/metronome/` | The metronome: `sequencer.ts` decides which sample each click starts on, `worklet.ts` plays them inside the sound's own thread, `meter.ts` and `pattern.ts` hold time signatures, figures, grooves and what can be saved, `sounds.ts` the sounds, `bar-view.ts` draws and runs the bar, `notes.ts` writes the figures, `page.ts` runs the page |
 | `src/lib/account/` | `firebase.ts` Google sign-in and the database, `gate.ts` the door to every locked page, `menu.ts` logging in and out in the top bar, `settings.ts` the settings page, `leaving.ts` what logging out and deleting do, `note.ts` what the top bar is drawn from before Firebase is there, `preferences.ts` choices that follow the account |
 | `firestore.rules` | Who may read and write what |
 | `src/styles/global.css` | Colors for both themes, type scale, shared styles |
 | `public/icon.svg` | The site's icon. After changing it, change the 16-pixel drawing in `scripts/build-icons.mjs` to match, run that script, and give the icon files new names, or browsers may keep showing the old ones |
-| `scripts/` | Rebuild the guitar clips, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card, and keep the files of earlier versions online |
+| `scripts/` | Rebuild the guitar clips, the woodblock and claves, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card, and keep the files of earlier versions online |
 
 To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/pages/tools/`, or in `src/pages/theory/` for the Theory section, whose menu appears with its first page. For a locked one, set `locked: true`, use `LockedPage` instead of `Base`, and have the page's script call `openGate()`. The build stops if a page uses `LockedPage` without being marked as locked.
 
 ## Credits
 
 - Guitar: [University of Iowa Electronic Music Studios](https://theremin.music.uiowa.edu/MISguitar.html), a Raimundo 118 played by Brian Penkrot. The studio lets anyone use the recordings [for any project, without restrictions](https://theremin.music.uiowa.edu/MIS.html). `scripts/build-samples.py` lists every change made to them, including the one clip (A string, fret 12) that is a neighboring note raised by two semitones.
+- Woodblock and claves in the metronome: the same studio, played by Andrew Thierauf. `scripts/build-clicks.py` lists what was done to them. Its other sounds are made by `src/lib/metronome/sounds.ts`.
+- The metronome's tempo names are the ones on a [Wittner metronome](https://wittner-gmbh.de/mobil/wittner-metronome-maelzel-instruction-manual.html). Its claves and bell were checked against Wikipedia's [Clave](https://en.wikipedia.org/wiki/Clave_(rhythm)) and [Bell pattern](https://en.wikipedia.org/wiki/Bell_pattern).
 - How usual a chord is in the Harmonizer: counted in 910 songs from the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0). `src/data/song-chords.ts` keeps only which kinds of chord each song has, without titles.
-- The rules behind the Harmonizer were checked against [Open Music Theory](https://viva.pressbooks.pub/openmusictheory). The clef, sharps and flats on the staff are from [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License 1.1.
+- The rules behind the Harmonizer were checked against [Open Music Theory](https://viva.pressbooks.pub/openmusictheory). The clef, sharps and flats on the staff, and the notes in the metronome, are from [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License 1.1.
 - Songs on the Chord Progressions page: checked against the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0), and published studies and articles for songs that neither has. Only the progression and the part of the song are given.
 - Type: [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Mona Sans](https://github.com/github/mona-sans), both under the SIL Open Font License 1.1.
 - The research behind the trainer is cited on [its page](https://rapidclock.github.io/fantastic-fretboard/tools/fretboard-trainer/).
