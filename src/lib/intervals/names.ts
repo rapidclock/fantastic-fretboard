@@ -14,6 +14,9 @@ export const either = (words: readonly string[]): string => words.join(' or ');
 export const topOf = (root: string, n: Interval): string => noteAbove(root, n, 3)!;
 export const upTo = (from: string, n: Interval, to: string): string => `${from} ${n.semis ? 'up to' : 'and'} ${to}`;
 
+/** In theory every augmented or diminished interval is dissonant, also where it sounds like a smooth one. Empty if its level says so already. */
+export const inTheory = (n: Interval): string => (!/^(major|minor|perfect)$/.test(n.quality) && !/dissonance/.test(levelOf(n.semis).name) ? 'In theory it counts as dissonant.' : '');
+
 const usage = (n: Interval): string => {
   const second = NAMES.some((all) => all.some(([, other]) => other.short === n.short));
   return isEveryday(n) ? 'Everyday name' : second ? 'Second name' : 'Very rare name';
@@ -39,13 +42,12 @@ export function nameCard(n: Interval, from: NoteName, to: string): string {
 
   const smaller = n.number > 8 ? interval(n.number - 7, n.semis - 12) : null;
   const meet = MEET[n.short] ?? (/ly /.test(n.quality) ? 'Almost never.' : smaller ? `An octave wider than the ${smaller.name}.` : `${upTo(from, n, to)}. Rare.`);
-  const dissonant = !/^(major|minor|perfect)$/.test(n.quality) && !/dissonance/.test(levelOf(n.semis).name) ? ' In theory it counts as dissonant.' : '';
   return `<article class="name iv-name ${tint}${kind === 'Everyday name' ? '' : ' second'}">
     <header><b class="chip iv ${tint}">${n.short}</b><div><h3>${n.name}</h3><p>${kind}</p></div><dl><div><dt>Degree</dt><dd>${degreeOf(n)}</dd></div><div><dt>From ${from}</dt><dd>${to}</dd></div></dl></header>
     <div class="letters${n.number > 8 ? ' many' : ''}">${letters}</div>
     <p>${n.number} letter${n.number > 1 ? 's' : ''}, so it is ${withArticle(ordinal(n.number))}.</p>
     <div class="ladder">${ladder.map(({ quality, semis }) => `<span${quality === n.quality ? ` class="iv ${tint}"` : ''}><b>${semis}</b>${quality}</span>`).join('')}</div>
     <p>${halfSteps(n.semis)}, so it is ${n.quality}.</p>
-    <p class="meet"><b>Where you meet it</b>${meet}${dissonant}</p>
+    <p class="meet"><b>Where you meet it</b>${[meet, inTheory(n)].join(' ').trim()}</p>
   </article>`;
 }

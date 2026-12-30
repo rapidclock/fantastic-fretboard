@@ -6,11 +6,11 @@ import { intervalFromHash, intervalHash, mapFromHash, mapHash, pairHash } from '
 import { noteAt, pitchOf, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
 import { shapesFor } from '../../src/lib/harmony/shapes';
 import { timesOf } from '../../src/lib/intervals/cards';
-import { IN_CHORD, LEVELS, levelOf, MEET, PRESETS, TUNES } from '../../src/lib/intervals/facts';
+import { IN_CHORD, LEVELS, levelOf, MEET, PRESETS, roughnessOf, TUNES } from '../../src/lib/intervals/facts';
 import { drawShape, drawString, drawSwap, drawWider, fretsUp, pairsOf, SHAPE_FRET, skipsFor } from '../../src/lib/intervals/figures';
 import { lowOf, pairFrom, pairOn, stringsFor, type Spot } from '../../src/lib/intervals/hear';
 import { measure } from '../../src/lib/intervals/measure';
-import { nameCard, NAMES } from '../../src/lib/intervals/names';
+import { inTheory, nameCard, NAMES } from '../../src/lib/intervals/names';
 import { midiAt } from '../../src/lib/theory';
 
 // Everything is worked out a second way here, from letters and half steps alone.
@@ -155,6 +155,18 @@ describe('from consonant to dissonant', () => {
     expect([0, 3, 6, 12, 13, 17, 18, 24].map((semis) => levelOf(semis).name)).toEqual(['Open consonance', 'Soft consonance', 'Neutral or restless', 'Open consonance', 'Sharp dissonance', 'Depends on the bass', 'Neutral or restless', 'Open consonance']);
   });
 
+  it('knows how rough each one is, also past the octave', () => {
+    const order = LEVELS.flatMap((l) => l.steps).map(roughnessOf);
+    expect([order[0], order.at(-1)]).toEqual([0, 1]);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect([13, 21, 24].map(roughnessOf)).toEqual([1, 9, 12].map(roughnessOf));
+  });
+
+  it('adds what theory says about augmented and diminished ones', () => {
+    const named = [[4, 6], [5, 6], [5, 8], [7, 9], [9, 15], [4, 5], [6, 9], [9, 13], [1, 1], [8, 11]].map(([number, semis]) => interval(number, semis)!);
+    expect(named.filter((n) => inTheory(n)).map((n) => n.short)).toEqual(['A4', 'd5', 'A5', 'd7', 'A9']);
+  });
+
   it('plays the notes that the examples show', () => {
     const named: Record<string, string> = { '3rd': 'M3', '4th': 'P4', '5th': 'P5', '6th': 'm6', tritone: 'A4' };
     for (const level of LEVELS)
@@ -219,6 +231,28 @@ describe('what is heard', () => {
 });
 
 describe('the drawings', () => {
+  it('point the arrow of the octave the way its line comes down, with its head on the end', () => {
+    for (const width of [284, 320, 393, 560, 693, 742, 1000])
+      for (const step of [0, 3, 6, 12]) {
+        const { inner } = drawSwap('a', width, 'C', step);
+        const numbers = (name: string) => inner.match(new RegExp(`class="${name}"[^>]* d="([^"]+)"`))![1].match(/-?[\d.]+/g)!.map(Number);
+        const [, , , , nearX, nearY, endX, endY] = numbers('lift');
+        const [tipX, tipY, ax, ay, bx, by] = numbers('lift-end');
+        const [baseX, baseY] = [(ax + bx) / 2, (ay + by) / 2];
+        const angle = (x: number, y: number) => (Math.atan2(y, x) * 180) / Math.PI;
+        const where = `${step} at ${width}`;
+        expect(Math.abs(angle(endX - nearX, endY - nearY) - angle(tipX - baseX, tipY - baseY)), where).toBeLessThan(1.5);
+        // the end of the line is inside the head
+        const long = Math.hypot(tipX - baseX, tipY - baseY);
+        const along = ((endX - baseX) * (tipX - baseX) + (endY - baseY) * (tipY - baseY)) / long;
+        expect(along, where).toBeGreaterThan(2);
+        expect(along, where).toBeLessThan(long - 2);
+        expect(Math.hypot(endX - baseX, endY - baseY) - along, where).toBeLessThan(0.3);
+        // and so is the last of its dots, which are 2 long and 9 apart
+        expect((Number(inner.match(/pathLength="(\d+)"/)![1]) - 2) % 9, where).toBe(0);
+      }
+  });
+
   it('have every number they need, at any width', () => {
     for (const width of [300, 357, 560, 800, 1300])
       for (const root of ['C', 'F♯', 'A♭'])

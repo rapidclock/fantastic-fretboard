@@ -245,7 +245,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
 
 <style is:global>
   /* The notes of a chord to scale, with brackets that name the intervals between them: see src/lib/chord-lookup/brackets.ts */
-  .spelled { flex: none; display: grid; align-content: start; justify-items: start; } .spelled.empty { visibility: hidden; } .spelled.empty .tones::before { content: none; }
+  .spelled { position: relative; flex: none; display: grid; align-content: start; justify-items: start; } .spelled.empty { visibility: hidden; } .spelled.empty .tones::before { content: none; }
   .tones { position: relative; isolation: isolate; display: flex; }
   .tones::before { content: ''; position: absolute; z-index: -1; inset: 0 auto; left: calc((var(--wide) - var(--step)) / 2); width: calc((var(--end) + 1) * var(--step)); background: radial-gradient(circle, var(--ink) 1.8px, #0000 2.4px) 0 / var(--step) 100% repeat-x; opacity: 0.55; }
   .tone { position: relative; flex: none; display: grid; justify-items: center; align-content: center; width: var(--wide); padding: 8px 0 9px; border: 0; border-radius: 7px; background: var(--c); color: var(--on-c); font: 600 var(--t-0) / 1.2 var(--text); cursor: pointer; touch-action: manipulation; }
@@ -269,11 +269,23 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
     .many .bracket { font-size: 0.8125rem; } .many .bracket span { padding-inline: 3.5px; box-shadow: 0 0 0 2px var(--page); } .many .bracket.alt span { box-shadow: inset 0 0 0 2px var(--c), 0 0 0 2px var(--page); }
   }
 
+  /* the card about a bracket: see src/lib/chord-lookup/about.ts */
+  .about { position: absolute; z-index: 5; display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 0 12px; width: min(18.75rem, 100vw - 2 * var(--gutter)); padding: 11px 15px 12px; border: 1.5px solid var(--strong-line); border-radius: 12px; background: var(--raised); color: var(--ink); font-size: var(--t-s); line-height: 1.35; box-shadow: 0 10px 34px rgb(0 0 0 / 0.4); }
+  .about[hidden] { display: none; }
+  .about .chip { display: grid; place-items: center; min-width: 46px; height: 46px; padding: 0 7px; border-radius: 8px; font: 800 1.1875rem / 1 var(--display); --edge: 3px; }
+  .about p > b { display: block; color: var(--ink); } .about .what > b { font: 800 1.0625rem / 1.25 var(--display); } .about .what > .long { font-size: 0.9375rem; font-stretch: 78%; line-height: 1.4; white-space: nowrap; }
+  .about :is(.scale, .feel) { grid-column: 1 / -1; }
+  .about .scale { display: flex; align-items: center; gap: 13px; margin-top: 8px; color: var(--soft); font-size: 0.8125rem; } .about .scale span { position: relative; flex: 1; height: 20px; }
+  .about svg { display: block; width: 100%; height: 100%; } .about path { fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .about i { position: absolute; top: 50%; width: 17px; height: 17px; margin: -8.5px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2.5px var(--raised); }
+  .about .feel { margin-top: 6px; }
+
   /* the two notes of a bracket on the neck */
   .nk-mark.chosen .nk-dot { stroke: var(--rim); stroke-width: 5; paint-order: stroke; } .picking .cb-dot.chosen :is(circle, rect) { stroke: var(--rim); stroke-width: 4; paint-order: stroke; } .picking :is(.nk-mark, .cb-dot):not(.chosen) { opacity: 0.45; }
 
   @media (forced-colors: active) {
     .tone { border: 1px solid CanvasText; } .tone.root { border-width: 3px; } .tone.out { border-style: dashed; } .tone.chosen { outline-color: Highlight; }
+    .about path { stroke: CanvasText; } .about i { background: CanvasText; }
     .bracket::before { border-color: CanvasText; } .bracket span { border: 1px solid CanvasText; } .bracket.lit::before { border-color: Highlight; }
   }
 </style>
