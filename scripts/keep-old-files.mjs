@@ -9,7 +9,7 @@ const LIST = 'files.json';
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 /** The file, or null if it isn't there. */
-async function get(url, { fetcher, wait }) {
+export async function get(url, { fetcher, wait }) {
   for (let tries = 1; ; tries++) {
     try {
       const answer = await fetcher(url);

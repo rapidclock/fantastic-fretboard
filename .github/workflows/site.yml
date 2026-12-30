@@ -93,7 +93,6 @@ jobs:
     needs: [check, browser] # all of it, every part
     runs-on: ubuntu-latest
     permissions:
-      actions: read
       contents: read
       pages: write
       id-token: write
@@ -106,26 +105,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      # a slower run can finish after a newer one, and an old run can be started again: that would put the site back
-      - name: See whether something newer has been published
-        id: newer
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          runs="repos/$GITHUB_REPOSITORY/actions/workflows/site.yml/runs?branch=main&per_page=100"
-          for id in $(gh api "$runs" --jq ".workflow_runs[] | select(.run_number > $GITHUB_RUN_NUMBER) | .id"); do
-            published=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '.jobs[] | select(.name == "publish" and .conclusion == "success") | .html_url')
-            if [ -n "$published" ]; then
-              echo "::notice::Not published, because a newer version already is: $published"
-              echo "found=yes" >> "$GITHUB_OUTPUT"
-              break
-            fi
-          done
       - uses: withastro/action@v6
-        if: steps.newer.outputs.found != 'yes'
         with:
           node-version: 24
-          build-cmd: npm run build && node scripts/keep-old-files.mjs
+          build-cmd: npm run build && node scripts/keep-old-files.mjs && node scripts/newer-online.mjs
       - id: deployment
-        if: steps.newer.outputs.found != 'yes'
+        if: env.NEWER_ONLINE != 'yes' # from scripts/newer-online.mjs
         uses: actions/deploy-pages@v5
