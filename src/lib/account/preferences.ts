@@ -16,7 +16,7 @@ const placeFor = (uid: string) => `fantastic-fretboard.preferences.${uid}`;
 const SAVE_AFTER = 1500;
 /** How long a page waits for choices made elsewhere before it opens without them. */
 const LONGEST = 4000;
-/** The database takes 10,000 characters. Far fewer are ever needed. */
+/** The database takes 10,000 characters: about 180 favorite shapes. */
 const MOST = 9000;
 
 export function readChoices(text: string | null): Choices {
@@ -38,6 +38,13 @@ export function mergeChoices(a: Choices, b: Choices): Choices {
   const merged = { ...a };
   for (const [key, entry] of Object.entries(b)) if (!merged[key] || entry[1] > merged[key][1]) merged[key] = entry;
   return merged;
+}
+/** Without the oldest favorite shapes, if there are too many for the database. */
+export function fitting(choices: Choices, most = MOST): Choices {
+  const isShape = (key: string) => Number(key.startsWith('shape.'));
+  const kept = Object.entries(choices).sort(([a, [, at]], [b, [, bt]]) => isShape(a) - isShape(b) || bt - at);
+  while (writeChoices(Object.fromEntries(kept)).length > most) kept.pop();
+  return Object.fromEntries(kept);
 }
 const isSame = (a: Choices, b: Choices): boolean => {
   const mark = (c: Choices) => JSON.stringify(Object.keys(c).sort().map((k) => [k, c[k][1]]));
@@ -68,10 +75,8 @@ async function exchange(account: Account, mine: () => Choices): Promise<Choices>
   let merged = mine();
   await updateStored('preferences', account, (text) => {
     const online = readChoices(text);
-    merged = mergeChoices(online, mine());
-    const next = writeChoices(merged);
-    if (next.length > MOST) throw new Error('Too many choices to save');
-    return isSame(merged, online) ? null : next;
+    merged = fitting(mergeChoices(online, mine()));
+    return isSame(merged, online) ? null : writeChoices(merged);
   });
   return merged;
 }

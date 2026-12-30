@@ -7,7 +7,7 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 ## Pages
 
 - **Guitar Fretboard**: a six-string neck in standard tuning, open strings to fret 12. Press a note to hear it. It shows the natural notes, with switches for sharps and flats.
-- **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root, their formulas, and moveable, open and small shapes for each. The reverse lookup names the notes someone puts on the neck, likeliest name first.
+- **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root and over any bass note, with their formulas and moveable, open and small shapes. The reverse lookup names the notes someone puts on the neck, likeliest name first.
 - **Fretboard Trainer** 🔒: teaches all 72 spots (six strings, frets 0 to 11) a few at a time and brings each one back on later days until it is locked in.
 - **Strobe Tuner** 🔒: hears any note through the microphone and shows how sharp or flat it is, with a strobe, a pointer and a number. It also knows 11 guitar tunings, and A can be anything from 415 to 466 Hz.
 - **Metronome** 🔒: 10 to 500 beats a minute in time signatures of up to 16 beats, with subdivisions, swing, 12 drum grooves, 7 clave and bell patterns, polyrhythms, and drills that speed up, go silent or stop after a while. The bar is drawn as a piece of neck, and every step on it can be changed. The clicks are placed on the sound card's own clock.

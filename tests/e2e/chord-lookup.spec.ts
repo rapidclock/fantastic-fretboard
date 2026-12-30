@@ -20,6 +20,12 @@ async function pick(page: Page, kind: string) {
   if (await fold.isVisible()) await fold.click();
   await page.locator('#kinds').getByRole('radio', { name: kind, exact: true }).click({ force: true });
 }
+/** So are the bass notes. */
+async function pickBass(page: Page, note: string) {
+  const fold = page.locator('#bass-fold summary');
+  if (await fold.isVisible()) await fold.click();
+  await page.locator('#bass label').filter({ has: page.getByText(note, { exact: true }) }).click();
+}
 const root = (page: Page, note: string) => page.locator('#roots').getByRole('radio', { name: note, exact: true }).click({ force: true });
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -66,6 +72,89 @@ test('steps through the shapes, on the arrows and in the list', async ({ page })
   await expect(cards(page).nth(2)).toHaveAttribute('aria-pressed', 'true');
   await expect(place(page)).toContainText(`3 of ${count}`);
   await button(page, 'Strum').click();
+});
+
+test('puts any note in the bass, from the chord or not', async ({ page }) => {
+  await open(page, '#chord=D-maj');
+  await pickBass(page, 'F♯');
+  await expect(name(page)).toHaveText('D/F♯');
+  await expect(page.locator('#chord-words')).toHaveText('D major over F♯, first inversion');
+  expect(await formula(page)).toBe('1 D, 3 F♯, 5 A, 3 F♯');
+  await expect(place(page)).toContainText('Open chord, frets 2 to 3');
+  await expect(cards(page).first()).toHaveAccessibleName(/^D major over F sharp\. Open\. Frets 2 to 3\./);
+  await expect(page.locator('#shapes h3').filter({ hasText: / on the / })).toContainText(['Bass on the', 'Bass on the', 'Bass on the']);
+  await expect(page.locator('#shapes .cap')).not.toContainText(['/']);
+  await expect(page).toHaveURL(/#chord=D-maj-Fs$/);
+  if (await page.locator('#bass-fold').isVisible()) {
+    await expect(page.locator('#bass')).toBeHidden(); // folded away again
+    await expect(page.locator('#bass-fold')).toHaveText('Bass F♯');
+    await expect(page.locator('#bass-fold summary')).toBeFocused();
+  }
+  await button(page, 'Strum').click();
+
+  // another kind of chord keeps the bass, and so does the address
+  await pick(page, 'dominant 7');
+  await expect(name(page)).toHaveText('D7/F♯');
+  await page.reload();
+  await inside(page).waitFor();
+  await expect(name(page)).toHaveText('D7/F♯');
+  await expect(page.locator('#bass').getByRole('radio', { name: 'F sharp, 3 of the chord', includeHidden: true })).toBeChecked();
+
+  // a note from outside the chord, and one that makes it another chord
+  await pick(page, 'major');
+  await pickBass(page, 'E');
+  await expect(page.locator('#chord-words')).toHaveText('D major over E');
+  expect(await formula(page)).toBe('1 D, 3 F♯, 5 A, 2 E');
+  await pickBass(page, 'B');
+  await expect(page.locator('#chord-words')).toHaveText('D major over B, also Bm7');
+
+  // its own root makes it a plain chord again, and so does another root
+  await pickBass(page, 'D');
+  await expect(name(page)).toHaveText('D');
+  await expect(page).toHaveURL(/#chord=D-maj$/);
+  await pickBass(page, 'C');
+  await root(page, 'C sharp or D flat');
+  await expect(name(page)).toHaveText('D♭');
+  await pickBass(page, 'F');
+  await button(page, 'Write it as C♯/E♯').click();
+  await expect(name(page)).toHaveText('C♯/E♯');
+});
+
+test('offers only bass notes that a hand can reach', async ({ page, isMobile }) => {
+  await open(page, '#chord=C-maj9-Eb'); // there is no way to hold this one
+  await expect(name(page)).toHaveText('Cmaj9');
+  if (isMobile) await page.locator('#bass-fold summary').click();
+  const bass = page.locator('#bass').getByRole('radio');
+  await expect(bass).toHaveCount(12);
+  await expect(bass.nth(3)).toBeDisabled();
+  await expect(bass.nth(4)).toBeEnabled();
+  await bass.nth(0).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(name(page)).toHaveText('Cmaj9/D♭');
+  await expect(bass.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight'); // past the one that is off
+  await expect(name(page)).toHaveText('Cmaj9/E');
+  await expect(bass.nth(4)).toBeFocused();
+});
+
+test('shows the bass on the neck, and keeps a favorite for each slash chord', async ({ page, isMobile }) => {
+  const { uid } = await open(page, '#chord=C-maj-D');
+  if (!isMobile) {
+    await page.locator('#labels').getByRole('radio', { name: 'Degrees' }).click({ force: true });
+    await expect(page.locator('#chart-neck .nk-mark:not(.nk-ghost) text')).toHaveText(['3', '1', '5', '2']); // from the high E string down
+    await page.locator('#labels').getByRole('radio', { name: 'Notes' }).click({ force: true });
+    await expect(page.locator('#chart-neck .nk-mark:not(.nk-ghost) text')).toHaveText(['E', 'C', 'G', 'D']);
+  }
+  await cards(page).nth(1).click();
+  await button(page, 'Favorite').click();
+  await expect(button(page, 'Favorite for C/D')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await onlineChoices(uid))['shape.maj.0/2']).toBe('maj/2:x.5.5.5.5.x');
+  await pickBass(page, 'E');
+  await expect(button(page, 'Favorite')).toBeVisible();
+  await pickBass(page, 'D');
+  await expect(button(page, 'Favorite for C/D')).toBeVisible(); // it starts there now
+  await expect(cards(page).nth(1)).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('labels the dots with fingers, degrees or notes, and shows the whole neck', async ({ page, isMobile }) => {
@@ -140,6 +229,18 @@ test('names the notes that are put on the neck, likeliest first', async ({ page 
   await page.getByRole('radio', { name: 'Reverse lookup' }).click({ force: true });
   await button(page, 'Clear').click();
   await expect(guess(page)).toHaveText('What chord is this?');
+});
+
+test('goes from the notes of a slash chord to its other shapes', async ({ page }) => {
+  await open(page, '#notes=3-x-3-2-1-1');
+  await expect(guess(page)).toHaveText('F/G');
+  await expect(page.locator('#guess-words')).toHaveText('F major over G');
+  expect(await formula(page, 'guess-formula')).toBe('1 F, 3 A, 5 C, 2 G');
+  await page.locator('#lookup-labels').getByRole('radio', { name: 'Degrees' }).click({ force: true });
+  await expect(page.locator('#lookup-neck .nk-mark text')).toHaveText(['2', '1', '3', '5', '1']);
+  await button(page, 'All its shapes').click();
+  await expect(name(page)).toHaveText('F/G');
+  await expect(page).toHaveURL(/#chord=F-maj-G$/);
 });
 
 test('opens where an address points, and says when no chord fits', async ({ page }) => {
@@ -219,7 +320,7 @@ for (const colorScheme of ['light', 'dark'] as const)
   test(`is accessible and fits in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await open(page, '#chord=Cs-m7b5', `${'long'.repeat(12)}-${newEmail()}`);
-    for (const view of ['#chord=Cs-m7b5', '#chord=F-maj13', '#notes=3-x-0-0-1-0', '#notes=x-3-x-6-3-11']) {
+    for (const view of ['#chord=Cs-m7b5', '#chord=F-maj13', '#chord=Cs-mmaj9-Gs', '#notes=3-x-0-0-1-0', '#notes=x-3-x-6-3-11']) {
       await page.evaluate((h) => (location.hash = h), view);
       await expect(page.locator(view.startsWith('#chord') ? '#chart' : '#reverse')).toBeVisible();
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();

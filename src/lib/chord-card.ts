@@ -6,16 +6,17 @@
 import type { Preferences } from './account/preferences';
 import { preload, strum, wakeAudio } from './audio';
 import { drawBox, spokenBox, spokenPattern, type BoxLabels } from './chord-box';
-import { overBass, type Chord } from './harmony/chords';
+import { over, symbolOf, type Chord } from './harmony/chords';
 import { favoriteIndex, favoritePattern } from './harmony/favorites';
-import { noteAt, plainly } from './harmony/notes';
+import { noteAt, pitchOf } from './harmony/notes';
 import { moveableShapes, shapesFor, voicesOf, type Frets, type Shape } from './harmony/shapes';
 import { STRING_NAMES } from './theory';
 
-const GROUPS: Record<string, string> = { open: 'Open', E: 'Root on the low E string', A: 'Root on the A string', D: 'Root on the D string' };
+const LOWEST: Record<string, string> = { E: 'low E', A: 'A', D: 'D' };
 /** What the shapes of one kind have in common: "Root on the A string", or the strings that a small shape is on. */
 export function groupOf(s: Shape): string {
-  if (GROUPS[s.group]) return GROUPS[s.group];
+  if (s.group === 'open') return 'Open';
+  if (LOWEST[s.group]) return `${s.bass === '1' ? 'Root' : 'Bass'} on the ${LOWEST[s.group]} string`;
   const used = s.frets.flatMap((f, i) => (f == null ? [] : [STRING_NAMES[i]]));
   const text = `${used.slice(0, -1).join(', ')} and ${used[used.length - 1]} strings`;
   return text[0].toUpperCase() + text.slice(1);
@@ -30,8 +31,8 @@ export function fretsOf(s: Pick<Shape, 'frets'>): string {
 /** "without the 5", "without the 5 and 9". */
 export const without = (degrees: readonly string[]): string =>
   degrees.length ? `without the ${degrees.length > 1 ? `${degrees.slice(0, -1).join(', ')} and ${degrees[degrees.length - 1]}` : degrees[0]}` : '';
-/** The symbol with the lowest note, if that isn't the root: "C/E". */
-export const slashOf = (c: Chord, s: Shape): string => overBass(c, s.bass === '1' ? null : plainly(noteAt(c.root, s.bass)));
+/** The symbol with the lowest note of a shape, if that isn't the root: "C/E". */
+export const slashOf = (c: Chord, s: Shape): string => symbolOf(c.bass ? c : over(c, pitchOf(noteAt(c.root, s.bass))));
 
 /** Plays the strings of a shape one after another, low to high. */
 export function strumFrets(frets: Frets): void {
@@ -84,7 +85,7 @@ export function mountChordCard(host: HTMLElement, c: Chord, { kept, labels = 'fi
     // without a key there are no notes to name, and no frets to count
     const voices = pattern ? voicesOfPattern(s) : voicesOf(c, s.frets);
     box.innerHTML = `<span class="sr-only">Play this shape. ${pattern ? spokenPattern(s.frets) : spokenBox(s.frets)}</span>${drawBox({ ...s, voices, labels: pattern && labels === 'notes' ? 'degrees' : labels, moveable: pattern })}`;
-    place.textContent = [`${s.group === 'open' ? 'Open chord' : groupOf(s)}${pattern ? '' : `, ${fretsOf(s)}`}`, s.bass === '1' ? '' : slashOf(c, s), without(s.missing)].filter(Boolean).join(', ');
+    place.textContent = [`${s.group === 'open' ? 'Open chord' : groupOf(s)}${pattern ? '' : `, ${fretsOf(s)}`}`, s.bass === '1' || c.bass ? '' : slashOf(c, s), without(s.missing)].filter(Boolean).join(', ');
     count.textContent = `${index + 1} of ${shapes.length}`;
     for (const b of host.querySelectorAll<HTMLButtonElement>('.cc-step')) b.disabled = shapes.length < 2;
     sounding().forEach((f, string) => f != null && preload(string, f));

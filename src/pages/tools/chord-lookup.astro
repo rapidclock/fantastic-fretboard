@@ -34,7 +34,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
         <legend class="sr-only">Root</legend>
         {roots.map((names, pitch) => <label><input type="radio" name="root" value={pitch} checked={pitch === 0} aria-label={names.map(spoken).join(' or ')} /><span>{names.map((n) => <b>{n}</b>)}</span></label>)}
       </fieldset>
-      <details id="kinds-fold">
+      <details id="kinds-fold" class="fold" name="picking">
         <summary><span id="kinds-now">major</span><svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg></summary>
       </details>
       <div id="kinds" role="group" aria-label="Kind of chord">
@@ -47,14 +47,21 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
       </div>
     </div>
 
-    <div class="shown">
-      <div class="head">
-        <div class="names" aria-live="polite">
-          <h2 id="chord-name">C</h2>
-          <p><span id="chord-words">C major</span> <button id="respell" class="link" type="button" hidden></button></p>
-        </div>
-        <dl id="formula" class="formula" aria-label="Formula"></dl>
+    <div class="head">
+      <div class="names" aria-live="polite">
+        <h2 id="chord-name">C</h2>
+        <p><span id="chord-words">C major</span> <button id="respell" class="link" type="button" hidden></button></p>
       </div>
+      <dl id="formula" class="formula" aria-label="Formula"></dl>
+    </div>
+    <details id="bass-fold" class="fold" name="picking">
+      <summary><span>Bass <b id="bass-now">C</b></span><svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg></summary>
+    </details>
+    <div id="bass" role="radiogroup" aria-labelledby="bass-word">
+      <span id="bass-word">Bass</span>
+      {roots.map((names, pitch) => <label><input type="radio" name="bass" value={pitch} checked={pitch === 0} aria-label={names.map(spoken).join(' or ')} /><span>{names[0]}</span></label>)}
+    </div>
+    <div class="shown">
       <div class="plank"><NeckBand id="chart-neck" label="The shape on the neck, open strings to fret 15" options={neck} /></div>
       <div class="tools">
         <div id="stepper"></div>
@@ -113,8 +120,9 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
   /* picking a chord */
-  .chart { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: clamp(28px, 3.4vw, 60px); align-items: start; padding-top: clamp(16px, 2vw, 30px); }
-  .pick { position: sticky; top: 10px; max-height: calc(100dvh - 20px); overflow-y: auto; padding: 8px; margin: -8px; }
+  .chart { display: grid; grid-template: auto auto 1fr / 340px minmax(0, 1fr); gap: 0 clamp(28px, 3.4vw, 60px); align-items: start; padding-top: clamp(14px, 1.6vw, 24px); }
+  .chart > :not(.pick) { grid-column: 2; }
+  .pick { grid-area: 1 / 1 / 4 / 2; position: sticky; top: 10px; max-height: calc(100dvh - 20px); overflow-y: auto; padding: 8px; margin: -8px; }
   .keys, .kinds { display: grid; gap: 4px; }
   .keys { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 14px; }
   #kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 4px; }
@@ -123,22 +131,28 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .kinds:last-of-type { grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kinds legend { padding: 0; margin-bottom: 5px; line-height: 1.3; font-size: var(--t-s); color: var(--soft); }
   .keys label, .kinds label { position: relative; }
-  .keys input, .kinds input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .keys input, .kinds input, #bass input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
   .keys span, .kinds span { display: flex; align-items: center; justify-content: center; height: 100%; border-radius: 6px; background: var(--page-2); font-weight: 600; white-space: nowrap; }
   .keys span { min-height: 48px; flex-direction: column; line-height: 1.15; }
   .keys b { font-weight: 750; font-size: var(--t-3); } .keys b + b, .keys b:not(:only-child) { font-size: 0.9375rem; }
   .kinds span { min-height: 34px; padding: 0 1px; font-size: 0.875rem; }
-  .keys input:hover + span, .kinds input:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
+  .keys input:hover + span, .kinds input:hover + span, #bass input:enabled:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
   .keys input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-  .kinds input:checked + span { background: var(--ink); color: var(--page); box-shadow: none; }
-  .keys input:focus-visible + span, .kinds input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
-  #kinds-fold { display: none; }
+  .kinds input:checked + span, #bass input:checked + span { background: var(--ink); color: var(--page); box-shadow: none; }
+  .keys input:focus-visible + span, .kinds input:focus-visible + span, #bass input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .fold { display: none; }
+  #bass { display: grid; grid-template-columns: auto repeat(12, minmax(0, 1fr)); align-items: center; gap: 4px; margin-top: clamp(12px, 1.3vw, 18px); }
+  #bass-word { padding-right: 10px; font-weight: 600; }
+  #bass label { position: relative; }
+  #bass label span { display: grid; place-items: center; min-height: 38px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; }
+  #bass .in span { background: var(--page-2); box-shadow: none; }
+  #bass input:disabled + span { opacity: 0.4; } #bass input:disabled { cursor: default; }
 
   /* its name and formula */
   .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 40px; }
   .names h2, .line h2 { position: relative; }
   .names h2 { font-size: clamp(2.5rem, 4.6vw, 4.25rem); line-height: 1; }
-  .names p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 10px; color: var(--soft); font-size: var(--t-3); line-height: 1.3; }
+  .names p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 3px; color: var(--soft); font-size: var(--t-3); line-height: 1.3; }
   .link { padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-0); color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; white-space: nowrap; }
   .link:hover { text-decoration-thickness: 2px; }
   .formula { display: flex; margin: 0; gap: 3px; }
@@ -147,20 +161,22 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .formula :global(dt) { font: 800 var(--t-7) / 1.1 var(--display); }
   .formula :global(dd) { margin: 3px 0 0; font-weight: 600; color: var(--soft); line-height: 1.2; }
   .formula :global(.root) { background: var(--accent); color: var(--on-accent); } .formula :global(.root dd) { color: inherit; }
+  .formula :global(.bass) { margin-left: 9px; background: var(--ink); color: var(--page); } .formula :global(.bass dd) { color: inherit; }
+  .formula :global(div:nth-last-child(2):has(+ .bass)) { border-radius: 0 7px 7px 0; } .formula :global(div.bass) { border-radius: 7px; }
   .formula :global(.out) { background: none; box-shadow: inset 0 0 0 1.5px var(--line); } .formula :global(.out dt) { color: var(--soft); font-weight: 600; }
 
   /* the shape */
-  .plank { margin-top: clamp(16px, 1.8vw, 26px); }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 14px; }
+  .plank { margin-top: clamp(12px, 1.2vw, 16px); }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 10px; }
   .doing { display: flex; flex-wrap: wrap; gap: 8px; }
   .chart :global(.chord-card) { display: flex; align-items: center; gap: 8px; }
   .chart :global(.cc-box) { display: none; }
   .chart :global(.cc-place) { order: 3; padding-left: 8px; text-align: left; }
   #favorite path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
   #favorite[aria-pressed='true'] path { fill: var(--accent); stroke: var(--accent); }
-  .looks { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 26px; margin-top: 14px; }
+  .looks { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 26px; margin-top: 10px; }
 
-  #shapes { display: flex; flex-wrap: wrap; gap: 26px clamp(28px, 3.4vw, 56px); margin-top: clamp(28px, 3vw, 44px); }
+  #shapes { display: flex; flex-wrap: wrap; gap: 26px clamp(28px, 3.4vw, 56px); margin-top: clamp(20px, 1.9vw, 28px); }
   #shapes :global(h3) { font: 600 var(--t-0) / 1.3 var(--text); margin-bottom: 10px; }
   #shapes :global(.row) { display: flex; flex-wrap: wrap; gap: 6px; margin-inline: -10px; }
   #shapes :global(.shape) { position: relative; display: grid; align-content: start; width: 134px; padding: 12px 10px 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -185,21 +201,27 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
 
 
   @media (max-width: 980px) {
-    .chart { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-    .pick { position: static; max-height: none; overflow: visible; }
-    .keys { grid-template-columns: repeat(12, minmax(0, 1fr)); margin-bottom: 8px; }
+    .chart { grid-template: none / repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .chart > :not(.pick), .pick > * { grid-area: auto / 1 / auto / 3; order: 2; }
+    .chart > .head, .chart > .shown { order: 3; }
+    .pick { display: contents; }
+    .chart .keys { order: 0; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; }
+    .chart .fold { display: block; order: 1; grid-column: 1; align-self: stretch; } .chart #bass-fold { grid-column: 2; }
     .kinds span { min-height: 44px; font-size: 0.9375rem; }
-    #kinds-fold { display: block; }
-    #kinds-fold summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 8px 16px; border-radius: 7px; background: var(--ink); color: var(--page); font-weight: 650; list-style: none; cursor: pointer; }
-    #kinds-fold summary::-webkit-details-marker { display: none; }
-    #kinds-fold[open] summary svg { rotate: 180deg; }
-    #kinds-fold:not([open]) + #kinds { display: none; }
+    .fold summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 100%; min-height: 48px; padding: 8px 16px; border-radius: 7px; background: var(--ink); color: var(--page); font-weight: 650; list-style: none; cursor: pointer; }
+    .fold summary::-webkit-details-marker { display: none; }
+    .fold[open] summary svg { rotate: 180deg; }
+    .fold:not([open]) + #kinds, .fold:not([open]) + #bass { display: none; }
+    #bass { margin: 0; grid-template-columns: repeat(12, minmax(0, 1fr)); } #bass-word { display: none; } #bass label span { min-height: 44px; }
+    .head { margin-top: 12px; }
   }
+  @media (max-width: 359px) { .kinds span { font-size: 0.8125rem; } }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .bar .modes { display: grid; width: 100%; grid-auto-columns: 1fr; }
-    .chart { padding-top: 12px; }
-    .keys { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .chart { padding-top: 12px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+    .chart .keys, #bass { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .fold summary { padding-inline: 12px; } #bass-fold summary { white-space: nowrap; }
     .head { gap: 12px; }
     .names { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; } .names p { margin: 0; font-size: var(--t-0); }
     .formula { width: 100%; } .formula :global(div) { flex: 1; min-width: 0; padding-inline: 2px; } .formula :global(dt) { font-size: var(--t-3); }

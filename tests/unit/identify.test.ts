@@ -30,7 +30,7 @@ describe('naming the notes on the neck', () => {
   it('writes a 6/9 chord over a bass with one slash', () => expect(names('x x 0 2 1 3').join()).not.toMatch(/\/.*\/[^,]*\/|6\/9\//));
   it('has no name for a cluster', () => expect(names('x 3 x 6 3 11')).toEqual([]));
   it('writes a bass note without double signs', () => {
-    for (const t of CHORD_TYPES) for (let p = 0; p < 12; p++) for (const s of shapesFor(chordOn(p, t))) for (const g of identify(midisOf(s.frets))) expect(g.bass ?? '').not.toMatch(/♭♭|𝄪/);
+    for (const t of CHORD_TYPES) for (let p = 0; p < 12; p++) for (const s of shapesFor(chordOn(p, t))) for (const g of identify(midisOf(s.frets))) expect(g.chord.bass?.note ?? '').not.toMatch(/♭♭|𝄪/);
   });
 
   it('knows every chord in the chart when its root is in the bass, nearly always before any other name', () => {
