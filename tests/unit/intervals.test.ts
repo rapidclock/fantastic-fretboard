@@ -6,11 +6,11 @@ import { intervalFromHash, intervalHash, mapFromHash, mapHash, pairHash } from '
 import { noteAt, pitchOf, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
 import { shapesFor } from '../../src/lib/harmony/shapes';
 import { timesOf } from '../../src/lib/intervals/cards';
-import { IN_CHORD, LEVELS, levelOf, MEET, PRESETS, TUNES } from '../../src/lib/intervals/facts';
+import { IN_CHORD, LEVELS, levelOf, MEET, PRESETS, roughnessOf, TUNES } from '../../src/lib/intervals/facts';
 import { drawShape, drawString, drawSwap, drawWider, fretsUp, pairsOf, SHAPE_FRET, skipsFor } from '../../src/lib/intervals/figures';
 import { lowOf, pairFrom, pairOn, stringsFor, type Spot } from '../../src/lib/intervals/hear';
 import { measure } from '../../src/lib/intervals/measure';
-import { nameCard, NAMES } from '../../src/lib/intervals/names';
+import { inTheory, nameCard, NAMES } from '../../src/lib/intervals/names';
 import { midiAt } from '../../src/lib/theory';
 
 // Everything is worked out a second way here, from letters and half steps alone.
@@ -153,6 +153,18 @@ describe('from consonant to dissonant', () => {
   it('has every sound once', () => {
     expect(LEVELS.flatMap((l) => l.steps).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect([0, 3, 6, 12, 13, 17, 18, 24].map((semis) => levelOf(semis).name)).toEqual(['Open consonance', 'Soft consonance', 'Neutral or restless', 'Open consonance', 'Sharp dissonance', 'Depends on the bass', 'Neutral or restless', 'Open consonance']);
+  });
+
+  it('knows how rough each one is, also past the octave', () => {
+    const order = LEVELS.flatMap((l) => l.steps).map(roughnessOf);
+    expect([order[0], order.at(-1)]).toEqual([0, 1]);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect([13, 21, 24].map(roughnessOf)).toEqual([1, 9, 12].map(roughnessOf));
+  });
+
+  it('adds what theory says about augmented and diminished ones', () => {
+    const named = [[4, 6], [5, 6], [5, 8], [7, 9], [9, 15], [4, 5], [6, 9], [9, 13], [1, 1], [8, 11]].map(([number, semis]) => interval(number, semis)!);
+    expect(named.filter((n) => inTheory(n)).map((n) => n.short)).toEqual(['A4', 'd5', 'A5', 'd7', 'A9']);
   });
 
   it('plays the notes that the examples show', () => {
