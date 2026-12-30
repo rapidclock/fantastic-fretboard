@@ -13,7 +13,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30 # usually 10 to 13, more when the browser download is slow
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
