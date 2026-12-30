@@ -1,0 +1,359 @@
+import { describe, expect, it } from 'vitest';
+import { countOf, rowsOf } from '../../src/lib/metronome/bar-view';
+import { beatsOf, clampTempo, countedNotes, groupings, meterOf, spokenNote, tempoName, type Bottom } from '../../src/lib/metronome/meter';
+import * as p from '../../src/lib/metronome/pattern';
+import { Sequencer, type Place, type Program } from '../../src/lib/metronome/sequencer';
+import { clickSounds, cutClips, CLICK_SOUNDS, DRUMS, drumSounds, type ClickSound, type Drum } from '../../src/lib/metronome/sounds';
+import { Taps } from '../../src/lib/metronome/tap';
+
+const RATE = 48000;
+/** Plays block by block, as a sound card does, and returns the sample that every click starts on. */
+function record(rate = RATE) {
+  const hits: { at: number; lanes: number }[] = [];
+  const places: Place[] = [];
+  let frame = 0;
+  let ended = 0;
+  const sequencer = new Sequencer(rate, {
+    hit: (offset, lanes) => hits.push({ at: frame + offset, lanes }),
+    place: (place) => places.push(place),
+    end: () => (ended = frame),
+  });
+  return {
+    hits,
+    places,
+    sequencer,
+    at: () => frame,
+    ended: () => ended,
+    play(seconds: number) {
+      for (const end = frame + seconds * rate; frame < end; frame += 128) sequencer.run(frame, 128);
+    },
+  };
+}
+const steady = (steps = 1): Program => ({ beats: [{ length: 1, bar: true, hits: Array.from({ length: steps }, (_, i) => ({ at: i / steps, lanes: 1 })) }] });
+const bar = (beats: number, steps = 1): Program => ({ beats: Array.from({ length: beats }, (_, b) => ({ ...steady(steps).beats[0], bar: b === 0 })) });
+const state = (change: Partial<p.State> = {}): p.State => ({ ...p.usual(), ...change });
+
+describe('the clock', () => {
+  it.each([
+    [500, 8, 44100],
+    [500, 8, 48000],
+    [133, 7, 44100],
+    [10, 1, 48000],
+  ])('puts every click of %i beats a minute, %i to a beat, on the nearest sample for ten minutes', (bpm, steps, rate) => {
+    const run = record(rate);
+    run.sequencer.start(steady(steps), bpm, 1000);
+    run.play(600);
+    expect(run.hits.length).toBeGreaterThanOrEqual((bpm / 60) * steps * 599);
+    let worst = 0;
+    run.hits.forEach(({ at }, i) => (worst = Math.max(worst, Math.abs(at - (1000 + (i * 60 * rate) / bpm / steps)))));
+    expect(worst).toBeLessThan(0.501);
+  });
+
+  it('keeps its place in the beat when the tempo changes', () => {
+    const run = record();
+    run.sequencer.start(steady(), 60, 0);
+    run.play(1.5); // halfway from the second click to the third
+    const now = run.at();
+    run.sequencer.tempo(120, now);
+    run.play(2);
+    expect(run.hits.slice(0, 4).map((h) => h.at)).toEqual([0, 48000, now + Math.round((96000 - now) / 2), now + Math.round((96000 - now) / 2) + 24000]);
+  });
+
+  it('never loses or doubles a click while a tempo slides', () => {
+    const run = record();
+    run.sequencer.start(steady(4), 60, 0);
+    for (let bpm = 60; bpm <= 500; bpm++) {
+      run.sequencer.tempo(bpm, run.at());
+      run.play(0.01);
+    }
+    const gaps = run.hits.slice(1).map((h, i) => h.at - run.hits[i].at);
+    gaps.slice(1).forEach((gap, i) => expect(gap).toBeLessThanOrEqual(gaps[i] + 1));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual((RATE * 60) / 500 / 4 - 1);
+  });
+
+  it('stays on the beat when the pattern changes', () => {
+    const run = record();
+    run.sequencer.start(bar(4), 100, 0);
+    for (const steps of [2, 3, 8, 1, 5, 7, 4]) {
+      run.play(0.77);
+      run.sequencer.change(bar(4, steps), run.at());
+    }
+    run.play(3);
+    const beat = (RATE * 60) / 100;
+    for (let b = 0; b * beat < run.at() - 128; b++) expect(run.hits.filter((h) => Math.abs(h.at - b * beat) < 2)).toHaveLength(1);
+    expect(new Set(run.hits.map((h) => h.at)).size).toBe(run.hits.length);
+  });
+
+  it('starts a new bar when a pattern gets shorter than where it was', () => {
+    const run = record();
+    run.sequencer.start(bar(4), 60, 0);
+    run.play(3.5);
+    run.sequencer.change(bar(3), run.at());
+    expect(run.places.at(-1)!.beat).toBe(0);
+    run.play(1);
+    expect(run.places.at(-1)!.beat).toBe(1);
+  });
+
+  it('speeds up at the start of every so many bars, and stops there', () => {
+    const run = record();
+    run.sequencer.start({ ...bar(2), faster: { add: 7, every: 2, to: 80 } }, 60, 0);
+    run.play(20);
+    const byBar = run.places.filter((x) => x.beat === 0).map((x) => x.bpm);
+    expect(byBar.slice(0, 10)).toEqual([60, 60, 67, 67, 74, 74, 80, 80, 80, 80]);
+    expect(run.places.every((x, i) => x.bpm === byBar[Math.floor(i / 2)])).toBe(true);
+  });
+
+  it('goes silent for whole bars and comes back in time', () => {
+    const run = record();
+    run.sequencer.start({ ...bar(4), gaps: { play: 2, rest: 1 } }, 240, 0);
+    run.play(6.1);
+    const beats = run.hits.map((h) => h.at / 12000);
+    expect(beats).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 17, 18, 19, 24]);
+    expect(run.places.filter((x) => x.silent).map((x) => x.bar)).toEqual([2, 2, 2, 2, 5, 5, 5, 5]);
+  });
+
+  it('ends with the bar once its time is over', () => {
+    const run = record();
+    run.sequencer.start({ ...bar(4), seconds: 5 }, 120, 0); // bars of two seconds
+    run.play(9);
+    expect(run.hits).toHaveLength(12);
+    expect(run.ended() / RATE).toBeCloseTo(6, 1);
+    const exact = record();
+    exact.sequencer.start({ ...bar(4), seconds: 6 }, 120, 1234);
+    exact.play(9);
+    expect(exact.hits).toHaveLength(12);
+  });
+});
+
+describe('drills that are switched on while it plays', () => {
+  it('count from that moment', () => {
+    const run = record();
+    run.sequencer.start(bar(2), 120, 0); // bars of one second
+    run.play(5.2);
+    run.sequencer.change({ ...bar(2), seconds: 3 }, run.at());
+    run.play(1);
+    run.sequencer.change({ ...bar(2, 2), seconds: 3 }, run.at()); // another pattern doesn't start it over
+    run.play(5);
+    expect(run.ended() / RATE).toBeCloseTo(9, 1);
+
+    const other = record();
+    other.sequencer.start(bar(2), 120, 0);
+    other.play(3.2);
+    other.sequencer.change({ ...bar(2), gaps: { play: 2, rest: 1 }, faster: { add: 60, every: 2, to: 180 } }, other.at());
+    other.play(4);
+    const bars = other.places.filter((x) => x.beat === 0);
+    expect(bars.filter((x) => x.silent).map((x) => x.bar)).toEqual([5, 8]);
+    expect(bars.find((x) => x.bpm === 180)!.bar).toBe(5);
+  });
+});
+
+describe('time signatures', () => {
+  it('groups bars the usual way first, and offers every other way', () => {
+    const first = (top: number, bottom: Bottom) => groupings(top, bottom)[0].join('+');
+    expect([[4, 4], [5, 4], [7, 4], [6, 8], [7, 8], [8, 8], [9, 8], [12, 8], [3, 8], [2, 8]].map(([a, b]) => first(a, b as Bottom))).toEqual(['4', '5', '7', '3+3', '2+2+3', '3+3+2', '3+3+3', '3+3+3+3', '3', '2']);
+    expect(groupings(7, 8).map((g) => g.join('+')).sort()).toEqual(['2+2+3', '2+3+2', '3+2+2']);
+    for (const bottom of [2, 4, 8, 16] as Bottom[])
+      for (let top = 1; top <= 16; top++) for (const g of groupings(top, bottom)) expect(g.reduce((a, b) => a + b, 0)).toBe(top);
+  });
+
+  it('counts 6/8 in dotted quarters, 7/8 in quarters and 3/4 in quarters', () => {
+    const counted = (top: number, bottom: Bottom) => spokenNote(countedNotes(meterOf(top, bottom))[0], bottom);
+    expect([counted(6, 8), counted(7, 8), counted(3, 4), counted(2, 2), counted(6, 16)]).toEqual(['dotted quarter note', 'quarter note', 'quarter note', 'half note', 'dotted eighth note']);
+    expect(beatsOf(meterOf(7, 8)).map((b) => b.length)).toEqual([2, 2, 3]);
+    expect(beatsOf(meterOf(5, 4)).map((b) => b.weight)).toEqual([0, 1, 1, 1, 1]);
+    expect(beatsOf(meterOf(5, 4, [3, 2])).map((b) => b.weight)).toEqual([0, 2, 2, 1, 2]);
+  });
+
+  it('names tempos as a Wittner metronome does, and nothing below its scale', () => {
+    expect([39, 40, 59, 60, 66, 76, 107, 108, 119, 120, 167, 168, 199, 200, 208].map(tempoName)).toEqual(['', 'Largo', 'Largo', 'Larghetto', 'Adagio', 'Andante', 'Andante', 'Moderato', 'Moderato', 'Allegro', 'Allegro', 'Presto', 'Presto', 'Prestissimo', 'Prestissimo']);
+    expect([0, 10.4, 499.6, 9000].map(clampTempo)).toEqual([10, 10, 500, 500]);
+  });
+});
+
+describe('patterns', () => {
+  const twelfths = (id: string, lane: number) => {
+    const g = p.grooveOf(id)!;
+    return p.gridOfGroove(g).flatMap((beat) => beat.map((lanes) => (lanes >> lane) & 1)).join('');
+  };
+  it('has the claves and the bell as they are written', () => {
+    const son = '1001001000101000';
+    const rumba = '1001000100101000';
+    const turned = (s: string) => s.slice(8) + s.slice(0, 8);
+    expect(twelfths('son32', 1)).toBe(son);
+    expect(twelfths('son23', 1)).toBe(turned(son));
+    expect(twelfths('rumba32', 1)).toBe(rumba);
+    expect(twelfths('rumba23', 1)).toBe(turned(rumba));
+    expect(twelfths('bossaclave', 1)).toBe('1001001000100100');
+    expect(twelfths('tresillo', 1)).toBe('10010010');
+    expect(twelfths('bell', 1)).toBe('101011010101');
+    expect(twelfths('bossa', 1)).toBe(twelfths('bossaclave', 1));
+  });
+
+  it('fills every beat of every groove', () => {
+    for (const g of p.GROOVES) {
+      const beats = beatsOf(g.meter);
+      expect(g.rows).toHaveLength(g.drums.length);
+      for (const row of g.rows) {
+        const steps = row.split(' ').map((b) => b.length);
+        expect(steps).toHaveLength(beats.length * g.bars);
+        steps.forEach((n, i) => expect(n % beats[i % beats.length].length).toBe(0));
+      }
+    }
+  });
+
+  it('writes figures that last exactly one beat', () => {
+    const value = (note: string) => {
+      const n = Number(note.replace(/\D/g, ''));
+      return (note.endsWith('.') ? 1.5 : 1) / n;
+    };
+    for (const meter of [meterOf(2, 2), meterOf(4, 4), meterOf(6, 8), meterOf(7, 8), meterOf(6, 16), meterOf(5, 16)]) {
+      const lengths = beatsOf(meter).map((b) => b.length);
+      const shortest = Math.min(...lengths); // where the lengths differ, this one is drawn, and for beats alone both
+      for (const f of p.figuresFor(meter)) {
+        const notes = f.notes.split(' ').filter((n) => /\d/.test(n));
+        const total = notes.reduce((sum, n) => sum + value(n), 0);
+        // three in the time of two, and five, six and seven in the time of four
+        const fits = f.tuplet ? (f.tuplet === 3 ? 2 / 3 : 4 / f.tuplet) : 1;
+        const both = f.id === 'beat' && new Set(lengths).size > 1;
+        expect(total * fits, `${f.name} in ${meter.top}/${meter.bottom}`).toBeCloseTo((shortest + (both ? 3 : 0)) / meter.bottom, 9);
+        if (both) continue;
+        const grid = p.gridOf(meter, f)[lengths.indexOf(shortest)];
+        expect(grid.filter(Boolean)).toHaveLength(notes.filter((n) => !n.startsWith('r')).length);
+      }
+    }
+  });
+
+  it('swings the second of two, and nothing else', () => {
+    const places = (steps: number, units: number, swing: number) => Array.from({ length: steps }, (_, i) => +p.placeOf(i, steps, units, swing).toFixed(4));
+    expect(places(2, 1, 50)).toEqual([0, 0.5]);
+    expect(places(2, 1, 67)).toEqual([0, 0.6667]);
+    expect(places(2, 1, 75)).toEqual([0, 0.75]);
+    expect(places(4, 1, 67)).toEqual([0, 0.3333, 0.5, 0.8333]);
+    expect(places(3, 1, 75)).toEqual([0, 0.3333, 0.6667]);
+    expect(places(6, 3, 75)).toEqual([0, 0.25, 0.3333, 0.5833, 0.6667, 0.9167]);
+    expect(p.canSwing(p.withFigure(state(), '2'))).toBe(true);
+    expect(p.canSwing(p.withFigure(state(), '3'))).toBe(false);
+  });
+
+  it.each(p.POLYRHYTHMS)('spreads %i evenly against %i', (across, beats) => {
+    const played = p.beatsToPlay(p.withPolyrhythm(state(), across, beats));
+    const at = (lane: number) => played.flatMap((b, i) => b.hits.filter((h) => h.lanes & lane).map((h) => i + h.at));
+    expect(at(1)).toEqual(Array.from({ length: beats }, (_, i) => i));
+    const other = at(2);
+    expect(other).toHaveLength(across);
+    other.forEach((x, i) => expect(x).toBeCloseTo((i * beats) / across, 9));
+  });
+
+  it('keeps two rhythms at once in another time signature, or goes back to clicks', () => {
+    const three = p.withPolyrhythm(state(), 3, 2);
+    for (const meter of [meterOf(3, 4), meterOf(4, 4), meterOf(2, 2), meterOf(6, 8), meterOf(9, 4), meterOf(16, 4), meterOf(7, 8), meterOf(1, 4), meterOf(3, 8)]) {
+      const s = p.withMeter(three, meter);
+      expect(p.fromText(p.toText(s)), `${meter.top}/${meter.bottom}`).toEqual(s);
+      expect(s.grid).toHaveLength(beatsOf(meter).length);
+      if (s.kind === 'poly') expect(s.across).not.toBe(s.grid.length);
+      else expect([[16, 4], [7, 8], [1, 4], [3, 8]]).toContainEqual([meter.top, meter.bottom]);
+    }
+    expect(p.withMeter(three, meterOf(3, 4)).across).toBe(4);
+  });
+
+  it('keeps the speed when another note is counted', () => {
+    const six = p.withMeter(state({ bpm: 100 }), meterOf(6, 8));
+    const eighths = p.withCounted(six, 1);
+    expect(eighths.bpm).toBe(300);
+    const seconds = (s: p.State) => p.beatsToPlay(s).reduce((sum, b) => sum + b.length, 0) * (60 / s.bpm);
+    expect(seconds(eighths)).toBeCloseTo(seconds(six), 9);
+    expect(p.withCounted(eighths, 3).bpm).toBe(100);
+  });
+
+  it('keeps the beats as fast in another pattern or time signature', () => {
+    const eighths = p.withCounted(p.withMeter(state({ bpm: 100 }), meterOf(6, 8)), 1);
+    expect(eighths.bpm).toBe(300);
+    expect(p.withMeter(eighths, meterOf(4, 4)).bpm).toBe(100);
+    expect(p.withGroove(eighths, 'rock').bpm).toBe(100);
+    expect(p.withPolyrhythm(eighths, 3, 2).bpm).toBe(100);
+    expect(p.atTempoOf(eighths, state({ bpm: 50, sound: 'beep' }))).toMatchObject({ bpm: 150, counted: 1, sound: 'beep' });
+  });
+
+  it('changes one step at a time', () => {
+    const loud = p.withStep(state(), 1, 0, 0);
+    expect(loud.grid).toEqual([[1], [1], [2], [2]]);
+    expect(p.isEdited(loud)).toBe(true);
+    expect(p.withStep(loud, 1, 0, 0).grid[1]).toEqual([0]);
+    expect(p.isEdited(p.withStep(loud, 1, 0, 1))).toBe(false);
+    const rock = p.withGroove(state(), 'rock');
+    expect(p.withStep(rock, 0, 0, 1).grid[0][0]).toBe(rock.grid[0][0] | 2);
+  });
+
+  it('comes back from its text unchanged, whatever it is', () => {
+    const all = [
+      state(),
+      ...p.GROOVES.map((g) => p.withGroove(state({ bpm: 77 }), g.id)),
+      ...p.POLYRHYTHMS.map(([a, b]) => p.withPolyrhythm(state({ sound: 'cowbell' }), a, b)),
+      ...([2, 4, 8, 16] as Bottom[]).flatMap((bottom) => Array.from({ length: 16 }, (_, i) => meterOf(i + 1, bottom))).flatMap((m) => p.figuresFor(m).map((f) => p.withFigure(p.withMeter(state({ swing: 60 }), m), f.id))),
+      p.withStep(p.withGroove(state(), 'bossa'), 7, 1, 2),
+      p.withCounted(p.withMeter(state(), meterOf(7, 8, [3, 2, 2])), 1),
+    ];
+    for (const s of all) expect(p.fromText(p.toText(s))).toEqual(s);
+    expect(Math.max(...all.map((s) => p.toText(s).length))).toBeLessThan(220);
+  });
+
+  it('takes nothing else for a saved one', () => {
+    const good = p.toText(state());
+    expect(p.fromText(good)).not.toBeNull();
+    for (const [from, to] of [['120', '9'], ['120', '501'], ['120', '1e2'], ['click', 'clack'], ['4/4', '4/3'], ['4/4', '17/4'], ['4/4', '0/4'], ['4/4', '3/4'], ['1.2.2.2', '1.2.2'], ['1.2.2.2', '3.2.2.2'], ['1.2.2.2', '1.2.2.'], ['50', '80'], ['wood', 'toString']]) {
+      expect(good).toContain(from);
+      expect(p.fromText(good.replace(from, to)), `${from} to ${to}`).toBeNull();
+    }
+    for (const bad of ['', 'x', good + ' 1']) expect(p.fromText(bad)).toBeNull();
+  });
+});
+
+describe('tapping', () => {
+  const tapAll = (taps: Taps, times: number[]) => times.map((t) => taps.tap(t)).at(-1);
+  it('finds the tempo, also from uneven taps', () => {
+    expect(new Taps().tap(0)).toBeNull();
+    expect(tapAll(new Taps(), [0, 500, 1000, 1500])).toBeCloseTo(120, 9);
+    expect(tapAll(new Taps(), [0, 512, 995, 1490, 2008, 2499, 3003])!).toBeCloseTo(120, 0);
+  });
+  it('starts over after a pause or at a clearly different speed', () => {
+    const taps = new Taps();
+    tapAll(taps, [0, 500, 1000]);
+    expect(taps.tap(5000)).toBeNull();
+    expect(taps.tap(5400)).toBeCloseTo(150, 9);
+    expect(tapAll(taps, [5600, 5800])).toBeCloseTo(300, 9);
+  });
+});
+
+describe('the drawn bar', () => {
+  it('breaks a long bar into even rows, and never across bars', () => {
+    const rows = (lengths: number[], bars: number, most: number) => rowsOf(lengths, bars, (a, b) => b - a <= most).map(({ from, to }) => to - from);
+    expect(rows(Array(4).fill(1), 1, 4)).toEqual([4]);
+    expect(rows(Array(4).fill(1), 1, 3)).toEqual([2, 2]);
+    expect(rows(Array(8).fill(1), 2, 5)).toEqual([4, 4]);
+    expect(rows(Array(7).fill(1), 1, 4)).toEqual([4, 3]);
+    expect(rows(Array(4).fill(1), 1, 0)).toEqual([1, 1, 1, 1]);
+  });
+  it('counts the way players do', () => {
+    const beat = (top: number, bottom: Bottom, steps: number, length = 1, before = 0, b = 0) => Array.from({ length: steps }, (_, s) => countOf(meterOf(top, bottom), before, b, s, steps, length).text).join(' ');
+    expect(beat(4, 4, 4, 1, 1, 1)).toBe('2 e & a');
+    expect(beat(4, 4, 3)).toBe('1 & a');
+    expect(beat(4, 4, 2, 1, 3, 3)).toBe('4 &');
+    expect(beat(6, 8, 3, 3, 3, 1)).toBe('4 5 6');
+    expect(beat(7, 8, 6, 3, 4, 2)).toBe('5 & 6 & 7 &');
+  });
+});
+
+describe('the sounds', () => {
+  const clips = cutClips(new Float32Array(RATE * 1.2).map((_, i) => (i % 9600 < 4000 ? Math.sin(i / 5) * Math.exp(-(i % 9600) / 700) : 0)), RATE);
+  const every = [...Object.keys(CLICK_SOUNDS).flatMap((s) => clickSounds(s as ClickSound, RATE, clips)), ...drumSounds(Object.keys(DRUMS) as Drum[], RATE, clips)];
+  it('start at once, end in silence and never go over', () => {
+    for (const x of every) {
+      const peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      expect(peak).toBeGreaterThan(0.05);
+      expect(peak).toBeLessThanOrEqual(0.951);
+      expect(x.findIndex((v) => Math.abs(v) > peak * 0.1)).toBeLessThan(RATE * 0.002);
+      expect(Math.abs(x[x.length - 1])).toBeLessThan(0.002);
+      expect(x.every(Number.isFinite)).toBe(true);
+    }
+  });
+});

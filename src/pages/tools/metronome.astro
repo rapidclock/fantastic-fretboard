@@ -1,0 +1,292 @@
+---
+import LockedPage from '../../layouts/LockedPage.astro';
+import { pageOf, tools } from '../../data/pages';
+import { BOTTOMS, MOST_BEATS, TEMPO } from '../../lib/metronome/meter';
+import { GROOVES, MOST_ACROSS, POLYRHYTHMS, SWING } from '../../lib/metronome/pattern';
+import { CLICK_SOUNDS } from '../../lib/metronome/sounds';
+
+const signs = ['2/2', '2/4', '3/4', '4/4', '5/4', '7/4', '3/8', '6/8', '7/8', '9/8', '12/8'];
+const kinds = [['click', 'Clicks'], ['drums', 'Drums'], ['clave', 'Clave'], ['poly', 'Polyrhythm']];
+const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+/** The slider doubles its tempo over equal lengths, so its marks close up like frets. */
+const at = (bpm: number) => Math.log(bpm / TEMPO.least) / Math.log(TEMPO.most / TEMPO.least);
+/** The second says whether there is room for it on a phone. */
+const marks: [number, boolean][] = [[10, true], [20, true], [30, false], [40, true], [60, true], [80, false], [100, true], [120, false], [160, true], [200, false], [240, true], [320, false], [400, false], [500, true]];
+---
+<LockedPage page={pageOf(tools, 'metronome')} title="Metronome: any tempo, time signature and groove | Fantastic Fretboard" description="A metronome for guitarists, from 10 to 500 beats a minute, with every common time signature, subdivisions, swing, drum grooves, claves and polyrhythms. In limited release.">
+  <div id="metronome" class="wrap">
+    <div class="top">
+      <h1 tabindex="-1">Metronome</h1>
+      <div class="sound">
+        <select id="sound" aria-label="Sound">{Object.entries(CLICK_SOUNDS).map(([value, name]) => <option {value}>{name}</option>)}</select>
+        <label class="volume"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M2.5 7.5v5h3.2L10 16V4L5.7 7.5z" fill="currentColor" /><path d="M13 7a4.2 4.2 0 0 1 0 6M15.4 4.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg><span class="sr-only">Volume</span><input id="volume" type="range" min="0" max="100" value="80" /></label>
+      </div>
+    </div>
+
+    <div class="deck">
+      <div class="number">
+        <fieldset id="counted"><legend class="sr-only">Beat</legend></fieldset>
+        <span class="is" aria-hidden="true">=</span>
+        <input id="bpm" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value={TEMPO.usual} aria-label="Beats a minute" />
+      </div>
+      <div class="fine">
+        <p id="tempo-name"></p>
+        <div class="steps">
+          <button id="slower" class="btn" type="button" aria-label="One beat slower"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 10h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button>
+          <button id="quicker" class="btn" type="button" aria-label="One beat faster"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 10h14M10 3v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button>
+          <button id="half" class="btn" type="button">½×<span class="sr-only"> half the tempo</span></button>
+          <button id="twice" class="btn" type="button">2×<span class="sr-only"> twice the tempo</span></button>
+        </div>
+      </div>
+      <div class="go-bar">
+        <button id="tap" class="btn" type="button" aria-keyshortcuts="T">Tap<kbd aria-hidden="true">T</kbd></button>
+        <button id="start" class="btn go" type="button" aria-keyshortcuts="Space"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path class="play" d="M6 3.5v17l15-8.5z" /><path class="halt" d="M5 5h14v14H5z" /></svg><span id="start-word">Start</span><kbd aria-hidden="true">Space</kbd></button>
+      </div>
+      <div class="slide">
+        <input id="slider" type="range" min="0" max="1000" step="0.1" aria-label="Tempo" />
+        <div class="marks" aria-hidden="true">{marks.map(([bpm, main]) => <span class:list={{ main }} style={`--at:${at(bpm).toFixed(4)}`}>{bpm}</span>)}</div>
+      </div>
+    </div>
+    <p id="trouble" role="alert" hidden>The sound didn't start. Load the page again.</p>
+
+    <div id="bar" role="group" aria-label="The bar. Each step has a button on every string."></div>
+    <p id="passed"></p>
+
+    <div class="below">
+      <div class="what">
+        <section aria-labelledby="h-sign">
+          <h2 id="h-sign">Time signature</h2>
+          <div id="signs">
+            {signs.map((sign) => { const [top, bottom] = sign.split('/'); return <button type="button" class="sign" data-sign={sign} aria-pressed="false"><b>{top}</b>{" "}<b>{bottom}</b></button>; })}
+            <button id="other" type="button" class="sign" aria-pressed="false" aria-expanded="false" aria-controls="custom"><span class="sr-only">Other </span><b id="other-top"></b>{" "}<b id="other-bottom"></b><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 10h14M10 3v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" /></svg></button>
+          </div>
+          <div class="sign-more">
+            <div id="custom" hidden>
+              <select id="sign-top" aria-label="Beats in a bar">{upTo(1, MOST_BEATS).map((n) => <option value={n}>{n}</option>)}</select>
+              <span aria-hidden="true">/</span>
+              <select id="sign-bottom" aria-label="Note that is counted">{BOTTOMS.map((n) => <option value={n}>{n}</option>)}</select>
+            </div>
+            <label id="grouping" hidden>Felt as <select id="groups"></select></label>
+          </div>
+        </section>
+
+        <section aria-labelledby="h-pattern">
+          <div class="over">
+            <h2 id="h-pattern">Pattern</h2>
+            <fieldset id="kinds" class="modes">
+              <legend class="sr-only">Kind of pattern</legend>
+              {kinds.map(([value, name]) => <label><input type="radio" id={`kind-${value}`} name="kind" {value} checked={value === 'click'} /><span>{name}</span></label>)}
+            </fieldset>
+          </div>
+          <div id="patterns">
+            <div data-panel="click" id="list-click" class="figures"></div>
+            {(['drums', 'clave'] as const).map((kind) => (
+              <div data-panel={kind} class="names" hidden>
+                {GROOVES.filter((g) => g.kind === kind).map((g) => <button type="button" data-groove={g.id} aria-pressed="false">{g.name}</button>)}
+              </div>
+            ))}
+            <div data-panel="poly" hidden>
+              <div class="names">{POLYRHYTHMS.map(([a, b]) => <button type="button" data-poly={`${a}:${b}`} aria-pressed="false">{a}:{b}</button>)}</div>
+              <p class="against"><select id="across" aria-label="Clicks across the bar">{upTo(2, MOST_ACROSS).map((n) => <option value={n}>{n}</option>)}</select> against <select id="against" aria-label="Beats in the bar">{upTo(2, MOST_ACROSS).map((n) => <option value={n}>{n}</option>)}</select></p>
+            </div>
+          </div>
+          <label id="swinging">Swing <input id="swing" type="range" min={SWING.least} max={SWING.most} value={SWING.least} /><output id="swing-is" for="swing"></output></label>
+        </section>
+      </div>
+
+      <div class="side">
+        <section id="practice" aria-labelledby="h-practice">
+          <h2 id="h-practice">Practice</h2>
+          <div class="drill">
+            <label class="toggle"><input id="faster" type="checkbox" role="switch" /><span class="track" aria-hidden="true"></span>Speed up</label>
+            <p id="faster-how" hidden>From <input id="faster-from" type="number" inputmode="numeric" min={TEMPO.least} max={TEMPO.most} value="80" aria-label="First tempo" /> to <input id="faster-to" type="number" inputmode="numeric" min={TEMPO.least} max={TEMPO.most} value="120" aria-label="Last tempo" />, <span>up <input id="faster-add" type="number" inputmode="numeric" min="1" max="50" value="5" aria-label="Beats a minute to add" /></span> <span>every <input id="faster-every" type="number" inputmode="numeric" min="1" max="64" value="4" aria-label="Bars between steps" /> bars</span></p>
+          </div>
+          <div class="drill">
+            <label class="toggle"><input id="gap" type="checkbox" role="switch" /><span class="track" aria-hidden="true"></span>Silent bars</label>
+            <p id="gap-how" hidden><span>Play <input id="gap-play" type="number" inputmode="numeric" min="1" max="64" value="2" aria-label="Bars to play" /></span>, <span>then <input id="gap-rest" type="number" inputmode="numeric" min="1" max="64" value="2" aria-label="Bars of silence" /> silent</span></p>
+          </div>
+          <div class="drill">
+            <label class="toggle"><input id="timer" type="checkbox" role="switch" /><span class="track" aria-hidden="true"></span>Timer</label>
+            <p id="timer-how" hidden>Stop after <input id="timer-minutes" type="number" inputmode="numeric" min="1" max="180" value="10" aria-label="Minutes" /> min</p>
+          </div>
+        </section>
+        <section aria-labelledby="h-saved">
+          <div class="over">
+            <h2 id="h-saved">Saved</h2>
+            <button id="save" class="btn" type="button">Save this</button>
+          </div>
+          <form id="naming" hidden>
+            <input id="name" type="text" maxlength="40" autocomplete="off" aria-label="Name" />
+            <button class="btn go" type="submit">Save</button>
+            <p id="full" role="alert" hidden>There's no more room. Delete one first.</p>
+          </form>
+          <ul id="saved" hidden></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</LockedPage>
+
+<script>
+  import { openMetronome } from '../../lib/metronome/page';
+  openMetronome();
+</script>
+
+<style is:global>
+  #metronome { padding-block: clamp(4px, 1.2vw, 18px) clamp(36px, 5vw, 72px); }
+  #metronome h1 { font-size: var(--t-7); line-height: 1.2; } #metronome h1:focus { outline: none; }
+  #metronome h2 { font-size: var(--t-3); }
+  #metronome fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  #metronome .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
+  #metronome .sound { display: flex; align-items: center; gap: 18px; }
+  #metronome .is-gone { visibility: hidden; }
+  #metronome .volume { display: flex; align-items: center; gap: 8px; }
+  #metronome :disabled { opacity: 0.5; cursor: default; }
+
+  /* Every slider on the page: a string with a slide on it */
+  #metronome input[type='range'] { appearance: none; height: 44px; margin: 0; background: none; cursor: pointer; border-radius: 8px; touch-action: pan-y; }
+  #metronome input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--strong-line); }
+  #metronome input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: var(--strong-line); }
+  #metronome input[type='range']::-webkit-slider-thumb { appearance: none; width: 14px; height: 26px; margin-top: -11px; border-radius: 5px; border: 0; background: var(--ink); }
+  #metronome input[type='range']::-moz-range-thumb { width: 14px; height: 26px; border-radius: 5px; border: 0; background: var(--ink); }
+  #metronome .volume input { width: 120px; }
+
+  /* Tempo */
+  #metronome .deck { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px clamp(16px, 2.6vw, 48px); margin-top: clamp(4px, 1vw, 12px); }
+  #metronome .number { display: flex; align-items: center; gap: 0.12em; font: 800 clamp(6rem, 14.2vw, 13rem) / 0.8 var(--display); font-stretch: 112%; letter-spacing: -0.03em; }
+  #metronome #counted { display: grid; gap: 4px; }
+  #metronome #counted .nt { display: block; fill: currentColor; height: 62px; width: auto; }
+  #metronome #counted .one { display: block; padding: 0 4px; }
+  #metronome #counted label { position: relative; display: block; }
+  #metronome #counted label .nt { height: 46px; }
+  #metronome #counted input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  #metronome #counted label span { display: grid; place-items: center; min-width: 52px; padding: 7px 10px 6px; border-radius: 8px; color: var(--soft); background: var(--page-2); }
+  #metronome #counted input:hover + span { color: var(--ink); }
+  #metronome #counted input:checked + span { background: var(--ink); color: var(--page); }
+  #metronome #counted input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #metronome #counted input:disabled { cursor: default; } #metronome #counted input:disabled + span { opacity: 0.45; }
+  #metronome .is { font: 600 0.26em / 1 var(--text); color: var(--soft); letter-spacing: 0; }
+  #metronome #bpm { width: 2.62em; height: 0.92em; padding: 0 0.05em; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-stretch: inherit; letter-spacing: inherit; }
+  #metronome #bpm:hover { background: var(--page-2); }
+  #metronome #tempo-name { min-height: 1.15em; font: 700 clamp(var(--t-7), 2.8vw, var(--t-12)) / 1.15 var(--display); }
+  #metronome .steps { display: flex; gap: 6px; margin-top: 14px; }
+  #metronome .steps .btn { width: 56px; min-width: 44px; padding-inline: 6px; user-select: none; -webkit-user-select: none; }
+  #metronome .go-bar { display: flex; gap: 10px; }
+  #metronome .go-bar .btn { position: relative; flex-direction: column; min-width: 132px; min-height: clamp(104px, 10vw, 148px); border-radius: 12px; font: 750 var(--t-7) / 1 var(--display); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  #metronome #start { min-width: 190px; }
+  #metronome #start svg { fill: currentColor; }
+  #metronome:not(.is-playing) .halt, #metronome.is-playing .play { display: none; }
+  #metronome.is-playing #start { background: var(--ink); border-color: var(--ink); color: var(--page); }
+  #metronome kbd { font: 550 0.8125rem / 1 var(--text); letter-spacing: 0; opacity: 0.85; }
+  #metronome .slide { grid-column: 1 / -1; position: relative; --thumb: 18px; }
+  #metronome #slider { display: block; width: 100%; height: 48px; }
+  #metronome #slider::-webkit-slider-thumb { width: 18px; height: 38px; margin-top: -17px; border-radius: 6px; background: var(--accent); }
+  #metronome #slider::-moz-range-thumb { width: 18px; height: 38px; border-radius: 6px; background: var(--accent); }
+  #metronome #slider::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--accent) calc(9px + (100% - 18px) * var(--at, 0.5)), var(--strong-line) 0); }
+  #metronome .marks { position: relative; height: 20px; margin-top: -4px; }
+  #metronome .marks span { position: absolute; left: calc(9px + (100% - 18px) * var(--at)); translate: -50% 0; font: 550 0.875rem / 1.3 var(--text); color: var(--soft); }
+  #metronome .marks span:first-child { translate: -9px 0; } #metronome .marks span:last-child { translate: calc(9px - 100%) 0; }
+  #metronome #trouble { margin-top: 12px; color: var(--danger); font-weight: 600; }
+
+  /* The bar: see src/lib/metronome/bar-view.ts */
+  #bar { margin-top: clamp(14px, 1.8vw, 26px); }
+  .mt-row { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .mt-row + .mt-row { margin-top: 4px; }
+  .mt-lane { fill: var(--soft); font: 600 15px var(--text); }
+  .mt-beat { fill: transparent; transition: fill 0.25s; }
+  .mt-beat.is-now { fill: light-dark(#ffffff70, #ffffff1f); transition: none; }
+  .mt-head { visibility: hidden; }
+  .mt-t1 { stop-color: var(--accent); stop-opacity: 0; } .mt-t2 { stop-color: var(--accent); stop-opacity: 0.34; }
+  .mt-edge { fill: var(--accent); }
+  .mt-dot { transform-box: fill-box; transform-origin: center; stroke-width: 2; }
+  .mt-dot-0 { fill: var(--accent); stroke: var(--accent); }
+  .mt-dot-1 { fill: var(--dot); stroke: var(--dot); }
+  .mt-dot-2 { fill: var(--dot-open); stroke: var(--dot); }
+  .mt-hole { fill: var(--dot); opacity: 0.4; }
+  .mt-count { fill: var(--soft); font: 600 15px var(--text); }
+  .mt-count.is-main { fill: var(--ink); font: 800 26px var(--display); }
+  .mt-count.is-now { fill: var(--accent); }
+  .mt-press { fill: transparent; cursor: pointer; }
+  .mt-press:focus { outline: none; }
+  .mt-press:focus-visible { stroke: var(--accent); stroke-width: 4; }
+  @media (hover: hover) { .mt-press:hover { fill: #ffffff2e; } }
+  #bar.is-silent .mt-row { opacity: 0.45; }
+  #metronome #passed { min-height: 1.6em; max-width: none; text-align: right; font-weight: 600; }
+
+  /* What to play */
+  #metronome .below { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 32px clamp(32px, 5vw, 88px); margin-top: 8px; }
+  #metronome .what, #metronome .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: start; }
+  #metronome .over { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
+  #metronome #signs { display: grid; grid-template-columns: repeat(12, minmax(0, 60px)); gap: 6px; margin-top: 14px; }
+  #metronome :is(.sign, .figure, .names button) { border: 0; border-radius: 8px; background: var(--page-2); color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; }
+  #metronome :is(.sign, .figure, .names button, .load):hover { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
+  #metronome :is(.sign, .figure, .names button, .load)[aria-pressed='true'] { background: var(--ink); color: var(--page); box-shadow: none; }
+  #metronome .sign { display: grid; place-content: center; justify-items: center; height: 74px; padding: 0; }
+  #metronome .sign b { font: 800 1.65rem / 0.98 var(--display); font-stretch: 116%; letter-spacing: -0.02em; }
+  #metronome #other:has(b:not(:empty)) svg { display: none; } #metronome #other b:empty { display: none; }
+  #metronome .sign-more { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+  #metronome #custom, #metronome #grouping, #metronome .against { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-weight: 600; }
+  #metronome #grouping { min-width: 0; white-space: nowrap; } #metronome #groups { min-width: 0; }
+  #metronome .figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+  #metronome button.figure { display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: end; gap: 8px; min-height: 98px; padding: 10px 7px 11px; font-weight: 600; font-size: 0.875rem; line-height: 1.2; }
+  #metronome .nt { fill: currentColor; max-width: 100%; }
+  #metronome .figure .nt { height: 60px; width: auto; overflow: visible; }
+  .nt-number { font: italic 750 15px var(--text); } .nt-bracket { fill: none; stroke: currentColor; stroke-width: 1.3; }
+  #metronome .names { display: flex; flex-wrap: wrap; gap: 6px; }
+  #metronome .names button { min-height: 48px; padding: 8px 18px; font-weight: 650; }
+  #metronome [data-poly] { font: 750 var(--t-3) / 1 var(--display); }
+  #metronome #swinging { display: flex; align-items: center; gap: 14px; margin-top: 16px; font-weight: 600; }
+  #metronome #swing { width: min(260px, 45vw); }
+  #metronome #swing-is { font-weight: 500; }
+
+  /* Practice and saved ones */
+  #metronome .drill { padding-block: 6px; border-bottom: 1px solid var(--line); }
+  #metronome #practice h2 { margin-bottom: 8px; }
+  #metronome .drill p { padding: 2px 0 12px; line-height: 3; }
+  #metronome .drill p span { white-space: nowrap; }
+  #metronome .drill input[type='number'], #metronome #name { min-height: 44px; border: 1.5px solid var(--strong-line); border-radius: 7px; background: var(--raised); color: var(--ink); font: 650 var(--t-0) / 1.2 var(--text); }
+  #metronome .drill input[type='number'] { appearance: textfield; width: 62px; padding: 4px; margin-inline: 3px; text-align: center; }
+  #metronome .drill input::-webkit-inner-spin-button, #metronome .drill input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+  #metronome #naming { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 14px; }
+  #metronome #name { padding: 10px 14px; } #metronome #full { grid-column: 1 / -1; }
+  #metronome #saved { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  #metronome #saved li { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 4px; }
+  #metronome .load { display: grid; padding: 8px 14px 9px; border: 0; border-radius: 8px; background: var(--page-2); color: var(--ink); font: inherit; line-height: 1.3; text-align: left; cursor: pointer; }
+  #metronome .load b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; } #metronome .load small { font-size: 0.875rem; opacity: 0.85; }
+  #metronome .drop { border: 0; border-radius: 8px; background: none; color: var(--soft); cursor: pointer; } #metronome .drop:hover { background: var(--page-2); color: var(--ink); }
+
+  @media (max-width: 70em) {
+    #metronome .deck { grid-template-columns: auto minmax(0, 1fr); }
+    #metronome .go-bar { grid-column: 1 / -1; } #metronome .go-bar .btn { flex: 1; flex-direction: row; min-height: 76px; }
+  }
+  @media (min-width: 56.26em) and (max-width: 74em) { #metronome #signs { grid-template-columns: repeat(6, 60px); } }
+  @media (max-width: 56.25em) { #metronome .below { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 43.75em) {
+    /* the two buttons stay under the thumb */
+    #metronome { display: flex; flex-direction: column; padding-bottom: 0; }
+    #metronome .top { flex-wrap: nowrap; gap: 10px; } #metronome .volume { display: none; } #metronome .sound select { min-height: 44px; }
+    #metronome .deck { display: contents; }
+    #metronome .number { justify-content: center; margin-block: 8px 2px; font-size: clamp(5rem, 27vw, 9rem); }
+    #metronome .fine { display: grid; justify-items: center; } #metronome .steps { margin-block: 2px 0; width: 100%; } #metronome .steps .btn { flex: 1; }
+    #metronome .go-bar { order: 1; position: sticky; z-index: 4; bottom: 0; margin: 28px calc(var(--gutter) * -1) 0; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--line); }
+    #metronome .go-bar .btn { min-width: 0; min-height: 62px; } #metronome #start { flex: 1.7; } #metronome kbd { display: none; }
+    #metronome :is(button, input, select, .mt-press) { scroll-margin-bottom: 100px; }
+    #metronome .marks span:not(.main) { display: none; }
+    #metronome #kinds { width: 100%; grid-auto-columns: auto; } #metronome #kinds span { padding-inline: 6px; }
+    #metronome .figures { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+    #metronome #signs { grid-template-columns: repeat(6, minmax(0, 1fr)); } #metronome .sign { height: 68px; }
+    #bar { margin-top: 6px; }
+    .mt-lane { font-size: 12.5px; } .mt-count { font-size: 14px; } .mt-count.is-main { font-size: 22px; }
+  }
+  @media (max-width: 43.75em) and (min-height: 600px) {
+    /* a bar of one row stays in view, to see what a choice further down does */
+    #bar[data-rows='1'] { position: sticky; z-index: 3; top: 8px; background: var(--page); box-shadow: 0 0 0 100vmax var(--page); clip-path: inset(-8px -100vmax -2px); }
+    #metronome:has(#bar[data-rows='1']) .below :is(button, input, select) { scroll-margin-top: 200px; }
+  }
+  @media (max-width: 22.5em) { #metronome .top { flex-wrap: wrap; } #metronome #kinds span { padding-inline: 2px; font-size: 0.9375rem; } }
+  @media (prefers-reduced-motion: reduce) { .mt-beat { transition: none; } }
+  @media (forced-colors: active) {
+    #metronome :is(.sign, .figure, .names button, .load)[aria-pressed='true'], #metronome #counted input:checked + span { outline: 3px solid Highlight; }
+    .mt-dot { fill: CanvasText; stroke: CanvasText; } .mt-beat.is-now, .mt-edge { fill: Highlight; } .mt-lane, .mt-count { fill: CanvasText; } .mt-count.is-now { fill: Highlight; }
+  }
+</style>

@@ -14,6 +14,10 @@ function pretend() {
     constructor() {
       element = this;
     }
+    onpause = () => {};
+    addEventListener(_: string, listener: () => void) {
+      this.onpause = listener;
+    }
     async play() {
       this.paused = false;
     }
@@ -64,6 +68,10 @@ function pretend() {
     started,
     state: () => `${context.state} ${element.paused ? 'paused' : 'playing'}`,
     interrupt: () => context.stop('interrupted'),
+    pullOut: () => {
+      element.pause();
+      element.onpause();
+    },
     show: (shown: boolean) => {
       page.hidden = !shown;
       page.listener();
@@ -115,6 +123,31 @@ describe('sound in Safari', () => {
     expect(browser.started).toEqual(['running playing', 'running playing']);
     await vi.advanceTimersByTimeAsync(3_000);
     expect(browser.state()).toBe('suspended paused');
+  });
+
+  it('keeps going in a hidden page for as long as the metronome plays', async () => {
+    const cut = vi.fn();
+    audio.keepAwake(cut);
+    browser.show(false);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(browser.state()).toBe('running playing');
+    browser.pullOut(); // the browser may pause the element of a hidden page: it goes on
+    await vi.advanceTimersByTimeAsync(500);
+    expect(browser.state()).toBe('running playing');
+    expect(cut).not.toHaveBeenCalled();
+    audio.keepAwake(null);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(browser.state()).toBe('suspended paused');
+  });
+
+  it('tells the metronome when the browser stops the sound in front of someone, for example without headphones', () => {
+    const cut = vi.fn();
+    audio.keepAwake(cut);
+    browser.pullOut();
+    expect(cut).toHaveBeenCalledOnce();
+    audio.keepAwake(null);
+    browser.pullOut();
+    expect(cut).toHaveBeenCalledOnce();
   });
 
   it('stops the audio element when a phone cuts a note short', async () => {
