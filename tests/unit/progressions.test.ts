@@ -361,7 +361,7 @@ describe('playing', () => {
     vi.useFakeTimers();
     const heard: string[] = [];
     const lit: (number | null)[] = [];
-    const player = new Player((span) => heard.push(`${span} at ${Math.round(performance.now() - begin)}`), (span) => lit.push(span), 120);
+    const player = new Player((span) => void heard.push(`${span} at ${Math.round(performance.now() - begin)}`), (span) => lit.push(span), 120);
     const begin = performance.now();
     player.start(spansOf(get('vi-IV-V'))); // a bar each of vi and IV, two bars of V; a bar lasts two seconds
     vi.advanceTimersByTime(8000);
@@ -374,6 +374,27 @@ describe('playing', () => {
     expect(lit.at(-1)).toBeNull();
     vi.advanceTimersByTime(9000);
     expect(heard).toHaveLength(11);
+  });
+
+  it('counts from the moment that the first chord sounds, if that has to wait', async () => {
+    vi.useFakeTimers();
+    const heard: number[] = [];
+    let begin = performance.now();
+    const player = new Player(async () => {
+      if (!heard.length) await new Promise((done) => setTimeout(done, 400));
+      heard.push(Math.round(performance.now() - begin));
+    }, () => {}, 120);
+    player.start(spansOf(get('vi-IV-V')));
+    expect(player.playing).toBe(true);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(heard).toEqual([400, 1400, 2400]);
+    player.stop();
+    heard.length = 0;
+    begin = performance.now();
+    player.start(spansOf(get('vi-IV-V')));
+    player.stop(); // before it sounds: nothing follows
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(heard).toEqual([400]);
   });
 });
 

@@ -260,9 +260,9 @@ rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; }
 .cb-open circle { fill: none; stroke: var(--ink); }
 .cb-open text { fill: var(--ink); }
 /* A chord with arrows: see src/lib/chord-card.ts */
-.chord-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 8px 10px; }
+.chord-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 8px 4px; }
 .cc-step { width: 48px; padding: 0; }
-.cc-box { position: relative; width: 100%; max-width: 230px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.cc-box { position: relative; width: 100%; max-width: 254px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .cc-place { grid-column: 1 / -1; text-align: center; font-weight: 600; }
 .cc-count { margin-left: 8px; font-weight: 400; color: var(--soft); white-space: nowrap; }
 

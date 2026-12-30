@@ -91,10 +91,10 @@ export function mountPatternView({ kept, arpeggio = false, fast }: Settings): Pa
   let speed = kept.get<Speed>('patterns.speed', 'slow', ['slow', 'fast']);
   /** What sounds, or sounded last. */
   let on: { string: number; fret: number } | null = null;
-  let playing: ReturnType<typeof setTimeout> | undefined;
-  /** The notes that are still to come, and when the last one sounded. */
+  /** While it plays: when the last note sounded, unless one is still waiting for its sound, and the timer of the next. */
+  let playing: { since?: number; next?: ReturnType<typeof setTimeout> } | undefined;
+  /** The notes that are still to come. */
   let left: { string: number; fret: number }[] = [];
-  let since = 0;
   /** Keeps a phone's screen on while it plays, where the browser can. A slow scale takes longer than a phone waits. */
   let lit: Promise<WakeLockSentinel | void> | undefined;
 
@@ -115,16 +115,17 @@ export function mountPatternView({ kept, arpeggio = false, fast }: Settings): Pa
   };
   function sound(string: number, fret: number) {
     silence(); // one note at a time, as in a solo
-    void play(string, fret);
+    const heard = play(string, fret);
     on = { string, fret };
     light();
     neck.swing(string, fret);
+    return heard;
   }
   const neck = mountNeck(svg, { marks: [] }, {
     onPress(string, fret) {
       stop();
       wakeAudio();
-      sound(string, fret);
+      void sound(string, fret);
     },
     onReach: preload,
     onDraw: light,
@@ -176,7 +177,7 @@ export function mountPatternView({ kept, arpeggio = false, fast }: Settings): Pa
 
   function stop() {
     if (playing === undefined) return;
-    clearTimeout(playing);
+    clearTimeout(playing.next);
     playing = undefined;
     void lit?.then((lock) => lock?.release()).catch(() => {});
     lit = undefined;
@@ -194,20 +195,25 @@ export function mountPatternView({ kept, arpeggio = false, fast }: Settings): Pa
     says('Stop');
     lit = navigator.wakeLock?.request('screen').catch(() => {}); // it plays without
     left = notes;
-    next();
+    playing = {};
+    void next();
   }
-  function next() {
+  async function next() {
+    const mine = playing;
     const note = left.shift();
-    if (!note) return stop();
-    sound(note.string, note.fret);
-    since = performance.now();
+    if (!mine || !note) return stop();
+    mine.since = undefined;
+    await sound(note.string, note.fret); // the first may have to wait for its sound, and the next one would cut it off
+    if (playing !== mine) return;
+    mine.since = performance.now();
     wait();
   }
   /** Sets the time of the next note, also when the speed changes in the middle of one. The last note rings a little longer. */
   function wait() {
+    if (playing?.since === undefined) return;
     const pace = speed === 'slow' ? SLOW : fast;
-    clearTimeout(playing);
-    playing = setTimeout(next, since + (left.length ? pace : Math.max(pace, fast * 3)) * 1000 - performance.now());
+    clearTimeout(playing.next);
+    playing.next = setTimeout(next, playing.since + (left.length ? pace : Math.max(pace, fast * 3)) * 1000 - performance.now());
   }
   button.addEventListener('click', () => {
     if (playing === undefined) return start();
@@ -238,7 +244,7 @@ export function mountPatternView({ kept, arpeggio = false, fast }: Settings): Pa
   $('pattern-speed').addEventListener('change', () => {
     speed = chosen($('pattern-speed')) as Speed;
     kept.set('patterns.speed', speed);
-    if (playing !== undefined) wait();
+    wait();
   });
   choose($('pattern-labels'), labels);
   $('pattern-labels').addEventListener('change', () => {

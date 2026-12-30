@@ -65,7 +65,7 @@ const groups = CHART.map(({ title, ids }) => ({
   .chart :global(.links) { display: flex; gap: 18px; margin-top: 6px; font-size: var(--t-s); font-weight: 600; } .chart :global(.links a) { padding-block: 7px; }
   .chart :global(.shapes) { display: grid; grid-template-columns: repeat(2, minmax(0, 132px)); align-content: start; margin-left: -8px; }
   .chart :global(.where) { display: none; }
-  .chart :global(.shape) { display: grid; align-content: start; padding: 8px 8px 9px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+  .chart :global(.shape) { display: grid; align-content: start; padding: 8px 3px 9px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
   .chart :global(.shape:hover) { background: var(--page-2); } .chart :global(.shape:active) { background: var(--raised); }
   .chart :global(.cap) { padding-top: 7px; font-size: 0.875rem; font-weight: 600; line-height: 1.25; text-align: center; }
 
@@ -85,7 +85,7 @@ const groups = CHART.map(({ title, ids }) => ({
     .chart :global(.cells) { grid-column: 1; } .chart :global(.links) { grid-column: 2; grid-row: 2; align-self: center; }
     .chart :global(.shapes) { margin: 0 -4px; grid-template-columns: minmax(0, 1fr); }
     .chart :global(.where) { display: block; text-align: center; font-size: var(--t-s); font-weight: 600; }
-    .chart :global(.shape) { padding: 6px 4px 8px; }
+    .chart :global(.shape) { padding: 6px 1px 8px; }
   }
   @media (max-width: 374px) {
     .chart :global(.what) { grid-template-columns: minmax(0, 1fr); }

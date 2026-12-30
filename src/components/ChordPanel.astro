@@ -14,8 +14,8 @@ const { id } = Astro.props;
     <div class="cp-doing">
       <slot />
       <button type="button" class="btn cp-strum">Strum</button>
-      <button type="button" class="btn cp-favorite" aria-pressed="false" aria-label="Favorite shape" title="Favorite shape"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.7.7-4.2 4 1.1 5.7L10 14.7 4.9 17.5 6 11.8l-4.2-4 5.7-.7z" /></svg><span class="long">Favorite</span></button>
       <a class="btn cp-all" href="">All shapes</a>
+      <button type="button" class="btn cp-favorite" aria-pressed="false" aria-label="Mark preferred shape" title="Mark preferred shape"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.7.7-4.2 4 1.1 5.7L10 14.7 4.9 17.5 6 11.8l-4.2-4 5.7-.7z" /></svg><span class="long">Mark preferred shape</span></button>
     </div>
     <div class="cp-text" aria-live="polite"><p class="cp-why"></p><p class="cp-more"></p></div>
   </div>
@@ -23,7 +23,7 @@ const { id } = Astro.props;
 <style is:global>
   .chord-panel { container-type: inline-size; }
   .cp-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 20px; }
-  .chord-panel .chord-card { gap: 6px; }
+  .chord-panel .chord-card { gap: 6px 1px; }
   @container (min-width: 450px) {
     .cp-in { grid-template-columns: min(258px, 52%) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; }
     .cp-in > * { grid-column: 2; } .cp-in > .cp-card { grid-area: 1 / 1 / 4 / 2; align-self: start; }
@@ -40,11 +40,13 @@ const { id } = Astro.props;
   .cp-notes .root { background: var(--root); color: var(--on-root); } .cp-notes .root dd { color: inherit; }
   .cp-text { min-height: 6em; line-height: 1.45; }
   .cp-more { margin-top: 4px; font-size: var(--t-s); color: var(--soft); }
-  .cp-card .cc-box { max-width: 190px; }
+  .cp-card .cc-box { max-width: 210px; }
   .cp-card .cc-place { min-height: 3.2em; font-size: var(--t-s); text-wrap: balance; }
   .cp-doing { display: flex; flex-wrap: wrap; gap: 6px; }
   .cp-doing .btn { padding-inline: 12px; }
   .cp-favorite { gap: 6px; }
+  /* its words change with a press, so it has a line to itself where it could jump to one */
+  @container (max-width: 540px) { .cp-favorite { order: 2; margin-top: -6px; } .cp-doing::after { content: ''; order: 1; flex-basis: 100%; } }
   .cp-favorite path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
   .cp-favorite[aria-pressed='true'] path { fill: var(--accent); stroke: light-dark(var(--accent-edge), var(--accent)); }
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /** Just enough of a browser to watch when the sound is on its way and when it sleeps. */
 function pretend() {
   const node = () => ({ connect: (to: unknown) => to, disconnect() {} });
-  const value = () => ({ value: 0, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const value = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
   const page = { hidden: false, listener: () => {} };
   const started: string[] = [];
   let element: Element;
@@ -18,8 +18,11 @@ function pretend() {
     addEventListener(_: string, listener: () => void) {
       this.onpause = listener;
     }
+    /** How long it takes until it says that it plays. */
+    slow = 0;
     async play() {
       this.paused = false;
+      if (this.slow) await new Promise((done) => setTimeout(done, this.slow));
     }
     pause() {
       this.paused = true;
@@ -49,8 +52,9 @@ function pretend() {
       this.from = Date.now();
       this.state = 'running';
     }
+    createConstantSource = () => ({ ...node(), offset: value(), start() {}, stop() {} });
     createGain = () => ({ ...node(), gain: value() });
-    createDynamicsCompressor = () => ({ ...node(), threshold: value(), ratio: value(), attack: value() });
+    createDynamicsCompressor = () => ({ ...node(), threshold: value(), ratio: value(), attack: value(), release: value() });
     createMediaStreamDestination = () => ({ ...node(), stream: {} });
     createBuffer = (_: number, length: number, rate: number) => ({ duration: length / rate, copyToChannel() {} });
     createBufferSource = () => ({ ...node(), playbackRate: value(), stop() {}, start: () => started.push(`${context.state} ${element.paused ? 'paused' : 'playing'}`) });
@@ -67,6 +71,7 @@ function pretend() {
   return {
     started,
     state: () => `${context.state} ${element.paused ? 'paused' : 'playing'}`,
+    slow: (ms: number) => (element.slow = ms),
     interrupt: () => context.stop('interrupted'),
     pullOut: () => {
       element.pause();
@@ -82,17 +87,43 @@ function pretend() {
 describe('sound in Safari', () => {
   let browser: ReturnType<typeof pretend>;
   let audio: typeof import('../../src/lib/audio');
+  /** One note, and the moment that it waits for the audio element. */
+  const pluck = async () => {
+    const played = audio.play(0, 0, 'clean');
+    await vi.advanceTimersByTimeAsync(200);
+    await played;
+  };
   beforeEach(async () => {
     vi.useFakeTimers();
     browser = pretend();
     vi.resetModules();
     audio = await import('../../src/lib/audio');
     audio.wakeAudio();
-    await audio.play(0, 0, 'clean');
+    await pluck();
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('waits a moment for the audio element: it says that it plays before any sound comes through', async () => {
+    await vi.advanceTimersByTimeAsync(31_000);
+    void audio.play(0, 0, 'clean');
+    await vi.advanceTimersByTimeAsync(140);
+    expect(browser.state()).toBe('running playing');
+    expect(browser.started).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(browser.started).toHaveLength(2);
+  });
+
+  it('waits that moment too when the audio element takes long to play', async () => {
+    await vi.advanceTimersByTimeAsync(31_000);
+    browser.slow(350);
+    void audio.play(0, 0, 'clean');
+    await vi.advanceTimersByTimeAsync(490);
+    expect(browser.started).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(browser.started).toHaveLength(2);
   });
 
   it('stops the audio element after half a minute without a note', async () => {
@@ -112,14 +143,14 @@ describe('sound in Safari', () => {
     browser.show(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(browser.state()).toBe('running paused');
-    await audio.play(0, 0, 'clean');
+    await pluck();
     expect(browser.started).toEqual(['running playing', 'running playing']);
   });
 
   it('plays a note that a hidden page asks for by itself', async () => {
     browser.show(false);
     await vi.advanceTimersByTimeAsync(3_000);
-    await audio.play(0, 0, 'clean');
+    await pluck();
     expect(browser.started).toEqual(['running playing', 'running playing']);
     await vi.advanceTimersByTimeAsync(3_000);
     expect(browser.state()).toBe('suspended paused');
@@ -132,6 +163,11 @@ describe('sound in Safari', () => {
     await vi.advanceTimersByTimeAsync(600_000);
     expect(browser.state()).toBe('running playing');
     browser.pullOut(); // the browser may pause the element of a hidden page: it goes on
+    await vi.advanceTimersByTimeAsync(500);
+    expect(browser.state()).toBe('running playing');
+    browser.pullOut(); // and may do so again right after
+    await vi.advanceTimersByTimeAsync(60);
+    browser.pullOut();
     await vi.advanceTimersByTimeAsync(500);
     expect(browser.state()).toBe('running playing');
     expect(cut).not.toHaveBeenCalled();
