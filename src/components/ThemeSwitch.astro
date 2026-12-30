@@ -30,7 +30,7 @@ const name = `theme-${place}`;
   .switch:has([value='dark']:checked) { --at: 2; }
   label:has(:checked) { color: var(--page); }
   label:has(:checked) svg { background: none; box-shadow: none; }
-  label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: -1px; border-radius: 50%; }
+  label:has(:focus-visible) { outline: 3px solid var(--accent-line); outline-offset: -1px; border-radius: 50%; }
   @media (prefers-reduced-motion: reduce) { .knob { transition: none; } }
 </style>
 <script>

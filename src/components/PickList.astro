@@ -36,7 +36,7 @@ const { id, legend, groups, now = groups[0].items[0].name } = Astro.props;
   .main b { font: 800 var(--t-3) / 1.1 var(--display); font-stretch: 106%; } .main i { color: inherit; }
   input:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
   input:checked + span { background: var(--ink); color: var(--page); box-shadow: none; } input:checked + span i { color: inherit; }
-  input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; }
   details { display: none; }
   @media (forced-colors: active) { input:checked + span, a[aria-current] span { outline: 3px solid Highlight; } }
   @media (max-width: 980px) {
