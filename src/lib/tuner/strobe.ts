@@ -147,7 +147,7 @@ export class Strobe {
     };
     this.ink = style.color;
     this.soft = read('strong-line');
-    this.accent = read('accent');
+    this.accent = read('accent-line');
     this.good = read('good');
     probe.remove();
   }

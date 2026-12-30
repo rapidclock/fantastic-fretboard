@@ -12,7 +12,7 @@ const { size = 18 } = Astro.props;
 <style>
   .padlock { flex: none; vertical-align: -0.14em; overflow: visible; }
   .shackle { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
-  .body { fill: var(--accent); }
+  .body { fill: var(--accent); stroke: var(--accent-edge); stroke-width: 1.6; }
   .hole { fill: var(--on-accent); }
   .open { display: none; }
   :global(:root[data-inside]) .open { display: block; }

@@ -181,7 +181,7 @@ const steps = [-1, 1, -5, 5];
   .dl-string { fill: none; stroke: var(--wound); stroke-width: 2.4; }
   .dl-nut { stroke: var(--nut); stroke-width: 6; }
   .dl-hand { transform-origin: 160px 160px; transform: rotate(var(--turned, 0deg)); }
-  .dl-dot { fill: var(--accent); }
+  .dl-dot { fill: var(--accent); stroke: var(--accent-edge); stroke-width: 2; }
   #metronome .middle { position: absolute; inset: 20%; border-radius: 50%; display: grid; justify-items: center; align-content: center; gap: 1.5cqw; } /* a finger that starts here scrolls the page */
   #metronome #counted { display: flex; gap: 4px; height: 13cqw; align-items: center; }
   #metronome #counted .nt { display: block; fill: currentColor; height: 12cqw; width: auto; }
@@ -191,7 +191,7 @@ const steps = [-1, 1, -5, 5];
   #metronome #counted label span { display: grid; place-items: center; min-width: 42px; padding: 5px 8px; border-radius: 7px; color: var(--soft); background: var(--page-2); }
   #metronome #counted input:hover + span { color: var(--ink); }
   #metronome #counted input:checked + span { background: var(--ink); color: var(--page); }
-  #metronome #counted input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #metronome #counted input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; }
   #metronome #counted input:disabled { cursor: default; } #metronome #counted input:disabled + span { opacity: 0.45; }
   #metronome #bpm { width: 2.5em; height: 0.94em; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; font: 800 25cqw / 0.8 var(--display); font-stretch: 112%; letter-spacing: -0.03em; text-align: center; }
   #metronome #bpm:hover { background: var(--page-2); }
@@ -216,19 +216,19 @@ const steps = [-1, 1, -5, 5];
   .mt-beat { fill: transparent; transition: fill 0.25s; }
   .mt-beat.is-now { fill: light-dark(#ffffff70, #ffffff1f); transition: none; }
   .mt-head { visibility: hidden; }
-  .mt-t1 { stop-color: var(--accent); stop-opacity: 0; } .mt-t2 { stop-color: var(--accent); stop-opacity: 0.34; }
-  .mt-edge { fill: var(--accent); }
+  .mt-t1 { stop-color: var(--accent-line); stop-opacity: 0; } .mt-t2 { stop-color: var(--accent-line); stop-opacity: 0.34; }
+  .mt-edge { fill: var(--accent-line); }
   .mt-dot { transform-box: fill-box; transform-origin: center; stroke-width: 2; }
-  .mt-dot-0 { fill: var(--accent); stroke: var(--accent); }
+  .mt-dot-0 { fill: var(--accent); stroke: light-dark(var(--accent-edge), var(--accent)); }
   .mt-dot-1 { fill: var(--dot); stroke: var(--dot); }
   .mt-dot-2 { fill: var(--dot-open); stroke: var(--dot); }
   .mt-hole { fill: var(--dot); opacity: 0.4; }
   .mt-count { fill: var(--soft); font: 600 15px var(--text); }
   .mt-count.is-main { fill: var(--ink); font: 800 26px var(--display); }
-  .mt-count.is-now { fill: var(--accent); }
+  .mt-count.is-now { fill: var(--accent-line); }
   .mt-press { fill: transparent; cursor: pointer; }
   .mt-press:focus { outline: none; }
-  .mt-press:focus-visible { stroke: var(--accent); stroke-width: 4; }
+  .mt-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; }
   @media (hover: hover) { .mt-press:hover { fill: #ffffff2e; } }
   #bar.is-silent .mt-row { opacity: 0.45; }
   #metronome #passed { min-height: 1.6em; margin-bottom: 10px; max-width: none; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -261,11 +261,11 @@ const steps = [-1, 1, -5, 5];
   #climb { position: relative; margin-top: 12px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
   #climb svg { display: block; overflow: visible; }
   .cl-wood { fill: var(--wood-2); } .cl-step { fill: transparent; } .cl-step.is-on { fill: var(--wood-1); }
-  .cl-past { fill: var(--accent); opacity: 0.34; }
+  .cl-past { fill: var(--accent-line); opacity: 0.34; }
   .cl-frets { stroke: var(--fret); stroke-width: 1.5; }
   .cl-top { fill: none; stroke: var(--wound); stroke-width: 3; stroke-linejoin: round; }
   .cl-tip { position: absolute; z-index: 1; translate: -50%; padding: 5px 10px; border-radius: 6px; background: var(--ink); color: var(--page); font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; pointer-events: none; }
-  .cl-head { fill: none; stroke: var(--accent); stroke-width: 3; }
+  .cl-head { fill: none; stroke: var(--accent-line); stroke-width: 3; }
   .cl-bpm { fill: var(--ink); font: 750 14px var(--display); } .cl-bar { fill: var(--soft); font: 600 13px var(--text); }
   #metronome .climb-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; } #metronome h2 + .climb-set { margin-top: 8px; }
   #metronome .climb-go { flex: 1 1 335px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; }
@@ -300,7 +300,7 @@ const steps = [-1, 1, -5, 5];
     #metronome #tabs b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; font-weight: 750; color: var(--ink); }
     @media (hover: hover) { #metronome #tabs button:not([aria-selected='true']):hover { background: var(--raised); } }
     #metronome #tabs [aria-selected='true'] { background: var(--ink); color: var(--page); } #metronome #tabs [aria-selected='true'] b { color: inherit; }
-    #metronome #tabs b.is-on { justify-self: center; max-width: 100%; padding-inline: 8px; border-radius: 5px; background: var(--accent); color: var(--on-accent); }
+    #metronome #tabs b.is-on { justify-self: center; max-width: 100%; padding-inline: 8px; border-radius: 5px; background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
     #metronome :is(.what, .side) { display: contents; }
     #metronome .panel:not(#panel-tempo) { grid-area: 2 / 2 / 4; align-self: start; }
     #metronome #panel-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr)); gap: 0 28px; }

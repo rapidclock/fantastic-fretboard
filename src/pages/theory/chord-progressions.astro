@@ -62,8 +62,8 @@ const sounds = [
   .page .keys b { font-weight: 750; font-size: var(--t-3); } .page .keys .two b { font-size: 0.9375rem; }
   .page .generic span { padding-inline: 18px; font-weight: 700; }
   .page .keys input:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
-  .page .keys input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-  .page .keys input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .page .keys input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
+  .page .keys input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; }
 
   .page .panes { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(24px, 3vw, 56px); align-items: start; }
 
@@ -104,14 +104,14 @@ const sounds = [
   .page .list li:last-child { border-bottom: 1px solid var(--line); }
   .page .list a { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 12px 10px 12px 12px; border-left: 4px solid transparent; text-decoration: none; }
   .page .list a:hover { background: var(--page-2); }
-  .page .list a[aria-current] { border-color: var(--accent); background: var(--page-2); }
+  .page .list a[aria-current] { border-color: var(--accent-line); background: var(--page-2); }
   .page .about { display: grid; gap: 5px; min-width: 0; font-size: var(--t-s); line-height: 1.3; }
   .page .about .name { font-weight: 700; }
   .page .about .songs { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .page .badges { display: flex; flex-wrap: wrap; gap: 4px; }
   .page .badge { font-size: 0.8125rem; line-height: 1; padding: 4px 7px; border-radius: 4px; border: 1px solid var(--strong-line); color: var(--soft); font-weight: 550; }
   .page .badge.place { background: var(--line); border-color: transparent; color: var(--ink); }
-  .page .badge.decade { border-color: var(--accent); color: var(--ink); }
+  .page .badge.decade { border-color: var(--accent-line); color: var(--ink); }
   .page .none { display: flex; align-items: center; gap: 18px; padding-block: 28px; }
 
   /* The chosen one */
@@ -127,15 +127,15 @@ const sounds = [
   .page .big .part .bass { margin-top: 2px; }
   .page .big .cell i small { font-size: 0.8em; }
   .page .big .cell:focus-visible { z-index: 1; }
-  .page .big .cell:hover::before { box-shadow: inset 0 0 0 2px var(--accent); }
+  .page .big .cell:hover::before { box-shadow: inset 0 0 0 2px var(--accent-line); }
   .page .big .cell.is-on { color: var(--on-accent); }
-  .page .big .cell.is-on::before { background: var(--accent); box-shadow: none; }
+  .page .big .cell.is-on::before { background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
   .page .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 12px; }
   .page .controls .btn { min-width: 112px; }
   .page .controls svg { width: 15px; height: 15px; }
   .page .controls [aria-pressed='false'] .stop, .page .controls [aria-pressed='true'] .play { display: none; }
   .page .tempo { flex: 0 1 226px; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: var(--t-s); font-variant-numeric: tabular-nums; }
-  .page .tempo input { flex: 1; min-width: 60px; width: 60px; height: 44px; accent-color: var(--accent); }
+  .page .tempo input { flex: 1; min-width: 60px; width: 60px; height: 44px; accent-color: var(--accent-line); }
   .page .tempo output { min-width: 4.6em; }
   .page .key { margin-left: auto; font-size: var(--t-s); white-space: nowrap; }
   .page .detail section { margin-top: 28px; }
@@ -170,7 +170,7 @@ const sounds = [
   .page .shapes small { margin-top: 6px; font-size: 0.8125rem; line-height: 1.2; color: var(--soft); }
   .page .shape { width: 100%; padding: 2px 0 0; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; }
   .page .shapes li:hover { background: var(--page-2); }
-  .page .shapes .is-on { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent); }
+  .page .shapes .is-on { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent-line); }
 
   /* Roots on the three lowest strings, with no fret numbers */
   .page .roots { --names: clamp(20px, 5vw, 34px); container-type: inline-size; display: grid; background: linear-gradient(var(--wood-1), var(--wood-2)); border-radius: 6px; overflow: clip; }
@@ -186,7 +186,7 @@ const sounds = [
     .page .root.both { font-size: 0.5625rem; }
     .page .roots .string { height: 40px; }
   }
-  .page .root.is-on { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 1.5px var(--accent); }
+  .page .root.is-on { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 1.5px light-dark(var(--accent-edge), var(--accent)); }
 
   /* Side by side, the keys stay in reach however far the list is scrolled */
   @media (min-width: 901px) {
