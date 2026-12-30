@@ -78,6 +78,24 @@ export function newness(now: Spectrum, before: Spectrum): number {
   return all ? fresh / all : 0;
 }
 
+/** How much of a sound, up to its tenth partial, is the note at `hz`: from about 0 for noise to 1. Further up, nobody knows where the partials of a stiff string are. */
+export function purity({ size, step }: Spectrum, hz: number): number {
+  const last = Math.min(size.length - 1, Math.floor(((MOST + 0.5) * hz) / step));
+  let all = 0;
+  for (let i = 0; i <= last; i++) all += size[i] ** 2;
+  let own = 0;
+  let steps = 0;
+  let from = 0;
+  for (let n = 1; n <= MOST; n++) {
+    const at = Math.round((hz * n * (1 + 0.00006 * (n * n - 1))) / step);
+    // no step counts twice, however close the partials are
+    for (from = Math.max(from, at - 2); from <= Math.min(last, at + 2); from++, steps++) own += size[from] ** 2;
+  }
+  // that much of any noise falls on the partials by chance
+  const chance = steps / (last + 1);
+  return all && chance < 1 ? Math.max(0, own / all - chance) / (1 - chance) : 0;
+}
+
 interface Peak {
   hz: number;
   size: number;

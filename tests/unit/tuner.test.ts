@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pluckedString } from '../../src/lib/audio';
+import { InTune } from '../../src/lib/tuner/in-tune';
 import { Meter, type Reading } from '../../src/lib/tuner/meter';
 import { A4, centsBetween, hzOf, nameOf, nearestNote, nearestString, octaveOf, TUNINGS } from '../../src/lib/tuner/notes';
 import { clarity, GEARS, Recent } from '../../src/lib/tuner/strobe';
@@ -162,6 +163,161 @@ describe('measuring', { timeout: 30_000 }, () => {
     const hum = (hz: number, level: number) => string(hz, 3, { partials: [1, 0.4, 0.3], stiff: 0, fade: 0, level });
     for (const [name, sound] of Object.entries({ hiss: hiss(3, 0.002), 'very quiet': hiss(3, 3e-5), hum50: room(3, [0, hum(50, 0.0008)]), hum60: room(3, [0, hum(60, 0.0008)]) }))
       expect(measure(sound).filter(Boolean).length, name).toBe(0);
+  });
+});
+
+describe('in a room that isn\'t still', { timeout: 30_000 }, () => {
+  /** Somebody talks: words of a few syllables, each with a pitch that rises and falls. */
+  function talk(seconds: number, level: number, seed = 3): Float32Array {
+    const roll = dice(seed);
+    const out = new Float32Array(Math.round(seconds * RATE));
+    for (let at = 0; at < seconds - 0.4; at += roll() < 0.3 ? 0.55 : 0.2) {
+      const long = 0.12 + 0.12 * roll();
+      const [low, bend, turn] = [110 + 90 * roll(), 8 * roll() - 3, 2 + 3 * roll()];
+      let phase = 0;
+      for (let j = 0; j < long * RATE; j++) {
+        const t = j / RATE / long;
+        phase += (2 * Math.PI * low * 2 ** ((bend * t + Math.sin(turn * t)) / 12)) / RATE;
+        let x = 0;
+        for (let n = 1; n <= 12; n++) x += Math.sin(n * phase) * (Math.exp(-(((n * low - 500) / 250) ** 2)) + 0.4 * Math.exp(-(((n * low - 1500) / 400) ** 2)));
+        out[Math.round(at * RATE) + j] += Math.sin(Math.PI * t) ** 0.5 * x;
+      }
+    }
+    // as loud as asked in its loudest moments
+    const size = Array.from({ length: Math.floor(out.length / 4800) }, (_, i) => Math.sqrt(out.subarray(i * 4800, (i + 1) * 4800).reduce((sum, x) => sum + x * x, 0) / 4800)).sort((a, b) => b - a);
+    const gain = level / size[Math.floor(size.length / 20)];
+    return out.map((x) => x * gain);
+  }
+  /** A fan: the hum of the mains with its overtones, and air. */
+  const fan = (seconds: number, level: number) => string(120, seconds, { partials: [1, 0.7, 0.2, 0.4], stiff: 0, fade: 0, level }).map((x, i) => x + breeze[i % breeze.length] * level * 0.4);
+  const breeze = hiss(4, 1);
+
+  // the rooms are about a quarter as loud as the string when it is picked
+  const rooms: [string, (seconds: number) => Float32Array][] = [['talk', (s) => talk(s, 0.012)], ['a fan', (s) => fan(s, 0.012)]];
+
+  it('keeps to the string, and shows nothing else once it has died away', () => {
+    for (const [name, noise] of rooms)
+      for (const midi of [40, 45, 50, 55, 59, 64]) {
+        const hz = hzOf(midi, A4);
+        const all = measure(room(9, [0, noise(9)], [3, string(hz, 6, { fade: 1.2 })]));
+        const label = `${nameOf(midi)}${octaveOf(midi)} with ${name}`;
+        expect(from(all, 3.4, 3.8).filter(Boolean).length, label).toBeGreaterThan(20);
+        for (const r of from(all, 3.3)) if (r) expect(Math.abs(centsBetween(r.steady, hz)), label).toBeLessThan(20);
+        expect(from(all, 7.5).filter(Boolean).length, label).toBe(0);
+      }
+  });
+
+  it('takes no voice for a string while it waits for one', () => {
+    // it takes a second and a half to know the room
+    for (let seed = 1; seed <= 6; seed++) expect(from(measure(room(6, [0, talk(6, 0.012, seed)])), 1.5).filter(Boolean).length, `${seed}`).toBe(0);
+  });
+
+  it('hears one string after the other, also a much softer one', () => {
+    for (const [name, noise] of rooms) {
+      const all = measure(room(9, [0, noise(9)], [2, stopped(string(110, 2), 1.8)], [4.2, stopped(string(146.83, 2, { level: 0.03 }), 1.8)], [6.4, string(82.41, 2, { level: 0.08 })]));
+      for (const [at, hz] of [[2, 110], [4.2, 146.83], [6.4, 82.41]]) expect(worst(from(all, at + 0.6, at + 1.2).filter(Boolean), hz), `${hz} with ${name}`).toBeLessThan(5);
+      for (const at of [2, 4.2, 6.4]) expect(from(all, at + 0.6, at + 1.2).filter(Boolean).length, `${at} with ${name}`).toBeGreaterThan(40);
+    }
+  });
+
+  it('doesn\'t take a string that rings for the room', () => {
+    for (const low of [73.42, 82.41, 110]) {
+      const all = measure(room(4.6, [0.5, stopped(string(low, 3, { fade: 0.1 }), 2.8)], [3.5, string(246.94, 1.1, { level: 0.008 })]));
+      expect(worst(from(all, 3.8), 246.94), `${low}`).toBeLessThan(1);
+    }
+  });
+
+  it('doesn\'t take what was played before for the room', () => {
+    const short = (hz: number) => stopped(string(hz, 0.3), 0.15);
+    const chord = stopped(string(82.41, 3), 2.8).map((x) => 0.5 * x);
+    for (const hz of [123.47, 164.81, 207.65, 246.94, 329.63]) stopped(string(hz, 3, { seed: hz | 0 }), 2.8).forEach((x, i) => (chord[i] += 0.5 * x));
+    const before: [string, [number, Float32Array][]][] = [
+      ['short notes', [196, 246.94, 329.63].map((hz, i) => [1 + 0.4 * i, short(hz)])],
+      ['muted strings', [0, 1, 2, 3, 4, 5].map((i) => [1 + 0.25 * i, hiss(0.2, 0.05, RATE, 20 + i).map((x, j) => x * Math.exp(-j / RATE / 0.03))])],
+      ['a chord', [[1, chord]]],
+    ];
+    for (const [name, sounds] of before)
+      for (const hz of [82.41, 196, 329.63])
+        for (const level of [0.05, 0.02]) {
+          const all = measure(room(5.6, ...sounds, [4.2, string(hz, 1.4, { level })]));
+          expect(worst(from(all, 4.7), hz), `${hz} at ${level} after ${name}`).toBeLessThan(1);
+        }
+  });
+
+  it('leaves the hum of the room alone when a string has died away over it', () => {
+    const bump = hiss(0.2, 0.08, RATE, 77).map((x, i) => x * Math.exp(-i / RATE / 0.012));
+    for (const [hz, hum, level, bumped] of [[196, 100, 0.0025, false], [196, 100, 0.0025, true], [82.41, 100, 0.0025, true], [82.41, 120, 0.001, true]] as const) {
+      const steady = string(hum, 11, { partials: [1, 0.7, 0.2, 0.4], stiff: 0, fade: 0, level });
+      const all = measure(room(11, [0, steady], [4, string(hz, 7, { fade: 1.2, level: 0.015 })], ...(bumped ? [[4.9, bump] as [number, Float32Array]] : [])));
+      // an overtone of the hum right beside the string can pull at it for a moment
+      const others = from(all, 4.3).filter((r) => r && Math.abs(centsBetween(r.steady, hz)) > 20);
+      expect(others.length, `${hz} over ${hum}${bumped ? ' and a bump' : ''}`).toBeLessThan(5);
+    }
+  });
+
+  it('hears the next note, also when the first one began before the microphone was ready', () => {
+    for (const [first, next, level] of [[100, 110, 0.05], [110, 110, 0.05], [110, 146.83, 0.015], [73.42, 246.94, 0.05]])
+      for (const at of [0.02, 0.15, 0.42])
+        for (const long of [0.15, 0.3, 1.5]) {
+          const all = measure(room(at + long + 1.2, [at, stopped(string(first, long + 0.1, { fade: 0 }), long)], [at + long + 0.1, string(next, 1.1, { fade: 0, level, seed: 8 })]));
+          expect(worst(from(all, at + long + 0.65), next), `${next} after ${long} s of ${first} from ${at} s on`).toBeLessThan(1);
+        }
+  });
+
+  it('keeps to a string that rings while something bumps into the table, or the sound drops out', () => {
+    const bump = (level: number, long: number) => hiss(0.5, level, RATE, 77).map((x, i) => x * Math.exp(-i / RATE / long));
+    for (const hz of [82.41, 146.83, 246.94, 329.63]) {
+      const ringing = (): [number, Float32Array] => [0.8, stopped(string(hz, 3, { level: 0.01 }), 2.6)];
+      const next: [number, Float32Array] = [3.8, string(196, 1, { level: 0.004 })];
+      const sounds: [string, Float32Array][] = [0.02, 0.1, 0.5].map((level) => [`a bump of ${level}`, room(4.8, ringing(), [1.6, bump(level, 0.01)], next)]);
+      for (const gap of [0.03, 0.08]) {
+        const broken = room(4.8, ringing(), next);
+        sounds.push([`${gap} s of nothing`, broken.fill(0, 1.6 * RATE, (1.6 + gap) * RATE)]);
+      }
+      for (const [name, sound] of sounds) {
+        const all = measure(sound);
+        expect(worst(from(all, 2, 3.3), hz), `${hz} after ${name}`).toBeLessThan(1);
+        expect(worst(from(all, 4.1), 196), `the next string after ${name}`).toBeLessThan(1);
+      }
+    }
+  });
+
+  it('still hears a tone that swells up instead of being picked', () => {
+    const tone = string(220, 4, { partials: [1, 0.3], stiff: 0, fade: 0 }).map((x, i) => x * Math.min(1, i / RATE));
+    expect(worst(from(measure(room(6, [0, fan(6, 0.003)], [2, tone])), 3.6), 220)).toBeLessThan(1);
+  });
+});
+
+describe('in tune', () => {
+  /** Whether it counts after each of these, held for so many milliseconds. */
+  function counts(...held: [off: number, ms: number][]): boolean[] {
+    const tuned = new InTune();
+    let at = 5000;
+    return held.map(([off, ms], i) => {
+      for (let t = 0; t < ms; t += 10) tuned.hear(off, (at += 10), !i && !t);
+      return tuned.now;
+    });
+  }
+
+  it('is within two cents, once it has stayed there for a moment', () => {
+    for (const off of [0, 1.9, -1.9]) expect(counts([off, 350], [off, 100])).toEqual([false, true]);
+    for (const off of [2.1, -2.1, 40]) expect(counts([off, 5000])).toEqual([false]);
+    expect(counts([1, 300], [2.5, 20], [1, 300], [1, 150])).toEqual([false, false, false, true]);
+  });
+
+  it('lasts while the pitch drops a little, or slips out for a moment', () => {
+    expect(counts([1, 500], [-2.9, 5000])).toEqual([true, true]);
+    expect(counts([1, 500], [9, 350], [1, 10], [9, 350])).toEqual([true, true, true, true]);
+    expect(counts([1, 500], [-3.1, 500], [-2.5, 5000])).toEqual([true, false, false]);
+  });
+
+  it('starts over with the next pick', () => {
+    const tuned = new InTune();
+    for (let at = 10; at < 900; at += 10) tuned.hear(1, at, at === 10);
+    expect(tuned.now).toBe(true);
+    expect(tuned.hear(1, 900, true)).toBe(false);
+    expect(tuned.hear(1, 1290, false)).toBe(false);
+    expect(tuned.hear(1, 1310, false)).toBe(true);
   });
 });
 
