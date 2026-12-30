@@ -2,6 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { inside, onlineChoices, openLocked } from './pretend';
+import { expectStarted, listen } from './sounds';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const key = (page: Page, name: string) => page.locator('#keys').getByRole('radio', { name, exact: true }).click({ force: true });
@@ -335,6 +336,7 @@ for (const { what, speed, pace, path, root, side, notes } of [
   { what: 'a scale near the nut', speed: 'Fast', pace: 240, path: 'theory/scales/#scale=C-major', root: 'A', side: 'Lower', notes: '1-15 2-12 2-14 2-15 3-12 3-14 4-12 4-13' }, // below fret 3 the pattern is cut off, so an octave higher
 ])
   test(`plays ${what} up and back to the root, and stops when asked or when something changes`, async ({ page }) => {
+    await listen(page);
     await openLocked(page, path);
     // time stands still here, so nothing ends by itself
     await page.clock.install();
@@ -347,11 +349,13 @@ for (const { what, speed, pace, path, root, side, notes } of [
     if (speed === 'Fast') await choice(page, '#pattern-speed', speed);
     await button(page, 'Play').click();
     await expect(button(page, 'Stop')).toBeVisible();
+    await expectStarted(page, 1);
     const heard = [await lit()];
     const up = notes.split(' ');
     const all = [...up, ...up.slice(0, -1).reverse()];
     while (heard.length < all.length) {
       await page.clock.runFor(pace);
+      await expectStarted(page, heard.length + 1);
       heard.push(await lit());
     }
     expect(heard).toEqual(all);
@@ -378,32 +382,39 @@ for (const { what, speed, pace, path, root, side, notes } of [
   });
 
 test('changes speed in the middle of a note, and keeps the speed in the account', async ({ page }) => {
+  await listen(page);
   const { uid } = await openLocked(page, 'theory/scales/#scale=A-minor-pentatonic');
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 60_000);
   const lit = () => page.locator('#pattern-neck .is-on').evaluate((m) => `${(m as SVGElement).dataset.s}-${(m as SVGElement).dataset.f}`);
   await choice(page, '#pattern-sides', 'Higher frets');
   await button(page, 'Play').click();
+  await expectStarted(page, 1);
   await page.clock.runFor(1190);
   expect(await lit()).toBe('0-5');
   await page.clock.runFor(110);
+  await expectStarted(page, 2);
   expect(await lit()).toBe('0-8'); // since a tenth of a second
   await choice(page, '#pattern-speed', 'Fast');
   await page.clock.runFor(130);
   expect(await lit()).toBe('0-8');
   await page.clock.runFor(20);
+  await expectStarted(page, 3);
   expect(await lit()).toBe('1-5');
   await page.clock.runFor(240);
+  await expectStarted(page, 4);
   expect(await lit()).toBe('1-7');
   await page.clock.runFor(200);
   await choice(page, '#pattern-speed', 'Slow'); // this note gets longer
   await page.clock.runFor(900);
   expect(await lit()).toBe('1-7');
   await page.clock.runFor(100);
+  await expectStarted(page, 5);
   expect(await lit()).toBe('2-5');
   await page.clock.runFor(800);
   await choice(page, '#pattern-speed', 'Fast'); // this one is over already
   await page.clock.runFor(10);
+  await expectStarted(page, 6);
   expect(await lit()).toBe('2-7');
 
   await page.clock.resume();
