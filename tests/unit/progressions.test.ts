@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, test, vi } from 'vitest';
+import { DECADES } from '../../src/data/progression-decades';
 import { GENRES, PARTS, PROGRESSIONS, SONGS, type Progression } from '../../src/data/progressions';
 import { symbolOf } from '../../src/lib/harmony/chords';
 import { bassIn, chordIn, homeName, KEYS } from '../../src/lib/progressions/keys';
 import { lengthOf, Player, strumsOf, tempoFrom } from '../../src/lib/progressions/player';
-import { barsOf, byId, changesOf, find, genresOf, partnersOf, placesOf, readChords, swapsFor } from '../../src/lib/progressions/related';
+import { barsOf, byId, changesOf, decadesOf, find, genresOf, partnersOf, placesOf, readChords, swapsFor, usesFor } from '../../src/lib/progressions/related';
 import { chordKey, readNumeral, romanName, type Numeral } from '../../src/lib/progressions/roman';
 import { REACH, rootsOf } from '../../src/lib/progressions/roots';
 import { BAR, sayStrip, spansOf, spokenNumeral, stripHtml, toneOf } from '../../src/lib/progressions/strip';
@@ -51,8 +52,8 @@ describe('the list', () => {
     const used = new Set(PROGRESSIONS.flatMap(({ uses }) => uses.map(({ song }) => song)));
     expect(Object.keys(SONGS).filter((song) => !used.has(song))).toEqual([]);
     for (const song of Object.values(SONGS)) expect(song.genres.every((genre) => genre in GENRES), song.title).toBe(true);
-    // Hip hop is not one of the genres here, and no source gives one for this version of Walk Right In.
-    expect(Object.values(SONGS).filter((song) => !song.genres.length).map(({ title }) => title)).toEqual(['Lose Yourself', 'Walk Right In']);
+    // Hip hop and reggae are not among the genres here, and no source gives one for this version of Walk Right In.
+    expect(Object.values(SONGS).filter((song) => !song.genres.length).map(({ title }) => title)).toEqual(['Just a Friend', 'Lose Yourself', 'No Brainer', 'No Woman, No Cry', 'Red Red Wine', 'Walk Right In']);
   });
 
   it('names a part for every use, and never lists a part of a song twice for one progression', () => {
@@ -83,6 +84,49 @@ describe('badges', () => {
         const songs = progression.uses.filter(({ parts }) => parts.includes(place) || (parts.includes('whole') && (progression.blues ? /verse/ : /verse|chorus/).test(place)));
         expect(songs.length, `${progression.id} ${place}`).toBeGreaterThanOrEqual(2);
       }
+    }
+  });
+});
+
+describe('decades', () => {
+  it('belong to progressions in the list, follow one another, and are never more than two', () => {
+    for (const [id, decades] of Object.entries(DECADES)) {
+      expect(byId(id), id).toBeDefined();
+      expect(decades.length === 1 || (decades.length === 2 && decades[1] - decades[0] === 10), id).toBe(true);
+    }
+  });
+
+  it('are written as one badge, or none', () => {
+    expect(decadesOf(get('i-bVII'))).toBe('1980s');
+    expect(decadesOf(get('vi-IV-I-V'))).toBe('2000s–2010s');
+    expect(decadesOf(get('I-IV-V'))).toBe('');
+  });
+
+  it('are the same for one loop heard in the major or in the relative minor key', () => {
+    expect(DECADES['i-bVI-bIII-bVII']).toEqual(DECADES['vi-IV-I-V']);
+  });
+
+  it('can be searched for', () => {
+    for (const words of ['1980s', '80s']) expect(ids(find({ words })), words).toEqual(Object.keys(DECADES).filter((id) => DECADES[id].includes(1980)));
+  });
+});
+
+describe('the songs of a progression', () => {
+  const first = (id: string, search: Parameters<typeof usesFor>[1]) => SONGS[usesFor(get(id), search)[0].song];
+
+  it('start with the ones that were searched for', () => {
+    expect(first('I-V-vi-IV', { words: 'someone like' }).title).toBe('Someone Like You');
+    expect(first('I-V-vi-IV', { words: 'blink182' }).artist).toBe('Blink-182');
+    expect(first('I-V-vi-IV', { genre: 'country' }).genres).toContain('country');
+    const verses = usesFor(get('I-V-vi-IV'), { place: 'verse' }).map(({ parts }) => parts.some((part) => part === 'verse' || part === 'whole'));
+    expect(verses).toContain(false);
+    expect(verses).toEqual([...verses].sort((a, b) => Number(b) - Number(a)));
+  });
+
+  it('keep their order otherwise, and none gets lost', () => {
+    for (const progression of PROGRESSIONS) {
+      expect(usesFor(progression, { words: 'Am F C G' })).toEqual(progression.uses);
+      expect(new Set(usesFor(progression, { words: 'the', genre: 'rock', place: 'chorus' }))).toEqual(new Set(progression.uses));
     }
   });
 });
@@ -175,7 +219,7 @@ describe('finding', () => {
     expect(ids(find({ words: "rockin' in the free" }))).toContain('i-bVII-bVI');
     expect(ids(find({ words: 'GREEN DAY' })).length).toBeGreaterThan(1);
     expect(ids(find({ words: '12 bar blues' }))).toEqual(['12-bar', '12-bar-quick']);
-    for (const words of ['blink 182', 'blink-182', 'Blink182']) expect(ids(find({ words })), words).toEqual(['I-IV-V']);
+    for (const words of ['blink 182', 'blink-182', 'Blink182']) expect(ids(find({ words })), words).toEqual(['I-V-vi-IV', 'I-IV-V']);
     for (const words of ['AC/DC', 'acdc', 'ac dc']) expect(ids(find({ words })), words).toEqual(['I-bVII-IV']);
     expect(ids(find({ words: 'pink' }))).toEqual(ids(find({ words: 'P!nk' })));
     expect(ids(find({ words: 'pink' }))).toContain('I-iii-vi-IV');

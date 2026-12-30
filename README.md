@@ -16,7 +16,7 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 - **Scales** 🔒: 15 of them, from the modes and pentatonics to double harmonic major, each as a pattern on both sides of its root or in any key, with its formula and the chords that belong to it.
 - **Arpeggios** 🔒: ten kinds, shown the same way, from a root on the low E, A or D string.
 - **Chord Chart** 🔒: moveable shapes for 25 kinds of chord, side by side by the string of the root, with their formulas.
-- **Chord Progressions** 🔒: 60 progressions in Roman numerals or in any key, each with songs that use it and the part of the song, chord shapes that lie close together, sound, progressions that songs pair with it, and similar ones to try instead. Typing chords, such as Am F C G, finds the progression and its key.
+- **Chord Progressions** 🔒: 104 progressions in Roman numerals or in any key, each with songs that use it and the part of the song, chord shapes that lie close together, sound, progressions that songs pair with it, and similar ones to try instead. Typing chords, such as Am F C G, finds the progression and its key.
 
 Pages with 🔒 are in a limited release: people sign in with Google, the owner approves the accounts, and progress and preferences are saved online.
 
@@ -79,6 +79,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/harmony/suggest.ts`, `songs.ts`, `guess-key.ts` | What goes with some chords and what can replace one, how many songs use a chord, and the likely keys of some chords |
 | `src/lib/circle/`, `src/lib/harmonizer/` | The two Theory pages. Both show a chord with `src/components/ChordPanel.astro` and `src/lib/chord-panel.ts` |
 | `src/data/song-chords.ts` | The kinds of chord in each of 910 songs, made by `scripts/build-song-chords.py` |
+| `src/data/progression-decades.ts` | The decades in which a progression was unusually common, made by `scripts/build-progression-decades.py` |
 | `src/data/progressions.ts` | Every progression and song on the Chord Progressions page. The links between progressions are worked out from it |
 | `src/lib/progressions/` | The Chord Progressions page: `roman.ts` reads numerals, `related.ts` finds and links progressions, `voicings.ts` picks shapes that lie close together, `player.ts` plays the loop |
 | `src/lib/theory.ts` | Tuning, note names, frequencies |
@@ -92,7 +93,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `firestore.rules` | Who may read and write what |
 | `src/styles/global.css` | Colors for both themes, type scale, shared styles |
 | `public/icon.svg` | The site's icon. After changing it, change the 16-pixel drawing in `scripts/build-icons.mjs` to match, run that script, and give the icon files new names, or browsers may keep showing the old ones |
-| `scripts/` | Rebuild the guitar clips, the woodblock and claves, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card, and keep the files of earlier versions online |
+| `scripts/` | Rebuild the guitar clips, the counts of chords and decades, the woodblock and claves, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card, and keep the files of earlier versions online |
 
 To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/pages/tools/`, or in `src/pages/theory/` for the Theory section, whose menu appears with its first page. For a locked one, set `locked: true`, use `LockedPage` instead of `Base`, and have the page's script call `openGate()`. The build stops if a page uses `LockedPage` without being marked as locked.
 
@@ -104,5 +105,6 @@ To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/p
 - How usual a chord is in the Harmonizer: counted in 910 songs from the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0). `src/data/song-chords.ts` keeps only which kinds of chord each song has, without titles.
 - The rules behind the Harmonizer were checked against [Open Music Theory](https://viva.pressbooks.pub/openmusictheory). The clef, sharps and flats on the staff, and the notes in the metronome, are from [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License 1.1.
 - Songs on the Chord Progressions page: checked against the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0), and published studies and articles for songs that neither has. Only the progression and the part of the song are given.
+- Decades on the same page: counted by `scripts/build-progression-decades.py` in McGill Billboard and, for 1990 to 2016, taken from Mark Richards' study of [the Axis progressions](https://mtosmt.org/issues/mto.17.23.3/mto.17.23.3.richards.html). The script explains the rule.
 - Type: [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Mona Sans](https://github.com/github/mona-sans), both under the SIL Open Font License 1.1.
 - The research behind the trainer is cited on [its page](https://rapidclock.github.io/fantastic-fretboard/tools/fretboard-trainer/).

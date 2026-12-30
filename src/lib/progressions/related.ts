@@ -1,4 +1,5 @@
-import { PROGRESSIONS, SONGS, type Genre, type Part, type Progression } from '../../data/progressions';
+import { DECADES } from '../../data/progression-decades';
+import { PROGRESSIONS, SONGS, type Genre, type Part, type Progression, type Use } from '../../data/progressions';
 import { chordKey, readNumeral, romanName, type Numeral } from './roman';
 
 /** The chords of each bar. */
@@ -32,12 +33,21 @@ export function genresOf(progression: Progression): Genre[] {
 export type Place = 'verse' | 'chorus' | 'bridge' | 'intro' | 'ending';
 export const PLACES: Place[] = ['verse', 'chorus', 'bridge', 'intro', 'ending'];
 
-/** Song parts with at least two checked songs. A whole song counts as verse and chorus, but a blues goes round as one long verse. */
-export function placesOf(progression: Progression): Place[] {
-  const whole: Part[] = progression.blues ? ['verse'] : ['verse', 'chorus'];
-  return counted(progression.uses.flatMap((use) =>
-    [...new Set(use.parts.flatMap((part) => (part === 'whole' ? whole : [part])))]
-      .filter((part): part is Place => (PLACES as string[]).includes(part))));
+/** A whole song counts as verse and chorus, but a blues goes round as one long verse. */
+function placesIn(use: Use, { blues }: Progression): Place[] {
+  const whole: Part[] = blues ? ['verse'] : ['verse', 'chorus'];
+  return [...new Set(use.parts.flatMap((part) => (part === 'whole' ? whole : [part])))]
+    .filter((part): part is Place => (PLACES as string[]).includes(part));
+}
+
+/** Song parts with at least two checked songs. */
+export const placesOf = (progression: Progression): Place[] =>
+  counted(progression.uses.flatMap((use) => placesIn(use, progression)));
+
+/** The decades in which it was unusually common, for example "1980s" or "2000s–2010s". They always follow one another. */
+export function decadesOf(progression: Progression): string {
+  const decades = DECADES[progression.id] ?? [];
+  return [...new Set([decades[0], decades.at(-1)])].filter(Boolean).map((decade) => `${decade}s`).join('–');
 }
 
 /* Swaps: worked out from the chords, so they are right by construction */
@@ -170,11 +180,16 @@ const plain = (text: string) =>
     .replace(/(?<=\w)!(?=\w)/g, 'i') // P!nk
     .replace(/&/g, ' and ').replace(/[-–—/]/g, ' ').replace(/[^\w ]/g, '').replace(/\s+/g, ' ').trim();
 
-/** What can be typed to find it. AC/DC and Blink-182 are also found as one word. */
+const textOf = ({ song }: Use) => `${SONGS[song].title} ${SONGS[song].artist}`;
+/** AC/DC and Blink-182 are also found as one word. */
+const plainly = (text: string) => [plain(text), plain(text.replace(/[-/]/g, ''))];
+
+/** What can be typed to find it. */
 const wordsOf = (progression: Progression) => [
   progression.name ?? '',
-  ...progression.uses.map((use) => `${SONGS[use.song].title} ${SONGS[use.song].artist}`),
-].flatMap((text) => [plain(text), plain(text.replace(/[-/]/g, ''))]);
+  ...(DECADES[progression.id] ?? []).map((decade) => `${decade}s`),
+  ...progression.uses.map(textOf),
+].flatMap(plainly);
 
 interface Typed {
   /** Half steps above C for a chord name, above the key's first note otherwise. */
@@ -243,6 +258,16 @@ export function find({ sound, genre, place, words = '' }: Search): Found[] {
     return !typed || wordsOf(progression).some((text) => text.includes(typed)) ? [{ progression, rank: 0 }] : [];
   });
   return found.sort((a, b) => a.rank - b.rank).map(({ rank: _, ...rest }) => rest);
+}
+
+/** The songs of a progression, with the ones that were searched for first. */
+export function usesFor(progression: Progression, { genre, place, words = '' }: Search): Use[] {
+  const typed = readChords(words) ? '' : plain(words);
+  const worth = (use: Use) =>
+    (typed && plainly(textOf(use)).some((text) => text.includes(typed)) ? 4 : 0)
+    + (genre && SONGS[use.song].genres.includes(genre) ? 2 : 0)
+    + (place && placesIn(use, progression).includes(place) ? 1 : 0);
+  return [...progression.uses].sort((a, b) => worth(b) - worth(a));
 }
 
 export const byId = (id: string) => PROGRESSIONS.find((progression) => progression.id === id);
