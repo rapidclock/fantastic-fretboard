@@ -69,6 +69,24 @@ const placer = (width: number, count: number) => {
   return { gap, at: (i: number) => 24 + i * gap };
 };
 
+/** A dotted arch from one place to another, with an arrow head that points the way the arch comes down. */
+function leap(from: number, to: number, y: number): string {
+  const [side, top] = [Math.max(26, (to - from) * 0.075), 18];
+  const long = Math.hypot(side, y - top);
+  const [ux, uy] = [side / long, (y - top) / long];
+  const at = (back: number, aside = 0) => [to - ux * back - uy * aside, y - uy * back + ux * aside];
+  // the arch ends inside the head, whose tip is where it was going
+  const [endX, endY] = at(9);
+  const points = [[from, y], [from + side, top], [endX - side, endY - (y - top)], [endX, endY]];
+  const along = (t: number, axis: number) => (1 - t) ** 3 * points[0][axis] + 3 * (1 - t) ** 2 * t * points[1][axis] + 3 * (1 - t) * t ** 2 * points[2][axis] + t ** 3 * points[3][axis];
+  let length = 0;
+  for (let i = 0; i < 100; i++) length += Math.hypot(along((i + 1) / 100, 0) - along(i / 100, 0), along((i + 1) / 100, 1) - along(i / 100, 1));
+  // dots of 2 and gaps of 7, so that the last dot is at the very end
+  const whole = Math.round((length - 2) / 9) * 9 + 2;
+  const [first, second, third, last] = points.map((point) => point.map(n1).join(' '));
+  return `<path class="lift" pathLength="${whole}" d="M${first}C${second} ${third} ${last}"/><path class="lift-end" d="M${at(0).map(n1).join(' ')}L${at(14, 7).map(n1).join(' ')}L${at(14, -7).map(n1).join(' ')}z"/>`;
+}
+
 /** The root goes up an octave, so the other note is now the low one. */
 export function drawSwap(id: string, width: number, root: string, step: number): Drawing {
   const [first, second] = NAMES[0][step];
@@ -81,7 +99,7 @@ export function drawSwap(id: string, width: number, root: string, step: number):
     ? dot(id, at(step), LINE, half, r, 'half', word('nk-note', top, at(step) - half * 0.48, LINE + r * 0.33, r * 0.86) + word('nk-note', other, at(step) + half * 0.48, LINE + r * 0.33, r * 0.86))
     : step % 12 ? bead(id, at(step), r, tintOf(first), top) : '';
   const [from, to] = [at(0), at(12)];
-  const lift = `<path class="lift" d="M${n1(from)} ${n1(LINE - r - 5)}C${n1(at(1.6))} 18 ${n1(at(10.4))} 18 ${n1(to)} ${n1(LINE - r - 6)}"/><path class="lift-end" d="M${n1(to - 9)} ${n1(LINE - r - 13)}L${n1(to + 1)} ${n1(LINE - r - 4)}L${n1(to + 3)} ${n1(LINE - r - 18)}"/><text class="say" x="${n1(at(6))}" y="14" text-anchor="middle">${root} goes up an octave</text>`;
+  const lift = `${leap(from, to, LINE - r - 7)}<text class="say" x="${n1(at(6))}" y="14" text-anchor="middle">${root} goes up an octave</text>`;
   const spans = (step ? bracket(from, at(step), LINE + 40, tintOf(first), halfSteps(step)) : '') + (step < 12 ? bracket(at(step), to, LINE + 40, tintOf(turned(first)), halfSteps(12 - step)) : '');
   return { inner: `<defs>${twoColors(id)}</defs><path class="string" d="M${n1(from)} ${LINE}H${n1(to)}"/>${ticks}${lift}${bead(id, from, r, 'i1', root)}${bead(id, to, r, 'i1', root)}${middle}${spans}`, height: 160 };
 }

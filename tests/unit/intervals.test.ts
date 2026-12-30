@@ -231,6 +231,28 @@ describe('what is heard', () => {
 });
 
 describe('the drawings', () => {
+  it('point the arrow of the octave the way its line comes down, with its head on the end', () => {
+    for (const width of [284, 320, 393, 560, 693, 742, 1000])
+      for (const step of [0, 3, 6, 12]) {
+        const { inner } = drawSwap('a', width, 'C', step);
+        const numbers = (name: string) => inner.match(new RegExp(`class="${name}"[^>]* d="([^"]+)"`))![1].match(/-?[\d.]+/g)!.map(Number);
+        const [, , , , nearX, nearY, endX, endY] = numbers('lift');
+        const [tipX, tipY, ax, ay, bx, by] = numbers('lift-end');
+        const [baseX, baseY] = [(ax + bx) / 2, (ay + by) / 2];
+        const angle = (x: number, y: number) => (Math.atan2(y, x) * 180) / Math.PI;
+        const where = `${step} at ${width}`;
+        expect(Math.abs(angle(endX - nearX, endY - nearY) - angle(tipX - baseX, tipY - baseY)), where).toBeLessThan(1.5);
+        // the end of the line is inside the head
+        const long = Math.hypot(tipX - baseX, tipY - baseY);
+        const along = ((endX - baseX) * (tipX - baseX) + (endY - baseY) * (tipY - baseY)) / long;
+        expect(along, where).toBeGreaterThan(2);
+        expect(along, where).toBeLessThan(long - 2);
+        expect(Math.hypot(endX - baseX, endY - baseY) - along, where).toBeLessThan(0.3);
+        // and so is the last of its dots, which are 2 long and 9 apart
+        expect((Number(inner.match(/pathLength="(\d+)"/)![1]) - 2) % 9, where).toBe(0);
+      }
+  });
+
   it('have every number they need, at any width', () => {
     for (const width of [300, 357, 560, 800, 1300])
       for (const root of ['C', 'F♯', 'A♭'])
