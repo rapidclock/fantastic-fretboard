@@ -143,6 +143,36 @@ test('works the brackets from the keyboard', async ({ page, isMobile }) => {
   await page.keyboard.press('Enter');
   await expectNotes(page, said!.startsWith('C up to E') ? [48, 52] : [52, 55]);
   await expect(page.locator('#chart .bracket.lit:focus')).toHaveCount(1); // the focus stays on it
+  // back to the root: a button that goes away gives the focus to the first note
+  await page.locator('#chart .undo').focus();
+  await page.setViewportSize({ width: 1100, height: 800 }); // drawn again for another width
+  await expect(page.locator('#chart .undo')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#chart .undo')).toHaveCount(0);
+  await expect(tone(page, '1, C')).toBeFocused();
+  await tone(page, '3, E').press('Enter');
+  await bracket(page, 'E up to G').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#chart .bracket').filter({ hasText: 'C up to' })).toHaveCount(2);
+  expect(await page.evaluate(() => !!document.activeElement?.closest('#chart-spelled'))).toBe(true);
+});
+
+test('leaves out the second note of an interval once another chord or view is chosen', async ({ page }) => {
+  await listen(page);
+  await open(page, '#chord=C-maj');
+  await bracket(page, 'C up to G').click();
+  await expectNotes(page, [48, 55]);
+  for (const hash of ['#chord=D-maj', '#notes']) {
+    await page.evaluate((h) => {
+      const heard = (window as unknown as { heard: number[] }).heard;
+      document.querySelector<HTMLElement>('#chart .bracket')!.click();
+      const wait = () => (heard.length ? (location.hash = h) : requestAnimationFrame(wait));
+      wait();
+    }, hash);
+    await expect(page).toHaveURL(new RegExp(hash));
+    await page.waitForTimeout(1200); // twice as long as it takes to the second note
+    expect(await page.evaluate(() => (window as unknown as { heard: number[] }).heard.splice(0).length), hash).toBe(1);
+  }
 });
 
 /** Goes through chords and notes, and reports what touches, sticks out or moves. */

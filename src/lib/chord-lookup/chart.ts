@@ -11,6 +11,7 @@ import { alsoCalled } from '../harmony/identify';
 import { chordHash } from '../harmony/links';
 import { noteAt, pitchOf, spoken } from '../harmony/notes';
 import { barresOf, SHAPE_FRETS, shapesFor, voicesOf, type Shape } from '../harmony/shapes';
+import { drop } from '../intervals/hear';
 import type { Mark } from '../neck';
 import { mountNeck } from '../neck-view';
 import { pitchClassAt, placeName } from '../theory';
@@ -35,6 +36,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
   const pairs = markPairs($<SVGSVGElement>('chart-neck'), $('stepper'));
   const neck = mountNeck($<SVGSVGElement>('chart-neck'), { marks: [], lastFret: SHAPE_FRETS }, {
     onPress(s, f) {
+      drop();
       wakeAudio();
       void play(s, f);
       neck.swing(s, f);
@@ -47,7 +49,10 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     kept,
     labels,
     onShow: paintShape,
-    onPlay: (s) => s.frets.forEach((f, string) => f != null && neck.swing(string, f)),
+    onPlay(s) {
+      drop();
+      s.frets.forEach((f, string) => f != null && neck.swing(string, f));
+    },
   });
 
   function marks(s: Shape): Mark[] {

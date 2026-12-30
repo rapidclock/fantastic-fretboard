@@ -98,6 +98,49 @@ test('shows only the intervals that are wanted', async ({ page }) => {
   await expect(title(page)).toHaveText('Start: C');
   await quick(page, 'All').click();
   await expect(marks(page)).toHaveCount(6 * 13);
+  await expect(words(page)).toHaveText('Press any note. Another red square moves the start.');
+  await cell(page, 0).click();
+  await expect(words(page)).toHaveText('Press any note.'); // there are no red squares now
+});
+
+test('plays one note after the other on a slow connection too', async ({ page }) => {
+  let wait = 0;
+  await page.route('**/audio/notes/*.mp3', async (route) => {
+    await new Promise((done) => setTimeout(done, (wait += 250))); // each clip takes longer than the one before
+    await route.continue();
+  });
+  await open(page, '#map=C');
+  await press(page, '2-2');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { heard: number[] }).heard.length)).toBe(2);
+  const [first, second] = await page.evaluate(() => (window as unknown as { moments: number[] }).moments);
+  expect(second - first).toBeGreaterThan(400);
+  await expectNotes(page, [48, 52]);
+  // clips that don't arrive in time are replaced by a string that the page makes itself
+  wait = 60_000;
+  await press(page, '4-5');
+  await expectNotes(page, [48, 64]);
+});
+
+test('the neck stays in its place, whatever the root and however it is written', async ({ page, isMobile }) => {
+  await open(page);
+  for (const width of isMobile ? [320, 360, 390, 430] : [634, 761, 927, 1000, 1200, 1280, 1330, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tops = await page.evaluate(async () => {
+      const found = new Set<number>();
+      const look = () => found.add(Math.round(document.getElementById('map-neck')!.getBoundingClientRect().top + scrollY));
+      const other = document.getElementById('map-respell')!;
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      for (const input of document.querySelectorAll<HTMLInputElement>('#map-keys input')) {
+        input.click();
+        look();
+        if (!other.checkVisibility({ visibilityProperty: true })) continue;
+        other.click();
+        look();
+      }
+      return [...found];
+    });
+    expect(tops, `at ${width}`).toHaveLength(1);
+  }
 });
 
 test('starts at the root, and another red square moves the start', async ({ page }) => {
@@ -129,6 +172,12 @@ test('starts at the root, and another red square moves the start', async ({ page
   await expect(title(page)).toHaveText('tritone');
   await expect(words(page)).toHaveText('C up to F♯ or G♭, 6 half steps. An augmented 4th or a diminished 5th.');
   await expectNotes(page, [48, 54]);
+
+  // going down, the two names of the tritone trade places: C is a diminished 5th above F♯
+  await press(page, '0-2');
+  await expect(title(page)).toHaveText('tritone');
+  await expect(words(page)).toHaveText('C down to F♯ or G♭, 6 half steps. A diminished 5th or an augmented 4th.');
+  await expectNotes(page, [48, 42]);
 
   // moving the start makes no sound: the next two notes are the first that are heard
   await press(page, '3-5');
@@ -205,6 +254,27 @@ test('works from the keyboard', async ({ page, isMobile }) => {
   await expect(button(page, 'Clear')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(title(page)).toHaveText('Start: C');
+
+  // a button that goes away gives the focus back to the neck
+  const isOnNeck = () => page.evaluate(() => !!document.activeElement?.closest('#map-neck'));
+  for (const name of ['Clear', 'Make G the root']) {
+    await page.locator('#map-neck [tabindex="0"]').focus();
+    if (name !== 'Clear') await press(page, '3-0');
+    else await page.keyboard.press('Enter');
+    await button(page, name).focus();
+    await page.keyboard.press('Enter');
+    await expect(button(page, name)).toHaveCount(0);
+    expect(await isOnNeck(), name).toBe(true);
+  }
+
+  // Escape closes an open menu and leaves the two notes
+  await press(page, '3-4');
+  await expect(title(page)).toHaveText('major 10th');
+  await page.locator('header summary').filter({ hasText: 'Theory' }).press('Enter');
+  await expect(page.locator('header details[open]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('header details[open]')).toHaveCount(0);
+  await expect(title(page)).toHaveText('major 10th');
 });
 
 for (const colorScheme of ['light', 'dark'] as const)

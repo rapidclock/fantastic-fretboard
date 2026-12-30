@@ -36,8 +36,8 @@ export function notesFromHash(hash: string, lastFret: number): Frets | null {
 export const mapHash = (key: NoteName | null, shown: readonly number[]): string => `#map=${key ? plain(key) : 'generic'}${shown.length < 12 ? `-${shown.join('.')}` : ''}`;
 export const mapLink = (key: NoteName | null, shown: readonly number[]): string => to('/tools/interval-map/') + mapHash(key, shown);
 export function mapFromHash(hash: string): { key: NoteName | null; shown: number[] } | null {
-  const [, letter, sign, steps] = /^#map=(?:generic|([A-G])(b|s|))(?:-((?:\d+(?:\.\d+)*)?))?$/.exec(hash) ?? [];
-  if (!hash.startsWith('#map=') || (!letter && !hash.startsWith('#map=generic'))) return null;
+  const [all, letter, sign, steps] = /^#map=(?:generic|([A-G])(b|s|))(?:-((?:\d+(?:\.\d+)*)?))?$/.exec(hash) ?? [];
+  if (!all) return null;
   const shown = steps === undefined ? Array.from({ length: 12 }, (_, i) => i) : [...new Set(steps.split('.').filter(Boolean).map(Number))];
   return shown.every((i) => i < 12) ? { key: letter ? signed(letter, sign) : null, shown } : null;
 }

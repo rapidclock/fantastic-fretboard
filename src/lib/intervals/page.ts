@@ -208,7 +208,10 @@ function start(): void {
   $('iv-respell').addEventListener('click', () => setRoot(rootNames(pitchOf(root)).find((n) => n !== root)!));
   $('iv-width').addEventListener('change', () => setWidth(chosen($('iv-width')) === '1' ? 1 : 0));
   $('iv-wider-go').addEventListener('click', () => {
+    const top = () => $('iv-wider-go').getBoundingClientRect().top;
+    const before = top();
     setWidth(wide ? 0 : 1);
+    scrollBy({ top: top() - before, behavior: 'instant' }); // what is above it can have another height, and it stays under the finger
     play();
   });
   $('iv-view').addEventListener('change', () => {
@@ -240,11 +243,19 @@ function start(): void {
     hush();
     follow();
   });
+  /** Draws everything again, and leaves the focus on the same button although it is a new one. */
+  function redraw(): void {
+    const held = document.activeElement as HTMLElement;
+    const part = [grid, scale, shapes].find((p) => p.contains(held));
+    const what = ['data-step', 'data-s', 'aria-controls'].find((name) => held.hasAttribute(name));
+    paintAll();
+    if (part && what) part.querySelector<HTMLElement>(`[${what}="${held.getAttribute(what)}"]`)?.focus({ preventScroll: true });
+  }
   // only a new width asks for new drawings: a phone's toolbar that hides while scrolling changes the height, and leaves an open card open
   let width = 0;
   new ResizeObserver(([{ contentRect }]) => {
     if (contentRect.width && contentRect.width !== width) {
-      if (width) paintAll();
+      if (width) redraw();
       width = contentRect.width;
     }
   }).observe(all);

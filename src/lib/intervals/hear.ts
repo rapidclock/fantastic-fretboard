@@ -1,29 +1,60 @@
 /** Plays the notes of an interval, and finds two strings for them. */
-import { play, preload, silence, wakeAudio } from '../audio';
+import { play, preload, silence, wakeAudio, whenAudible } from '../audio';
 import { pitchOf, type NoteName } from '../harmony/notes';
 import { LAST_FRET, OPEN_STRINGS } from '../theory';
 
 export type Spot = readonly [string: number, fret: number];
 export type Pair = readonly [Spot, Spot];
 
+export interface Note {
+  spot: Spot;
+  /** Milliseconds after the first one. */
+  at: number;
+}
 let waiting: ReturnType<typeof setTimeout>[] = [];
-/** Stops what plays, and what was still to come. */
-export function hush(): void {
+let turn = 0;
+/** What the notes that play now want to do once they are over. */
+let over: (() => void) | undefined;
+/** Leaves out the notes that were still to come. */
+export function drop(): void {
+  turn++;
   waiting.forEach(clearTimeout);
   waiting = [];
+  const done = over;
+  over = undefined;
+  done?.();
+}
+/** Stops what plays, and what was still to come. */
+export function hush(): void {
+  drop();
   silence();
 }
-/** Runs a few steps of a tune, each some milliseconds from now. Call it from a press, or browsers keep it silent. */
-export function inTime(steps: readonly (readonly [at: number, run: () => void])[]): void {
+/** How long the first note waits for the recordings of all of them, in milliseconds. */
+const PATIENCE = 700;
+/**
+ * Plays a few notes. Call it from a press, or browsers keep it silent. `each`
+ * hears of every note as it sounds. `end` is called once, a little after the
+ * last note or when something else takes over.
+ */
+export async function playNotes(notes: readonly Note[], each?: (index: number) => void, end?: () => void): Promise<void> {
   wakeAudio();
   hush();
-  waiting = steps.map(([at, run]) => setTimeout(run, at));
+  const mine = turn;
+  over = end;
+  // on a slow connection each would arrive in its own time, and the first could sound together with the second
+  const late = new Promise<false>((done) => setTimeout(done, PATIENCE, false));
+  const recorded = await Promise.all(notes.map(({ spot }) => Promise.race([preload(...spot), late])));
+  await whenAudible();
+  if (mine !== turn) return;
+  waiting = notes.map(({ spot, at }, i) => setTimeout(() => {
+    void play(...spot, recorded[i] ? 'acoustic' : 'clean');
+    each?.(i);
+  }, at));
+  waiting.push(setTimeout(drop, Math.max(...notes.map(({ at }) => at)) + 1700));
 }
 /** Plays spots of the neck one after the other, or together with a gap of 0 seconds. */
-export function hear(spots: readonly Spot[], gap: number, each?: (spot: Spot) => void): void {
-  for (const spot of spots) preload(...spot);
-  inTime(spots.map((spot, i) => [i * gap * 1000, () => (void play(...spot), each?.(spot))]));
-}
+export const hear = (spots: readonly Spot[], gap: number, each?: (spot: Spot) => void): void =>
+  void playNotes(spots.map((spot, i) => ({ spot, at: i * gap * 1000 })), (i) => each?.(spots[i]));
 
 const [LOW_E, LOW_A] = OPEN_STRINGS;
 const HIGHEST = OPEN_STRINGS[5] + LAST_FRET;

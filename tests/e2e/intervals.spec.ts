@@ -74,8 +74,14 @@ test('swaps the notes, and adds an octave', async ({ page }) => {
   await expectNotes(page, [52, 60]);
 
   await expect(page.locator('#iv-wider-says')).toContainText('a major 3rd becomes a major 10th');
-  await page.locator('#iv-wider-go').click();
+  const link = page.locator('#iv-wider-go');
+  const place = () => link.evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  await link.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const before = await place();
+  await link.click();
   await expect(steps(page)).toHaveText('16 half steps');
+  await drawn(page);
+  expect(Math.abs((await place()) - before)).toBeLessThan(3); // it stays under the finger
   await expect(page.locator('#iv-width').getByRole('radio', { name: 'Past the octave' })).toBeChecked();
   await expectNotes(page, [48, 64]);
   await expect(page).toHaveURL(/#interval=C-16$/);
@@ -154,6 +160,49 @@ test('a card explains each level of consonance, with examples to hear', async ({
   await expect(label).toBeFocused();
 });
 
+test('a card opens by touch on an iPhone, where a press says that it came from a mouse, and stays open under a mouse that says nothing', async ({ page, isMobile }) => {
+  // WebKit bug 282988, and Safari before 18.2
+  await page.addInitScript((says) => {
+    const real = Object.getOwnPropertyDescriptor(PointerEvent.prototype, 'pointerType')!;
+    Object.defineProperty(PointerEvent.prototype, 'pointerType', { get(this: PointerEvent) { return this.type === 'click' ? says : real.get!.call(this); } });
+  }, isMobile ? 'mouse' : '');
+  await open(page);
+  const card = page.locator('#tip-0');
+  const label = page.locator('#iv-scale .ask').first();
+  if (isMobile) {
+    await label.tap();
+    await expect(card).toBeVisible();
+    await label.tap();
+    await expect(card).toBeHidden();
+    return;
+  }
+  await label.hover();
+  await expect(card).toBeVisible();
+  await label.click();
+  await expect(card).toBeVisible();
+});
+
+test('a card that closes stops its example', async ({ page, isMobile }) => {
+  await open(page);
+  const card = page.locator('#tip-1');
+  const label = ask(page, 'Depends on the');
+  if (isMobile) await label.tap();
+  else await label.hover();
+  const play = card.getByRole('button', { name: 'Play tense' });
+  if (isMobile) await play.tap();
+  else await play.click();
+  await expect(card.locator('.now')).toHaveCount(1);
+  if (isMobile) await page.locator('#iv-steps').tap();
+  else await page.mouse.move(2, 2);
+  await expect(card).toBeHidden();
+  await expect(card.locator('.now')).toHaveCount(0);
+  const count = () => page.evaluate(() => (window as unknown as { heard: number[] }).heard.length);
+  const soFar = await count();
+  expect(soFar).toBeLessThan(4);
+  await page.waitForTimeout(1500); // the next three notes would have come by now
+  expect(await count()).toBe(soFar);
+});
+
 test('every card fits on the screen, in any key', async ({ page, isMobile }) => {
   await open(page);
   for (const root of ['C', 'Gs']) {
@@ -226,9 +275,10 @@ test('ignores an address it can’t read', async ({ page }) => {
   await expect(page.locator('#iv-same')).toHaveText('B♭ up to E, or B♭ up to F♭.');
 });
 
-test('stays still and holds all its words, from any root and for any interval', async ({ page, isMobile }) => {
-  await open(page);
-  for (const width of isMobile ? [360, 393, 412] : [634, 927, 1280]) {
+for (const width of [320, 375, 393, 634, 927, 1024, 1280])
+  test(`stays still and holds all its words, from any root and for any interval, at ${width}`, async ({ page, isMobile }) => {
+    test.skip(isMobile !== width < 500);
+    await open(page);
     await page.setViewportSize({ width, height: 900 });
     await drawn(page);
     const { bad, moved } = await page.evaluate(() => {
@@ -259,8 +309,7 @@ test('stays still and holds all its words, from any root and for any interval', 
       return { bad: [...bad].slice(0, 8), moved: Object.entries(places).filter(([, tops]) => tops.size > 1).map(([id, tops]) => `${id} ${[...tops].join(' ')}`) };
     });
     expect({ bad, moved }, `at ${width}`).toEqual({ bad: [], moved: [] });
-  }
-});
+  });
 
 for (const colorScheme of ['light', 'dark'] as const)
   test(`is accessible and fits in ${colorScheme}`, async ({ page }) => {

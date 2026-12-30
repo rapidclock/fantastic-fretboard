@@ -9,6 +9,7 @@ import { identify, midisOf, type Guess } from '../harmony/identify';
 import { notesHash } from '../harmony/links';
 import { noteAt, pitchOf, spoken } from '../harmony/notes';
 import { SHAPE_FRETS, type Frets } from '../harmony/shapes';
+import { drop } from '../intervals/hear';
 import type { Mark } from '../neck';
 import { mountNeck } from '../neck-view';
 import { fullName, pitchClassAt, spokenName } from '../theory';
@@ -34,6 +35,7 @@ export function mountReverse(kept: Preferences, onChange: () => void, openChart:
     onPress(s, f) {
       const off = frets[s] === f;
       frets[s] = off ? null : f;
+      drop();
       wakeAudio();
       if (!off) void play(s, f);
       update();
@@ -104,6 +106,7 @@ export function mountReverse(kept: Preferences, onChange: () => void, openChart:
     $('others').querySelector<HTMLElement>('.name')?.focus({ preventScroll: true });
   });
   $('lookup-strum').addEventListener('click', () => {
+    drop();
     strumFrets(frets);
     frets.forEach((f, string) => f != null && neck.swing(string, f));
   });

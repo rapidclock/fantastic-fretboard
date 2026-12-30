@@ -4,8 +4,7 @@
  * from the keyboard.
  */
 import { LEVELS, type Case, type Row } from './facts';
-import { inTime, lowOf, stringsFor } from './hear';
-import { play, preload } from '../audio';
+import { hush, lowOf, playNotes, stringsFor } from './hear';
 import { tintAt } from '../harmony/intervals';
 import { noteAt, type NoteName } from '../harmony/notes';
 
@@ -49,27 +48,30 @@ export function timesOf({ rows, apart }: Case): { at: number; semis: number; row
     return notes.map(([, semis], i) => ({ at: first + i * step, semis, row }));
   });
 }
-function playCase(tip: HTMLElement, c: Case, chips: HTMLElement[], root: NoteName): void {
+/** Plays an example and lights up each note with its sound. */
+function playCase(c: Case, chips: readonly HTMLElement[], root: NoteName, end: () => void): void {
   const times = timesOf(c);
   const low = lowOf(root);
   const spots = c.rows.flatMap(({ notes }) => stringsFor(notes.map(([, semis]) => low + semis)));
-  for (const spot of spots) preload(...spot);
-  const quiet = () => tip.querySelectorAll('.now').forEach((chip) => chip.classList.remove('now'));
-  quiet();
-  const steps = times.map(({ at, row }, i): [number, () => void] => [
-    at,
-    () => {
-      if (i && row !== times[i - 1].row) quiet();
-      void play(...spots[i]);
-      chips[i].classList.add('now');
-    },
-  ]);
-  inTime([...steps, [times[times.length - 1].at + 1700, quiet]]);
+  const quiet = () => chips.forEach((chip) => chip.classList.remove('now'));
+  const each = (i: number) => {
+    if (i && times[i].row !== times[i - 1].row) quiet();
+    chips[i].classList.add('now');
+  };
+  void playNotes(spots.map((spot, i) => ({ spot, at: times[i].at })), each, () => (quiet(), end()));
 }
 
 /** Opens and closes the cards in this part of the page. */
 export function mountCards(part: HTMLElement, rootNow: () => NoteName): void {
   const holder = (e: Event | FocusEvent, at: EventTarget | null = e.target) => (at instanceof Element ? at.closest<HTMLElement>('.tipped') : null);
+  /** The card whose example plays. */
+  let playing: HTMLElement | null = null;
+  /**
+   * The name that a mouse rests on, which keeps its card open. A press can't
+   * tell by itself: on an iPhone it says that it came from a mouse (WebKit bug
+   * 282988), and older versions of Safari don't say.
+   */
+  let hovered: HTMLElement | null = null;
   function open(of: HTMLElement | null): void {
     for (const tipped of part.querySelectorAll<HTMLElement>('.tipped')) {
       const tip = tipped.querySelector<HTMLElement>('.tip')!;
@@ -77,7 +79,10 @@ export function mountCards(part: HTMLElement, rootNow: () => NoteName): void {
       if (tip.hidden === !show) continue;
       tip.hidden = !show;
       tipped.querySelector('.ask')!.setAttribute('aria-expanded', String(show));
-      if (!show) continue;
+      if (!show) {
+        if (playing === tip) hush();
+        continue;
+      }
       // in the middle under its name, but inside the page, and above the name where only that has room
       tip.style.translate = '';
       tip.classList.remove('up');
@@ -90,12 +95,14 @@ export function mountCards(part: HTMLElement, rootNow: () => NoteName): void {
   }
   const isMouse = (e: PointerEvent) => e.pointerType === 'mouse';
   part.addEventListener('pointerover', (e) => {
-    const of = isMouse(e) && holder(e);
-    if (of) open(of);
+    hovered = isMouse(e) ? holder(e) : null;
+    if (hovered) open(hovered);
   });
   part.addEventListener('pointerout', (e) => {
     const of = isMouse(e) && holder(e);
-    if (of && holder(e, e.relatedTarget) !== of) open(null);
+    if (!of || holder(e, e.relatedTarget) === of) return;
+    hovered = null;
+    open(null);
   });
   part.addEventListener('focusin', (e) => {
     if ((e.target as Element).matches(':focus-visible')) open(holder(e));
@@ -111,9 +118,9 @@ export function mountCards(part: HTMLElement, rootNow: () => NoteName): void {
     const button = (e.target as Element).closest<HTMLElement>('[data-play]');
     if (button) {
       const [level, index] = button.dataset.play!.split('-').map(Number);
-      const own = button.closest('.case')!;
-      playCase(tip, LEVELS[level].cases[index], [...own.querySelectorAll<HTMLElement>('[data-n]')], rootNow());
-    } else if ((e.target as Element).closest('.ask') && (e as PointerEvent).pointerType !== 'mouse') open(tip.hidden ? of : null);
+      playCase(LEVELS[level].cases[index], [...button.closest('.case')!.querySelectorAll<HTMLElement>('[data-n]')], rootNow(), () => (playing = null));
+      playing = tip;
+    } else if ((e.target as Element).closest('.ask')) open(tip.hidden || of === hovered ? of : null);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;

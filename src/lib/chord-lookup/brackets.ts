@@ -9,7 +9,7 @@ import type { Chord } from '../harmony/chords';
 import { halfSteps, interval, LETTERS, numberOf, soundsLike, tintAt, tintOf, withArticle, type Interval } from '../harmony/intervals';
 import { pitchOf, semitonesOf, spoken, type Degree, type NoteName } from '../harmony/notes';
 import type { Frets } from '../harmony/shapes';
-import { hear, hush, pairFrom, type Pair } from '../intervals/hear';
+import { drop, hear, hush, pairFrom, type Pair } from '../intervals/hear';
 import { arrowBetween, drawPair, outlineOf } from '../neck-pair';
 import { OPEN_STRINGS, pitchClassAt } from '../theory';
 
@@ -112,7 +112,7 @@ export interface Brackets {
 
 export function mountBrackets(box: HTMLElement, { area, text, name, words, frets, onPair }: BracketSettings): Brackets {
   const [above, notes, below] = ['.above', '.tones', '.below'].map((part) => box.querySelector<HTMLElement>(part)!);
-  const inChart = area.contains(box) && area.id !== 'reverse';
+  const inChart = area.id !== 'reverse';
   let tones: readonly Tone[] = [];
   let from = 0;
   let pair: readonly [number, number] | null = null;
@@ -137,7 +137,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     area.classList.toggle('beside', beside);
     box.style.width = `${width}px`;
     if (inChart) area.style.minHeight = hasRoof ? `${ROOF + NOTES + LINE - down}px` : '';
-    else text.style.minHeight = beside ? `${hasRoof ? ROOF + NOTES + LINE - down + 8 : NOTES + BELOW + 24}px` : '';
+    else text.style.minHeight = beside ? `${hasRoof ? ROOF + NOTES + LINE - down + 12 : NOTES + BELOW + 24}px` : '';
     text.style.maxWidth = beside ? `${inner - width - 40}px` : '';
     return { beside, width, room: beside ? inner - width - 40 : inner, down };
   }
@@ -170,6 +170,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
 
   function draw(): void {
     if (!area.clientWidth) return; // hidden: it is drawn once it shows
+    const onUndo = !!below.querySelector('.undo:focus');
     const { beside, width, room, down } = place();
     name.style.fontSize = ''; // a long name before this one may have made it smaller
     const title = parseFloat(getComputedStyle(name).fontSize);
@@ -215,6 +216,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
       if (had?.a) rail.querySelector<HTMLElement>(`[data-a="${had.a}"][data-b="${had.b}"]`)?.focus({ preventScroll: true });
     }
     if (pair || from) below.insertAdjacentHTML('beforeend', `<button type="button" class="undo" aria-label="Back to the root" title="Back to the root" style="left:${middle[middle.length - 1] + (isPhone() ? 6 : 9)}px"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M1.5 1.5l9 9m0-9l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>`);
+    if (onUndo) below.querySelector<HTMLElement>('.undo')?.focus({ preventScroll: true });
     box.style.marginTop = hasRoof ? `${ROOF - down - above.offsetHeight}px` : !inChart && beside ? '18px' : '';
     cells().forEach((c, i) => {
       c.classList.toggle('chosen', i === from || !!pair?.includes(i));
@@ -238,30 +240,44 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     from = at;
     choose(null, false);
   }
+  /** Back to the root, with the focus on it if the button that had it is gone. */
+  function undo(): void {
+    const hadFocus = box.contains(document.activeElement);
+    start(0);
+    if (hadFocus && !box.contains(document.activeElement)) cells()[0].focus({ preventScroll: true });
+  }
   for (const rail of [above, below])
     rail.addEventListener('click', (e) => {
       const button = (e.target as Element).closest<HTMLElement>('button');
-      if (button?.classList.contains('undo')) {
-        start(0);
-        cells()[0].focus({ preventScroll: true });
-      } else if (button) choose([Number(button.dataset.a), Number(button.dataset.b)], true);
+      if (button?.classList.contains('undo')) undo();
+      else if (button) choose([Number(button.dataset.a), Number(button.dataset.b)], true);
     });
   notes.addEventListener('click', (e) => {
     const at = cells().indexOf((e.target as Element).closest<HTMLElement>('.tone')!);
     if (at >= 0) start(at === from ? 0 : at);
   });
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (pair || from)) start(0);
+    if (e.key === 'Escape' && (pair || from)) undo();
   });
-  new ResizeObserver(draw).observe(area);
-  addEventListener('resize', draw);
+  // only a new width asks for a new drawing: a phone's toolbar that hides while scrolling changes the height
+  let widths = '';
+  const follow = () => {
+    const now = `${innerWidth} ${area.clientWidth}`;
+    if (now !== widths) draw();
+    widths = now;
+  };
+  new ResizeObserver(follow).observe(area);
+  addEventListener('resize', follow);
   void document.fonts.ready.then(draw);
 
   return {
     show(next) {
       const isSame = next.length === tones.length && next.every((t, i) => t.note === tones[i].note && t.degree === tones[i].degree && t.apart === tones[i].apart);
       tones = next;
-      if (!isSame) [from, pair] = [0, null];
+      if (!isSame) {
+        [from, pair] = [0, null];
+        drop(); // the second note of an interval would belong to the chord before
+      }
       notes.innerHTML = tones.map((t) => {
         const kind = t.bass ? 'bass' : t.missing ? 'out' : t.degree === '1' ? 'root' : '';
         const more = t.bass ? ', in the bass' : t.missing ? ', not played' : '';

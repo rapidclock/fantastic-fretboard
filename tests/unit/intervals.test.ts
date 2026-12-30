@@ -62,6 +62,10 @@ describe('names', () => {
       expect(semitonesOf(degreeOf(n))).toBe(n.semis);
     })));
     expect(NAMES[0].map((two) => two.filter(isEveryday).length)).toEqual([1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1]);
+    // of all pairs of notes, only the usual ones have an everyday name: F♭ up to A♯ sounds like a tritone, but nobody calls it a doubly augmented 3rd
+    const usual = new Set(NOTES.flatMap((from) => NOTES.map((to) => betweenNotes(from, to))).filter(isEveryday).map((n) => n.short));
+    expect([...usual].sort()).toEqual(['A4', 'M2', 'M3', 'M6', 'M7', 'P1', 'P4', 'P5', 'd5', 'm2', 'm3', 'm6', 'm7']);
+    expect([['F♭', 'A♯'], ['A♯', 'F♭']].map(([from, to]) => betweenNotes(from, to)).map((n) => `${n.name}, like ${withArticle(soundsLike(n)!.name)}`)).toEqual(['doubly augmented 3rd, like an augmented 4th', 'doubly diminished 6th, like an augmented 4th']);
     expect(['augmented 4th', 'octave', 'unison', '11th', '8th', 'perfect 5th', 'minor 7th'].map(withArticle)).toEqual(['an augmented 4th', 'an octave', 'a unison', 'an 11th', 'an 8th', 'a perfect 5th', 'a minor 7th']);
   });
 
@@ -311,6 +315,6 @@ describe('addresses', () => {
     for (const from of NOTES) for (const to of NOTES) expect(intervalFromHash(pairHash(from, to))).toEqual({ from, to });
     expect(mapFromHash(mapHash(null, [0, 3]))).toEqual({ key: null, shown: [0, 3] });
     for (const bad of ['', '#', '#interval=', '#interval=C', '#interval=C-25', '#interval=H-3', '#interval=C-3x', '#pair=C', '#pair=C-Hb', '#notes=x-3-2-0-1-0']) expect(intervalFromHash(bad), bad).toBeNull();
-    for (const bad of ['', '#map=', '#map=H', '#map=A-12', '#map=A-a', '#map=<b>', '#mapped']) expect(mapFromHash(bad), bad).toBeNull();
+    for (const bad of ['', '#map=', '#map=H', '#map=A-12', '#map=A-a', '#map=<b>', '#mapped', '#map=genericX', '#map=generic-foo']) expect(mapFromHash(bad), bad).toBeNull();
   });
 });

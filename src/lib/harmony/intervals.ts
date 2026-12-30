@@ -4,7 +4,7 @@
  * the major scale. So one sound has several names: C up to D♯ is an augmented
  * 2nd, and C up to E♭ a minor 3rd.
  */
-import { noteAt, pitchOf, semitonesOf, type Degree, type NoteName } from './notes';
+import { pitchOf, semitonesOf, type Degree, type NoteName } from './notes';
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 export const LETTERS = 'CDEFGAB';
@@ -81,16 +81,9 @@ export function noteAbove(from: NoteName, { number, semis }: Interval, most = 2)
   const off = mod(pitchOf(from) + semis - pitchOf(letter) + 6, 12) - 6;
   return Math.abs(off) > most ? null : letter + signed(off);
 }
-/** A degree of a root, or null where it can't be written with two signs. */
-export function noteOr(root: NoteName, degree: Degree): NoteName | null {
-  try {
-    return noteAt(root, degree);
-  } catch {
-    return null;
-  }
-}
 
-export const isEveryday = ({ quality, semis }: Interval): boolean => /^(major|minor|perfect)$/.test(quality) || semis % 12 === TRITONE;
+/** The names that everyone uses. Of the augmented and diminished ones that is only the tritone, but not where it is written as a 3rd or a 6th. */
+export const isEveryday = ({ quality, semis }: Interval): boolean => /^(major|minor|perfect)$/.test(quality) || (semis % 12 === TRITONE && /^(augmented|diminished)$/.test(quality));
 /** The everyday interval with the same sound: a minor 7th for an augmented 6th, a minor 10th for an augmented 9th. */
 export function soundsLike(n: Interval): Interval | null {
   if (isEveryday(n)) return null;

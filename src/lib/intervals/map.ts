@@ -9,7 +9,7 @@ import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
 import { preload } from '../audio';
 import { $, choose, chosen } from '../chord-lookup/parts';
-import { halfSteps, noteOr, ofDegree, soundsLike, tintAt, TRITONE, TWELVE, withArticle } from '../harmony/intervals';
+import { halfSteps, ofDegree, soundsLike, tintAt, TRITONE, TWELVE, withArticle } from '../harmony/intervals';
 import { mapFromHash, mapHash } from '../harmony/links';
 import { bestRoot, noteAt, pitchOf, rootNames, spoken, type Degree, type NoteName } from '../harmony/notes';
 import { geometry, wideHalf, type Mark } from '../neck';
@@ -31,10 +31,8 @@ const ARROW = '<svg viewBox="0 0 34 20" width="34" height="20" aria-hidden="true
 const plainest = TWELVE.map(([degree]) => degree);
 const same = (a: Spot | null, b: Spot | null) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
 
-/** The two notes of a root's tritone, the ♯4 and the ♭5. One of them is missing where it would need three signs. */
-const tritoneNotes = (key: NoteName): (NoteName | null)[] => TWELVE[TRITONE].map((d) => noteOr(key, d));
-/** Whether all twelve can be written from this root. */
-const canWrite = (root: NoteName) => TWELVE.every((names) => names.some((d) => noteOr(root, d)));
+/** The two notes of a root's tritone, the ♯4 and the ♭5. */
+const tritoneNotes = (key: NoteName): [sharp: NoteName, flat: NoteName] => [noteAt(key, '♯4'), noteAt(key, '♭5')];
 
 function start(kept: Preferences): void {
   const asked = mapFromHash(location.hash);
@@ -58,7 +56,7 @@ function start(kept: Preferences): void {
   /** The tritone as one degree, for the few places where only one fits: the one that is easier to read. */
   const degreeAt = (step: number): Degree => {
     if (step !== TRITONE || !key) return TWELVE[step][0];
-    const [sharp, flat] = tritoneNotes(key).map((n) => (n ? n.length + Number(/^(C♭|F♭|E♯|B♯)$/.test(n)) / 2 : 9));
+    const [sharp, flat] = tritoneNotes(key).map((n) => n.length + Number(/^(C♭|F♭|E♯|B♯)$/.test(n)) / 2);
     return TWELVE[TRITONE][flat < sharp ? 1 : 0];
   };
   function firstRoot(): Spot {
@@ -74,7 +72,7 @@ function start(kept: Preferences): void {
     const step = stepOf([string, fret]);
     const degree = degreeAt(step);
     const both = step === TRITONE;
-    const notes = !key ? null : both ? (tritoneNotes(key) as [string, string]) : noteAt(key, degree);
+    const notes = !key ? null : both ? tritoneNotes(key) : noteAt(key, degree);
     const label = (): Mark['label'] => {
       if (!both) return !notes || dots === 'intervals' ? degree : dots === 'notes' ? (notes as string) : [notes as string, degree];
       const [sharp, flat] = TWELVE[TRITONE] as [string, string];
@@ -89,7 +87,7 @@ function start(kept: Preferences): void {
       spoken: `${both ? TWELVE[TRITONE].map((d, i) => sayDot(notes?.[i], d)).join(' or ') : sayDot(notes as string, degree)}, ${both ? 'tritone' : step ? ofDegree(degree).name : 'the root'}, ${placeOf(string, fret)}`,
     };
   }
-  const sayDot = (note: string | null | undefined, degree: Degree) => [note, degree].filter(Boolean).map((part) => spoken(part!)).join(', ');
+  const sayDot = (note: string | null | undefined, degree: Degree) => (note ? `${spoken(note)}, ` : '') + spoken(degree);
   function placeOf(string: number, fret: number): string {
     if (key) return placeName(string, fret);
     const away = fret - HOME;
@@ -158,23 +156,27 @@ function start(kept: Preferences): void {
     // a note that was just hidden can't stay chosen
     if (!isShown(from) || !isShown(to)) from = to = null;
     joinPair();
+    const held = says.querySelector<HTMLElement>(':focus-visible')?.dataset.act;
+    says.innerHTML = wordsNow();
+    // the button that was pressed can be gone, and then the focus goes back to the neck
+    if (held) (says.querySelector<HTMLElement>(`[data-act="${held}"]`) ?? svg.querySelector<SVGElement>('[tabindex="0"]'))?.focus({ preventScroll: true });
+  }
+  function wordsNow(): string {
     const first = begin();
-    if (!first) {
-      says.innerHTML = '<p class="hint">Press the start, then the end.</p>';
-      return;
-    }
+    if (!first) return '<p class="hint">Press the start, then the end.</p>';
     const button = (act: string, text: string) => `<button type="button" class="btn" data-act="${act}">${text}</button>`;
     if (!to) {
       const name = fromRoot && !key ? 'the root' : measure(key, rootPitch(), first, first).say(first);
-      says.innerHTML = `<div class="ends">${badge(first)}${ARROW}<b class="badge empty"></b></div><div class="words"><h2>Start: ${name}</h2><p>${fromRoot ? 'Press any note. Another red square moves the start.' : 'Now press the end.'}</p></div>${fromRoot ? '' : `<div class="acts">${button('clear', 'Clear')}</div>`}`;
-      return;
+      const next = !fromRoot ? 'Now press the end.' : `Press any note.${shown.has(0) ? ' Another red square moves the start.' : ''}`;
+      return `<div class="ends">${badge(first)}${ARROW}<b class="badge empty"></b></div><div class="words"><h2>Start: ${name}</h2><p>${next}</p></div>${fromRoot ? '' : `<div class="acts">${button('clear', 'Clear')}</div>`}`;
     }
     const { up, simple, as, say, name, parts } = measure(key, rootPitch(), first, to);
     const upward = distanceUp(first, to) >= 0;
     const degree = degreeAt(stepOf(to));
     const lines = up ? [`${as.get(first)} ${upward ? 'up' : 'down'} to ${as.get(to)}, ${halfSteps(up)}.`] : ['The same pitch in another place.'];
     if (fromRoot && stepOf(to) === TRITONE) {
-      if (up === TRITONE) lines.push('An augmented 4th or a diminished 5th.');
+      // in the order of the two notes: going down, the ♯4 is a diminished 5th below the root
+      if (up === TRITONE) lines.push(upward ? 'An augmented 4th or a diminished 5th.' : 'A diminished 5th or an augmented 4th.');
     } else if (up) {
       if (parts) lines.push(`That is ${parts}.`);
       const like = simple && soundsLike(simple);
@@ -183,7 +185,7 @@ function start(kept: Preferences): void {
       if (fromRoot && !upward && up % 12) lines.push(`Counted up, ${key ? `${say(to)} is the ${ofDegree(degree).name} of ${key}` : `it is the ${ofDegree(degree).name}`}.`);
     }
     const next = key && fromRoot && up % 12 ? bestRoot(pitchClassAt(...to), plainest) : null;
-    says.innerHTML = `<div class="ends">${badge(first)}${ARROW}${badge(to)}</div><div class="words"><h2>${name}</h2><p>${lines.join(' ')}</p></div><div class="acts">${next ? button('root', `Make ${next} the root`) : ''}${button('again', 'Play again')}${button('clear', 'Clear')}</div>`;
+    return `<div class="ends">${badge(first)}${ARROW}${badge(to)}</div><div class="words"><h2>${name}</h2><p>${lines.join(' ')}</p></div><div class="acts">${next ? button('root', `Make ${next} the root`) : ''}${button('again', 'Play again')}${button('clear', 'Clear')}</div>`;
   }
   says.addEventListener('click', (e) => {
     const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
@@ -203,7 +205,7 @@ function start(kept: Preferences): void {
       const both = step === TRITONE;
       const { name } = ofDegree(names[0]);
       const notes = key && (both ? tritoneNotes(key) : [noteAt(key, names[0])]);
-      const short = both ? 'tritone' : step ? name.replace('major', 'maj').replace('minor', 'min') : 'root';
+      const short = both ? 'tritone' : step ? name.replace('major', 'maj').replace('minor', 'min').replace('perfect ', '<i class="full">perfect </i>') : 'root';
       return `<button type="button" class="cell ${both ? 'half' : tintAt(names[0])}" data-step="${step}" aria-pressed="${shown.has(step)}"><small class="sr-only">${both ? 'tritone' : step ? name : 'root'}${notes ? `, ${spoken(notes.join(' or '))}` : ''}</small><b aria-hidden="true">${names.join('<i>/</i>')}</b><span aria-hidden="true">${short}</span>${notes ? `<em aria-hidden="true">${notes.join('<i>/</i>')}</em>` : ''}</button>`;
     }).join('');
   }
@@ -212,9 +214,9 @@ function start(kept: Preferences): void {
     choose(dotsAre, dots);
     $('map-string-pick').hidden = !!key;
     dotsAre.hidden = !key;
-    const other = key && rootNames(pitchOf(key)).find((n) => n !== key && canWrite(n));
-    respell.hidden = !other;
-    if (other) respell.textContent = `Write it as ${other}`;
+    const other = key && rootNames(pitchOf(key)).find((n) => n !== key);
+    respell.classList.toggle('none', !other); // its place stays, so that nothing moves
+    respell.textContent = other ? `Write it as ${other}` : '';
     paintStrip();
     for (const [i, b] of [...presets.children].entries()) b.setAttribute('aria-pressed', String(PRESETS[i][1].length === shown.size && PRESETS[i][1].every((s) => shown.has(s))));
     neck.show(content);
@@ -249,9 +251,10 @@ function start(kept: Preferences): void {
     const cell = (e.target as Element).closest<HTMLElement>('[data-step]');
     if (!cell) return;
     const step = Number(cell.dataset.step);
+    const hadFocus = cell === document.activeElement;
     if (!shown.delete(step)) shown.add(step);
     paint();
-    strip.querySelector<HTMLElement>(`[data-step="${step}"]`)!.focus({ preventScroll: true });
+    if (hadFocus) strip.querySelector<HTMLElement>(`[data-step="${step}"]`)!.focus({ preventScroll: true });
   });
   presets.addEventListener('click', (e) => {
     const i = [...presets.children].indexOf((e.target as Element).closest('button')!);

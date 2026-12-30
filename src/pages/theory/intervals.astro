@@ -61,7 +61,7 @@ const ends = [
           </fieldset>
           <a id="iv-map" class="link" href="">See it on the Interval Map</a>
         </div>
-        <p>Each shape works from any fret.</p>
+        <p>Move a shape up or down the neck and it stays the same interval.</p>
         <div id="iv-shapes"></div>
       </div>
 
@@ -139,7 +139,7 @@ const ends = [
   .ivs .nm.second { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--c); }
 
   .ivs .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; margin-top: 10px; color: var(--soft); font-size: var(--t-s); }
-  .ivs .legend > span { display: flex; align-items: center; gap: 8px; } .ivs .legend b { color: var(--ink); }
+  .ivs .legend > span { display: flex; align-items: center; gap: 8px; } .ivs .legend b { min-width: 1.4em; color: var(--ink); }
   .ivs .legend i { --edge: 2px; width: 22px; height: 15px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--ink); } .ivs .legend .solid { background: var(--ink); } .ivs .legend .iv { box-shadow: inset 0 0 0 2px var(--rim); }
   .ivs .hear { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-s); } .ivs .legend .hear { margin-left: auto; }
   .ivs .hear > span { display: inline-flex; align-items: center; gap: 7px; margin-right: 4px; color: var(--soft); }
@@ -234,10 +234,12 @@ const ends = [
     .ivs .iv-name header { min-height: 74px; align-items: start; } .ivs .iv-name h3 { font-size: 1.2rem; font-stretch: 84%; } .ivs .iv-name .chip { min-width: 50px; height: 50px; } .ivs .iv-name dl { gap: 14px; }
     .ivs .tipped { min-height: 3.75em; } #iv-other-way { min-height: 3em; } #iv-two .who { flex: 1 0 100%; }
   }
-  @media (max-width: 1080px) { .ivs .nm span { display: none; } .ivs .nm { height: 48px; } .ivs .legend .hear { flex: 1 0 100%; justify-content: flex-end; } }
+  @media (max-width: 1080px) {
+    #iv-tune-row { flex-basis: 380px; } #iv-steps { white-space: nowrap; } #iv-all .hero small { display: block; margin-top: 6px; } #iv-all .who p { min-height: 3.2em; line-height: 1.6; }
+    .ivs .nm span { display: none; } .ivs .nm { height: 48px; } .ivs .legend .hear { flex: 1 0 100%; justify-content: flex-end; }
+  }
   @media (max-width: 1000px) {
     #iv-width { margin-left: 0; } .ivs .letter-row { grid-template-columns: repeat(7, 48px); }
-    #iv-tune-row { flex-basis: 380px; } #iv-steps { white-space: nowrap; } #iv-all .hero small { display: block; margin-top: 6px; } #iv-all .who p { min-height: 3.2em; line-height: 1.6; }
     #iv-scale { gap: 8px; } .ivs .tipped { font-size: 0.8125rem; } .ivs .level[style*='--n:1'] .tipped { font-size: 0.75rem; } .ivs .sound { font-size: 1rem; }
   }
   @media (max-width: 900px) { .ivs .nm b { font-size: 1rem; } .ivs .pair-of { grid-template-columns: 1fr; } .ivs .ladder span { font-size: 0.8125rem; } }
@@ -258,5 +260,6 @@ const ends = [
   @media (max-width: 480px) { #iv-all .who p { min-height: 2.8em; } .ivs .hear { width: 100%; margin-top: 4px; } .ivs .hear button { flex: 1 1 auto; min-height: 42px; padding-inline: 4px; } .ivs .turned { grid-template-columns: 1fr; } }
   @media (max-width: 410px) { #iv-tune-name { min-height: 2lh; } }
   @media (max-width: 370px) { .ivs .hear { flex-wrap: wrap; } .ivs .hear > span { flex: 1 0 100%; } .ivs .iv-name header { flex-wrap: wrap; } .ivs .iv-name dl { flex: 1 0 100%; } }
+  @media (max-width: 345px) { .ivs .feels { gap: 6px; font-size: 0.9375rem; white-space: nowrap; } }
   @media (pointer: coarse) { .ivs .tip button { min-height: 44px; padding-inline: 16px; } }
 </style>
