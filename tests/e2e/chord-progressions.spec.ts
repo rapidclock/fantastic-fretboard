@@ -167,6 +167,21 @@ test('filters by sound, genre and part of the song', async ({ page }) => {
   for (const one of await rows.all()) await expect(one.locator('.badge')).toContainText(['Chorus', 'Metal']);
 });
 
+test('no choice in a filter leaves the list empty', async ({ page }) => {
+  await open(page);
+  const rows = page.locator('.list li');
+  for (const name of ['Genre', 'Part of the song']) {
+    const filter = page.getByRole('combobox', { name });
+    const [all, ...choices] = await filter.locator('option').allTextContents();
+    expect(choices.length).toBeGreaterThan(1);
+    for (const choice of choices) {
+      await filter.selectOption({ label: choice });
+      await expect(rows.first().locator('.badge').filter({ hasText: choice })).toBeVisible();
+    }
+    await filter.selectOption({ label: all });
+  }
+});
+
 test('plays the loop and shows where it is', async ({ page }) => {
   await page.addInitScript(() => {
     const { start, stop } = AudioBufferSourceNode.prototype;

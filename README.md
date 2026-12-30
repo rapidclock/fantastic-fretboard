@@ -18,7 +18,7 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 - **Scales** 🔒: 15 of them, from the modes and pentatonics to double harmonic major, each as a pattern on both sides of its root or in any key, with its formula and the chords that belong to it.
 - **Arpeggios** 🔒: ten kinds, shown the same way, from a root on the low E, A or D string.
 - **Chord Chart** 🔒: moveable shapes for 25 kinds of chord, side by side by the string of the root, with their formulas.
-- **Chord Progressions** 🔒: 104 progressions in Roman numerals or in any key, each with songs that use it and the part of the song, chord shapes that lie close together, sound, progressions that songs pair with it, and similar ones to try instead. Typing chords, such as Am F C G, finds the progression and its key.
+- **Chord Progressions** 🔒: 106 progressions in Roman numerals or in any key, each with songs that use it and the part of the song, chord shapes that lie close together, sound, progressions that songs pair with it, and similar ones to try instead. Typing chords, such as Am F C G, finds the progression and its key.
 
 Pages with 🔒 are in a limited release: people sign in with Google, the owner approves the accounts, and progress and preferences are saved online.
 
