@@ -23,6 +23,7 @@ async function pick(page: Page, list: 'scale' | 'arpeggio', name: string) {
   await item.locator('input').click({ force: true });
 }
 const title = (page: Page) => page.locator('#pattern-name [aria-hidden]');
+const words = (page: Page) => page.locator('#pattern-words [aria-hidden]');
 const formula = (page: Page) => page.locator('#pattern-formula .sr-only');
 const marks = (page: Page, kinds = '.nk-root, .nk-tone, .nk-blue') => page.locator(`#pattern-neck .nk-mark:is(${kinds})`);
 /** Where the pattern is: the frets on each string, from the low E string up. */
@@ -48,7 +49,7 @@ test('shows a scale on both sides of its root, and then in a key', async ({ page
   await expect(formula(page)).toHaveText('Formula: 1, 2, 3, 4, 5, 6, 7');
   await pick(page, 'scale', 'Minor pentatonic');
   await expect(title(page)).toHaveText('Minor pentatonic');
-  await expect(page.locator('#pattern-words')).toHaveText('Minor without the 2 and ♭6');
+  await expect(words(page)).toHaveText('Minor without the 2 and ♭6');
   await expect(formula(page)).toHaveText('Formula: 1, flat 3, 4, 5, flat 7');
   await expect(page.locator('#scale-now')).toHaveText('Minor pentatonic');
   // the root is in the middle of the neck, at a pretend fret 8, with four frets of the pattern on each side
@@ -94,16 +95,19 @@ test('folds the scales away in groups, with only the one in use open', async ({ 
   // looking into another group changes nothing yet
   await group(page, 'Hungarian minor and its modes').click();
   await expect(open).toHaveText('Hungarian minor and its modes');
-  await expect(items).toHaveText(['Hungarian minor', 'Oriental', 'Ionian ♯2 ♯5', 'Locrian ♭♭3 ♭♭7', 'Double harmonic major', 'Lydian ♯2 ♯6', 'Ultraphrygian']);
+  await expect(items).toHaveText(['Hungarian minor', 'Mixolydian ♭2 ♭5', 'Ionian ♯2 ♯5', 'Locrian ♭♭3 ♭♭7', 'Double harmonic major', 'Lydian ♯2 ♯6', 'Ultraphrygian']);
   await expect(page.getByRole('radio', { name: 'Hungarian minor Double harmonic minor', exact: true })).not.toBeChecked();
-  await expect(title(page)).toHaveText('Major');
+  await expect(page.getByRole('radio', { name: 'Ionian sharp 2 sharp 5 Ionian augmented sharp 2', exact: true })).toBeVisible();
+  await key(page, 'C'); // nor does a key close it
+  await expect(title(page)).toHaveText('C major');
+  await expect(open).toHaveText('Hungarian minor and its modes');
   await group(page, 'Hungarian minor and its modes').click();
   await expect(open).toHaveCount(0);
   await expect(items).toHaveCount(0);
 
   await pick(page, 'scale', 'Super Locrian');
-  await expect(title(page)).toHaveText('Super Locrian');
-  await expect(page.locator('#pattern-words')).toHaveText('Also altered, Locrian with a lowered 4');
+  await expect(title(page)).toHaveText('C Super Locrian');
+  await expect(words(page)).toHaveText('Also the altered scale, Locrian with a lowered 4');
   await expect(page.locator('#scale-picks input:checked')).toHaveCount(1); // of all the groups
   await expect(page.locator('#scale-now')).toHaveText('Super Locrian');
   await key(page, 'C sharp or D flat');
@@ -127,18 +131,25 @@ test('folds the scales away in groups, with only the one in use open', async ({ 
   }
 });
 
-test('keeps the title that was pressed in its place while another group closes', async ({ page }) => {
+test('keeps the title that was pressed under the finger while another group closes above it', async ({ page }) => {
   await openLocked(page, 'theory/scales/');
-  for (const height of [900, 560]) {
-    await page.setViewportSize({ width: page.viewportSize()!.width, height });
-    await unfold(page, 'scale');
-    for (const name of ['Harmonic major and its modes', 'Hungarian minor and its modes', 'Symmetrical scales', 'Melodic minor and its modes']) {
-      const head = group(page, name);
-      await head.scrollIntoViewIfNeeded();
-      await head.click();
-      await expect(head).toHaveAttribute('aria-expanded', 'true');
-      await expect(head, `${name} at ${height}`).toBeInViewport({ ratio: 1 });
-    }
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 440 }); // so there is something to scroll
+  await unfold(page, 'scale');
+  await group(page, 'Harmonic major and its modes').click();
+  for (const name of ['Hungarian minor and its modes', 'Symmetrical scales']) {
+    const head = group(page, name);
+    await head.scrollIntoViewIfNeeded();
+    const top = () => head.evaluate((h) => h.getBoundingClientRect().top);
+    const before = await top();
+    await head.click();
+    await expect(head).toHaveAttribute('aria-expanded', 'true');
+    // on a computer the list also scrolls on, to show all of the group that opened
+    const after = await top();
+    expect(after, name).toBeLessThanOrEqual(before + 1);
+    expect(after, name).toBeGreaterThanOrEqual(0);
+    const last = page.locator('#scale-picks label:visible').last();
+    if (await page.locator('#scale-fold').isVisible()) expect(Math.abs(after - before), name).toBeLessThanOrEqual(1);
+    else await expect(last).toBeInViewport({ ratio: 0.9 });
   }
 });
 
@@ -161,14 +172,22 @@ test('explains on a card what symmetrical scales are', async ({ page, isMobile }
     await ask.tap();
     await expect(card).toBeVisible();
     await whole('on a phone');
+    await card.tap(); // a press on it leaves it open
+    await expect(card).toBeVisible();
     await ask.tap();
     await expect(card).toBeHidden();
     await ask.tap();
-    await group(page, 'Melodic minor and its modes').tap(); // anywhere else
+    await expect(card).toBeVisible();
+    await page.locator('#pattern-neck').dispatchEvent('pointerup', { pointerType: 'touch' }); // all that an iPhone sends for a press on something that isn't a button
   } else {
     await ask.hover();
     await expect(card).toBeVisible();
-    await card.hover(); // and it can be read
+    // and it can be read, also when the way to it cuts a corner
+    const from = (await ask.boundingBox())!;
+    const to = (await card.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y - 14);
+    await page.mouse.move(to.x + 40, to.y + 10, { steps: 4 });
+    await page.waitForTimeout(400);
     await expect(card).toBeVisible();
     await page.locator('.bar h1').hover();
   }
@@ -199,8 +218,8 @@ test('explains on a card what symmetrical scales are', async ({ page, isMobile }
 
 test('puts the chords of a symmetrical scale in columns that repeat', async ({ page }) => {
   await openLocked(page, 'theory/scales/#scale=C-half-whole-diminished');
-  await expect(page.locator('#pattern-words')).toHaveText('Half steps and whole steps in turn');
-  expect(await symbols(page, 'Triads')).toEqual(['C', 'E♭', 'F♯', 'A', 'Cm', 'E♭m', 'F♯m', 'Am', 'Cdim', 'E♭dim', 'F♯dim', 'Adim', 'D♭dim', 'Edim', 'Gdim', 'B♭dim']);
+  await expect(words(page)).toHaveText('Also dominant diminished, half steps and whole steps in turn');
+  expect(await symbols(page, 'Triads')).toEqual(['C', 'E♭', 'F♯', 'A', 'Cm', 'E♭m', 'F♯m', 'Am', 'Cdim', 'E♭dim', 'F♯dim', 'Adim', 'C♯dim', 'Edim', 'Gdim', 'B♭dim']);
   const lefts = await page.locator('#chord-lists section').first().locator('li').evaluateAll((all) => all.map((li) => Math.round(li.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(4);
   lefts.forEach((left, i) => expect(left).toBe(lefts[i % 4]));
@@ -208,7 +227,7 @@ test('puts the chords of a symmetrical scale in columns that repeat', async ({ p
   await expect(title(page)).toHaveText('C♯ whole-half diminished');
   await page.evaluate(() => (location.hash = '#scale=B-whole-tone'));
   await expect(page.locator('#pattern-relative')).toBeHidden();
-  expect(await symbols(page, 'Triads')).toEqual(['Baug', 'C♯aug', 'D♯aug', 'Faug', 'Gaug', 'Aaug']);
+  expect(await symbols(page, 'Triads')).toEqual(['Baug', 'D♭aug', 'E♭aug', 'Faug', 'Gaug', 'Aaug']);
   await page.getByRole('button', { name: /^F augmented,/ }).click();
   await expect(page.locator('#chord-notes')).toHaveText(/1\s*F\s*3\s*A\s*♯5\s*C♯/);
   await expect(page.locator('#chord-all')).toHaveAttribute('href', /#chord=F-aug$/);

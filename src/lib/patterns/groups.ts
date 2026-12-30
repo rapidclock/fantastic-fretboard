@@ -1,14 +1,15 @@
 /** A list whose titles fold, as in PickList.astro: only one group is open at a time, and one choice counts for all of them. */
-import { choose } from '../chord-lookup/parts';
+import { spoken } from '../harmony/notes';
 
 export interface Groups {
-  /** Marks this one as chosen, and opens its group. */
+  /** Marks this one as chosen, and opens its group. Where it was chosen already, the list stays as it is: someone may be looking through another group. */
   choose(value: string): void;
 }
 
 export function mountGroups(picks: HTMLElement): Groups {
   const groups = [...picks.querySelectorAll<HTMLButtonElement>('.turn')].map((turn) => ({ turn, items: document.getElementById(turn.getAttribute('aria-controls')!) as HTMLFieldSetElement }));
   const box = picks.parentElement!;
+  let now = '';
 
   function open(one: HTMLButtonElement | null): void {
     for (const { turn, items } of groups) {
@@ -22,7 +23,7 @@ export function mountGroups(picks: HTMLElement): Groups {
     for (const { turn, items } of groups) {
       const has = items.contains(input);
       turn.classList.toggle('has-chosen', has);
-      turn.querySelector('.sr-only')!.textContent = has ? `, ${input.closest('label')!.querySelector('b')!.textContent} is chosen` : '';
+      turn.querySelector('.sr-only')!.textContent = has ? `, ${spoken(input.closest('label')!.querySelector('b')!.textContent!)} is chosen` : '';
     }
   }
   // before anyone else hears of the change
@@ -45,8 +46,10 @@ export function mountGroups(picks: HTMLElement): Groups {
 
   return {
     choose(value) {
-      choose(picks, value);
+      if (value === now) return;
+      now = value;
       const input = [...picks.querySelectorAll<HTMLInputElement>('input')].find((i) => i.value === value)!;
+      input.checked = true;
       mark(input);
       open(groups.find((g) => g.items.contains(input))!.turn);
     },

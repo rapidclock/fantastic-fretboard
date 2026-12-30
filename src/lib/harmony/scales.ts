@@ -1,6 +1,6 @@
 /** Scales, their formulas compared with the major scale, and the chords built on each of their steps. */
 import { chord, chordType, SCALE_ONLY, typeOfFormula, type Chord, type ChordType } from './chords';
-import { noteAt, notesOf, pitchOf, rootNames, semitonesOf, type Degree, type NoteName } from './notes';
+import { bestRoot, noteAt, notesOf, pitchOf, semitonesOf, type Degree, type NoteName } from './notes';
 
 export interface Scale {
   id: string;
@@ -32,7 +32,7 @@ export const SCALE_GROUPS: readonly ScaleGroup[] = [
 
 const scale = (group: Scale['group'], id: string, name: string, formula: string, also?: string): Scale => ({ id, name, formula: formula.split(' '), group, also });
 
-/** Names differ from book to book. Each has the one that most sources use, and another common one beside it. */
+/** Names differ from book to book. Where a scale has a second name that is in use, it stands beside the first. */
 export const SCALES: readonly Scale[] = [
   scale('major', 'major', 'Major', '1 2 3 4 5 6 7', 'Ionian'),
   scale('major', 'dorian', 'Dorian', '1 2 ♭3 4 5 6 ♭7'),
@@ -48,7 +48,7 @@ export const SCALES: readonly Scale[] = [
   scale('pentatonic', 'minor-blues', 'Minor blues', '1 ♭3 4 ♭5 5 ♭7'),
 
   scale('melodic-minor', 'melodic-minor', 'Melodic minor', '1 2 ♭3 4 5 6 7', 'Jazz minor'),
-  scale('melodic-minor', 'dorian-b2', 'Dorian ♭2', '1 ♭2 ♭3 4 5 6 ♭7'),
+  scale('melodic-minor', 'dorian-b2', 'Dorian ♭2', '1 ♭2 ♭3 4 5 6 ♭7', 'Phrygian ♮6'),
   scale('melodic-minor', 'lydian-augmented', 'Lydian augmented', '1 2 3 ♯4 ♯5 6 7'),
   scale('melodic-minor', 'lydian-dominant', 'Lydian dominant', '1 2 3 ♯4 5 6 ♭7', 'Acoustic'),
   scale('melodic-minor', 'mixolydian-b6', 'Mixolydian ♭6', '1 2 3 4 5 ♭6 ♭7', 'Aeolian dominant'),
@@ -57,7 +57,7 @@ export const SCALES: readonly Scale[] = [
 
   scale('harmonic-minor', 'harmonic-minor', 'Harmonic minor', '1 2 ♭3 4 5 ♭6 7'),
   scale('harmonic-minor', 'locrian-n6', 'Locrian ♮6', '1 ♭2 ♭3 4 ♭5 6 ♭7'),
-  scale('harmonic-minor', 'ionian-s5', 'Ionian ♯5', '1 2 3 4 ♯5 6 7'),
+  scale('harmonic-minor', 'ionian-s5', 'Ionian ♯5', '1 2 3 4 ♯5 6 7', 'Ionian augmented'),
   scale('harmonic-minor', 'dorian-s4', 'Dorian ♯4', '1 2 ♭3 ♯4 5 6 ♭7', 'Ukrainian Dorian'),
   scale('harmonic-minor', 'phrygian-dominant', 'Phrygian dominant', '1 ♭2 3 4 5 ♭6 ♭7', 'Spanish Phrygian'),
   scale('harmonic-minor', 'lydian-s2', 'Lydian ♯2', '1 ♯2 3 ♯4 5 6 7'),
@@ -66,13 +66,13 @@ export const SCALES: readonly Scale[] = [
   scale('harmonic-major', 'harmonic-major', 'Harmonic major', '1 2 3 4 5 ♭6 7', 'Ionian ♭6'),
   scale('harmonic-major', 'dorian-b5', 'Dorian ♭5', '1 2 ♭3 4 ♭5 6 ♭7'),
   scale('harmonic-major', 'phrygian-b4', 'Phrygian ♭4', '1 ♭2 ♭3 ♭4 5 ♭6 ♭7'),
-  scale('harmonic-major', 'lydian-b3', 'Lydian ♭3', '1 2 ♭3 ♯4 5 6 7'),
+  scale('harmonic-major', 'lydian-b3', 'Lydian ♭3', '1 2 ♭3 ♯4 5 6 7', 'Lydian diminished'),
   scale('harmonic-major', 'mixolydian-b2', 'Mixolydian ♭2', '1 ♭2 3 4 5 6 ♭7'),
   scale('harmonic-major', 'lydian-s2-s5', 'Lydian ♯2 ♯5', '1 ♯2 3 ♯4 ♯5 6 7', 'Lydian augmented ♯2'),
   scale('harmonic-major', 'locrian-bb7', 'Locrian ♭♭7', '1 ♭2 ♭3 4 ♭5 ♭6 ♭♭7'),
 
   scale('hungarian-minor', 'hungarian-minor', 'Hungarian minor', '1 2 ♭3 ♯4 5 ♭6 7', 'Double harmonic minor'),
-  scale('hungarian-minor', 'oriental', 'Oriental', '1 ♭2 3 4 ♭5 6 ♭7', 'Mixolydian ♭2 ♭5'),
+  scale('hungarian-minor', 'mixolydian-b2-b5', 'Mixolydian ♭2 ♭5', '1 ♭2 3 4 ♭5 6 ♭7', 'Oriental'),
   scale('hungarian-minor', 'ionian-s2-s5', 'Ionian ♯2 ♯5', '1 ♯2 3 4 ♯5 6 7', 'Ionian augmented ♯2'),
   scale('hungarian-minor', 'locrian-bb3-bb7', 'Locrian ♭♭3 ♭♭7', '1 ♭2 ♭♭3 4 ♭5 ♭6 ♭♭7'),
   scale('hungarian-minor', 'double-harmonic-major', 'Double harmonic major', '1 ♭2 3 4 5 ♭6 7', 'Byzantine'),
@@ -80,7 +80,7 @@ export const SCALES: readonly Scale[] = [
   scale('hungarian-minor', 'ultraphrygian', 'Ultraphrygian', '1 ♭2 ♭3 ♭4 5 ♭6 ♭♭7', 'Phrygian ♭4 ♭♭7'),
 
   scale('symmetrical', 'whole-tone', 'Whole tone', '1 2 3 ♯4 ♯5 ♭7'),
-  scale('symmetrical', 'half-whole-diminished', 'Half-whole diminished', '1 ♭2 ♭3 3 ♯4 5 6 ♭7'),
+  scale('symmetrical', 'half-whole-diminished', 'Half-whole diminished', '1 ♭2 ♭3 3 ♯4 5 6 ♭7', 'Dominant diminished'),
   scale('symmetrical', 'whole-half-diminished', 'Whole-half diminished', '1 2 ♭3 4 ♭5 ♭6 6 7'),
 ];
 export function scaleOf(id: string): Scale {
@@ -190,13 +190,13 @@ export function basicChords(s: Scale | string): { triads: BasicChord[]; sevenths
 
 /**
  * A basic chord in a key. Its root is the scale's own note. A symmetrical scale
- * has more or fewer notes than there are letters, so some of its notes have
- * names that nobody would call a chord by, such as E♯. That chord is Faug.
+ * has more or fewer notes than there are letters, so many a chord would be hard
+ * to read from there: E♯ augmented, or D♯7 with an F𝄪. Its chords have the root
+ * that the plain major or minor chord has: Faug, E♭7, C♯dim7.
  */
 export function chordIn(key: NoteName, s: Scale, { degree, type }: BasicChord): Chord {
   const own = noteAt(key, degree);
-  const usual = rootNames(pitchOf(own));
-  return chord(!unitOf(s) || usual.includes(own) ? own : usual[0], type);
+  return chord(unitOf(s) ? bestRoot(pitchOf(own), ['1', type.formula.includes('♭3') ? '♭3' : '3', '5']) : own, type);
 }
 
 /**
@@ -214,7 +214,7 @@ const CHANGES: Record<string, [from: string, how: How, ...degrees: Degree[]]> = 
   'phrygian-dominant': ['phrygian', 'raised', '3'], 'lydian-s2': ['lydian', 'raised', '♯2'], 'super-locrian-bb7': ['super-locrian', 'lowered', '♭♭7'],
   'harmonic-major': ['major', 'lowered', '♭6'], 'dorian-b5': ['dorian', 'lowered', '♭5'], 'phrygian-b4': ['phrygian', 'lowered', '♭4'], 'lydian-b3': ['lydian', 'lowered', '♭3'],
   'mixolydian-b2': ['mixolydian', 'lowered', '♭2'], 'lydian-s2-s5': ['lydian', 'raised', '♯2', '♯5'], 'locrian-bb7': ['locrian', 'lowered', '♭♭7'],
-  'hungarian-minor': ['harmonic-minor', 'raised', '♯4'], oriental: ['mixolydian', 'lowered', '♭2', '♭5'], 'ionian-s2-s5': ['major', 'raised', '♯2', '♯5'], 'locrian-bb3-bb7': ['locrian', 'lowered', '♭♭3', '♭♭7'],
+  'hungarian-minor': ['harmonic-minor', 'raised', '♯4'], 'mixolydian-b2-b5': ['mixolydian', 'lowered', '♭2', '♭5'], 'ionian-s2-s5': ['major', 'raised', '♯2', '♯5'], 'locrian-bb3-bb7': ['locrian', 'lowered', '♭♭3', '♭♭7'],
   'double-harmonic-major': ['major', 'lowered', '♭2', '♭6'], 'lydian-s2-s6': ['lydian', 'raised', '♯2', '♯6'], ultraphrygian: ['phrygian', 'lowered', '♭4', '♭♭7'],
 };
 export function changesOf(s: Scale | string): { from: Scale; how: How; degrees: Degree[] } | null {
@@ -244,7 +244,7 @@ export function relativeOf(s: Scale | string): { scale: Scale; degree: Degree } 
 }
 
 /** A scale's name inside a sentence or after a key: "D Dorian", but "A minor pentatonic". */
-export const inText = (name: string): string => (/^(Major|Minor|Melodic|Harmonic|Double|Whole|Half|Jazz|Acoustic|Altered)/.test(name) ? name[0].toLowerCase() + name.slice(1) : name);
+export const inText = (name: string): string => (/^(Major|Minor|Melodic|Harmonic|Double|Whole|Half|Jazz|Dominant)/.test(name) ? name[0].toLowerCase() + name.slice(1) : name);
 export const nameInText = (s: Scale): string => inText(s.name);
 
 /** The root of the chord on a step of a scale in a key. */

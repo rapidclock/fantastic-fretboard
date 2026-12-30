@@ -14,9 +14,11 @@ const list = (words: readonly string[]) => (words.length > 1 ? `${words.slice(0,
 
 /** How the scales without a better known one next to them are made. */
 const STEPS: Record<string, string> = { 'whole-tone': 'whole steps all the way', 'half-whole-diminished': 'half steps and whole steps in turn', 'whole-half-diminished': 'whole steps and half steps in turn' };
+/** What someone may have learned about a scale that doesn't show here. */
+const NOTES: Record<string, string> = { 'melodic-minor': ' (in classical music only on the way up)' };
 /** What a scale is, next to one that is better known: "Minor with a raised 6". */
 function about(s: Scale): string {
-  const also = s.also && `also ${inText(s.also)}`;
+  const also = s.also && `also ${/^(Altered|Acoustic)$/.test(s.also) ? `the ${s.also.toLowerCase()} scale` : inText(s.also)}`;
   const changes = changesOf(s);
   let how = STEPS[s.id];
   // "Mixolydian ♭2 ♭5" already says how it is made
@@ -30,7 +32,7 @@ function about(s: Scale): string {
       : `with ${degrees.length > 1 ? '' : 'a '}${way} ${list(degrees.map((d) => d.replace(/[♭♯]/g, '')))}`;
     how = `${nameInText(from)} ${which}`;
   }
-  return capital([also, how].filter(Boolean).join(', '));
+  return capital([also, how].filter(Boolean).join(', ')) + (NOTES[s.id] ?? '');
 }
 
 /** Whether a scale and all its chords can be written from a root without three flats or sharps in front of a note. */
@@ -46,7 +48,7 @@ function canWrite(s: Scale, root: NoteName): boolean {
 }
 /** The key's other name: C♯ minor for D♭ minor. */
 const otherName = (s: Scale, key: NoteName): NoteName | undefined => rootNames(pitchOf(key)).find((name) => name !== key && canWrite(s, name));
-/** The scale with the same notes in this key, on a root that people write it from: D melodic minor rather than E♭♭. */
+/** The scale with the same notes in this key, on a root with one sign at most: D melodic minor rather than E♭♭. */
 function relativeIn(s: Scale, key: NoteName): { scale: Scale; key: NoteName } | null {
   const relative = relativeOf(s);
   if (!relative) return null;
@@ -72,7 +74,7 @@ function start(kept: Preferences): void {
     groups.choose(scale.id);
     $('scale-now').textContent = scale.name;
     write($('pattern-name'), nameOf(scale, key), spoken(nameOf(scale, key)));
-    $('pattern-words').textContent = about(scale);
+    write($('pattern-words'), about(scale), spoken(about(scale)));
 
     const relative = key && relativeIn(scale, key);
     const same = $<HTMLButtonElement>('pattern-relative');

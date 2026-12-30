@@ -37,7 +37,7 @@ const SCALE_NOTES: Record<string, string> = {
   'harmonic-major': 'C D E F G A♭ B', 'dorian-b5': 'D E F G A♭ B C', 'phrygian-b4': 'E F G A♭ B C D', 'lydian-b3': 'F G A♭ B C D E',
   'mixolydian-b2': 'G A♭ B C D E F', 'lydian-s2-s5': 'A♭ B C D E F G', 'locrian-bb7': 'B C D E F G A♭',
   // A Hungarian minor, but double harmonic major as it is usually shown, from C
-  'hungarian-minor': 'A B C D♯ E F G♯', oriental: 'B C D♯ E F G♯ A', 'ionian-s2-s5': 'C D♯ E F G♯ A B', 'locrian-bb3-bb7': 'D♯ E F G♯ A B C',
+  'hungarian-minor': 'A B C D♯ E F G♯', 'mixolydian-b2-b5': 'B C D♯ E F G♯ A', 'ionian-s2-s5': 'C D♯ E F G♯ A B', 'locrian-bb3-bb7': 'D♯ E F G♯ A B C',
   'double-harmonic-major': 'C D♭ E F G A♭ B', 'lydian-s2-s6': 'F G♯ A B C D♯ E', ultraphrygian: 'G♯ A B C D♯ E F',
   'whole-tone': 'C D E F♯ G♯ B♭', 'half-whole-diminished': 'C D♭ E♭ E F♯ G A B♭', 'whole-half-diminished': 'C D E♭ F G♭ A♭ A B',
 };

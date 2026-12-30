@@ -5,7 +5,7 @@ const { id, label, title } = Astro.props;
 ---
 <div class="info">
   <button type="button" class="ask" aria-expanded="false" aria-controls={id}><i aria-hidden="true">?</i><span class="sr-only">{label}</span></button>
-  <div id={id} class="info-card" popover="manual" role="group" aria-label={label}><b class="title">{title}</b><slot /></div>
+  <div id={id} class="info-card" popover="manual" role="group" aria-label={label} tabindex="-1"><div><b class="title">{title}</b><slot /></div></div>
 </div>
 <script>
   import { mountInfo } from '../lib/info';
@@ -16,9 +16,12 @@ const { id, label, title } = Astro.props;
   .ask:is(:hover, [aria-expanded='true']) { color: var(--ink); }
   i { display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid currentColor; border-radius: 50%; font: 700 0.75rem / 1 var(--text); }
   .info-card { position: absolute; inset: auto; margin: 0; width: min(360px, 100vw - 24px); padding: 15px 18px 18px; overflow: visible; border: 1.5px solid var(--strong-line); border-radius: 12px; background: var(--raised); color: var(--ink); font-size: var(--t-s); line-height: 1.4; box-shadow: 0 10px 34px rgb(0 0 0 / 0.4); }
-  .info-card:popover-open { display: grid; gap: 11px; }
+  .info-card > div { display: grid; gap: 11px; }
+  .info-card:focus { outline: none; }
   /* a mouse on its way from the question mark is still on the card */
-  .info-card::before { content: ''; position: absolute; inset: -13px; z-index: -1; }
+  @media (hover: hover) { .info-card::before { content: ''; position: absolute; inset: -13px; z-index: -1; } }
+  /* beside a list that stays in place, the page can't bring the rest of it into view */
+  @media (min-width: 981px) { .info-card > div { max-height: calc(100dvh - 60px); overflow-y: auto; } }
   .info-card :global(p) { max-width: none; }
   .title { margin-bottom: -4px; font: 800 1.0625rem / 1.2 var(--display); }
   @media (max-width: 980px) { .ask { width: 44px; height: 44px; } }

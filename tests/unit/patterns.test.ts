@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { heard } from '../../src/lib/chord-card';
 import { chord, chordOn, chordType, SCALE_ONLY, soundsLike, symbolOf } from '../../src/lib/harmony/chords';
 import { chordFromHash, chordHash, patternFromHash, patternHash, type PatternPage } from '../../src/lib/harmony/links';
-import { bestRoot, noteAt, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
+import { bestRoot, noteAt, pitchOf, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
 import { patternOf, REACH, ROOT_STRINGS, routeOf, SIDES, type RootString, type Side } from '../../src/lib/harmony/patterns';
 import { basicChords, blueNoteOf, changesOf, chordIn, nameInText, relativeOf, scaleNotes, SCALES, scaleOf, unitOf } from '../../src/lib/harmony/scales';
 import { isMoved, moveableShapes, shapesFor } from '../../src/lib/harmony/shapes';
@@ -145,21 +145,17 @@ describe('scales next to each other', () => {
 
   it('calls the chords of a symmetrical scale by names that people use', () => {
     const names = (root: string, id: string, size: 'triads' | 'sevenths') => basicChords(id)[size].map((c) => symbolOf(chordIn(root, scaleOf(id), c))).join(' ');
-    expect(names('C', 'whole-tone', 'triads')).toBe('Caug Daug Eaug F♯aug G♯aug B♭aug');
-    expect(names('B', 'whole-tone', 'triads')).toBe('Baug C♯aug D♯aug Faug Gaug Aaug'); // not E♯aug and F𝄪aug
-    expect(names('C', 'half-whole-diminished', 'triads')).toBe('C E♭ F♯ A Cm E♭m F♯m Am Cdim E♭dim F♯dim Adim D♭dim Edim Gdim B♭dim');
-    expect(names('C', 'whole-half-diminished', 'triads')).toBe('Cdim E♭dim G♭dim Adim D F A♭ B Dm Fm A♭m Bm Ddim Fdim A♭dim Bdim');
+    expect(names('C', 'whole-tone', 'triads')).toBe('Caug Daug Eaug F♯aug A♭aug B♭aug');
+    expect(names('B', 'whole-tone', 'triads')).toBe('Baug D♭aug E♭aug Faug Gaug Aaug'); // not E♯aug and F𝄪aug
+    expect(names('C', 'half-whole-diminished', 'triads')).toBe('C E♭ F♯ A Cm E♭m F♯m Am Cdim E♭dim F♯dim Adim C♯dim Edim Gdim B♭dim');
+    expect(names('C', 'whole-half-diminished', 'triads')).toBe('Cdim E♭dim F♯dim Adim D F A♭ B Dm Fm G♯m Bm Ddim Fdim G♯dim Bdim');
+    expect(names('E', 'half-whole-diminished', 'sevenths')).toBe('Em7 Gm7 B♭m7 C♯m7 E7 G7 B♭7 D♭7 E7♭5 G7♭5 B♭7♭5 D♭7♭5 Em7♭5 Gm7♭5 B♭m7♭5 C♯m7♭5 Edim7 Gdim7 B♭dim7 C♯dim7 Fdim7 G♯dim7 Bdim7 Ddim7');
     // the others keep their own notes, whatever those are called
     expect(names('G♯', 'harmonic-minor', 'triads')).toBe('G♯m A♯dim Baug C♯m D♯ E F𝄪dim');
+    // the root is always the note on that step, under one of its names
     for (const s of SCALES.filter(unitOf))
-      for (let pitch = 0; pitch < 12; pitch++) {
-        const root = bestRoot(pitch, s.formula);
-        const { triads, sevenths } = basicChords(s);
-        for (const c of [...triads, ...sevenths]) {
-          const { root: name } = chordIn(root, s, c);
-          expect(rootNames((pitch + semitonesOf(c.degree)) % 12), `${root} ${s.id} ${c.degree}`).toContain(name);
-        }
-      }
+      for (let pitch = 0; pitch < 12; pitch++)
+        for (const c of Object.values(basicChords(s)).flat()) expect(pitchOf(chordIn(rootNames(pitch)[0], s, c).root)).toBe((pitch + semitonesOf(c.degree)) % 12);
   });
 
   it('spells each of them with the notes of the scale, in every key', () => {
@@ -195,7 +191,7 @@ describe('scales next to each other', () => {
       'phrygian-dominant': 'harmonic-minor on 4', 'lydian-s2': 'harmonic-minor on 3', 'super-locrian-bb7': 'harmonic-minor on ♭2',
       'harmonic-major': null, 'dorian-b5': 'harmonic-major on ♭7', 'phrygian-b4': 'harmonic-major on ♭6', 'lydian-b3': 'harmonic-major on 5',
       'mixolydian-b2': 'harmonic-major on 4', 'lydian-s2-s5': 'harmonic-major on 3', 'locrian-bb7': 'harmonic-major on ♭2',
-      'hungarian-minor': 'double-harmonic-major on 5', oriental: 'hungarian-minor on ♭7', 'ionian-s2-s5': 'hungarian-minor on 6', 'locrian-bb3-bb7': 'hungarian-minor on ♭5',
+      'hungarian-minor': 'double-harmonic-major on 5', 'mixolydian-b2-b5': 'hungarian-minor on ♭7', 'ionian-s2-s5': 'hungarian-minor on 6', 'locrian-bb3-bb7': 'hungarian-minor on ♭5',
       'double-harmonic-major': 'hungarian-minor on 4', 'lydian-s2-s6': 'hungarian-minor on 3', ultraphrygian: 'hungarian-minor on ♭2',
       'whole-tone': null, 'half-whole-diminished': 'whole-half-diminished on ♭2', 'whole-half-diminished': 'half-whole-diminished on 2',
     });
@@ -236,7 +232,7 @@ describe('scales next to each other', () => {
       }
     const inText = (ids: string[]) => ids.map((id) => nameInText(scaleOf(id)));
     expect(inText(['dorian', 'minor-pentatonic', 'hungarian-minor', 'major'])).toEqual(['Dorian', 'minor pentatonic', 'Hungarian minor', 'major']);
-    expect(inText(['harmonic-major', 'super-locrian', 'oriental', 'whole-tone', 'half-whole-diminished'])).toEqual(['harmonic major', 'Super Locrian', 'Oriental', 'whole tone', 'half-whole diminished']);
+    expect(inText(['harmonic-major', 'super-locrian', 'mixolydian-b2-b5', 'whole-tone', 'half-whole-diminished'])).toEqual(['harmonic major', 'Super Locrian', 'Mixolydian ♭2 ♭5', 'whole tone', 'half-whole diminished']);
   });
 });
 
