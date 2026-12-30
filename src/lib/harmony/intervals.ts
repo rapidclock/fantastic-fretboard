@@ -91,8 +91,13 @@ export function noteOr(root: NoteName, degree: Degree): NoteName | null {
 }
 
 export const isEveryday = ({ quality, semis }: Interval): boolean => /^(major|minor|perfect)$/.test(quality) || semis % 12 === TRITONE;
-/** The everyday interval with the same sound as an augmented 6th or a diminished 4th. */
-export const soundsLike = (n: Interval): Interval | null => (isEveryday(n) ? null : ofDegree(TWELVE[n.semis % 12][0]));
+/** The everyday interval with the same sound: a minor 7th for an augmented 6th, a minor 10th for an augmented 9th. */
+export function soundsLike(n: Interval): Interval | null {
+  if (isEveryday(n)) return null;
+  const { number, semis } = ofDegree(TWELVE[n.semis % 12][0]);
+  const octaves = Math.floor(n.semis / 12);
+  return interval(number + 7 * octaves, semis + 12 * octaves);
+}
 
 export const withArticle = (words: string): string => `${/^([aeio]|11|8)/.test(words) ? 'an' : 'a'} ${words}`;
 export const halfSteps = (count: number): string => `${count} half step${count === 1 ? '' : 's'}`;

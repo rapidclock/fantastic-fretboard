@@ -256,7 +256,7 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
       : half > r
         ? `<rect class="nk-dot"${colors} x="${n1(x - half)}" y="${n1(y - r)}" width="${n1(half * 2)}" height="${n1(r * 2)}" rx="${n1(r)}"/>`
         : `<circle class="nk-dot"${colors} cx="${X}" cy="${Y}" r="${n1(r)}"/>`;
-    marks += `<g class="nk-mark nk-${m.kind}${m.tint ? ` ${m.tint}` : ''}"${pressable}>${reach}${dot}${text}</g>`;
+    marks += `<g class="nk-mark nk-${m.kind}${m.tint ? ` ${m.tint}` : ''}" data-at="${m.string}-${m.fret}"${pressable}>${reach}${dot}${text}</g>`;
   }
   h += `<g class="nk-marks">${marks}</g>`;
 

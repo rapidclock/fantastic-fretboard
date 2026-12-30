@@ -1,5 +1,6 @@
 /** The chord chart: pick a root, a kind of chord and maybe another bass, and step through the shapes that play it. */
-import { $, choose, chosen, formulaCells, write } from './parts';
+import { markPairs, mountBrackets, tonesOf } from './brackets';
+import { $, choose, chosen, write } from './parts';
 import type { Preferences } from '../account/preferences';
 import { play, preload, wakeAudio } from '../audio';
 import { drawBox, spokenBox, type BoxLabels } from '../chord-box';
@@ -31,6 +32,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
   const basses = $('bass');
   const list = $('shapes');
 
+  const pairs = markPairs($<SVGSVGElement>('chart-neck'));
   const neck = mountNeck($<SVGSVGElement>('chart-neck'), { marks: [], lastFret: SHAPE_FRETS }, {
     onPress(s, f) {
       wakeAudio();
@@ -38,7 +40,9 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
       neck.swing(s, f);
     },
     onReach: preload,
+    onDraw: pairs.paint,
   });
+  const brackets = mountBrackets($('chart-spelled'), { area: $('chart-spelled').parentElement!, text: $('chord-name').parentElement!, name: $('chord-name'), words: $('chord-says'), frets: () => card.shape.frets, onPair: pairs.set });
   const card = mountChordCard($('stepper'), current, {
     kept,
     labels,
@@ -67,8 +71,8 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
   /** What changes when another shape of the same chord is chosen. */
   function paintShape(s: Shape, index: number) {
     for (const b of list.querySelectorAll<HTMLElement>('.shape')) b.setAttribute('aria-pressed', String(Number(b.dataset.i) === index));
-    $('formula').innerHTML = formulaCells(current.type.formula, current.notes, s.missing, current.bass);
     neck.show({ marks: marks(s), press: 'marks', lastFret: SHAPE_FRETS, barres: barresOf(s).filter(([, fret]) => fret).map(([, fret, from, to]) => [fret, from, to]), mutes: everywhere ? [] : s.frets.flatMap((f, string) => (f == null ? [string] : [])) });
+    brackets.show(tonesOf(current, s.missing));
     const star = $<HTMLButtonElement>('favorite');
     const mine = favoriteOf(kept, current) === s.id;
     star.setAttribute('aria-pressed', String(mine));

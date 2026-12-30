@@ -4,14 +4,16 @@
  */
 import { PRESETS } from './facts';
 import { hear, hush, type Spot } from './hear';
+import { distanceUp, measure } from './measure';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
 import { preload } from '../audio';
 import { $, choose, chosen } from '../chord-lookup/parts';
-import { distance, halfSteps, interval, noteOr, ofDegree, soundsLike, tintAt, TRITONE, TWELVE, upFrom, withArticle, type Interval } from '../harmony/intervals';
+import { halfSteps, noteOr, ofDegree, soundsLike, tintAt, TRITONE, TWELVE, withArticle } from '../harmony/intervals';
 import { mapFromHash, mapHash } from '../harmony/links';
 import { bestRoot, noteAt, pitchOf, rootNames, spoken, type Degree, type NoteName } from '../harmony/notes';
 import { geometry, wideHalf, type Mark } from '../neck';
+import { arrowBetween, drawPair, outlineOf } from '../neck-pair';
 import { mountNeck, type NeckContent } from '../neck-view';
 import { isTall } from '../screen';
 import { LAST_FRET, midiAt, pitchClassAt, placeName, STRING_NAMES } from '../theory';
@@ -28,35 +30,11 @@ type Dots = (typeof DOTS)[number];
 const ARROW = '<svg viewBox="0 0 34 20" width="34" height="20" aria-hidden="true"><path d="M2 10h26M20 3l9 7-9 7" /></svg>';
 const plainest = TWELVE.map(([degree]) => degree);
 const same = (a: Spot | null, b: Spot | null) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
-const distanceUp = (from: Spot, to: Spot) => midiAt(...to) - midiAt(...from);
 
 /** The two notes of a root's tritone, the ♯4 and the ♭5. One of them is missing where it would need three signs. */
 const tritoneNotes = (key: NoteName): (NoteName | null)[] => TWELVE[TRITONE].map((d) => noteOr(key, d));
 /** Whether all twelve can be written from this root. */
 const canWrite = (root: NoteName) => TWELVE.every((names) => names.some((d) => noteOr(root, d)));
-
-/**
- * The interval from one spot to another, whichever is lower. `as` is the name
- * that each note has in it: from B, the tritone of A is a D♯, a major 3rd. So
- * the tritone takes whichever of its two names gives the plainer interval.
- */
-export function measure(key: NoteName | null, rootPitch: number, one: Spot, two: Spot) {
-  const step = (s: Spot) => (midiAt(...s) - rootPitch + 120) % 12;
-  const names = (s: Spot): readonly Degree[] => TWELVE[step(s)];
-  const say = (s: Spot) => names(s).map((d) => (key ? noteOr(key, d) : d)).filter(Boolean).join(' or ');
-  const [low, high] = distanceUp(one, two) >= 0 ? [one, two] : [two, one];
-  const up = distanceUp(low, high);
-  const as = new Map<Spot, string>([[one, say(one)], [two, say(two)]]);
-  let simple: Interval | null = null;
-  if (up % 12 === 0) simple = interval(1, 0);
-  else if (!(up % 12 === TRITONE && [low, high].some((s) => step(s) === TRITONE))) {
-    const ways = names(low).flatMap((a) => names(high).map((b) => ({ a, b, n: upFrom(a, b) }))).filter(({ a, b, n }) => n && (!key || (noteOr(key, a) && noteOr(key, b))));
-    const best = ways.find(({ n }) => !soundsLike(n!)) ?? ways[0];
-    simple = best.n;
-    for (const [s, d] of [[low, best.a], [high, best.b]] as const) as.set(s, key ? noteAt(key, d) : d);
-  }
-  return { up, simple, as, say, ...distance(simple, Math.floor(up / 12)) };
-}
 
 function start(kept: Preferences): void {
   const asked = mapFromHash(location.hash);
@@ -136,32 +114,9 @@ function start(kept: Preferences): void {
 
   /** Rings around the two ends, and an arrow from one to the other. */
   function joinPair(): void {
-    svg.querySelector('.pair')?.remove();
-    const outline = (spot: Spot | null) => {
-      const dot = spot && svg.querySelector<SVGGraphicsElement>(`.nk-mark[data-s="${spot[0]}"][data-f="${spot[1]}"] .nk-dot`);
-      if (!dot) return null;
-      const b = dot.getBBox();
-      const round = dot.tagName === 'circle';
-      return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width / 2, h: b.height / 2, round, corner: b.width > b.height * 1.1 ? b.height / 2 : b.height * 0.17 };
-    };
-    type End = NonNullable<ReturnType<typeof outline>>;
-    const [a, b] = [outline(begin()), outline(to)];
-    let h = '';
-    for (const e of [a, b]) if (e) h += e.round ? `<circle cx="${e.x}" cy="${e.y}" r="${e.w + 4}"/>` : `<rect x="${e.x - e.w - 4}" y="${e.y - e.h - 4}" width="${e.w * 2 + 8}" height="${e.h * 2 + 8}" rx="${e.corner + 4}"/>`;
-    if (a && b) {
-      const long = Math.hypot(b.x - a.x, b.y - a.y);
-      const [ux, uy] = [(b.x - a.x) / long, (b.y - a.y) / long];
-      // how far the ring of each end reaches along the arrow: a box more at its corners
-      const edge = (e: End) => (e.round ? e.w + 6 : Math.min((e.w + 6) / Math.abs(ux || 1e-9), (e.h + 6) / Math.abs(uy || 1e-9), (e.w + 6) * (e.w > e.h * 1.1 ? 1 : 1.25)));
-      const [first, last] = [edge(a), long - edge(b) - 1];
-      const at = (along: number, side = 0) => `${a.x + ux * along - uy * side} ${a.y + uy * along + ux * side}`;
-      if (last - first > 14) h += `<path d="M${at(first)}L${at(last - 11)}"/><path class="tip" d="M${at(last)}L${at(last - 15, 9)}L${at(last - 15, -9)}z"/>`;
-    }
-    if (!h) return;
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    g.setAttribute('class', 'pair');
-    g.innerHTML = h;
-    svg.querySelector('.nk-marks')!.before(g);
+    const ends = [begin(), to].map((spot) => spot && outlineOf(svg, spot));
+    const rings = ends.map((e) => (!e ? '' : e.round ? `<circle cx="${e.x}" cy="${e.y}" r="${e.w + 4}"/>` : `<rect x="${e.x - e.w - 4}" y="${e.y - e.h - 4}" width="${e.w * 2 + 8}" height="${e.h * 2 + 8}" rx="${e.corner + 4}"/>`));
+    drawPair(svg, rings.join('') + (ends[0] && ends[1] ? arrowBetween(ends[0], ends[1], 6) : ''));
   }
 
   /** The first press is the start and the second the end. From the root, a red box moves the start and every other note is an end. */

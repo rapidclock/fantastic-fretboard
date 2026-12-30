@@ -1,0 +1,293 @@
+/**
+ * The notes of a chord, as far apart as their half steps, with a square
+ * bracket from one of them to each of the others that names the interval. At
+ * first they start at the root. Pressing another note shows its intervals, and
+ * pressing a bracket plays its two notes.
+ */
+import { $ } from './parts';
+import type { Chord } from '../harmony/chords';
+import { halfSteps, interval, LETTERS, numberOf, soundsLike, tintAt, tintOf, withArticle, type Interval } from '../harmony/intervals';
+import { pitchOf, semitonesOf, spoken, type Degree, type NoteName } from '../harmony/notes';
+import type { Frets } from '../harmony/shapes';
+import { hear, hush, pairFrom, type Pair } from '../intervals/hear';
+import { arrowBetween, drawPair, outlineOf } from '../neck-pair';
+import { OPEN_STRINGS, pitchClassAt } from '../theory';
+
+export interface Tone {
+  degree: Degree;
+  note: NoteName;
+  /** Nobody plays it in this shape. */
+  missing: boolean;
+  /** The lowest note, if that isn't the root. */
+  bass: boolean;
+  /** A bass from outside the chord. It sounds below all of it. */
+  apart: boolean;
+}
+export function tonesOf({ type, notes, bass }: Chord, missing: readonly Degree[]): Tone[] {
+  const tones = type.formula.map((degree, i): Tone => ({ degree, note: notes[i], missing: missing.includes(degree), bass: degree === bass?.degree, apart: false }));
+  if (bass && !type.formula.includes(bass.degree)) tones.push({ ...bass, missing: false, bass: true, apart: true });
+  return tones;
+}
+
+const mod = (n: number, m: number) => ((n % m) + m) % m;
+/** The interval from the lower note up to the higher one. */
+export function upTo(low: Tone, high: Tone): Interval {
+  let number = numberOf(high.degree) - numberOf(low.degree) + 1;
+  let semis = semitonesOf(high.degree) - semitonesOf(low.degree);
+  if (low.apart) {
+    // by its written note, because a bass can have a plainer name than its step in the chord: G in G♯m/G
+    number = mod(LETTERS.indexOf(high.note[0]) - LETTERS.indexOf(low.note[0]), 7) + 1;
+    semis = mod(pitchOf(high.note) - pitchOf(low.note), 12);
+    if (number === 1 && semis > 6) number = 8; // D up to D♭: a diminished octave
+  }
+  return interval(number, semis)!;
+}
+/** "min 3rd" for a minor 3rd. */
+export const brief = (n: Interval): string => n.name.replace('major', 'maj').replace('minor', 'min').replace('perfect ', '').replace('augmented', 'aug').replace('diminished', 'dim');
+
+/** The two notes exactly this far apart in what is being played, or null. */
+export function inShape(low: Tone, n: Interval, frets: Frets): Pair | null {
+  const played = frets.flatMap((fret, string) => (fret == null ? [] : [{ string, fret, midi: OPEN_STRINGS[string] + fret }]));
+  for (const a of played) if (a.midi % 12 === pitchOf(low.note)) for (const b of played) if (b.midi - a.midi === n.semis) return [[a.string, a.fret], [b.string, b.fret]];
+  return null;
+}
+
+interface Bracket {
+  /** The places of its two notes in the formula. */
+  a: number;
+  b: number;
+  /** How many others are nearer to the notes. */
+  level: number;
+  above: boolean;
+  /** How far from the middle of the note it starts, so that several can start at one. */
+  shift: number;
+}
+/** From one note to each of the others: the next ones below the notes, the others above them if there is room, or else further below. */
+export function bracketsFrom(from: number, tones: readonly Tone[], hasRoof: boolean): Bracket[] {
+  const near = (i: number) => Math.abs(i - from) === 1 && !tones[i].apart && !tones[from].apart;
+  const all = tones.flatMap((_, i): Bracket[] => (near(i) ? [{ a: Math.min(i, from), b: Math.max(i, from), level: 0, above: false, shift: 0 }] : []));
+  const far = tones.map((_, i) => i).filter((i) => i !== from && !near(i));
+  const right = far.filter((i) => i > from);
+  const left = far.filter((i) => i < from).reverse();
+  // side by side where they start, the longest one outside
+  const first = hasRoof || !all.length ? 0 : 1;
+  const step = hasRoof ? 6 : from ? 0 : 4;
+  const middle = left.length && right.length ? (step ? 4 : 0) : (-(far.length - 1) * step) / (hasRoof ? 2 : 1);
+  right.forEach((b, i) => all.push({ a: from, b, level: i + first, above: hasRoof, shift: middle + (right.length - 1 - i) * step }));
+  left.forEach((a, i) => all.push({ a, b: from, level: i + first, above: hasRoof, shift: -middle - (left.length - 1 - i) * step }));
+  return all;
+}
+
+/* Heights in pixels. They are the same for every chord, so that nothing moves from one to the next. */
+/** From the top of the page's switch down to the notes, where the brackets above them have room beside the page's title. */
+const ROOF = 87;
+const NOTES = 69;
+const NOTES_PHONE = 62;
+/** Below the notes: one line of brackets, or all of them. */
+const LINE = 33;
+const BELOW = 113;
+/** Where a line of brackets starts, and how high it is. The first never moves, and the more there are, the closer the others stand. */
+function lineOf(level: number, count: number): { at: number; high: number } {
+  const high = count > 5 ? 16 : count > 4 ? 18 : count > 3 ? 21 : 27;
+  return level ? { at: 27 + (level - 1) * high, high } : { at: 0, high: 27 };
+}
+
+export interface BracketSettings {
+  /** What the brackets share with the name of the chord. */
+  area: HTMLElement;
+  /** The name of the chord and the words below it, and what holds them. */
+  text: HTMLElement;
+  name: HTMLElement;
+  words: HTMLElement;
+  /** What is being played. */
+  frets(): Frets;
+  /** Two notes were chosen, or none. The places are null if the shape doesn't have them this far apart. */
+  onPair(pair: readonly [Tone, Tone] | null, places: Pair | null): void;
+}
+export interface Brackets {
+  /** Shows a chord. While it stays the same, so does what was chosen. No tones: there is no chord. */
+  show(tones: readonly Tone[]): void;
+}
+
+export function mountBrackets(box: HTMLElement, { area, text, name, words, frets, onPair }: BracketSettings): Brackets {
+  const [above, notes, below] = ['.above', '.tones', '.below'].map((part) => box.querySelector<HTMLElement>(part)!);
+  const inChart = area.contains(box) && area.id !== 'reverse';
+  let tones: readonly Tone[] = [];
+  let from = 0;
+  let pair: readonly [number, number] | null = null;
+  /** Whether the brackets that skip notes go above. */
+  let hasRoof = false;
+  const isPhone = () => innerWidth <= 760;
+  const cells = () => [...notes.children] as HTMLElement[];
+
+  /** Low note first. A bass from outside the chord sounds below the others. */
+  const upward = (a: number, b: number): [Tone, Tone] => (tones[b].apart ? [tones[b], tones[a]] : [tones[a], tones[b]]);
+
+  /** Where everything goes depends on the window alone, never on the chord. */
+  function place() {
+    const side = inChart ? 0 : parseFloat(getComputedStyle(text).paddingLeft);
+    const inner = area.clientWidth - 2 * side;
+    const beside = !isPhone() && inner >= 780;
+    const width = isPhone() ? inner : beside ? Math.max(440, Math.min(540, inner - 340)) : Math.min(inner, 540);
+    const modes = $('modes').getBoundingClientRect();
+    const here = area.getBoundingClientRect();
+    const down = here.top - modes.top;
+    hasRoof = beside && here.right - side - width > modes.right + 20 && (!inChart || innerWidth > 980);
+    area.classList.toggle('beside', beside);
+    box.style.width = `${width}px`;
+    if (inChart) area.style.minHeight = hasRoof ? `${ROOF + NOTES + LINE - down}px` : '';
+    else text.style.minHeight = beside && !hasRoof ? `${NOTES + BELOW + 24}px` : '';
+    text.style.maxWidth = beside ? `${inner - width - 40}px` : '';
+    return { beside, width, room: beside ? inner - width - 40 : inner, down };
+  }
+  /** One dot for every half step, and the notes on theirs. */
+  function space(room: number): void {
+    const steps = tones.filter((t) => !t.apart).map((t) => semitonesOf(t.degree));
+    const end = steps[steps.length - 1];
+    const aside = isPhone() ? 14 : 52; // a bass from outside the chord isn't to scale
+    const step = Math.min(34, (room - 44 - (tones.length > steps.length ? 44 + aside : 0)) / end);
+    const wide = Math.min(44, Math.min(...steps.slice(1).map((s, i) => s - steps[i])) * step - 2);
+    for (const [what, value] of [['--step', `${step}px`], ['--end', String(end)], ['--wide', `${wide}px`]]) notes.style.setProperty(what, value);
+    cells().forEach((c, i) => (c.style.marginLeft = !i ? '0' : i < steps.length ? `${(steps[i] - steps[i - 1]) * step - wide}px` : `${aside}px`));
+  }
+  /** A long name gets smaller letters, and so do the words below it, so that they stay within this height. */
+  function fit(room: number, high: number): void {
+    name.style.fontSize = words.style.fontSize = '';
+    if (name.classList.contains('plain')) return; // a list of notes may break
+    const range = document.createRange();
+    range.selectNodeContents(name.querySelector('[aria-hidden]') ?? name);
+    const wide = range.getBoundingClientRect().width;
+    if (wide > room) name.style.fontSize = `${parseFloat(getComputedStyle(name).fontSize) * Math.max(0.5, room / wide)}px`;
+    if (!inChart) return;
+    const kind = $('kinds-now');
+    kind.style.fontSize = '';
+    for (const size of ['0.9375rem', '0.875rem', '0.8125rem', '0.75rem']) if (isPhone() && kind.parentElement!.offsetHeight > 48.5) kind.style.fontSize = size;
+    for (const size of ['1rem', '0.9375rem', '0.875rem']) if (text.offsetHeight > high) words.style.fontSize = size;
+  }
+
+  function draw(): void {
+    if (!area.clientWidth) return; // hidden: it is drawn once it shows
+    const { beside, width, room, down } = place();
+    const title = parseFloat(getComputedStyle(name).fontSize);
+    if (inChart && !beside) text.style.minHeight = '';
+    fit(room, hasRoof ? ROOF + NOTES + LINE - down : beside ? NOTES + BELOW : title + (isPhone() ? 40 : 30));
+    if (inChart && !beside) text.style.minHeight = `${title + (isPhone() ? 40 : 30)}px`; // a phone needs two lines for the longest names
+    box.classList.toggle('empty', !tones.length);
+    box.classList.toggle('many', tones.length > 5);
+    notes.style.minHeight = `${isPhone() ? NOTES_PHONE : NOTES}px`;
+    if (!tones.length) {
+      above.hidden = true;
+      above.innerHTML = below.innerHTML = '';
+      below.style.height = `${hasRoof ? LINE : BELOW}px`;
+      box.style.marginTop = hasRoof ? '22px' : beside ? '18px' : '';
+      return;
+    }
+    space(width);
+    const left = box.getBoundingClientRect().left;
+    const middle = cells().map((c) => c.getBoundingClientRect()).map((r) => r.left + r.width / 2 - left);
+    const all = bracketsFrom(from, tones, hasRoof);
+    // "maj 3rd" where every two neighbors have room for words, or else "M3" in all of them
+    const isWordy = middle.slice(1).every((x, a) => x - middle[a] >= brief(upTo(...upward(a, a + 1))).length * (isPhone() ? 7.2 : 7.8) + 34);
+    for (const rail of [above, below]) {
+      const mine = all.filter((x) => x.above === (rail === above));
+      const count = Math.max(0, ...mine.map((x) => x.level + 1));
+      const last = lineOf(count - 1, count);
+      const need = count ? last.at + last.high + 6 : 0;
+      rail.hidden = rail === above && !count;
+      rail.style.height = `${rail === above ? need : Math.max(need, hasRoof ? LINE : BELOW)}px`;
+      const had = rail.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : null;
+      rail.innerHTML = mine.map(({ a, b, level, shift, above: up }) => {
+        const [low, high] = upward(a, b);
+        const n = upTo(low, high);
+        const line = lineOf(level, count);
+        // neighbors leave a gap at the note they share
+        const near = !up && !level && b - a === 1 ? 6 : 0;
+        const start = middle[a] + near + (from === b ? 0 : shift);
+        const end = middle[b] - near + (from === b ? shift : 0);
+        const like = soundsLike(n);
+        const says = `${n.name}, ${halfSteps(n.semis)}${like ? `, sounds like ${withArticle(like.name)}` : ''}`;
+        return `<button type="button" class="bracket ${tintOf(n)}${pair?.[0] === a && pair[1] === b ? ' lit' : ''}${line.high < 22 ? ' low' : ''}${line.high < 18 ? ' lower' : ''}" data-a="${a}" data-b="${b}" style="left:${start}px;width:${end - start}px;${up ? 'bottom' : 'top'}:${line.at + 5}px;--line:${line.high}px;--leg:${line.at + line.high / 2}px" aria-label="${spoken(low.note)} up to ${spoken(high.note)}, ${says}" title="${low.note} up to ${high.note}: ${says}"><span>${isWordy ? brief(n) : n.short}</span></button>`;
+      }).join('');
+      if (had?.a) rail.querySelector<HTMLElement>(`[data-a="${had.a}"][data-b="${had.b}"]`)?.focus({ preventScroll: true });
+    }
+    if (pair || from) below.insertAdjacentHTML('beforeend', `<button type="button" class="undo" aria-label="Back to the root" title="Back to the root" style="left:${middle[middle.length - 1] + (isPhone() ? 6 : 9)}px"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M1.5 1.5l9 9m0-9l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>`);
+    box.style.marginTop = hasRoof ? `${(inChart ? ROOF - down : 22) - above.offsetHeight}px` : !inChart && beside ? '18px' : '';
+    cells().forEach((c, i) => {
+      c.classList.toggle('chosen', i === from || !!pair?.includes(i));
+      c.setAttribute('aria-pressed', String(i === from));
+    });
+  }
+
+  function choose(next: readonly [number, number] | null, sound: boolean): void {
+    pair = next;
+    draw();
+    if (!pair) return onPair(null, null);
+    const [low, high] = upward(...pair);
+    const n = upTo(low, high);
+    const places = inShape(low, n, frets());
+    onPair([low, high], places);
+    if (sound) hear(places ?? pairFrom(low.note, n.semis), 0.55);
+  }
+  /** Shows the intervals of one note. It makes no sound until one of them is pressed. */
+  function start(at: number): void {
+    hush();
+    from = at;
+    choose(null, false);
+  }
+  for (const rail of [above, below])
+    rail.addEventListener('click', (e) => {
+      const button = (e.target as Element).closest<HTMLElement>('button');
+      if (button?.classList.contains('undo')) {
+        start(0);
+        cells()[0].focus({ preventScroll: true });
+      } else if (button) choose([Number(button.dataset.a), Number(button.dataset.b)], true);
+    });
+  notes.addEventListener('click', (e) => {
+    const at = cells().indexOf((e.target as Element).closest<HTMLElement>('.tone')!);
+    if (at >= 0) start(at === from ? 0 : at);
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && (pair || from)) start(0);
+  });
+  new ResizeObserver(draw).observe(area);
+  addEventListener('resize', draw);
+  void document.fonts.ready.then(draw);
+
+  return {
+    show(next) {
+      const isSame = next.length === tones.length && next.every((t, i) => t.note === tones[i].note && t.degree === tones[i].degree && t.apart === tones[i].apart);
+      tones = next;
+      if (!isSame) [from, pair] = [0, null];
+      notes.innerHTML = tones.map((t) => {
+        const kind = t.bass ? 'bass' : t.missing ? 'out' : t.degree === '1' ? 'root' : '';
+        const more = t.bass ? ', in the bass' : t.missing ? ', not played' : '';
+        return `<button type="button" class="tone ${tintAt(t.degree)} ${kind}${t.degree.length > 2 ? ' long' : ''}" aria-label="${spoken(t.degree)}, ${spoken(t.note)}${more}" title="Show its intervals"><b>${t.degree}</b><span>${t.note}</span></button>`;
+      }).join('');
+      // another shape of the same chord keeps the two notes, without playing them
+      choose(pair, false);
+    },
+  };
+}
+
+/** Marks two notes of the chord on a neck, wherever they are, with an arrow between the two that sound. Call `paint` whenever the neck was drawn again. */
+export function markPairs(svg: SVGSVGElement): { set: BracketSettings['onPair']; paint(): void } {
+  let pair: readonly [Tone, Tone] | null = null;
+  let places: Pair | null = null;
+  function paint(): void {
+    svg.classList.toggle('picking', !!pair);
+    const wanted = pair?.map((t) => pitchOf(t.note)) ?? [];
+    for (const m of svg.querySelectorAll<SVGElement>('.nk-mark')) {
+      const [string, fret] = m.dataset.at!.split('-').map(Number);
+      m.classList.toggle('chosen', wanted.includes(pitchClassAt(string, fret)));
+    }
+    const [a, b] = places?.map((spot) => outlineOf(svg, spot)) ?? [];
+    drawPair(svg, a && b ? arrowBetween(a, b, 5) : '');
+  }
+  return {
+    set(nextPair, nextPlaces) {
+      [pair, places] = [nextPair, nextPlaces];
+      paint();
+    },
+    paint,
+  };
+}

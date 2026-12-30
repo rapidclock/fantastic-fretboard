@@ -81,8 +81,7 @@ import { STRING_NAMES } from '../../lib/theory';
   .map .link { padding: 8px 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; } .map .link:hover { text-decoration-thickness: 2px; }
   .map .plank { margin-top: 14px; }
 
-  /* the two ends of an interval, and the arrow between them */
-  .map .pair { fill: none; stroke: var(--rim); stroke-width: 4; } .map .pair path { stroke-width: 5; } .map .pair .tip { fill: var(--rim); stroke: none; }
+  /* what it says about the two ends of an interval */
   #map-says { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-height: 76px; padding-top: 14px; }
   #map-says h2 { font-size: var(--t-7); } #map-says h2::first-letter { text-transform: uppercase; } #map-says p { color: var(--soft); max-width: none; }
   #map-says .ends { display: flex; align-items: center; gap: 10px; } #map-says .ends svg { flex: none; } #map-says .ends path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -94,7 +93,6 @@ import { STRING_NAMES } from '../../lib/theory';
 
   @media (forced-colors: active) {
     .map :is(.cell, .chip) { border: 1px solid CanvasText; } .map :is(.cell, .chip)[aria-pressed='true'] { outline: 3px solid Highlight; }
-    .map .pair { stroke: Highlight; } .map .pair .tip { fill: Highlight; }
   }
   @media (max-width: 760px) {
     .map { padding-bottom: 0; }

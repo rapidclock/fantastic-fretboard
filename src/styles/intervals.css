@@ -39,7 +39,11 @@
 .nk-interval[role='button']:not(:focus-visible):hover .nk-dot { stroke: var(--rim); stroke-width: 4; }
 .nk-interval.nk-mark:focus-visible .nk-dot { stroke: var(--ink); stroke-width: 9; paint-order: stroke; }
 
+/* Rings around two notes on a neck, and an arrow from one to the other: see src/lib/neck-pair.ts */
+.pair { fill: none; stroke: var(--rim); stroke-width: 4; } .pair path { stroke-width: 5; } .pair .tip { fill: var(--rim); stroke: none; }
+
 @media (forced-colors: active) {
+  .pair { stroke: Highlight; } .pair .tip { fill: Highlight; }
   .iv { border: 2px solid CanvasText; } .iv.i1 { border-width: 4px; }
   .iv-full { stop-color: CanvasText; } .iv-soft { stop-color: Canvas; }
 }
