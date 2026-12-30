@@ -35,7 +35,7 @@ import { STRING_NAMES } from '../../lib/theory';
           <div id="map-string-pick" class="pick"><span class="lab" aria-hidden="true">Root on</span>
             <fieldset id="map-strings" class="modes">
               <legend class="sr-only">String of the root</legend>
-              {STRING_NAMES.map((name, i) => <label><input type="radio" name="map-strings" value={i} checked={i === 1} /><span>{name}</span></label>)}
+              {STRING_NAMES.map((name, i) => <label><input type="radio" name="map-strings" value={i} checked={i === 0} /><span>{name}</span></label>)}
             </fieldset>
           </div>
         </div>

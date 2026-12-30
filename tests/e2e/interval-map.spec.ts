@@ -35,8 +35,8 @@ test('shows every interval from a root, without a key and in one', async ({ page
   await expect(marks(page)).toHaveCount(6 * 13);
   await expect(page.locator('#map-neck .i1.is-chosen')).toHaveCount(1);
   await expect(page.locator('#map-strip b')).toHaveText(['1', '♭2', '2', '♭3', '3', '4', '♯4/♭5', '5', '♭6', '6', '♭7', '7']);
-  await expect(spot(page, '1-8')).toHaveAttribute('aria-label', '1, the root, A string, at the root');
-  await expect(spot(page, '2-3')).toHaveAttribute('aria-label', '1, the root, D string, 5 frets lower');
+  await expect(spot(page, '0-8')).toHaveAttribute('aria-label', '1, the root, low E string, at the root');
+  await expect(spot(page, '1-3')).toHaveAttribute('aria-label', '1, the root, A string, 5 frets lower');
   await page.locator('#map-strings').getByRole('radio', { name: 'D', exact: true }).click({ force: true }); // the root on another string
   await expect(spot(page, '2-8')).toHaveClass(/i1.*is-chosen/);
 
@@ -143,9 +143,28 @@ test('the neck stays in its place, whatever the root and however it is written',
   }
 });
 
+test('starts on the low E string, whatever the root', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#map-strings').getByRole('radio', { name: 'low E', exact: true })).toBeChecked();
+  /** The spot inside the ring, and what it says. */
+  const start = () => page.locator('#map-neck').evaluate((neck) => {
+    const middle = (el: Element) => { const { x, y, width, height } = el.getBoundingClientRect(); return [x + width / 2, y + height / 2]; };
+    const [x, y] = middle(neck.querySelector('.pair rect')!);
+    const at = [...neck.querySelectorAll<SVGElement>('.nk-mark')].find((m) => { const [a, b] = middle(m.querySelector('.nk-dot')!); return Math.hypot(a - x, b - y) < 2; });
+    return at ? `${at.dataset.at} ${at.querySelector('text')!.textContent}` : 'nowhere';
+  });
+  expect(await start()).toBe('0-8 1');
+  const found = [];
+  for (const note of ['E', 'F', 'F sharp or G flat', 'G', 'G sharp or A flat', 'A', 'A sharp or B flat', 'B', 'C', 'C sharp or D flat', 'D', 'D sharp or E flat']) {
+    await key(page, note);
+    found.push(await start());
+  }
+  expect(found).toEqual(['0-0 E', '0-1 F', '0-2 F♯', '0-3 G', '0-4 A♭', '0-5 A', '0-6 B♭', '0-7 B', '0-8 C', '0-9 C♯', '0-10 D', '0-11 E♭']);
+});
+
 test('starts at the root, and another red square moves the start', async ({ page }) => {
   await open(page, '#map=C');
-  await expect(title(page)).toHaveText('Start: C'); // the lowest one, on the A string
+  await expect(title(page)).toHaveText('Start: C');
   expect(await joined(page)).toBe('1 rings, 0 arrow');
   await press(page, '2-2');
   await expect(title(page)).toHaveText('major 3rd');
@@ -224,11 +243,11 @@ test('measures any two notes, and is silent until both are chosen', async ({ pag
 test('names intervals without a key', async ({ page }) => {
   await open(page);
   await expect(title(page)).toHaveText('Start: the root');
-  await press(page, '3-9');
+  await press(page, '2-9');
   await expect(title(page)).toHaveText('major 7th');
   await expect(words(page)).toHaveText('1 up to 7, 11 half steps.');
-  await expectNotes(page, [53, 64]); // as if the root was on fret 8 of the A string
-  await press(page, '1-5');
+  await expectNotes(page, [48, 59]); // as if the root was on fret 8 of the low E string
+  await press(page, '0-5');
   await expect(title(page)).toHaveText('minor 3rd');
   await expect(words(page)).toHaveText('1 down to 6, 3 half steps. Counted up, it is the major 6th.');
 });
