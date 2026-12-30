@@ -14,7 +14,7 @@ const views = {
   'fretboard-trainer': { marks: asked, litString: 2 },
   'strobe-tuner': stillStrobe(),
   // a bar of four, on one string
-  metronome: { marks: [1, 2, 3, 4].map((beat): Mark => ({ string: 2, fret: beat, kind: beat === 1 ? 'root' : 'tone', label: String(beat) })), litString: 2 },
+  metronome: { marks: [1, 2, 3, 4].map((beat): Mark => ({ string: 2, fret: beat, kind: beat === 1 ? 'hit' : 'tone', label: String(beat) })), litString: 2 },
 };
 ---
 <Base title="Tools | Fantastic Fretboard" description="Interactive tools for learning the guitar fretboard: a neck you can hear, every common chord, a trainer that teaches every note, a strobe tuner, and a metronome.">

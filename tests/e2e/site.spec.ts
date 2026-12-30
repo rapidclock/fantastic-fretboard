@@ -110,6 +110,13 @@ test('keeps every tool in the Tools menu', async ({ page }) => {
   await expect(page).toHaveURL(/fretboard-trainer/);
 });
 
+test('Theory comes before Tools, in the top bar and in the footer', async ({ page }) => {
+  await page.goto('');
+  await expect(page.locator('header nav summary')).toHaveText(['Theory', 'Tools']);
+  await page.goto('tools/');
+  await expect(page.locator('footer nav p')).toHaveText(['Theory', 'Tools']);
+});
+
 test('only the Guitar Fretboard is open to everyone', () => {
   expect(sections.flatMap((s) => s.pages.filter((p) => !p.locked).map((p) => p.name))).toEqual(['Guitar Fretboard']);
 });

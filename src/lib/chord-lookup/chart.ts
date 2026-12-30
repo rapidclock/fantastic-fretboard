@@ -59,7 +59,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
         const { degree, note } = voice;
         const finger = played && labels === 'fingers' ? s.fingers[string] : null;
         const label = labels === 'degrees' ? degree : finger != null ? String(finger) : note;
-        all.push({ string, fret, kind: played ? (degree === '1' ? 'root' : 'tone') : 'ghost', label, spoken: [spoken(note), spoken(degree), finger != null && (finger ? `finger ${finger}` : '0, no finger'), placeName(string, fret)].filter(Boolean).join(', ') });
+        all.push({ string, fret, kind: degree === '1' ? (played ? 'root' : 'ghost-root') : played ? 'tone' : 'ghost', label, spoken: [spoken(note), spoken(degree), finger != null && (finger ? `finger ${finger}` : '0, no finger'), placeName(string, fret)].filter(Boolean).join(', ') });
       }
     return all;
   }

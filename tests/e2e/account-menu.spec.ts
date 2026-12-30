@@ -219,7 +219,8 @@ test('the menu works from the keyboard, and only one menu is open', async ({ pag
   await expect(page.getByRole('link', { name: 'Settings' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(button(page, 'Log out')).toBeFocused();
-  await page.locator('#tools-menu summary').click();
+  // on a phone the open menu covers the others, all but the left edge of the first
+  await page.locator('#theory-menu summary').click({ position: { x: 8, y: 20 } });
   await expect(page.locator('#account-menu .panel')).toBeHidden();
 });
 

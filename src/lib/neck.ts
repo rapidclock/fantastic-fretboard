@@ -73,6 +73,12 @@ const INLAYS = [3, 5, 7, 9, 15, 17, 19, 21];
 const n1 = (v: number) => Math.round(v * 10) / 10;
 const GUTTER = 28;
 
+/** The root is a box among round notes, so that its color isn't the only thing that marks it. */
+export function rootBox(x: number, y: number, radius: number, attrs = ''): string {
+  const half = radius * 0.98;
+  return `<rect ${attrs}${attrs && ' '}x="${n1(x - half)}" y="${n1(y - half)}" width="${n1(half * 2)}" height="${n1(half * 2)}" rx="${n1(radius * 0.34)}"/>`;
+}
+
 export function geometry(o: NeckOptions): NeckGeometry {
   const first = o.firstFret ?? 0;
   const last = o.lastFret ?? 12;
@@ -217,7 +223,8 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
     const pressable = o.press === 'marks' ? ` role="button" tabindex="-1" data-s="${m.string}" data-f="${m.fret}" aria-label="${markLabel(m)}"` : '';
     // the invisible circle gives small dots a finger-sized target
     const reach = o.press === 'marks' ? `<circle class="nk-reach" cx="${X}" cy="${Y}" r="${n1(Math.min(24, across / 12.4))}"/>` : '';
-    marks += `<g class="nk-mark nk-${m.kind}"${pressable}>${reach}<circle class="nk-dot" cx="${X}" cy="${Y}" r="${n1(r)}"/>${text}</g>`;
+    const dot = m.kind === 'root' || m.kind === 'ghost-root' ? rootBox(x, y, r, 'class="nk-dot"') : `<circle class="nk-dot" cx="${X}" cy="${Y}" r="${n1(r)}"/>`;
+    marks += `<g class="nk-mark nk-${m.kind}"${pressable}>${reach}${dot}${text}</g>`;
   }
   h += `<g class="nk-marks">${marks}</g>`;
 

@@ -164,13 +164,13 @@ test('shows the bass on the neck, and keeps a favorite for each slash chord', as
 test('labels the dots with fingers, degrees or notes, and shows the whole neck', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a phone shows the box in place of the neck');
   await open(page, '#chord=F-maj');
-  const dots = page.locator('#chart-neck .nk-mark:not(.nk-ghost) text');
+  const dots = page.locator('#chart-neck .nk-mark:not(.nk-ghost, .nk-ghost-root) text');
   await expect(dots).toHaveText(['1', '1', '2', '4', '3', '1']); // from the high E string down
   await page.locator('#labels').getByRole('radio', { name: 'Degrees' }).click({ force: true });
   await expect(dots).toHaveText(['1', '5', '3', '1', '5', '1']);
   await page.locator('#labels').getByRole('radio', { name: 'Notes' }).click({ force: true });
   await expect(dots).toHaveText(['F', 'C', 'A', 'F', 'C', 'F']);
-  const ghosts = page.locator('#chart-neck .nk-ghost');
+  const ghosts = page.locator('#chart-neck :is(.nk-ghost, .nk-ghost-root)');
   await expect(ghosts).toHaveCount(0);
   await page.getByRole('switch', { name: 'Every note of the chord' }).click({ force: true });
   expect(await ghosts.count()).toBeGreaterThan(15);

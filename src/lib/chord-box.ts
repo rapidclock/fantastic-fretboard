@@ -4,6 +4,7 @@
  */
 import type { Degree, NoteName } from './harmony/notes';
 import { barresOf, type Fingers, type Frets } from './harmony/shapes';
+import { rootBox } from './neck';
 
 export type BoxLabels = 'fingers' | 'degrees' | 'notes';
 export interface BoxOptions {
@@ -53,8 +54,9 @@ export function drawBox({ frets, fingers, voices, labels, moveable = false }: Bo
     const text = labels === 'fingers' ? (open ? '' : String(fingers[s])) : labels === 'degrees' ? (voice?.degree ?? '') : (voice?.note ?? '');
     const cy = open ? TOP - 14.5 : y(f);
     const size = text.length > 2 ? 9.5 : text.length > 1 ? 11 : 13;
-    const root = voice?.degree === '1' ? ' cb-root' : '';
-    h += `<g class="cb-dot${root}${open ? ' cb-open' : ''}"><circle cx="${x(s)}" cy="${cy}" r="${open && !text ? 5.5 : RADIUS}"/>${text && `<text x="${x(s)}" y="${cy + size * 0.35}" font-size="${size}" text-anchor="middle">${text}</text>`}</g>`;
+    const root = voice?.degree === '1';
+    const r = open && !text ? 5.5 : RADIUS;
+    h += `<g class="cb-dot${root ? ' cb-root' : ''}${open ? ' cb-open' : ''}">${root ? rootBox(x(s), cy, r) : `<circle cx="${x(s)}" cy="${cy}" r="${r}"/>`}${text && `<text x="${x(s)}" y="${cy + size * 0.35}" font-size="${size}" text-anchor="middle">${text}</text>`}</g>`;
   });
   return `<svg class="box" viewBox="0 0 ${BOX_WIDTH} ${bottom + 3}" aria-hidden="true">${h}</svg>`;
 }

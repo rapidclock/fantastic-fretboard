@@ -89,8 +89,8 @@ export const theory: readonly SitePage[] = [
 ];
 
 export const sections: readonly Section[] = [
-  { id: 'tools', name: 'Tools', all: 'All tools', pages: tools },
   { id: 'theory', name: 'Theory', all: 'All theory', pages: theory },
+  { id: 'tools', name: 'Tools', all: 'All tools', pages: tools },
 ].filter((s) => s.pages.length);
 
 export function pageOf(section: readonly SitePage[], slug: string): SitePage {
