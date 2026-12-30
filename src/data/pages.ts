@@ -42,6 +42,12 @@ export const tools: readonly SitePage[] = [
     summary: 'Play any note and the strobe shows how sharp or flat it is. Or pick a tuning, such as Drop D, and go string by string.',
     locked: true,
   },
+  {
+    slug: 'metronome',
+    name: 'Metronome',
+    summary: 'From 10 to 500 beats a minute, in every common time signature, with subdivisions, swing, drum grooves, claves and polyrhythms.',
+    locked: true,
+  },
 ];
 export const theory: readonly SitePage[] = [
   {
