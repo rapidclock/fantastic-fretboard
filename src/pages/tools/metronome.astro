@@ -268,9 +268,9 @@ const marks: [number, boolean][] = [[10, true], [20, true], [30, false], [40, tr
     #metronome .deck { display: contents; }
     #metronome .number { justify-content: center; margin-block: 8px 2px; font-size: clamp(5rem, 27vw, 9rem); }
     #metronome .fine { display: grid; justify-items: center; } #metronome .steps { margin-block: 2px 0; width: 100%; } #metronome .steps .btn { flex: 1; }
-    #metronome .go-bar { order: 1; position: sticky; z-index: 4; bottom: 0; margin: 28px calc(var(--gutter) * -1) 0; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--line); }
+    #metronome .go-bar { order: 1; position: sticky; z-index: 4; bottom: 0; margin: 28px calc(var(--gutter) * -1) 0; padding: 10px var(--gutter) max(10px, var(--lift)); background: var(--page); border-top: 1px solid var(--line); }
     #metronome .go-bar .btn { min-width: 0; min-height: 62px; } #metronome #start { flex: 1.7; } #metronome kbd { display: none; }
-    #metronome :is(button, input, select, .mt-press) { scroll-margin-bottom: 100px; }
+    #metronome :is(button, input, select, .mt-press) { scroll-margin-bottom: calc(100px + var(--lift)); }
     #metronome .marks span:not(.main) { display: none; }
     #metronome #kinds { width: 100%; grid-auto-columns: auto; } #metronome #kinds span { padding-inline: 6px; }
     #metronome .figures { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }

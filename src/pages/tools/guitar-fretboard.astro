@@ -50,5 +50,5 @@ import { to } from '../../lib/url';
   dt { font-weight: 700; } dd { margin: 4px 0 0; color: var(--soft); }
   .down { display: none; }
   @media (max-width: 480px) { h1 { font-size: clamp(1.5rem, 7.6vw, 2.2rem); white-space: nowrap; } .top { gap: 8px; padding-block: 6px 12px; } fieldset { gap: 8px 18px; } legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-  @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) { .side { display: none; } .down { display: inline; } .band { padding-inline: 12px 18px; } .say { position: sticky; bottom: 0; background: var(--page); padding-block: 10px; min-height: 0; } }
+  @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) { .side { display: none; } .down { display: inline; } .band { padding-inline: 12px 18px; } .say { position: sticky; bottom: 0; background: var(--page); padding-block: 10px max(10px, var(--lift)); min-height: 0; } }
 </style>
