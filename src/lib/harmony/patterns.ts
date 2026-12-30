@@ -56,20 +56,22 @@ export function patternOf(formula: readonly Degree[], root: RootString, side: Si
 
 /**
  * The notes in the order they are played: from the lowest root up and back.
- * With both sides, up on the higher frets and down on the lower ones.
+ * A scale turns around on the highest root, because it sounds like itself only
+ * from root to root. An arpeggio goes on to the highest note of its shape, the
+ * way guitarists practice one. With both sides, from the lowest root that both
+ * have, up on the higher frets and down on the lower ones.
  */
-export function routeOf(formula: readonly Degree[], root: RootString, side: Side | 'both', fromRoot = false): { spot: Spot; side: Side }[] {
+export function routeOf(formula: readonly Degree[], root: RootString, side: Side | 'both', arpeggio = false): { spot: Spot; side: Side }[] {
   const along = (way: Side) =>
-    patternOf(formula, root, way, fromRoot)
+    patternOf(formula, root, way, arpeggio)
       .sort((a, b) => a.above - b.above)
       .map((spot) => ({ spot, side: way }));
-  const roots = (list: { spot: Spot }[]) => list.filter((n) => n.spot.degree === '1').map((n) => n.spot.above);
   const up = along(side === 'both' ? 'higher' : side);
-  const down = along(side === 'both' ? 'lower' : side);
-  const start = Math.max(roots(up)[0], roots(down)[0]);
-  // both sides meet at the highest root that they share
-  const top = side === 'both' ? Math.max(...roots(up).filter((r) => roots(down).includes(r))) : Infinity;
-  const within = up.filter((n) => n.spot.above >= start && n.spot.above <= top);
-  const turn = within[within.length - 1].spot.above;
-  return [...within, ...down.filter((n) => n.spot.above >= start && n.spot.above < turn).reverse()];
+  const lower = along(side === 'both' ? 'lower' : side);
+  // what the lower frets don't reach stays on the higher ones on the way back too
+  const down = [...lower, ...up.filter((n) => n.spot.above > lower[lower.length - 1].spot.above)];
+  const roots = up.filter((a) => a.spot.degree === '1' && lower.some((b) => b.spot.above === a.spot.above)).map((n) => n.spot.above);
+  const start = roots[0];
+  const top = arpeggio ? up[up.length - 1].spot.above : roots[roots.length - 1];
+  return [...up.filter((n) => n.spot.above >= start && n.spot.above <= top), ...down.filter((n) => n.spot.above >= start && n.spot.above < top).reverse()];
 }

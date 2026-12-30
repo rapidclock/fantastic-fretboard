@@ -46,7 +46,7 @@ function start(kept: Preferences): void {
   let dots = kept.get<Dots>('map.dots', 'both', DOTS);
   let rootString = Number(chosen(strings));
   let fromRoot = chosen(startAt) === 'root';
-  /** The two ends of the interval. With `fromRoot` the first is a root, the lowest one until another is pressed. */
+  /** The two ends of the interval. With `fromRoot` the first is a root, the one on the low E string until another is pressed. */
   let from: Spot | null = null;
   let to: Spot | null = null;
 
@@ -59,11 +59,7 @@ function start(kept: Preferences): void {
     const [sharp, flat] = tritoneNotes(key).map((n) => n.length + Number(/^(C♭|F♭|E♯|B♯)$/.test(n)) / 2);
     return TWELVE[TRITONE][flat < sharp ? 1 : 0];
   };
-  function firstRoot(): Spot {
-    if (!key) return [rootString, HOME];
-    const roots = STRING_NAMES.flatMap((_, s) => Array.from({ length: LAST_FRET + 1 }, (_, f): Spot => [s, f])).filter((s) => !stepOf(s));
-    return roots.sort((a, b) => distanceUp(b, a) || a[1] - b[1])[0];
-  }
+  const firstRoot = (): Spot => (key ? [0, (rootPitch() - pitchClassAt(0, 0) + 12) % 12] : [rootString, HOME]);
   const begin = () => from ?? (fromRoot ? firstRoot() : null);
 
   /* The neck */
@@ -154,7 +150,8 @@ function start(kept: Preferences): void {
   }
   function tell(): void {
     // a note that was just hidden can't stay chosen
-    if (!isShown(from) || !isShown(to)) from = to = null;
+    if (!isShown(from)) from = to = null;
+    if (!isShown(to)) to = null;
     joinPair();
     const held = says.querySelector<HTMLElement>(':focus-visible')?.dataset.act;
     says.innerHTML = wordsNow();
@@ -225,8 +222,9 @@ function start(kept: Preferences): void {
   }
   function setRoot(note: NoteName | null): void {
     hush();
+    // written in the other way, it is still the same root
+    if (!key || !note || pitchOf(key) !== pitchOf(note)) from = to = null;
     key = note;
-    from = to = null;
     kept.set('map.root', key ?? '');
     paint();
   }

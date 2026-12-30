@@ -61,14 +61,19 @@ describe('patterns on the neck', () => {
       }
   });
 
-  it('plays up and back down to the root without skipping a note', () => {
-    for (const { id, formula, fromRoot } of [...SCALES.map((s) => ({ ...s, fromRoot: false })), ...arpeggios.map((a) => ({ ...a, fromRoot: true }))])
+  it('plays up from the lowest root and back, without skipping a note', () => {
+    for (const { id, formula, arpeggio } of [...SCALES.map((s) => ({ ...s, arpeggio: false })), ...arpeggios.map((a) => ({ ...a, arpeggio: true }))])
       for (const root of ROOT_STRINGS)
         for (const side of [...SIDES, 'both'] as const) {
           const where = `${id} ${root} ${side}`;
-          const route = routeOf(formula, root, side, fromRoot);
+          const route = routeOf(formula, root, side, arpeggio);
           const heights = route.map((n) => n.spot.above);
           const top = heights.indexOf(Math.max(...heights));
+          const patterns = SIDES.filter((s) => side === 'both' || s === side).map((s) => patternOf(formula, root, s, arpeggio));
+          const roots = patterns.map((p) => p.filter((n) => n.degree === '1').map((n) => n.above)).reduce((a, b) => a.filter((r) => b.includes(r)));
+          expect(heights[0], where).toBe(Math.min(...roots));
+          // a scale turns around on a root, an arpeggio on the highest note of its shape
+          expect(heights[top], where).toBe(Math.max(...(arpeggio ? patterns.flat().map((n) => n.above) : roots)));
           const up = heights.slice(0, top + 1);
           expect([route[0].spot.degree, route[route.length - 1].spot.degree], where).toEqual(['1', '1']);
           expect(heights[heights.length - 1], where).toBe(heights[0]);
@@ -76,8 +81,26 @@ describe('patterns on the neck', () => {
           const steps = formula.map((d) => semitonesOf(d) % 12).sort((a, b) => a - b);
           up.forEach((h, i) => i && expect((steps.indexOf(((h % 12) + 12) % 12) - steps.indexOf(((up[i - 1] % 12) + 12) % 12) + steps.length) % steps.length, where).toBe(1));
           expect(up.length, where).toBeGreaterThan(formula.length); // at least an octave
-          route.forEach((n, i) => expect(n.side, where).toBe(side !== 'both' ? side : i <= top ? 'higher' : 'lower'));
+          const reach = Math.max(...patterns[0].map((n) => n.above)); // of the lower frets
+          route.forEach((n, i) => expect(n.side, where).toBe(side !== 'both' ? side : i <= top || n.spot.above > reach ? 'higher' : 'lower'));
         }
+  });
+  // written out by hand
+  it.each([
+    ['two octaves of A minor pentatonic', 'minor-pentatonic', 0, 'higher', 5, '0-5 0-8 1-5 1-7 2-5 2-7 3-5 3-7 4-5 4-8 5-5'], // and not on to the C at fret 8
+    ['one octave of D major', 'major', 1, 'higher', 5, '1-5 1-7 1-9 2-5 2-7 2-9 3-6 3-7'],
+    ['two octaves of G major from the low E string', 'major', 2, 'lower', 5, '0-3 0-5 1-2 1-3 1-5 2-2 2-4 2-5 3-2 3-4 3-5 4-3 4-5 5-2 5-3'],
+  ] as const)('turns a scale around on its highest root: %s', (_name, id, root, side, fret, up) => {
+    const played = routeOf(scaleOf(id).formula, root, side).map((n) => `${n.spot.string}-${fret + n.spot.away}`);
+    expect(played.join(' ')).toBe([...up.split(' '), ...up.split(' ').reverse().slice(1)].join(' '));
+  });
+  it.each([
+    ['A major from the low E string', 'maj', 0, 'higher', 5, '0-5 0-9 1-7 2-7 3-6 4-5 5-5 5-9', '5-5 4-5 3-6 2-7 1-7 0-9 0-5'],
+    ['D major from the A string', 'maj', 1, 'both', 5, '1-5 1-9 2-7 3-7 4-7 5-5', '5-2 4-3 3-2 2-4 1-5'],
+    ['G diminished from the D string', 'dim', 2, 'both', 5, '2-5 2-8 3-6 4-8 5-6 5-9', '5-6 5-3 4-2 3-3 2-5'], // the lower frets end at the G,
+  ] as const)('plays an arpeggio up to the highest note of its shape: %s', (_name, id, root, side, fret, up, down) => {
+    const played = routeOf(chordType(id).formula, root, side, true).map((n) => `${n.spot.string}-${fret + n.spot.away}`);
+    expect(played.join(' ')).toBe(`${up} ${down}`);
   });
 });
 

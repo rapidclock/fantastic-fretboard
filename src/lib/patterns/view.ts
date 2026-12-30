@@ -27,8 +27,8 @@ export interface PatternView {
 }
 interface Settings {
   kept: Preferences;
-  /** Leave out what sounds lower than the root, as arpeggios do. */
-  fromRoot?: boolean;
+  /** An arpeggio leaves out what sounds lower than the root, and plays up to the highest note of the shape. */
+  arpeggio?: boolean;
   /** Seconds from one note to the next. */
   pace: number;
 }
@@ -81,7 +81,7 @@ export function foldAfterPress(picks: HTMLElement, fold: HTMLDetailsElement): vo
   });
 }
 
-export function mountPatternView({ kept, fromRoot = false, pace }: Settings): PatternView {
+export function mountPatternView({ kept, arpeggio = false, pace }: Settings): PatternView {
   let subject: Subject = { formula: ['1'], key: null };
   let labels = kept.get<Labels>('patterns.labels', 'notes', ['degrees', 'notes']);
   /** What sounds, or sounded last. */
@@ -127,7 +127,7 @@ export function mountPatternView({ kept, fromRoot = false, pace }: Settings): Pa
 
   /** Where the roots of the pattern are, and every note between two frets, in or out of the pattern. */
   function marks(on: RootString, homes: readonly number[], first: number, last: number, say?: (string: number, fret: number) => string): Mark[] {
-    const inPattern = new Set(homes.flatMap((home) => sides().flatMap((s) => patternOf(subject.formula, on, s, fromRoot).map((spot) => `${spot.string}-${home + spot.away}`))));
+    const inPattern = new Set(homes.flatMap((home) => sides().flatMap((s) => patternOf(subject.formula, on, s, arpeggio).map((spot) => `${spot.string}-${home + spot.away}`))));
     return spotsAround(subject.formula, on, first - homes[0], last - homes[0])
       .map(({ string, away, degree }): Mark => {
         const fret = homes[0] + away;
@@ -177,7 +177,7 @@ export function mountPatternView({ kept, fromRoot = false, pace }: Settings): Pa
     const homes = subject.key ? rootFrets(subject.key, root) : [HOME];
     // the lower side of a root near the nut is cut off there, but whole twelve frets up
     const cut = homes[0] < REACH;
-    const notes = routeOf(subject.formula, root, side === 'both' && cut ? 'higher' : side, fromRoot).map((n) => ({ string: n.spot.string, fret: (n.side === 'lower' && cut ? homes[1] : homes[0]) + n.spot.away }));
+    const notes = routeOf(subject.formula, root, side === 'both' && cut ? 'higher' : side, arpeggio).map((n) => ({ string: n.spot.string, fret: (n.side === 'lower' && cut ? homes[1] : homes[0]) + n.spot.away }));
     for (const n of notes) preload(n.string, n.fret);
     says('Stop');
     let i = 0;

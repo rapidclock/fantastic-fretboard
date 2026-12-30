@@ -148,40 +148,46 @@ test('names the chords of the unusual scales by what they sound like', async ({ 
   await expect(title(page)).toHaveText('Gdim');
 });
 
-test('plays the pattern, and stops when asked or when something changes', async ({ page }) => {
-  await openLocked(page, 'theory/arpeggios/#arpeggio=G-maj');
-  // time stands still here, so nothing ends by itself
-  await page.clock.install();
-  await page.clock.pauseAt(Date.now() + 60_000);
-  const on = page.locator('#pattern-neck .is-on');
-  const lit = () => on.evaluate((m) => `${(m as SVGElement).dataset.s}-${(m as SVGElement).dataset.f}`);
-  await choice(page, '#pattern-roots', 'Root on the D string');
-  await choice(page, '#pattern-sides', 'Higher frets');
-  await button(page, 'Play').click();
-  await expect(button(page, 'Stop')).toBeVisible();
-  const heard = [await lit()];
-  for (let i = 0; i < 8; i++) {
-    await page.clock.runFor(260);
-    heard.push(await lit());
-  }
-  // G, B, D, G and B from the D string up, and back to the root
-  expect(heard).toEqual(['2-5', '2-9', '3-7', '4-8', '5-7', '4-8', '3-7', '2-9', '2-5']);
-  await page.clock.runFor(1000);
-  await expect(button(page, 'Play')).toBeVisible();
-  await expect(on).toHaveCount(0);
+for (const { what, pace, path, root, side, notes } of [
+  { what: 'a scale', pace: 240, path: 'theory/scales/#scale=A-minor-pentatonic', root: 'low E', side: 'Higher', notes: '0-5 0-8 1-5 1-7 2-5 2-7 3-5 3-7 4-5 4-8 5-5' }, // not on to the C at fret 8, but from root to root
+  { what: 'an arpeggio', pace: 260, path: 'theory/arpeggios/#arpeggio=G-maj', root: 'D', side: 'Higher', notes: '2-5 2-9 3-7 4-8 5-7' }, // G, B, D, G and B: up to the highest note of the shape
+  { what: 'a scale near the nut', pace: 240, path: 'theory/scales/#scale=C-major', root: 'A', side: 'Lower', notes: '1-15 2-12 2-14 2-15 3-12 3-14 4-12 4-13' }, // below fret 3 the pattern is cut off, so an octave higher
+])
+  test(`plays ${what} up and back to the root, and stops when asked or when something changes`, async ({ page }) => {
+    await openLocked(page, path);
+    // time stands still here, so nothing ends by itself
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    const on = page.locator('#pattern-neck .is-on');
+    const lit = () => on.evaluate((m) => `${(m as SVGElement).dataset.s}-${(m as SVGElement).dataset.f}`);
+    await choice(page, '#pattern-roots', `Root on the ${root} string`);
+    await choice(page, '#pattern-sides', `${side} frets`);
+    await button(page, 'Play').click();
+    await expect(button(page, 'Stop')).toBeVisible();
+    const heard = [await lit()];
+    const up = notes.split(' ');
+    const all = [...up, ...up.slice(0, -1).reverse()];
+    while (heard.length < all.length) {
+      await page.clock.runFor(pace);
+      heard.push(await lit());
+    }
+    expect(heard).toEqual(all);
+    await page.clock.runFor(1000);
+    await expect(button(page, 'Play')).toBeVisible();
+    await expect(on).toHaveCount(0);
 
-  await button(page, 'Play').click();
-  await button(page, 'Stop').click();
-  await expect(button(page, 'Play')).toBeVisible();
-  await expect(on).toHaveCount(0);
-  await button(page, 'Play').click();
-  await expect(on).toHaveCount(1);
-  await key(page, 'C');
-  await expect(button(page, 'Play')).toBeVisible();
-  await expect(on).toHaveCount(0);
-  await page.locator('#pattern-neck .nk-root').first().click(); // any note can be pressed too
-  await expect(on).toHaveCount(1);
-});
+    await button(page, 'Play').click();
+    await button(page, 'Stop').click();
+    await expect(button(page, 'Play')).toBeVisible();
+    await expect(on).toHaveCount(0);
+    await button(page, 'Play').click();
+    await expect(on).toHaveCount(1);
+    await key(page, 'D');
+    await expect(button(page, 'Play')).toBeVisible();
+    await expect(on).toHaveCount(0);
+    await page.locator('#pattern-neck .nk-root').first().click(); // any note can be pressed too
+    await expect(on).toHaveCount(1);
+  });
 
 test('marks every root with a box, on the neck and in the chord boxes, and nothing else', async ({ page }) => {
   await openLocked(page, 'theory/scales/#scale=A-minor-pentatonic');
