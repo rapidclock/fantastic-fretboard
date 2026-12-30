@@ -29,12 +29,16 @@ interface Settings {
   kept: Preferences;
   /** An arpeggio leaves out what sounds lower than the root, and plays up to the highest note of the shape. */
   arpeggio?: boolean;
-  /** Seconds from one note to the next. */
-  pace: number;
+  /** Seconds from one note to the next when it plays fast. */
+  fast: number;
 }
 
 type Shown = Side | 'both';
 type Labels = 'degrees' | 'notes';
+type Speed = 'slow' | 'fast';
+
+/** Seconds from one note to the next when it plays slowly: 50 beats a minute, a note on each. */
+const SLOW = 60 / 50;
 
 /** A pattern without a key is drawn, and heard, as if its root were at this fret. It shows an octave of neck: six frets to each side. */
 const HOME = 8;
@@ -81,13 +85,18 @@ export function foldAfterPress(picks: HTMLElement, fold: HTMLDetailsElement): vo
   });
 }
 
-export function mountPatternView({ kept, arpeggio = false, pace }: Settings): PatternView {
+export function mountPatternView({ kept, arpeggio = false, fast }: Settings): PatternView {
   let subject: Subject = { formula: ['1'], key: null };
   let labels = kept.get<Labels>('patterns.labels', 'notes', ['degrees', 'notes']);
+  let speed = kept.get<Speed>('patterns.speed', 'slow', ['slow', 'fast']);
   /** What sounds, or sounded last. */
   let on: { string: number; fret: number } | null = null;
-  /** The notes that play one after the other. */
-  let playing: { next?: ReturnType<typeof setTimeout> } | undefined;
+  /** While it plays: when the last note sounded, unless one is still waiting for its sound, and the timer of the next. */
+  let playing: { since?: number; next?: ReturnType<typeof setTimeout> } | undefined;
+  /** The notes that are still to come. */
+  let left: { string: number; fret: number }[] = [];
+  /** Keeps a phone's screen on while it plays, where the browser can. A slow scale takes longer than a phone waits. */
+  let lit: Promise<WakeLockSentinel | void> | undefined;
 
   const svg = $<SVGSVGElement>('pattern-neck');
   const button = $<HTMLButtonElement>('pattern-play');
@@ -170,6 +179,8 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
     if (playing === undefined) return;
     clearTimeout(playing.next);
     playing = undefined;
+    void lit?.then((lock) => lock?.release()).catch(() => {});
+    lit = undefined;
     says('Play');
     on = null;
     light();
@@ -182,15 +193,27 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
     const notes = routeOf(subject.formula, root, side === 'both' && cut ? 'higher' : side, arpeggio).map((n) => ({ string: n.spot.string, fret: (n.side === 'lower' && cut ? homes[1] : homes[0]) + n.spot.away }));
     for (const n of notes) preload(n.string, n.fret);
     says('Stop');
-    const mine: typeof playing = (playing = {});
-    let i = 0;
-    const next = async () => {
-      if (i === notes.length) return stop();
-      const { string, fret } = notes[i];
-      await sound(string, fret); // the first may have to wait for its sound, and the next one would cut it off
-      if (playing === mine) mine.next = setTimeout(next, (++i === notes.length ? 3 : 1) * pace * 1000);
-    };
+    lit = navigator.wakeLock?.request('screen').catch(() => {}); // it plays without
+    left = notes;
+    playing = {};
     void next();
+  }
+  async function next() {
+    const mine = playing;
+    const note = left.shift();
+    if (!mine || !note) return stop();
+    mine.since = undefined;
+    await sound(note.string, note.fret); // the first may have to wait for its sound, and the next one would cut it off
+    if (playing !== mine) return;
+    mine.since = performance.now();
+    wait();
+  }
+  /** Sets the time of the next note, also when the speed changes in the middle of one. The last note rings a little longer. */
+  function wait() {
+    if (playing?.since === undefined) return;
+    const pace = speed === 'slow' ? SLOW : fast;
+    clearTimeout(playing.next);
+    playing.next = setTimeout(next, playing.since + (left.length ? pace : Math.max(pace, fast * 3)) * 1000 - performance.now());
   }
   button.addEventListener('click', () => {
     if (playing === undefined) return start();
@@ -216,6 +239,12 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
   $('pattern-sides').addEventListener('change', () => {
     side = chosen($('pattern-sides')) as Shown;
     paint();
+  });
+  choose($('pattern-speed'), speed);
+  $('pattern-speed').addEventListener('change', () => {
+    speed = chosen($('pattern-speed')) as Speed;
+    kept.set('patterns.speed', speed);
+    wait();
   });
   choose($('pattern-labels'), labels);
   $('pattern-labels').addEventListener('change', () => {

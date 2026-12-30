@@ -40,7 +40,7 @@ function start(kept: Preferences): void {
   let key: NoteName | null = null;
   const keys = $('keys');
   const picks = $('scale-picks');
-  const view = mountPatternView({ kept, pace: 0.24 });
+  const view = mountPatternView({ kept, fast: 0.24 });
   const chords = mountScaleChords(kept, view.stop);
 
   const nameOf = (s: Scale, k: NoteName | null) => (k ? `${k} ${nameInText(s)}` : s.name);

@@ -1137,7 +1137,7 @@ for (const colorScheme of ['light', 'dark'] as const)
           await tab(page, name);
           const wide = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#metronome *')].filter((e) => e.getClientRects().length && !e.closest('svg, .sr-only, h1, h2') && e.getBoundingClientRect().right > document.querySelector('#bar')!.getBoundingClientRect().right + 0.5 && !e.closest('.go-bar')).map((e) => e.id || e.className || e.tagName));
           await expect.poll(wide, `${what}, ${name} at ${width}`).toEqual([]);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what}, ${name} at ${width}`).toBeLessThanOrEqual(0);
+          await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what}, ${name} at ${width}`).toBeLessThanOrEqual(0);
         }
       }
       await page.setViewportSize(was);

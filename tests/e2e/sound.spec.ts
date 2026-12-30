@@ -121,6 +121,7 @@ test('plays the first note of a scale in full when the sound takes long to start
   await approve(email);
   await page.goto('theory/scales/');
   await signInAs(page, email);
+  await page.locator('#pattern-speed').getByRole('radio', { name: 'Fast' }).click({ force: true });
   await page.locator('#pattern-play').click();
   const heard = () => page.evaluate(() => (window as unknown as { heard: number[] }).heard);
   await expect.poll(async () => (await heard()).length).toBeGreaterThan(2);

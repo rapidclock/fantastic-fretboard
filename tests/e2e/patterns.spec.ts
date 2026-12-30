@@ -148,10 +148,11 @@ test('names the chords of the unusual scales by what they sound like', async ({ 
   await expect(title(page)).toHaveText('Gdim');
 });
 
-for (const { what, pace, path, root, side, notes } of [
-  { what: 'a scale', pace: 240, path: 'theory/scales/#scale=A-minor-pentatonic', root: 'low E', side: 'Higher', notes: '0-5 0-8 1-5 1-7 2-5 2-7 3-5 3-7 4-5 4-8 5-5' }, // not on to the C at fret 8, but from root to root
-  { what: 'an arpeggio', pace: 260, path: 'theory/arpeggios/#arpeggio=G-maj', root: 'D', side: 'Higher', notes: '2-5 2-9 3-7 4-8 5-7' }, // G, B, D, G and B: up to the highest note of the shape
-  { what: 'a scale near the nut', pace: 240, path: 'theory/scales/#scale=C-major', root: 'A', side: 'Lower', notes: '1-15 2-12 2-14 2-15 3-12 3-14 4-12 4-13' }, // below fret 3 the pattern is cut off, so an octave higher
+for (const { what, speed, pace, path, root, side, notes } of [
+  { what: 'a scale', speed: 'Slow', pace: 1200, path: 'theory/scales/#scale=A-minor-pentatonic', root: 'low E', side: 'Higher', notes: '0-5 0-8 1-5 1-7 2-5 2-7 3-5 3-7 4-5 4-8 5-5' }, // not on to the C at fret 8, but from root to root
+  { what: 'an arpeggio', speed: 'Slow', pace: 1200, path: 'theory/arpeggios/#arpeggio=G-maj', root: 'D', side: 'Higher', notes: '2-5 2-9 3-7 4-8 5-7' }, // G, B, D, G and B: up to the highest note of the shape
+  { what: 'an arpeggio fast', speed: 'Fast', pace: 260, path: 'theory/arpeggios/#arpeggio=G-maj', root: 'D', side: 'Higher', notes: '2-5 2-9 3-7 4-8 5-7' },
+  { what: 'a scale near the nut', speed: 'Fast', pace: 240, path: 'theory/scales/#scale=C-major', root: 'A', side: 'Lower', notes: '1-15 2-12 2-14 2-15 3-12 3-14 4-12 4-13' }, // below fret 3 the pattern is cut off, so an octave higher
 ])
   test(`plays ${what} up and back to the root, and stops when asked or when something changes`, async ({ page }) => {
     await openLocked(page, path);
@@ -162,6 +163,8 @@ for (const { what, pace, path, root, side, notes } of [
     const lit = () => on.evaluate((m) => `${(m as SVGElement).dataset.s}-${(m as SVGElement).dataset.f}`);
     await choice(page, '#pattern-roots', `Root on the ${root} string`);
     await choice(page, '#pattern-sides', `${side} frets`);
+    await expect(page.locator('#pattern-speed').getByRole('radio', { name: 'Slow' })).toBeChecked();
+    if (speed === 'Fast') await choice(page, '#pattern-speed', speed);
     await button(page, 'Play').click();
     await expect(button(page, 'Stop')).toBeVisible();
     const heard = [await lit()];
@@ -172,22 +175,101 @@ for (const { what, pace, path, root, side, notes } of [
       heard.push(await lit());
     }
     expect(heard).toEqual(all);
-    await page.clock.runFor(1000);
+    const last = Math.max(pace, speed === 'Fast' ? pace * 3 : 0); // the last note is not cut short
+    await page.clock.runFor(last - 10);
+    await expect(on).toHaveCount(1);
+    await page.clock.runFor(20);
     await expect(button(page, 'Play')).toBeVisible();
     await expect(on).toHaveCount(0);
 
     await button(page, 'Play').click();
     await button(page, 'Stop').click();
+    await page.clock.runFor(pace * 2); // nothing more comes
     await expect(button(page, 'Play')).toBeVisible();
     await expect(on).toHaveCount(0);
     await button(page, 'Play').click();
     await expect(on).toHaveCount(1);
     await key(page, 'D');
+    await page.clock.runFor(pace * 2);
     await expect(button(page, 'Play')).toBeVisible();
     await expect(on).toHaveCount(0);
     await page.locator('#pattern-neck .nk-root').first().click(); // any note can be pressed too
     await expect(on).toHaveCount(1);
   });
+
+test('changes speed in the middle of a note, and keeps the speed in the account', async ({ page }) => {
+  const { uid } = await openLocked(page, 'theory/scales/#scale=A-minor-pentatonic');
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  const lit = () => page.locator('#pattern-neck .is-on').evaluate((m) => `${(m as SVGElement).dataset.s}-${(m as SVGElement).dataset.f}`);
+  await choice(page, '#pattern-sides', 'Higher frets');
+  await button(page, 'Play').click();
+  await page.clock.runFor(1190);
+  expect(await lit()).toBe('0-5');
+  await page.clock.runFor(110);
+  expect(await lit()).toBe('0-8'); // since a tenth of a second
+  await choice(page, '#pattern-speed', 'Fast');
+  await page.clock.runFor(130);
+  expect(await lit()).toBe('0-8');
+  await page.clock.runFor(20);
+  expect(await lit()).toBe('1-5');
+  await page.clock.runFor(240);
+  expect(await lit()).toBe('1-7');
+  await page.clock.runFor(200);
+  await choice(page, '#pattern-speed', 'Slow'); // this note gets longer
+  await page.clock.runFor(900);
+  expect(await lit()).toBe('1-7');
+  await page.clock.runFor(100);
+  expect(await lit()).toBe('2-5');
+  await page.clock.runFor(800);
+  await choice(page, '#pattern-speed', 'Fast'); // this one is over already
+  await page.clock.runFor(10);
+  expect(await lit()).toBe('2-7');
+
+  await page.clock.resume();
+  await expect.poll(async () => (await onlineChoices(uid))['patterns.speed']).toBe('fast');
+  await page.goto('theory/arpeggios/');
+  await inside(page).waitFor();
+  await expect(page.locator('#pattern-speed').getByRole('radio', { name: 'Fast' })).toBeChecked();
+});
+
+test('keeps the screen on while it plays, and stops when the page is hidden', async ({ page }) => {
+  await page.addInitScript(() => {
+    let held = 0;
+    const request = () => new Promise((done) => setTimeout(() => (held++, done({ release: async () => void held-- })), 120));
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+    Object.assign(window, { held: () => held });
+  });
+  await openLocked(page, 'theory/scales/');
+  const held = () => page.evaluate(() => (window as unknown as { held(): number }).held());
+  await button(page, 'Play').click();
+  await expect.poll(held).toBe(1);
+  await page.evaluate(() => {
+    for (let i = 0; i < 3; i++) document.getElementById('pattern-play')!.click(); // off, on and off, faster than the screen's answer
+  });
+  await expect.poll(held).toBe(0);
+  await page.waitForTimeout(500);
+  expect(await held()).toBe(0);
+
+  await button(page, 'Play').click();
+  await expect.poll(held).toBe(1);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(button(page, 'Play')).toBeVisible();
+  await expect.poll(held).toBe(0);
+});
+
+test('keeps the controls of a pattern on one line on every wide screen', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await openLocked(page, 'theory/scales/#scale=C-major');
+  for (const width of [761, 900, 980, 981, 1000, 1024, 1130, 1131, 1280, 1360, 1361, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [play, labels] = await Promise.all(['#pattern-play', '#pattern-labels'].map((id) => page.locator(id).boundingBox()));
+    expect(Math.abs(play!.y - labels!.y), `at ${width}`).toBeLessThan(20);
+  }
+});
 
 test('marks every root with a box, on the neck and in the chord boxes, and nothing else', async ({ page }) => {
   await openLocked(page, 'theory/scales/#scale=A-minor-pentatonic');
