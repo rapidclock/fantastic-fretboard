@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# A newer version stops the run of an older one. If the older run went on and finished last, it would put the site back.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     name: Types, unit tests and build
