@@ -10,7 +10,7 @@ import * as pattern from './pattern';
 import { canSwing, figuresFor, fromText, grooveOf, GROOVES, isEdited, SWING, toText, usual, type Kind, type State } from './pattern';
 import { Player } from './player';
 import type { Program } from './sequencer';
-import { clickSounds, drumSounds, type ClickSound } from './sounds';
+import { CLICK_SOUNDS, clickSounds, DRUMS, drumSounds, type ClickSound } from './sounds';
 import { Taps } from './tap';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -129,9 +129,11 @@ function start(kept: Preferences): void {
       $(`${id}-about`).textContent = about[id];
     }
     const timer = byBars ? many(number('timer-bars'), 'bar') : `${number('timer-minutes')} min`;
-    $('options-is').textContent = isOn('timer') && isOn('gap') ? '2 on' : isOn('timer') ? timer : isOn('gap') ? 'Silent' : 'Off';
+    $('options-is').innerHTML = isOn('timer') && isOn('gap') ? '2 on' : isOn('timer') ? timer : isOn('gap') ? 'Silent' : (ownSound() || CLICK_SOUNDS[state.sound]).replace('block', '<span>$&</span>'); // just "Wood" on a small screen
     paintTaken();
   }
+  /** Drums, claves and bells bring their own sound. */
+  const ownSound = () => (state.kind === 'drums' ? 'Drum kit' : state.kind === 'clave' ? DRUMS[grooveOf(state.from)!.drums.at(-1)!] : '');
   /** A mark on what has a part in what plays, or will. */
   function paintTaken() {
     $('speed-is').classList.toggle('is-on', climbing);
@@ -366,8 +368,12 @@ function start(kept: Preferences): void {
     const words = state.swing === SWING.least ? 'Straight' : state.swing === SWING.triplet ? 'Triplet feel' : `${state.swing}%`;
     $('swing-is').textContent = words;
     swing.setAttribute('aria-valuetext', words);
+    // options
     $<HTMLSelectElement>('sound').value = state.sound;
-    $('sounding').hidden = kind === 'drums' || kind === 'clave'; // those bring their own
+    $('sound').hidden = !!ownSound();
+    $('sound-is').hidden = !ownSound();
+    $('sound-is').textContent = ownSound();
+    paintOptions();
     for (const [id, other] of [['across', state.grid.length], ['against', state.across]] as const)
       for (const option of $<HTMLSelectElement>(id).options) option.disabled = kind === 'poly' && Number(option.value) === other; // they'd be one rhythm
     const bar = $('bar');

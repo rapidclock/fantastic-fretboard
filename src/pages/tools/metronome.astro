@@ -81,10 +81,7 @@ const steps = [-1, 1, -5, 5];
               <p class="against"><select id="across" aria-label="Clicks across the bar">{upTo(2, MOST_ACROSS).map((n) => <option value={n}>{n}</option>)}</select> against <select id="against" aria-label="Beats in the bar">{upTo(2, MOST_ACROSS).map((n) => <option value={n}>{n}</option>)}</select></p>
             </div>
           </div>
-          <div class="feel">
-            <label id="sounding">Sound <select id="sound">{Object.entries(CLICK_SOUNDS).map(([value, name]) => <option {value}>{name}</option>)}</select></label>
-            <label id="swinging">Swing <input id="swing" type="range" min={SWING.least} max={SWING.most} value={SWING.least} /><output id="swing-is" for="swing"></output></label>
-          </div>
+          <label id="swinging">Swing <input id="swing" type="range" min={SWING.least} max={SWING.most} value={SWING.least} /><output id="swing-is" for="swing"></output></label>
         </section>
       </div>
 
@@ -102,6 +99,11 @@ const steps = [-1, 1, -5, 5];
         </section>
         <section {...panel('options')}>
           <h2>Options</h2>
+          <div class="drill sounding">
+            <label for="sound">Sound</label>
+            <select id="sound">{Object.entries(CLICK_SOUNDS).map(([value, name]) => <option {value}>{name}</option>)}</select>
+            <span id="sound-is" hidden></span>
+          </div>
           <div class="drill">
             <label class="toggle">Timer<input id="timer" type="checkbox" role="switch" aria-describedby="timer-about" /><span class="track" aria-hidden="true"></span></label>
             <p id="timer-about" class="about"></p>
@@ -252,9 +254,7 @@ const steps = [-1, 1, -5, 5];
   #metronome .names { display: flex; flex-wrap: wrap; gap: 6px; }
   #metronome .names button { min-height: 46px; padding: 6px 16px; font-weight: 650; line-height: 1.2; }
   #metronome [data-poly] { font: 750 var(--t-3) / 1 var(--display); }
-  #metronome .feel { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 12px; }
-  #metronome .feel label { display: flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 600; }
-  #metronome #swinging { flex: 1 1 250px; min-width: 0; } #metronome #swing { flex: 1; min-width: 60px; max-width: 220px; }
+  #metronome #swinging { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; margin-top: 12px; font-weight: 600; } #metronome #swing { flex: 1; min-width: 60px; max-width: 220px; }
   #metronome #swing-is { min-width: 6.4em; font-weight: 500; white-space: nowrap; }
 
   /* Speed up: see src/lib/metronome/climb.ts */
@@ -275,6 +275,7 @@ const steps = [-1, 1, -5, 5];
   /* Options and saved ones */
   #metronome .drill { padding-block: 5px 9px; border-bottom: 1px solid var(--line); }
   #metronome .drill .toggle { display: flex; justify-content: space-between; min-height: 40px; font-size: var(--t-0); font-weight: 700; }
+  #metronome .sounding { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; font-weight: 700; } #metronome #sound-is { font-weight: 500; }
   #metronome .about { color: var(--soft); font-size: var(--t-s); line-height: 1.35; }
   #metronome .how { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 0 4px; white-space: nowrap; }
   #metronome .how input[type='number'], #metronome #name { min-height: 44px; border: 1.5px solid var(--strong-line); border-radius: 7px; background: var(--raised); color: var(--ink); font: 650 var(--t-0) / 1.2 var(--text); }
@@ -305,14 +306,14 @@ const steps = [-1, 1, -5, 5];
     #metronome #panel-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr)); gap: 0 28px; }
     #metronome .panel h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #metronome h2 + #signs { margin-top: 0; }
     @media (min-width: 62em) {
-      /* the sound beside the kinds, where there is room, so that the page ends sooner */
+      /* the swing beside the kinds, where there is room, so that the page ends sooner */
       #metronome #panel-pattern { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
-      #metronome #panel-pattern .over { margin: 0; } #metronome #panel-pattern .feel { margin: 0; } #metronome #patterns { order: 1; flex: 1 0 100%; }
+      #metronome #panel-pattern .over { margin: 0; } #metronome #swinging { margin: 0; } #metronome #patterns { order: 1; flex: 1 0 100%; }
     }
   }
   @media (max-width: 64em) { #metronome #tabs { grid-template-columns: 0.37fr 0.7fr 0.67fr 0.64fr 0.4fr; } }
   @media (max-width: 56.25em) { #metronome .desk { grid-template-columns: 300px minmax(0, 1fr); column-gap: 24px; --dial: clamp(200px, 100svh - 520px, 256px); } #metronome .step { width: 50px; height: 50px; } #metronome kbd { display: none; }
-    #metronome #tabs { gap: 2px; } #metronome #tabs button { padding-inline: 1px; } #metronome #tabs b { font-size: 0.875rem; letter-spacing: -0.02em; } #metronome #tabs b.is-on { padding-inline: 2px; }
+    #metronome #tabs { gap: 2px; } #metronome #options-is span { display: none; } #metronome #tabs button { padding-inline: 1px; } #metronome #tabs b { font-size: 0.875rem; letter-spacing: -0.02em; } #metronome #tabs b.is-on { padding-inline: 2px; }
     #metronome .how { gap: 4px 6px; font-size: var(--t-s); } #metronome .how span { letter-spacing: -0.01em; } #metronome .how input[type='number'] { width: 48px; } #metronome #timer-bars { width: 56px; } #metronome :is(#climb-add, #climb-every) { width: 40px; }
   }
   @media (max-height: 46em) {
@@ -354,7 +355,7 @@ const steps = [-1, 1, -5, 5];
     #metronome .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } #metronome .names button { padding-inline: 8px; }
     #metronome .names:has([data-poly]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     #metronome .sign { height: 60px; }
-    #metronome .feel { margin-top: 8px; gap: 2px 20px; }
+    #metronome #swinging { margin-top: 8px; } #metronome .sounding { min-height: 0; padding-block: 0 6px; }
     .mt-lane { font-size: 12.5px; } .mt-count { font-size: 14px; } .mt-count.is-main { font-size: 21px; }
   }
   @media (max-width: 43.75em) and (min-height: 600px) {

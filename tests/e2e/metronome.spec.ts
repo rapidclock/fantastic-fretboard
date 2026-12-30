@@ -106,9 +106,10 @@ test('puts every click on its exact sample at 500 beats a minute, with a busy pa
   await listen(page);
   await open(page);
   await bpm(page).fill('500');
-  await tab(page, 'pattern');
+  await tab(page, 'options');
   await page.getByLabel('Sound').selectOption('Click');
   await page.waitForFunction(() => 'heard' in window);
+  await tab(page, 'pattern');
   await button(page, 'Sixteenths').click();
   await start(page).click();
   await expect.poll(async () => (await clicks(page, 0.022)).found.length).toBeGreaterThan(20);
@@ -378,12 +379,10 @@ test('plays figures, grooves, claves and polyrhythms, one after the other withou
   await tab(page, 'pattern');
   await button(page, 'Gallop').click();
   expect(await steps(page)).toBe('0 - 2 2 1 - 2 2 1 - 2 2 1 - 2 2');
-  await expect(page.getByLabel('Sound')).toBeVisible();
 
   await kind(page, 'drums');
   await expect(page.locator('.mt-lane')).toHaveText(['Kick', 'Snare', 'Hi-hat']);
   expect(await steps(page)).toBe('02 2 12 2 02 2 12 2');
-  await expect(page.getByLabel('Sound')).toBeHidden();
   await button(page, 'Blues in 12/8').click();
   await expect(page.locator('[data-sign="12/8"]')).toHaveAttribute('aria-pressed', 'true');
 
@@ -721,12 +720,36 @@ test('goes silent for some bars', async ({ page }) => {
   await start(page).click();
 });
 
+test('has the sound among the options, unless the pattern brings its own', async ({ page }) => {
+  await open(page);
+  const [sound, own, now] = [page.getByLabel('Sound'), page.locator('#sound-is'), page.locator('#options-is')];
+  await tab(page, 'options');
+  await expect(sound.locator('option')).toHaveText(['Woodblock', 'Click', 'Beep', 'Claves', 'Cowbell']);
+  await sound.selectOption('Beep');
+  await expect(now).toHaveText('Beep');
+  await expect(own).toBeHidden();
+  await kind(page, 'drums');
+  await tab(page, 'options');
+  await expect(sound).toBeHidden();
+  await expect(own).toHaveText('Drum kit');
+  await expect(now).toHaveText('Drum kit');
+  await kind(page, 'clave');
+  await expect(own).toHaveText('Claves');
+  await button(page, 'Bell in 12/8').click();
+  await expect(own).toHaveText('Bell');
+  await kind(page, 'poly');
+  await tab(page, 'options');
+  await expect(sound).toHaveValue('beep');
+  await choose(page, 'timer');
+  await expect(now).toHaveText('10 min'); // what is switched on goes first
+});
+
 test('ends after some bars or some minutes, never both', async ({ page }) => {
   await open(page);
   await bpm(page).fill('300');
   await sign(page, '2/4');
   await tab(page, 'options');
-  await expect(page.locator('#options-is')).toHaveText('Off');
+  await expect(page.locator('#options-is')).toHaveText('Woodblock');
   await choose(page, 'timer');
   const [minutes, bars] = ['Minutes', 'Bars'].map((name) => page.getByRole('spinbutton', { name, exact: true }));
   await expect(minutes).toBeVisible();
@@ -795,7 +818,7 @@ test('brings back what was there when another kind of pattern is only looked at'
   await expect(page.locator('#pattern-is')).toHaveText('Custom');
   const mine = await steps(page);
   await kind(page, 'drums');
-  await expect(page.getByLabel('Sound')).toBeHidden();
+  await expect(page.locator('.mt-lane')).toHaveText(['Kick', 'Snare', 'Hi-hat']);
   await tab(page, 'tempo');
   await bpm(page).fill('90');
   await kind(page, 'click');
