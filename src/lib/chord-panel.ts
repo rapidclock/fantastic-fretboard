@@ -4,7 +4,7 @@ import type { BoxLabels } from './chord-box';
 import { mountChordCard } from './chord-card';
 import { formulaCells, write } from './chord-lookup/parts';
 import { nameOf, spokenChord, symbolOf, type Chord } from './harmony/chords';
-import { clearFavorite, favoriteOf, isMoveable, setFavorite } from './harmony/favorites';
+import { clearFavorite, favoriteLabel, favoriteOf, isMoveable, setFavorite } from './harmony/favorites';
 import { chordLink } from './harmony/links';
 import { shapesFor, type Shape } from './harmony/shapes';
 
@@ -41,6 +41,7 @@ export function mountChordPanel(host: HTMLElement, first: Chord, kept: Preferenc
     left.set(placeOf(), i);
     part('notes').innerHTML = formulaCells(chord.type.formula, chord.notes, s.missing);
     star.setAttribute('aria-pressed', String(favoriteOf(kept, chord) === s.id));
+    star.ariaLabel = star.title = star.querySelector('span')!.textContent = favoriteLabel(kept, chord, s);
   }
   const card = mountChordCard(part('card'), first, { kept, labels: kept.get<BoxLabels>('chords.labels', 'fingers', ['fingers', 'degrees', 'notes']), onShow: paintShape });
   left.clear(); // the card starts anywhere: the first chord gets its usual shape like any other

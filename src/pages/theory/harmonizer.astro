@@ -210,10 +210,10 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
     .side :global(.cp-name) { font-size: 1.625rem; } .side :global(.cp-words) { font-size: var(--t-s); line-height: 1.3; }
     .side :global(.cp-text) { min-height: 5.6em; font-size: var(--t-s); line-height: 1.35; } .side :global(.cp-more) { font-size: 0.875rem; }
     .side :global(.chord-card) { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px 0; }
-    .side :global(.cc-box) { grid-area: 1 / 1 / 2 / 4; max-width: 128px; }
+    .side :global(.cc-box) { grid-area: 1 / 1 / 2 / 4; max-width: 142px; }
     .side :global(.cc-step) { grid-row: 2; width: 44px; min-height: 40px; }
     .side :global(.cc-place) { grid-area: 2 / 2 / 3 / 3; max-width: none; min-height: 0; font-size: 0; } .side :global(.cc-count) { margin: 0; font-size: 0.8125rem; }
-    .side :global(.cp-doing .btn), .side #add { flex: 1; max-width: 200px; min-height: 44px; padding-inline: 8px; } .side :global(.cp-doing .cp-favorite) { flex: none; width: 46px; }
+    .side :global(.cp-doing .btn), .side #add { flex: 1; max-width: 200px; min-height: 44px; padding-inline: 8px; } .side :global(.cp-doing .cp-favorite) { flex: none; width: 46px; margin-top: 0; } .side :global(.cp-doing::after) { display: none; }
     /* pressing a chord or its shape plays it too */
     .stage[data-view='key'] :global(.cp-strum) { display: none; }
   }

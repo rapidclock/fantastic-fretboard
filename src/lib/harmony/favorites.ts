@@ -1,10 +1,10 @@
 /**
- * The shape that someone likes best. A moveable shape counts for every chord of
+ * The shape that someone likes best, "your preferred shape" on the pages. A moveable shape counts for every chord of
  * its kind, whatever the root. An open one exists in one place only, so it counts
  * for that chord alone and comes before the moveable one. So does any shape over
  * another bass.
  */
-import type { Chord, ChordType } from './chords';
+import { symbolOf, type Chord, type ChordType } from './chords';
 import { pitchOf } from './notes';
 import type { Shape } from './shapes';
 import type { Preferences } from '../account/preferences';
@@ -25,6 +25,11 @@ export function setFavorite(kept: Preferences, c: Chord, shape: Shape): void {
 export function clearFavorite(kept: Preferences, c: Chord): void {
   kept.set(kept.get(thisRoot(c), '') ? thisRoot(c) : everyRoot(c), '');
 }
+/** The symbol, or the word where a symbol alone says too little. */
+const kindOf = ({ type }: Chord) => (type.id === 'maj' || type.id === 'm' ? type.name : type.symbol);
+/** What the button for it says: "Mark preferred shape", and then "Preferred shape for m7". */
+export const favoriteLabel = (kept: Preferences, c: Chord, shape: Shape): string =>
+  favoriteOf(kept, c) === shape.id ? `Preferred shape for ${isForEveryRoot(c, shape) ? kindOf(c) : symbolOf(c)}` : 'Mark preferred shape';
 
 /** Where to start in a chord's list of shapes: at the favorite if there is one, or else at the first. */
 export const favoriteIndex = (kept: Preferences, c: Chord, shapes: readonly Shape[]): number => Math.max(0, shapes.findIndex((s) => s.id === favoriteOf(kept, c)));

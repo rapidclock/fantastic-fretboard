@@ -43,11 +43,12 @@ export async function playNotes(notes: readonly Note[], each?: (index: number) =
   over = end;
   // on a slow connection each would arrive in its own time, and the first could sound together with the second
   const late = new Promise<false>((done) => setTimeout(done, PATIENCE, false));
-  const recorded = await Promise.all(notes.map(({ spot }) => Promise.race([preload(...spot), late])));
+  const got = await Promise.all(notes.map(({ spot }) => Promise.race([preload(...spot), late])));
   await whenAudible();
   if (mine !== turn) return;
+  const voice = got.every(Boolean) ? 'acoustic' : 'clean'; // all alike, or they would sound like two instruments
   waiting = notes.map(({ spot, at }, i) => setTimeout(() => {
-    void play(...spot, recorded[i] ? 'acoustic' : 'clean');
+    void play(...spot, voice);
     each?.(i);
   }, at));
   waiting.push(setTimeout(drop, Math.max(...notes.map(({ at }) => at)) + 1700));

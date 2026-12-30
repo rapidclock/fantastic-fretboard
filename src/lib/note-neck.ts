@@ -1,5 +1,5 @@
 /** A neck whose notes can be pressed and heard, used by Guitar Fretboard. */
-import { play, preload, preloadAll, wakeAudio } from './audio';
+import { play, preload, wakeAudio } from './audio';
 import { noteMarks } from './neck';
 import { mountNeck, type NeckContent } from './neck-view';
 import { flatName, isNatural, pitchClassAt, placeName, sharpName } from './theory';
@@ -21,7 +21,7 @@ export function mountNoteNeck(svg: SVGSVGElement, readout: HTMLElement | null) {
 
   function press(s: number, f: number) {
     wakeAudio();
-    void play(s, f).then(() => preloadAll());
+    void play(s, f);
     view.swing(s, f);
     on = { s, f };
     light();

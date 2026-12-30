@@ -4,7 +4,7 @@
  * many of these as it likes.
  */
 import type { Preferences } from './account/preferences';
-import { preload, strum, wakeAudio } from './audio';
+import { preload, preloadAll, strum, wakeAudio } from './audio';
 import { drawBox, spokenBox, spokenPattern, type BoxLabels } from './chord-box';
 import { over, symbolOf, type Chord } from './harmony/chords';
 import { favoriteIndex, favoritePattern } from './harmony/favorites';
@@ -34,10 +34,10 @@ export const without = (degrees: readonly string[]): string =>
 /** The symbol with the lowest note of a shape, if that isn't the root: "C/E". */
 export const slashOf = (c: Chord, s: Shape): string => symbolOf(c.bass ? c : over(c, pitchOf(noteAt(c.root, s.bass))));
 
-/** Plays the strings of a shape one after another, low to high. */
-export function strumFrets(frets: Frets): void {
+/** Plays the strings of a shape one after another, low to high. Resolves once they are on their way. */
+export function strumFrets(frets: Frets): Promise<void> {
   wakeAudio();
-  void strum(frets.flatMap((fret, string) => (fret == null ? [] : [{ string, fret }])));
+  return strum(frets.flatMap((fret, string) => (fret == null ? [] : [{ string, fret }])));
 }
 
 /** Moveable shapes count frets from their root. They are heard as if it was at this fret. */
@@ -133,5 +133,6 @@ export function mountChordCard(host: HTMLElement, c: Chord, { kept, labels = 'fi
     },
   };
   paint();
+  void preloadAll(); // the next chord may be played as soon as it is chosen
   return card;
 }

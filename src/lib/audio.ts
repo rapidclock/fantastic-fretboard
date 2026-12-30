@@ -16,13 +16,25 @@ const safari = typeof navigator !== 'undefined' && /^Apple/.test(navigator.vendo
 const files = new Map<string, Promise<ArrayBuffer | null>>();
 const clips = new Map<string, Promise<AudioBuffer | null>>();
 const ready = new Map<string, AudioBuffer>();
+interface Ringing {
+  gain: GainNode;
+  source: AudioBufferSourceNode;
+  /** When it starts, by the sound's own clock. */
+  from: number;
+}
 /** What each string is sounding, so that a new note on it stops the old one. */
-const sounding = new Map<number, { gain: GainNode; source: AudioBufferSourceNode }>();
+const sounding = new Map<number, Ringing>();
 /** The latest press on each string: a clip that arrives after a newer one stays silent. */
 const latest = new Map<number, number>();
 let presses = 0;
 /** When the last note will have died away, by the sound's own clock. */
 let quietFrom = -1;
+/**
+ * The limiter starts out shut. By this time of the sound's own clock it is open.
+ * A note before that would begin at a quarter of its loudness, and a chord would
+ * begin almost without its low strings.
+ */
+const OPEN_AT = 0.06;
 /** How long a generated note rings before it fades, and a recorded one that has to be short. */
 const SHORT = 1.1;
 
@@ -38,8 +50,16 @@ export function wakeAudio(): AudioContext | null {
       limiter.threshold.value = -6;
       limiter.ratio.value = 12;
       limiter.attack.value = 0.002;
+      limiter.release.value = 0.01; // opens quickly this once, and from then on lets go slowly
+      limiter.release.setValueAtTime(0.25, OPEN_AT - 0.01);
       exit = context.createGain();
       master.connect(limiter).connect(exit);
+      // Firefox doesn't run the limiter in silence, so it would stay shut: a hum a hundred thousand times softer than a note opens it
+      const hum = context.createConstantSource();
+      hum.offset.value = 1e-5;
+      hum.connect(master);
+      hum.start();
+      hum.stop(OPEN_AT);
       if (!safari || !throughElement(context, exit)) exit.connect(context.destination);
     }
     if (context.state !== 'running') void context.resume().catch(() => {});
@@ -78,9 +98,10 @@ export const whenAudible = async (): Promise<void> => (await opening) ?? undefin
 let speaker: HTMLAudioElement | null = null;
 /** Connects the notes straight to the speakers, or no longer. */
 let straight = (_on: boolean) => {};
-/** The audio element on its way to playing: the start of a note would be lost before it does. */
+/** The audio element on its way to being heard: the start of a note would be lost before that. */
 let opening: Promise<void> | null = null;
 let resting: ReturnType<typeof setTimeout> | undefined;
+const after = <T>(ms: number, value: T) => new Promise<T>((done) => setTimeout(done, ms, value));
 
 function throughElement(of: AudioContext, from: AudioNode): boolean {
   try {
@@ -115,16 +136,25 @@ function unmute(): void {
   if (!speaker) return;
   rest();
   if (context && context.state !== 'running') void context.resume().catch(() => {});
-  if (!speaker.paused || opening) return;
+  if (!speaker.paused) return;
   const playing = speaker.play().then(
-    () => straight(false),
+    () => {
+      straight(false);
+      return true;
+    },
     // not allowed to play this time: straight to the speakers is better than nothing
-    (e: DOMException) => e.name !== 'AbortError' && straight(true),
+    (e: DOMException) => {
+      if (e.name !== 'AbortError') straight(true);
+      return false;
+    },
   );
-  const late = new Promise<void>((done) => setTimeout(done, 400));
-  opening = Promise.race([playing, late]).then(() => {
-    opening = null;
-  });
+  // it says that it plays a little before any sound comes through (WebKit's AudioTrackPrivateMediaStream)
+  const mine = Promise.race([playing, after(400, false)])
+    .then((plays) => (plays ? after(150, undefined) : undefined))
+    .then(() => {
+      if (opening === mine) opening = null;
+    });
+  opening = mine;
 }
 /** Stops it after half a minute without a note, or Safari would mark the tab as playing sound for as long as it is open. A hidden page goes quiet with its last note. */
 function rest(): void {
@@ -146,10 +176,10 @@ const LAST_CLIP = 12;
 const key = (string: number, fret: number) => `${string}-${Math.min(fret, LAST_CLIP)}`;
 const speed = (fret: number) => 2 ** (Math.max(0, fret - LAST_CLIP) / 12);
 
-function file(k: string): Promise<ArrayBuffer | null> {
+function file(k: string, priority?: RequestPriority): Promise<ArrayBuffer | null> {
   let p = files.get(k);
   if (!p) {
-    p = fetch(`${base}/audio/notes/${k}.mp3`)
+    p = fetch(`${base}/audio/notes/${k}.mp3`, { priority })
       .then((res) => (res.ok ? res.arrayBuffer() : null))
       .catch(() => null)
       .then((bytes) => {
@@ -187,13 +217,16 @@ function clip(string: number, fret: number): Promise<AudioBuffer | null> {
 /** Fetch a clip early, for example when the pointer reaches its dot. Resolves to whether there is one. */
 export const preload = async (string: number, fret: number): Promise<boolean> => !!(await clip(string, fret));
 
-/** After the first press, fetch the rest (2 MB in all) so that later ones answer at once. */
+/** Fetches every clip (2 MB in all), so that later notes answer at once. Notes ask for it once they play. A page can ask sooner. */
 let fetchedAll = false;
 export async function preloadAll(): Promise<void> {
   const link = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (fetchedAll || link?.saveData) return;
   fetchedAll = true;
-  for (let f = 0; f <= 12; f++) await Promise.all([0, 1, 2, 3, 4, 5].map((s) => file(key(s, f))));
+  for (let f = 0; f <= LAST_CLIP; f++) {
+    await Promise.all(clips.values()); // what someone chose goes first
+    await Promise.all([0, 1, 2, 3, 4, 5].map((s) => file(key(s, f), 'low')));
+  }
 }
 
 /**
@@ -240,15 +273,18 @@ interface How {
   /** Start this many seconds from now. */
   wait?: number;
 }
+/** Lets a note die away quickly from a moment on. One that would only start then is never heard. */
+function damp({ gain, source, from }: Ringing, at: number): void {
+  if (from >= at) return source.stop();
+  gain.gain.cancelScheduledValues(at);
+  gain.gain.setTargetAtTime(0, at, 0.02);
+  source.stop(at + 0.15);
+}
 function start(string: number, buffer: AudioBuffer, level: number, { shape, release, rate = 1, wait = 0 }: How = {}): void {
   if (!context || !master) return;
-  const now = context.currentTime + wait;
+  const now = Math.max(context.currentTime, OPEN_AT) + wait;
   const old = sounding.get(string);
-  if (old) {
-    old.gain.gain.cancelScheduledValues(now);
-    old.gain.gain.setTargetAtTime(0, now, 0.02);
-    old.source.stop(now + 0.15);
-  }
+  if (old) damp(old, now);
   const source = context.createBufferSource();
   const gain = context.createGain();
   source.buffer = buffer;
@@ -264,7 +300,7 @@ function start(string: number, buffer: AudioBuffer, level: number, { shape, rele
   } else source.connect(gain);
   gain.connect(master);
   if (release) gain.gain.setTargetAtTime(0, now + release, 0.12);
-  const entry = { gain, source };
+  const entry = { gain, source, from: now };
   sounding.set(string, entry);
   source.onended = () => {
     if (sounding.get(string) === entry) sounding.delete(string);
@@ -290,11 +326,7 @@ export function silence(): void {
   presses++;
   for (const string of latest.keys()) latest.set(string, presses);
   const now = context?.currentTime ?? 0;
-  for (const { gain, source } of sounding.values()) {
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setTargetAtTime(0, now, 0.02);
-    source.stop(now + 0.15);
-  }
+  for (const note of sounding.values()) damp(note, now);
   quietFrom = Math.min(quietFrom, now + 0.15);
 }
 
@@ -332,13 +364,14 @@ export async function play(string: number, fret: number, voice: Voice = 'acousti
   const have = ready.get(key(string, fret));
   if (have) {
     start(string, have, 1, { release: short ? SHORT : undefined, rate: speed(fret) });
+    void preloadAll();
     return 'acoustic';
   }
   // a slow connection must not leave a press silent
-  const late = new Promise<'late'>((done) => setTimeout(() => done('late'), 700));
-  const got = await Promise.race([clip(string, fret), late]);
+  const got = await Promise.race([clip(string, fret), after(700, null)]);
+  void preloadAll();
   if (latest.get(string) !== mine) return 'off';
-  if (got && got !== 'late') {
+  if (got) {
     start(string, got, 1, { release: short ? SHORT : undefined, rate: speed(fret) });
     return 'acoustic';
   }
@@ -356,14 +389,16 @@ export async function strum(spots: readonly { string: number; fret: number }[], 
   silence();
   const mine = ++presses;
   for (const { string } of spots) latest.set(string, mine);
-  const late = new Promise<null>((done) => setTimeout(done, 900, null));
+  const late = after(900, null);
   // all of them first, so that a slow one doesn't break up the chord
   const got = await Promise.all(spots.map(({ string, fret }) => Promise.race([clip(string, fret), late])));
   if (opening) await opening;
+  // never some of each: generated strings stop sooner, and the chord would change while it rings
+  const recorded = got.every((buffer) => buffer !== null);
   spots.forEach(({ string, fret }, i) => {
     if (latest.get(string) !== mine) return;
-    const buffer = got[i];
-    if (buffer) start(string, buffer, 0.7, { rate: speed(fret), wait: i * gap });
+    if (recorded) start(string, got[i]!, 0.7, { rate: speed(fret), wait: i * gap });
     else generate(string, fret, 'clean', i * gap);
   });
+  void preloadAll();
 }

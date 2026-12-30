@@ -6,7 +6,7 @@ import { play, preload, wakeAudio } from '../audio';
 import { drawBox, spokenBox, type BoxLabels } from '../chord-box';
 import { fretsOf, groupOf, mountChordCard, slashOf, without } from '../chord-card';
 import { chord, chordOn, degreeOf, nameOf, otherSpelling, over, spokenChord, symbolOf, type Chord } from '../harmony/chords';
-import { clearFavorite, favoriteOf, isForEveryRoot, setFavorite } from '../harmony/favorites';
+import { clearFavorite, favoriteLabel, favoriteOf, setFavorite } from '../harmony/favorites';
 import { alsoCalled } from '../harmony/identify';
 import { chordHash } from '../harmony/links';
 import { noteAt, pitchOf, spoken } from '../harmony/notes';
@@ -79,9 +79,8 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     neck.show({ marks: marks(s), press: 'marks', lastFret: SHAPE_FRETS, barres: barresOf(s).filter(([, fret]) => fret).map(([, fret, from, to]) => [fret, from, to]), mutes: everywhere ? [] : s.frets.flatMap((f, string) => (f == null ? [string] : [])) });
     brackets.show(tonesOf(current, s.missing));
     const star = $<HTMLButtonElement>('favorite');
-    const mine = favoriteOf(kept, current) === s.id;
-    star.setAttribute('aria-pressed', String(mine));
-    star.querySelector('span')!.textContent = mine ? `Favorite for ${isForEveryRoot(current, s) ? current.type.symbol || 'major' : symbolOf(current)}` : 'Favorite';
+    star.setAttribute('aria-pressed', String(favoriteOf(kept, current) === s.id));
+    star.querySelector('span')!.textContent = favoriteLabel(kept, current, s);
   }
 
   function small(s: Shape, i: number): string {
@@ -89,9 +88,9 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     const mine = favoriteOf(kept, current) === s.id;
     const frets = fretsOf(s);
     const where = frets[0].toUpperCase() + frets.slice(1);
-    const words = [slash ? spoken(slash) : spokenChord(current), groupOf(s), where, without(s.missing), mine ? 'your favorite' : '', spokenBox(s.frets)].filter(Boolean).join('. ');
+    const words = [slash ? spoken(slash) : spokenChord(current), groupOf(s), where, without(s.missing), mine ? 'your preferred shape' : '', spokenBox(s.frets)].filter(Boolean).join('. ');
     const missing = s.missing.length ? `<i>no ${s.missing.join(', ')}</i>` : '';
-    return `<button type="button" class="shape" data-i="${i}" aria-pressed="${i === card.index}"><span class="sr-only">${words}</span>${mine ? STAR : ''}${drawBox({ ...s, voices: voicesOf(current, s.frets), labels })}<span class="cap" aria-hidden="true">${slash ? `<b>${slash}</b><i>${where}</i>` : `<b>${where}</b>`}${missing}</span></button>`;
+    return `<button type="button" class="shape" data-i="${i}" aria-pressed="${i === card.index}"><span class="sr-only">${words}</span>${drawBox({ ...s, voices: voicesOf(current, s.frets), labels })}<span class="cap" aria-hidden="true"><b>${mine ? STAR : ''}${slash || where}</b>${slash && `<i>${where}</i>`}${missing}</span></button>`;
   }
 
   /** The twelve notes that can be below the chord, by the names they have there. */

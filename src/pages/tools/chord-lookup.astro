@@ -72,7 +72,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
         <div id="stepper"></div>
         <div class="doing">
           <button id="strum" class="btn go" type="button">Strum</button>
-          <button id="favorite" class="btn" type="button" aria-pressed="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.7.7-4.2 4 1.1 5.7L10 14.7 4.9 17.5 6 11.8l-4.2-4 5.7-.7z" /></svg><span>Favorite</span></button>
+          <button id="favorite" class="btn" type="button" aria-pressed="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.7.7-4.2 4 1.1 5.7L10 14.7 4.9 17.5 6 11.8l-4.2-4 5.7-.7z" /></svg><span>Mark preferred shape</span></button>
         </div>
       </div>
       <div class="looks">
@@ -172,6 +172,8 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .chart :global(.chord-card) { display: flex; align-items: center; gap: 8px; }
   .chart :global(.cc-box) { display: none; }
   .chart :global(.cc-place) { order: 3; padding-left: 8px; text-align: left; }
+  .doing #favorite { min-width: 300px; } /* its words grow when it is pressed: the row must not break under the pointer */
+  #favorite svg { flex: none; }
   #favorite path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
   #favorite[aria-pressed='true'] path { fill: var(--accent); stroke: var(--accent); }
   .looks { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 26px; margin-top: 10px; }
@@ -179,12 +181,12 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   #shapes { display: flex; flex-wrap: wrap; gap: 26px clamp(28px, 3.4vw, 56px); margin-top: clamp(20px, 1.9vw, 28px); }
   #shapes :global(h3) { font: 600 var(--t-0) / 1.3 var(--text); margin-bottom: 10px; }
   #shapes :global(.row) { display: flex; flex-wrap: wrap; gap: 6px; margin-inline: -10px; }
-  #shapes :global(.shape) { position: relative; display: grid; align-content: start; width: 134px; padding: 12px 10px 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  #shapes :global(.shape) { display: grid; align-content: start; width: 140px; padding: 12px 7px 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
   #shapes :global(.shape:hover) { background: var(--page-2); }
   #shapes :global(.shape[aria-pressed='true']) { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent); }
   #shapes :global(.cap) { display: grid; justify-items: center; padding-top: 8px; font-size: 0.875rem; line-height: 1.3; }
-  #shapes :global(.cap b) { font-weight: 650; } #shapes :global(.cap i) { font-style: normal; color: var(--soft); }
-  #shapes :global(.star) { position: absolute; right: 7px; top: 7px; width: 17px; height: 17px; fill: var(--accent); }
+  #shapes :global(.cap b) { font-weight: 650; white-space: nowrap; } #shapes :global(.cap i) { font-style: normal; color: var(--soft); }
+  #shapes :global(.star) { width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; fill: var(--accent); }
 
   /* the other way round */
   .band { width: 100%; max-width: 1760px; margin-inline: auto; }
@@ -230,10 +232,11 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
     .chart :global(.chord-card) { display: grid; }
     .chart :global(.cc-box) { display: block; }
     .chart :global(.cc-place) { order: 0; padding: 0; text-align: center; }
-    .doing { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; } .doing .btn { padding-inline: 6px; }
+    .doing { display: grid; grid-template-columns: 1fr 3fr; } .doing .btn { padding-inline: 4px; gap: 6px; } .doing #favorite { min-width: 0; }
+    @media (max-width: 380px) { .doing .btn { min-height: 63px; } } /* two lines, before and after a press */
     .looks .modes, .tools .modes { width: 100%; grid-auto-columns: 1fr; }
     #shapes { gap: 24px; } #shapes :global(.set) { width: 100%; }
-    #shapes :global(.row) { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); margin-inline: -8px; } #shapes :global(.shape) { width: auto; padding-inline: 8px; }
+    #shapes :global(.row) { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); margin-inline: -8px; } #shapes :global(.shape) { width: auto; padding-inline: 5px; } #shapes :global(.cap) { font-size: 0.8125rem; } #shapes :global(.star) { width: 14px; height: 14px; margin-right: 3px; }
     #reverse > .answer { grid-column: 1 / -1; position: sticky; top: 0; z-index: 2; min-height: 0; padding: 14px var(--gutter) 10px; background: var(--page); }
     #reverse > .spelled { margin-top: 8px; }
     .line { min-height: 44px; gap: 14px; } .line h2 { font-size: 2.25rem; } .line h2:global(.plain) { font-size: 1.5rem; }

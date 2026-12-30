@@ -321,24 +321,26 @@ function start(kept: Preferences): void {
 
   /* Playing them all */
 
-  let playing: ReturnType<typeof setTimeout> | undefined;
+  let playing: { next?: ReturnType<typeof setTimeout> } | undefined;
   function stop() {
-    clearTimeout(playing);
+    clearTimeout(playing?.next);
     playing = undefined;
     $('play').textContent = 'Play';
     for (const li of $('mine').children) li.classList.remove('is-playing');
   }
-  function playFrom(i: number) {
+  async function playFrom(i: number) {
+    const mine = playing;
     for (const [n, li] of [...$('mine').children].entries()) li.classList.toggle('is-playing', n === i);
     if (i >= chords.length) return stop();
     const c = spelledIn(keyOfChords(), chords[i]);
-    strumFrets(shapesFor(c)[startingShape(kept, c)].frets);
-    playing = setTimeout(() => playFrom(i + 1), BEAT);
+    await strumFrets(shapesFor(c)[startingShape(kept, c)].frets); // the first may have to wait for its sound
+    if (mine && playing === mine) mine.next = setTimeout(playFrom, BEAT, i + 1);
   }
   $('play').addEventListener('click', () => {
     if (playing) return stop();
     $('play').textContent = 'Stop';
-    playFrom(0);
+    playing = {};
+    void playFrom(0);
   });
 
   /* The two halves */

@@ -329,7 +329,7 @@ test('offers only bass notes that a hand can reach', async ({ page, isMobile }) 
   await expect(bass.nth(4)).toBeFocused();
 });
 
-test('shows the bass on the neck, and keeps a favorite for each slash chord', async ({ page, isMobile }) => {
+test('shows the bass on the neck, and keeps a preferred shape for each slash chord', async ({ page, isMobile }) => {
   const { uid } = await open(page, '#chord=C-maj-D');
   if (!isMobile) {
     await page.locator('#labels').getByRole('radio', { name: 'Degrees' }).click({ force: true });
@@ -338,13 +338,13 @@ test('shows the bass on the neck, and keeps a favorite for each slash chord', as
     await expect(page.locator('#chart-neck .nk-mark:not(.nk-ghost) text')).toHaveText(['E', 'C', 'G', 'D']);
   }
   await cards(page).nth(1).click();
-  await button(page, 'Favorite').click();
-  await expect(button(page, 'Favorite for C/D')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Mark preferred shape').click();
+  await expect(button(page, 'Preferred shape for C/D')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await onlineChoices(uid))['shape.maj.0/2']).toBe('maj/2:x.5.5.5.5.x');
   await pickBass(page, 'E');
-  await expect(button(page, 'Favorite')).toBeVisible();
+  await expect(button(page, 'Mark preferred shape')).toBeVisible();
   await pickBass(page, 'D');
-  await expect(button(page, 'Favorite for C/D')).toBeVisible(); // it starts there now
+  await expect(button(page, 'Preferred shape for C/D')).toBeVisible(); // it starts there now
   await expect(cards(page).nth(1)).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -365,26 +365,40 @@ test('labels the dots with fingers, degrees or notes, and shows the whole neck',
   await expect(dots).toHaveCount(6);
 });
 
-test('keeps a favorite shape in the account, for every root', async ({ page, browser }) => {
+test('keeps a preferred shape in the account, for every root', async ({ page, browser }) => {
   const { uid, email } = await open(page, '#chord=F-m7');
   const barre = page.getByRole('button', { name: /^F minor 7\. Root on the low E string/ }).nth(1);
   await barre.click();
-  await button(page, 'Favorite').click();
-  await expect(button(page, 'Favorite for m7')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Mark preferred shape').click();
+  await expect(button(page, 'Preferred shape for m7')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#shapes .star')).toHaveCount(1);
   await root(page, 'G');
-  await expect(button(page, 'Favorite for m7')).toBeVisible(); // it starts there now
+  await expect(button(page, 'Preferred shape for m7')).toBeVisible(); // it starts there now
   await expect(cards(page).first()).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => (await onlineChoices(uid))['shape.m7']).toMatch(/^m7:E/);
 
   const phone = await (await browser.newContext()).newPage();
   await phone.goto(PATH + '#chord=B-m7');
   await signInAs(phone, email);
-  await expect(button(phone, 'Favorite for m7')).toBeVisible();
-  await button(phone, 'Favorite for m7').click();
+  await expect(button(phone, 'Preferred shape for m7')).toBeVisible();
+  await button(phone, 'Preferred shape for m7').click();
   await expect(phone.locator('#shapes .star')).toHaveCount(0);
   await expect.poll(async () => (await onlineChoices(uid))['shape.m7']).toBe('');
   await phone.context().close();
+});
+
+test('draws every shape in the middle of its box, with nothing on top of it', async ({ page }) => {
+  await open(page, '#chord=C-maj');
+  await page.locator('#labels').getByRole('radio', { name: 'Notes' }).click({ force: true }); // the largest marks above the neck
+  await button(page, 'Mark preferred shape').click();
+  const boxes = await cards(page).evaluateAll((all) => all.map((card) => {
+    const at = (what: string) => card.querySelector(what)?.getBoundingClientRect();
+    const [box, neck, drawing, star] = [card.getBoundingClientRect(), at('.cb-wood')!, at('.box')!, at('.star')];
+    return { uneven: Math.abs(neck.left - box.left - (box.right - neck.right)), star: star && star.top - drawing.bottom };
+  }));
+  expect(boxes.length).toBeGreaterThan(10);
+  for (const { uneven } of boxes) expect(uneven).toBeLessThan(1);
+  expect(boxes[0].star).toBeGreaterThan(0);
 });
 
 test('names the notes that are put on the neck, likeliest first', async ({ page }) => {

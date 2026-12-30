@@ -26,20 +26,21 @@ export function strumsOf(spans: Span[]): Strum[] {
 export const lengthOf = (spans: Span[]) => spans.reduce((sum, { units }) => sum + units, 0);
 
 export class Player {
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private run: { timer?: ReturnType<typeof setTimeout> } | undefined;
   private next = 0;
   private due = 0;
   private strums: Strum[] = [];
   private length = 0;
 
   constructor(
-    private readonly strum: (span: number) => void,
+    /** Its promise, if any, resolves once the chord sounds. The first may have to wait for that, and the beat is counted from there. */
+    private readonly strum: (span: number) => Promise<void> | void,
     private readonly changed: (span: number | null) => void,
     public bpm = 100,
   ) {}
 
   get playing(): boolean {
-    return this.timer !== undefined;
+    return this.run !== undefined;
   }
 
   start(spans: Span[]): void {
@@ -47,24 +48,32 @@ export class Player {
     this.strums = strumsOf(spans);
     this.length = lengthOf(spans);
     this.next = 0;
-    this.due = performance.now();
+    this.run = {};
     this.beat();
   }
 
   stop(): void {
-    if (!this.timer) return;
-    clearTimeout(this.timer);
-    this.timer = undefined;
+    if (!this.run) return;
+    clearTimeout(this.run.timer);
+    this.run = undefined;
     this.changed(null);
   }
 
   private beat = () => {
+    const run = this.run!;
+    const first = !run.timer;
     const now = this.strums[this.next];
-    this.strum(now.span);
+    const sounds = this.strum(now.span);
     this.changed(now.span);
     this.next = (this.next + 1) % this.strums.length;
     const units = this.next ? this.strums[this.next].at - now.at : this.length - now.at;
-    this.due = Math.max(this.due + (units / BAR) * 4 * (60000 / this.bpm), performance.now());
-    this.timer = setTimeout(this.beat, this.due - performance.now());
+    const wait = () => {
+      if (this.run !== run) return;
+      if (first) this.due = performance.now();
+      this.due = Math.max(this.due + (units / BAR) * 4 * (60000 / this.bpm), performance.now());
+      run.timer = setTimeout(this.beat, this.due - performance.now());
+    };
+    if (sounds) void sounds.then(wait);
+    else wait();
   };
 }

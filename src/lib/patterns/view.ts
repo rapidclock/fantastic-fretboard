@@ -86,7 +86,8 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
   let labels = kept.get<Labels>('patterns.labels', 'notes', ['degrees', 'notes']);
   /** What sounds, or sounded last. */
   let on: { string: number; fret: number } | null = null;
-  let playing: ReturnType<typeof setTimeout> | undefined;
+  /** The notes that play one after the other. */
+  let playing: { next?: ReturnType<typeof setTimeout> } | undefined;
 
   const svg = $<SVGSVGElement>('pattern-neck');
   const button = $<HTMLButtonElement>('pattern-play');
@@ -105,16 +106,17 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
   };
   function sound(string: number, fret: number) {
     silence(); // one note at a time, as in a solo
-    void play(string, fret);
+    const heard = play(string, fret);
     on = { string, fret };
     light();
     neck.swing(string, fret);
+    return heard;
   }
   const neck = mountNeck(svg, { marks: [] }, {
     onPress(string, fret) {
       stop();
       wakeAudio();
-      sound(string, fret);
+      void sound(string, fret);
     },
     onReach: preload,
     onDraw: light,
@@ -166,7 +168,7 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
 
   function stop() {
     if (playing === undefined) return;
-    clearTimeout(playing);
+    clearTimeout(playing.next);
     playing = undefined;
     says('Play');
     on = null;
@@ -180,13 +182,15 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
     const notes = routeOf(subject.formula, root, side === 'both' && cut ? 'higher' : side, arpeggio).map((n) => ({ string: n.spot.string, fret: (n.side === 'lower' && cut ? homes[1] : homes[0]) + n.spot.away }));
     for (const n of notes) preload(n.string, n.fret);
     says('Stop');
+    const mine: typeof playing = (playing = {});
     let i = 0;
-    const next = () => {
+    const next = async () => {
       if (i === notes.length) return stop();
-      sound(notes[i].string, notes[i].fret);
-      playing = setTimeout(next, (++i === notes.length ? 3 : 1) * pace * 1000);
+      const { string, fret } = notes[i];
+      await sound(string, fret); // the first may have to wait for its sound, and the next one would cut it off
+      if (playing === mine) mine.next = setTimeout(next, (++i === notes.length ? 3 : 1) * pace * 1000);
     };
-    next();
+    void next();
   }
   button.addEventListener('click', () => {
     if (playing === undefined) return start();

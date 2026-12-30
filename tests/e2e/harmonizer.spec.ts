@@ -82,19 +82,19 @@ test('shows what a chord is, why it fits, and how to play it', async ({ page, is
   await expect(shown(page)).toHaveText('E7');
 });
 
-test('a favorite shape is kept for every page', async ({ page }) => {
+test('a preferred shape is kept for every page', async ({ page }) => {
   const { uid } = await open(page, '#key=C-major');
   await row(page, 'Main chords').getByRole('button', { name: 'D minor' }).click();
   await button(page, 'Next shape').click();
   const place = await page.locator('.cc-count').textContent();
-  await button(page, 'Favorite shape').click();
-  await expect(button(page, 'Favorite shape')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Mark preferred shape').click();
+  await expect(button(page, 'Preferred shape for minor')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => Object.keys(await onlineChoices(uid)).filter((k) => k.includes('favorite') || k.includes('shape')).length).toBeGreaterThan(0);
   await page.reload();
   await inside(page).waitFor();
   await row(page, 'Main chords').getByRole('button', { name: 'D minor' }).click();
   await expect(page.locator('.cc-count')).toHaveText(place!);
-  await expect(button(page, 'Favorite shape')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Preferred shape for minor')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('chords from a key go on to the chords that were picked', async ({ page }) => {
@@ -273,7 +273,7 @@ test('the keyboard never hides behind the chord at the bottom, and its buttons k
   }
   await row(page, 'Main chords').locator('.tile').first().focus();
   const at = await page.evaluate(() => scrollY);
-  for (const name of ['Previous shape', 'Next shape', 'Favorite shape']) {
+  for (const name of ['Previous shape', 'Next shape', 'Mark preferred shape']) {
     await button(page, name).focus();
     expect(await page.evaluate(() => scrollY), name).toBe(at);
   }
