@@ -19,8 +19,8 @@ export interface Beat {
 }
 export interface Program {
   beats: readonly Beat[];
-  /** Plays `every` bars at each of these tempos and then ends. Other numbers meanwhile go on from the tempo that plays. */
-  climb?: { tempos: readonly number[]; every: number };
+  /** Plays `every` bars at each of these tempos, and stays at the last. Other numbers meanwhile go on from the tempo that plays. */
+  climb?: { tempos: readonly number[]; every: number; /** Comes back with every place, so that nobody takes it for one from before a change. */ name?: string };
   /** Plays some bars, then stays silent for some, over and over. */
   gaps?: { play: number; rest: number };
   /** Ends at the first new bar after this many seconds, or after this many bars. Both count from when they are switched on, as the silent bars do. */
@@ -42,8 +42,8 @@ export interface Place {
   silent: boolean;
   /** Bars until it ends, with this one, if it ends after a number of bars. */
   left?: number;
-  /** If it climbs: the bars of the climb before this one, and all of them. */
-  climb?: { passed: number; bars: number };
+  /** If it climbs: the bars of the climb before this one, and the sample on which this tempo began. If this tempo is not one of the climb's, then the one that comes with the next bar. */
+  climb?: { name?: string; passed: number; since: number; next?: number };
 }
 export interface Listener {
   /** A click starts on this sample of the block that is being made. */
@@ -65,9 +65,10 @@ export class Sequencer {
   private timed = 0;
   private barsFrom = 0;
   private gapsFrom = 0;
-  /** The bar in which the climb began, or would have with the numbers that it has now, and the one in which its tempo did. */
+  /** The bar in which the climb began, or would have with the numbers that it has now, and the bar and the sample in which its tempo did. */
   private climbFrom = 0;
   private stepFrom = 0;
+  private stepped = 0;
   running = false;
 
   constructor(private readonly rate: number, private readonly to: Listener) {}
@@ -77,7 +78,7 @@ export class Sequencer {
     this.program = program;
     this.bpm = program.climb?.tempos[0] ?? bpm;
     this.beat = this.next = this.bar = this.barsFrom = this.gapsFrom = this.climbFrom = this.stepFrom = 0;
-    this.began = this.timed = frame;
+    this.began = this.timed = this.stepped = frame;
     this.running = true;
     this.tell(frame);
   }
@@ -113,10 +114,18 @@ export class Sequencer {
     const { climb } = this.program;
     if (!climb) return;
     const { tempos, every } = climb;
-    const step = tempos.findIndex((bpm) => bpm >= this.bpm);
-    if (step < 0) this.climbFrom = this.bar + 1 - tempos.length * every; // it is higher than the last already
-    else if (tempos[step] === this.bpm) this.climbFrom = this.bar - step * every - Math.min(this.bar - this.stepFrom, every - 1);
-    else this.climbFrom = this.bar + 1 - step * every;
+    const last = tempos.length - 1;
+    const higher = tempos.findIndex((bpm) => bpm >= this.bpm);
+    const step = higher < 0 ? last : higher;
+    const here = this.bar - this.stepFrom;
+    if (tempos[step] === this.bpm) this.climbFrom = this.bar - step * every - (step < last ? Math.min(here, every - 1) : here);
+    else this.climbFrom = this.bar + 1 - step * every; // from the next bar on
+  }
+
+  /** The climb's tempo in this bar, unless it hasn't begun. */
+  private climbAt(bar: number): number | undefined {
+    const { climb } = this.program;
+    return climb?.tempos[Math.min(climb.tempos.length - 1, Math.floor((bar - this.climbFrom) / climb.every))];
   }
 
   /** Goes through a block of samples. */
@@ -136,20 +145,21 @@ export class Sequencer {
 
   /** On to the next beat, which begins at this moment. */
   private turn(at: number): void {
-    const { beats, climb, seconds, bars } = this.program;
+    const { beats, seconds, bars } = this.program;
     this.beat = (this.beat + 1) % beats.length;
     this.next = 0;
     this.began = at;
     if (this.beatNow.bar) {
       this.bar++;
-      const step = climb ? Math.floor((this.bar - this.climbFrom) / climb.every) : 0;
-      if ((seconds && at - this.timed >= seconds * this.rate - 1) || (bars && this.bar - this.barsFrom >= bars) || (climb && step >= climb.tempos.length)) {
+      if ((seconds && at - this.timed >= seconds * this.rate - 1) || (bars && this.bar - this.barsFrom >= bars)) {
         this.running = false;
         return this.to.end();
       }
-      if (climb && climb.tempos[step] !== this.bpm) {
-        this.bpm = climb.tempos[step];
+      const bpm = this.climbAt(this.bar);
+      if (bpm && bpm !== this.bpm) {
+        this.bpm = bpm;
         this.stepFrom = this.bar;
+        this.stepped = at;
       }
     }
     this.tell(at);
@@ -170,6 +180,6 @@ export class Sequencer {
   }
   private tell(frame: number): void {
     const { bars, climb } = this.program;
-    this.to.place({ frame, beat: this.beat, phase: Math.max(0, this.phaseAt(frame)), length: this.length, bar: this.bar, bpm: this.bpm, silent: this.silent, ...(bars && { left: Math.max(1, bars - (this.bar - this.barsFrom)) }), ...(climb && { climb: { passed: Math.max(0, this.bar - this.climbFrom), bars: climb.tempos.length * climb.every } }) });
+    this.to.place({ frame, beat: this.beat, phase: Math.max(0, this.phaseAt(frame)), length: this.length, bar: this.bar, bpm: this.bpm, silent: this.silent, ...(bars && { left: Math.max(1, bars - (this.bar - this.barsFrom)) }), ...(climb && { climb: { name: climb.name, passed: this.bar - this.climbFrom, since: this.stepped, ...(this.climbAt(this.bar) !== this.bpm && { next: this.climbAt(this.bar + 1) }) } }) });
   }
 }

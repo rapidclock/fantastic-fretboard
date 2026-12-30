@@ -19,6 +19,8 @@ export interface Heard {
   place: Place;
   /** From 0 up to 1. */
   phase: number;
+  /** Seconds at this tempo, if it climbs. */
+  held: number;
 }
 
 export class Player {
@@ -106,7 +108,7 @@ export class Player {
     while (this.places[1] && this.places[1].frame <= frame) this.places.shift();
     const place = this.places[0];
     if (frame < place.frame) return null;
-    return { place, phase: Math.min(0.9999, place.phase + (frame - place.frame) / place.length) };
+    return { place, phase: Math.min(0.9999, place.phase + (frame - place.frame) / place.length), held: (frame - (place.climb?.since ?? frame)) / sampleRate };
   }
 
   private order(order: Order): void {

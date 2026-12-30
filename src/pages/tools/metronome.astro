@@ -81,10 +81,7 @@ const steps = [-1, 1, -5, 5];
               <p class="against"><select id="across" aria-label="Clicks across the bar">{upTo(2, MOST_ACROSS).map((n) => <option value={n}>{n}</option>)}</select> against <select id="against" aria-label="Beats in the bar">{upTo(2, MOST_ACROSS).map((n) => <option value={n}>{n}</option>)}</select></p>
             </div>
           </div>
-          <div class="feel">
-            <label id="sounding">Sound <select id="sound">{Object.entries(CLICK_SOUNDS).map(([value, name]) => <option {value}>{name}</option>)}</select></label>
-            <label id="swinging">Swing <input id="swing" type="range" min={SWING.least} max={SWING.most} value={SWING.least} /><output id="swing-is" for="swing"></output></label>
-          </div>
+          <label id="swinging">Swing <input id="swing" type="range" min={SWING.least} max={SWING.most} value={SWING.least} /><output id="swing-is" for="swing"></output></label>
         </section>
       </div>
 
@@ -93,13 +90,20 @@ const steps = [-1, 1, -5, 5];
           <h2>Speed up</h2>
           <div class="climb-set">
             <p class="how"><span>From <i id="climb-note"></i><input id="climb-from" type="number" inputmode="numeric" min={TEMPO.least} max={TEMPO.most} value="80" aria-label="First tempo" /></span> <span>to <input id="climb-to" type="number" inputmode="numeric" min={TEMPO.least} max={TEMPO.most} value="120" aria-label="Last tempo" /></span> <span>up <input id="climb-add" type="number" inputmode="numeric" min="1" max="50" value="5" aria-label="Beats a minute to add" /></span> <span>every <input id="climb-every" type="number" inputmode="numeric" min="1" max="64" value="4" aria-label="Bars at each tempo" /> <span id="climb-bars">bars</span></span></p>
-            <output id="climb-is" for="climb-from climb-to climb-add climb-every"></output>
-            <button id="climb-start" class="btn go" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="play" d="M6 3.5v17l15-8.5z" /><path class="halt" d="M5 5h14v14H5z" /></svg><span id="climb-word">Speed up</span></button>
+            <div class="climb-go">
+              <output id="climb-is" for="climb-from climb-to climb-add climb-every"></output>
+              <button id="climb-start" class="btn go" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="play" d="M6 3.5v17l15-8.5z" /><path class="halt" d="M5 5h14v14H5z" /></svg><span id="climb-word">Speed up</span></button>
+            </div>
           </div>
           <div id="climb" role="img"></div>
         </section>
         <section {...panel('options')}>
           <h2>Options</h2>
+          <div class="drill sounding">
+            <label for="sound">Sound</label>
+            <select id="sound">{Object.entries(CLICK_SOUNDS).map(([value, name]) => <option {value}>{name}</option>)}</select>
+            <span id="sound-is" hidden></span>
+          </div>
           <div class="drill">
             <label class="toggle">Timer<input id="timer" type="checkbox" role="switch" aria-describedby="timer-about" /><span class="track" aria-hidden="true"></span></label>
             <p id="timer-about" class="about"></p>
@@ -250,15 +254,13 @@ const steps = [-1, 1, -5, 5];
   #metronome .names { display: flex; flex-wrap: wrap; gap: 6px; }
   #metronome .names button { min-height: 46px; padding: 6px 16px; font-weight: 650; line-height: 1.2; }
   #metronome [data-poly] { font: 750 var(--t-3) / 1 var(--display); }
-  #metronome .feel { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 12px; }
-  #metronome .feel label { display: flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 600; }
-  #metronome #swinging { flex: 1 1 250px; min-width: 0; } #metronome #swing { flex: 1; min-width: 60px; max-width: 220px; }
+  #metronome #swinging { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; margin-top: 12px; font-weight: 600; } #metronome #swing { flex: 1; min-width: 60px; max-width: 220px; }
   #metronome #swing-is { min-width: 6.4em; font-weight: 500; white-space: nowrap; }
 
   /* Speed up: see src/lib/metronome/climb.ts */
   #climb { position: relative; margin-top: 12px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
   #climb svg { display: block; overflow: visible; }
-  .cl-step { fill: var(--wood-2); } .cl-step.is-on { fill: var(--wood-1); }
+  .cl-wood { fill: var(--wood-2); } .cl-step { fill: transparent; } .cl-step.is-on { fill: var(--wood-1); }
   .cl-past { fill: var(--accent); opacity: 0.34; }
   .cl-frets { stroke: var(--fret); stroke-width: 1.5; }
   .cl-top { fill: none; stroke: var(--wound); stroke-width: 3; stroke-linejoin: round; }
@@ -266,12 +268,14 @@ const steps = [-1, 1, -5, 5];
   .cl-head { fill: none; stroke: var(--accent); stroke-width: 3; }
   .cl-bpm { fill: var(--ink); font: 750 14px var(--display); } .cl-bar { fill: var(--soft); font: 600 13px var(--text); }
   #metronome .climb-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; } #metronome h2 + .climb-set { margin-top: 8px; }
-  #metronome #climb-is { flex: 1; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #metronome .climb-go { flex: 1 1 335px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; }
+  #metronome #climb-is { flex: 1; font-variant-numeric: tabular-nums; line-height: 1.35; } #metronome #climb-is :is(b, span) { white-space: nowrap; } #metronome #climb-is b { font-weight: 650; }
   #metronome #climb-start svg { fill: currentColor; } #climb-note .nt { height: 26px; width: auto; margin-right: 4px; vertical-align: -5px; }
 
   /* Options and saved ones */
   #metronome .drill { padding-block: 5px 9px; border-bottom: 1px solid var(--line); }
   #metronome .drill .toggle { display: flex; justify-content: space-between; min-height: 40px; font-size: var(--t-0); font-weight: 700; }
+  #metronome .sounding { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; font-weight: 700; } #metronome #sound-is { font-weight: 500; }
   #metronome .about { color: var(--soft); font-size: var(--t-s); line-height: 1.35; }
   #metronome .how { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 0 4px; white-space: nowrap; }
   #metronome .how input[type='number'], #metronome #name { min-height: 44px; border: 1.5px solid var(--strong-line); border-radius: 7px; background: var(--raised); color: var(--ink); font: 650 var(--t-0) / 1.2 var(--text); }
@@ -286,7 +290,7 @@ const steps = [-1, 1, -5, 5];
   #metronome .load b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; } #metronome .load small { font-size: 0.875rem; opacity: 0.85; }
   #metronome .drop { border: 0; border-radius: 8px; background: none; color: var(--soft); cursor: pointer; } #metronome .drop:hover { background: var(--page-2); color: var(--ink); }
 
-  @media (min-width: 100em) and (min-height: 68em) { #metronome .climb-set { gap: 6px 8px; } #metronome .climb-set .how { display: contents; } #metronome #climb-is { text-align: right; } }
+  @media (min-width: 100em) and (min-height: 68em) { #metronome .climb-set { gap: 6px 8px; } #metronome .climb-set .how { display: contents; } #metronome .climb-go { column-gap: 12px; } }
   @media (max-width: 99.99em), (max-height: 67.99em) {
     #metronome .desk { grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
     #metronome #panel-tempo { grid-area: 1 / 1 / 3; } #metronome .go-bar { grid-area: 3 / 1; }
@@ -302,14 +306,14 @@ const steps = [-1, 1, -5, 5];
     #metronome #panel-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr)); gap: 0 28px; }
     #metronome .panel h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #metronome h2 + #signs { margin-top: 0; }
     @media (min-width: 62em) {
-      /* the sound beside the kinds, where there is room, so that the page ends sooner */
+      /* the swing beside the kinds, where there is room, so that the page ends sooner */
       #metronome #panel-pattern { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
-      #metronome #panel-pattern .over { margin: 0; } #metronome #panel-pattern .feel { margin: 0; } #metronome #patterns { order: 1; flex: 1 0 100%; }
+      #metronome #panel-pattern .over { margin: 0; } #metronome #swinging { margin: 0; } #metronome #patterns { order: 1; flex: 1 0 100%; }
     }
   }
   @media (max-width: 64em) { #metronome #tabs { grid-template-columns: 0.37fr 0.7fr 0.67fr 0.64fr 0.4fr; } }
   @media (max-width: 56.25em) { #metronome .desk { grid-template-columns: 300px minmax(0, 1fr); column-gap: 24px; --dial: clamp(200px, 100svh - 520px, 256px); } #metronome .step { width: 50px; height: 50px; } #metronome kbd { display: none; }
-    #metronome #tabs { gap: 2px; } #metronome #tabs button { padding-inline: 1px; } #metronome #tabs b { font-size: 0.875rem; letter-spacing: -0.02em; } #metronome #tabs b.is-on { padding-inline: 2px; }
+    #metronome #tabs { gap: 2px; } #metronome #options-is span { display: none; } #metronome #tabs button { padding-inline: 1px; } #metronome #tabs b { font-size: 0.875rem; letter-spacing: -0.02em; } #metronome #tabs b.is-on { padding-inline: 2px; }
     #metronome .how { gap: 4px 6px; font-size: var(--t-s); } #metronome .how span { letter-spacing: -0.01em; } #metronome .how input[type='number'] { width: 48px; } #metronome #timer-bars { width: 56px; } #metronome :is(#climb-add, #climb-every) { width: 40px; }
   }
   @media (max-height: 46em) {
@@ -351,7 +355,7 @@ const steps = [-1, 1, -5, 5];
     #metronome .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } #metronome .names button { padding-inline: 8px; }
     #metronome .names:has([data-poly]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     #metronome .sign { height: 60px; }
-    #metronome .feel { margin-top: 8px; gap: 2px 20px; }
+    #metronome #swinging { margin-top: 8px; } #metronome .sounding { min-height: 0; padding-block: 0 6px; }
     .mt-lane { font-size: 12.5px; } .mt-count { font-size: 14px; } .mt-count.is-main { font-size: 21px; }
   }
   @media (max-width: 43.75em) and (min-height: 600px) {
@@ -361,7 +365,7 @@ const steps = [-1, 1, -5, 5];
   }
   @media (max-width: 43.75em), (min-width: 35em) and (max-height: 31.25em) {
     /* on a phone the big button starts what is in sight */
-    #metronome #climb-start { display: none; } #metronome .climb-set { gap: 4px 6px; } #metronome .climb-set .how { display: contents; } #metronome #climb-is { text-align: right; font-size: var(--t-s); }
+    #metronome #climb-start { display: none; } #metronome .climb-set { gap: 4px 6px; } #metronome :is(.climb-set .how, .climb-go) { display: contents; } #metronome #climb-is { text-align: right; font-size: var(--t-s); }
     #metronome .go-bar .btn { font-size: clamp(1.1875rem, 6.2vw, var(--t-7)); white-space: nowrap; } #metronome #start { flex: 2; gap: 8px; padding-inline: 6px; }
     @media (min-width: 35em) and (max-height: 31.25em) { #metronome .go-bar .btn { font-size: clamp(1.0625rem, 5.2vh, 1.375rem); } #metronome #start { gap: 5px; } #metronome #start svg { width: 18px; } }
     @media (min-width: 35em) and (max-width: 40em) { #metronome #tabs button { padding-inline: 0; font-size: 0.75rem; } #metronome #tabs b { font-size: 0.8125rem; } #metronome #tabs b.is-on { padding-inline: 2px; } }
@@ -373,7 +377,7 @@ const steps = [-1, 1, -5, 5];
   @media (forced-colors: active) {
     #metronome :is(.sign, .figure, .names button, .load)[aria-pressed='true'], #metronome #counted input:checked + span, #metronome #tabs [aria-selected='true'] { outline: 3px solid Highlight; }
     .mt-dot { fill: CanvasText; stroke: CanvasText; } .mt-beat.is-now, .mt-edge { fill: Highlight; } .mt-lane, .mt-count { fill: CanvasText; } .mt-count.is-now { fill: Highlight; }
-    .cl-step { fill: Canvas; stroke: CanvasText; } .cl-past, .cl-step.is-on { fill: Highlight; } .cl-top { stroke: CanvasText; } .cl-head { stroke: Highlight; } .cl-bpm, .cl-bar { fill: CanvasText; }
+    .cl-wood { fill: Canvas; } .cl-step { stroke: CanvasText; } .cl-past, .cl-step.is-on { fill: Highlight; } .cl-top { stroke: CanvasText; } .cl-head { stroke: Highlight; } .cl-bpm, .cl-bar { fill: CanvasText; }
     .dl-dot { fill: Highlight; } .dl-fret, .dl-nut, .dl-rim { stroke: CanvasText; } .dl-wood { stroke: Canvas; }
   }
 </style>

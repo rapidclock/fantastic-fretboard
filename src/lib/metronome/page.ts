@@ -10,7 +10,7 @@ import * as pattern from './pattern';
 import { canSwing, figuresFor, fromText, grooveOf, GROOVES, isEdited, SWING, toText, usual, type Kind, type State } from './pattern';
 import { Player } from './player';
 import type { Program } from './sequencer';
-import { clickSounds, drumSounds, type ClickSound } from './sounds';
+import { CLICK_SOUNDS, clickSounds, DRUMS, drumSounds, type ClickSound } from './sounds';
 import { Taps } from './tap';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -66,7 +66,7 @@ function start(kept: Preferences): void {
 
   /* Speed up, and the options of everything else */
 
-  /** Whether Speed up is what plays. It has its own start and end, so the timer and the silent bars have no part in it. */
+  /** Whether Speed up is what plays. It has its own start, and the timer and the silent bars have no part in it. */
   let climbing = false;
   const number = (id: string) => {
     const input = $<HTMLInputElement>(id);
@@ -100,16 +100,19 @@ function start(kept: Preferences): void {
   };
   /** The same, once nobody is typing in them any more. This is what plays. */
   let climb = typed();
+  const nameOf = ({ from, to, add, every }: Climb) => [from, to, add, every].join(' ');
   /** A bar's length in the note that the tempo counts. */
   const long = () => state.meter.top / state.counted;
   const climbView = new ClimbView($('climb'), (now, step) => {
     const from = step * now.every;
-    return `${temposOf(now)[step]} · ${now.every === 1 ? `bar ${from + 1}` : `bars ${from + 1} to ${from + now.every}`} · at ${clock(secondsTo(now, long(), from))}`;
+    const bars = from === barsOf(now) ? `from bar ${from + 1}` : now.every === 1 ? `bar ${from + 1}` : `bars ${from + 1} to ${from + now.every}`;
+    return `${temposOf(now)[step]} · ${bars} · at ${clock(secondsTo(now, long(), from))}`;
   });
   function paintClimb(now = climb) {
     climbView.show(now);
     $('climb-bars').textContent = now.every === 1 ? 'bar' : 'bars';
-    $('climb-is').textContent = `${many(barsOf(now), 'bar')} · ${inWords(secondsTo(now, long(), barsOf(now)))}`;
+    const all = barsOf(now);
+    $('climb-is').innerHTML = all ? `<b>${many(all, 'bar')} · ${inWords(secondsTo(now, long()))},</b> <span>then stays at ${now.to}</span>` : `<span>Stays at ${now.to}</span>`;
     $('speed-is').textContent = `${now.from}–${now.to}`;
   }
   function paintOptions() {
@@ -126,9 +129,11 @@ function start(kept: Preferences): void {
       $(`${id}-about`).textContent = about[id];
     }
     const timer = byBars ? many(number('timer-bars'), 'bar') : `${number('timer-minutes')} min`;
-    $('options-is').textContent = isOn('timer') && isOn('gap') ? '2 on' : isOn('timer') ? timer : isOn('gap') ? 'Silent' : 'Off';
+    $('options-is').innerHTML = isOn('timer') && isOn('gap') ? '2 on' : isOn('timer') ? timer : isOn('gap') ? 'Silent' : (ownSound() || CLICK_SOUNDS[state.sound]).replace('block', '<span>$&</span>'); // just "Wood" on a small screen
     paintTaken();
   }
+  /** Drums, claves and bells bring their own sound. */
+  const ownSound = () => (state.kind === 'drums' ? 'Drum kit' : state.kind === 'clave' ? DRUMS[grooveOf(state.from)!.drums.at(-1)!] : '');
   /** A mark on what has a part in what plays, or will. */
   function paintTaken() {
     $('speed-is').classList.toggle('is-on', climbing);
@@ -138,7 +143,7 @@ function start(kept: Preferences): void {
   const program = (): Program => ({
     beats: pattern.beatsToPlay(state),
     ...(climbing
-      ? { climb: { tempos: temposOf(climb), every: climb.every } }
+      ? { climb: { tempos: temposOf(climb), every: climb.every, name: nameOf(climb) } }
       : {
           ...(isOn('gap') && { gaps: { play: number('gap-play'), rest: number('gap-rest') } }),
           ...(isOn('timer') && (isOn('by-bars') ? { bars: number('timer-bars') } : { seconds: number('timer-minutes') * 60 })),
@@ -203,7 +208,7 @@ function start(kept: Preferences): void {
     frame = requestAnimationFrame(tick);
     const heard = player.heard();
     if (!heard) return;
-    const { place, phase } = heard;
+    const { place, phase, held } = heard;
     began ||= now;
     view.move(place.bar, place.beat, phase, place.silent, now);
     let words: (string | number | false | undefined)[];
@@ -216,11 +221,15 @@ function start(kept: Preferences): void {
       const beats = beatsOf(state.meter).map((beat) => beat.length);
       const beat = place.beat % beats.length;
       const all = barsOf(climb);
-      if (place.climb?.bars !== all) return; // the numbers have just changed, and this is from before
-      const { passed } = place.climb;
+      if (place.climb?.name !== nameOf(climb)) return; // the numbers have just changed, and this is from before
+      const { passed, next } = place.climb;
       const at = passed + (beats.slice(0, beat).reduce((a, b) => a + b, 0) + phase * beats[beat]) / state.meter.top;
-      climbView.move(at);
-      words = [`Bar ${passed + 1} of ${all}`, `${clock(secondsTo(climb, long(), all) - secondsTo(climb, long(), at))} left`];
+      climbView.move(next ? passed + 1 : at, !!next);
+      words = next
+        ? [`${next} from the next bar`]
+        : passed < all
+          ? [`Bar ${passed + 1} of ${all}`, `${climb.to} in ${clock(secondsTo(climb, long()) - secondsTo(climb, long(), at))}`]
+          : [`Bar ${passed + 1}`, `${clock(Math.floor(held))} at ${climb.to}`];
     } else {
       const timer = isOn('timer') && !isOn('by-bars');
       const time = timer ? `${clock(number('timer-minutes') * 60 - (now - Math.max(began, timed)) / 1000)} left` : clock(Math.floor((now - began) / 1000));
@@ -359,8 +368,12 @@ function start(kept: Preferences): void {
     const words = state.swing === SWING.least ? 'Straight' : state.swing === SWING.triplet ? 'Triplet feel' : `${state.swing}%`;
     $('swing-is').textContent = words;
     swing.setAttribute('aria-valuetext', words);
+    // options
     $<HTMLSelectElement>('sound').value = state.sound;
-    $('sounding').hidden = kind === 'drums' || kind === 'clave'; // those bring their own
+    $('sound').hidden = !!ownSound();
+    $('sound-is').hidden = !ownSound();
+    $('sound-is').textContent = ownSound();
+    paintOptions();
     for (const [id, other] of [['across', state.grid.length], ['against', state.across]] as const)
       for (const option of $<HTMLSelectElement>(id).options) option.disabled = kind === 'poly' && Number(option.value) === other; // they'd be one rhythm
     const bar = $('bar');

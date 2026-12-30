@@ -46,7 +46,7 @@ const speedUp = async (page: Page) => {
 };
 const barNow = async (page: Page) => Number((await passed(page).innerText()).match(/Bar (\d+)/)?.[1] ?? 0);
 /** Waits until this bar or a later one plays. A slow computer may never show a certain bar. */
-const reach = (page: Page, bar: number) => expect.poll(() => barNow(page)).toBeGreaterThanOrEqual(bar);
+const reach = (page: Page, bar: number, timeout = 5000) => expect.poll(() => barNow(page), { timeout }).toBeGreaterThanOrEqual(bar);
 /** The clicks of the bar: which string, for every step, a dash for none. */
 const steps = (page: Page) =>
   page.locator('.mt-press').evaluateAll((all) => {
@@ -106,9 +106,10 @@ test('puts every click on its exact sample at 500 beats a minute, with a busy pa
   await listen(page);
   await open(page);
   await bpm(page).fill('500');
-  await tab(page, 'pattern');
+  await tab(page, 'options');
   await page.getByLabel('Sound').selectOption('Click');
   await page.waitForFunction(() => 'heard' in window);
+  await tab(page, 'pattern');
   await button(page, 'Sixteenths').click();
   await start(page).click();
   await expect.poll(async () => (await clicks(page, 0.022)).found.length).toBeGreaterThan(20);
@@ -305,7 +306,7 @@ test('turns the dial on from the tempo that Speed up has reached meanwhile, and 
   await page.mouse.up();
   await expect(page.locator('#climb-start')).toHaveText('Speed up');
   await expect(passed(page)).toHaveText(/^0:\d\d · Bar \d+$/);
-  await reach(page, 8); // it would have ended after six
+  await reach(page, 8); // it would have been at 160 after four
   await expect(bpm(page)).toHaveValue('131');
   await start(page).click();
 });
@@ -378,12 +379,10 @@ test('plays figures, grooves, claves and polyrhythms, one after the other withou
   await tab(page, 'pattern');
   await button(page, 'Gallop').click();
   expect(await steps(page)).toBe('0 - 2 2 1 - 2 2 1 - 2 2 1 - 2 2');
-  await expect(page.getByLabel('Sound')).toBeVisible();
 
   await kind(page, 'drums');
   await expect(page.locator('.mt-lane')).toHaveText(['Kick', 'Snare', 'Hi-hat']);
   expect(await steps(page)).toBe('02 2 12 2 02 2 12 2');
-  await expect(page.getByLabel('Sound')).toBeHidden();
   await button(page, 'Blues in 12/8').click();
   await expect(page.locator('[data-sign="12/8"]')).toHaveAttribute('aria-pressed', 'true');
 
@@ -455,27 +454,27 @@ test('says how long Speed up takes, for these numbers and this time signature', 
   await tab(page, 'speed');
   const length = page.locator('#climb-is');
   const steps = page.locator('.cl-step');
-  await expect(length).toHaveText('36 bars · 1 min 28 s'); // 16 beats at each of 80, 85 and so on up to 120
+  await expect(length).toHaveText('32 bars · 1 min 20 s, then stays at 120'); // 16 beats at each of 80, 85 and so on up to 115
   await expect(steps).toHaveCount(9);
-  await expect(page.getByRole('img', { name: 'From 80 to 120 in 9 steps, 4 bars at each' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'From 80 to 120 in 8 steps of 4 bars, then stays at 120' })).toBeVisible();
   // it follows while someone types
   await page.getByRole('spinbutton', { name: 'Last tempo' }).fill('100');
-  await expect(length).toHaveText('20 bars · 54 s');
+  await expect(length).toHaveText('16 bars · 45 s, then stays at 100');
   await expect(steps).toHaveCount(5);
   await expect(page.locator('#speed-is')).toHaveText('80–100');
   // the last tempo is never below the first
   await page.getByRole('spinbutton', { name: 'First tempo' }).fill('120');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('spinbutton', { name: 'Last tempo' })).toHaveValue('120');
-  await expect(length).toHaveText('4 bars · 8 s');
-  await expect(page.getByRole('img', { name: '4 bars at 120' })).toBeVisible();
+  await expect(length).toHaveText('Stays at 120');
+  await expect(page.getByRole('img', { name: 'Stays at 120' })).toBeVisible();
   await climb(page, 60, 100, 15, 2);
   await expect(page.locator('.cl-bpm')).toHaveText(['60', '75', '90', '100']);
   await expect(page.locator('.cl-bar')).toHaveText(['Bar 1', '3', '5', '7']);
-  await expect(length).toHaveText('8 bars · 25 s');
+  await expect(length).toHaveText('6 bars · 20 s, then stays at 100');
   await sign(page, '6/8'); // half as many beats in a bar
   await tab(page, 'speed');
-  await expect(length).toHaveText('8 bars · 13 s');
+  await expect(length).toHaveText('6 bars · 10 s, then stays at 100');
   await expect(page.locator('#climb-note')).toHaveText('dotted quarter notes');
   await climb(page, 60, 100, 15, 1);
   await expect(page.locator('#panel-speed .how')).toHaveText(/every\s+bar$/);
@@ -484,18 +483,20 @@ test('says how long Speed up takes, for these numbers and this time signature', 
   const { width } = (await page.locator('#climb').boundingBox())!;
   await page.locator('#climb').hover({ position: { x: width * 0.6, y: 70 } });
   await expect(page.locator('.cl-tip')).toHaveText('90 · bars 5 to 6 · at 0:08');
+  await page.locator('#climb').hover({ position: { x: width - 2, y: 70 } });
+  await expect(page.locator('.cl-tip')).toHaveText('100 · from bar 7 · at 0:10');
   await page.mouse.move(0, 0);
   await expect(page.locator('.cl-tip')).toHaveCount(0);
 });
 
-test('speeds up on its own, without the timer and the silent bars, and ends', async ({ page, isMobile }) => {
+test('speeds up on its own, without the timer and the silent bars, and stays at the last tempo', async ({ page, isMobile }) => {
   await open(page);
   await sign(page, '2/4');
   await tab(page, 'options');
   for (const id of ['timer', 'gap', 'by-bars']) await choose(page, id);
   for (const [name, value] of [['Bars', '1'], ['Bars to play', '1'], ['Bars of silence', '64']]) await page.getByRole('spinbutton', { name, exact: true }).fill(value);
   await climb(page, 300, 330, 20, 4);
-  await expect(page.locator('#climb-is')).toHaveText('12 bars · 5 s');
+  await expect(page.locator('#climb-is')).toHaveText('8 bars · 4 s, then stays at 330');
   // something else may still play
   if (!isMobile) {
     await start(page).click();
@@ -506,8 +507,9 @@ test('speeds up on its own, without the timer and the silent bars, and ends', as
     const seen: string[] = [];
     Object.assign(window, { seen });
     const look = () => {
-      const now = `${(document.getElementById('bpm') as HTMLInputElement).value} ${document.getElementById('passed')!.textContent}`;
-      if (now.includes(' of ') && seen.at(-1) !== now) seen.push(now);
+      const words = document.getElementById('passed')!.textContent!;
+      const now = `${(document.getElementById('bpm') as HTMLInputElement).value} ${words}${document.querySelector('.cl-head')!.getAttribute('d') ? ' |' : ''}`;
+      if (words.includes('330') && seen.at(-1) !== now) seen.push(now);
       requestAnimationFrame(look);
     };
     look();
@@ -515,17 +517,22 @@ test('speeds up on its own, without the timer and the silent bars, and ends', as
   await speedUp(page);
   await expect(page.locator('#speed-is')).toHaveClass(/is-on/);
   await expect(page.locator('#options-is')).not.toHaveClass(/is-on/);
-  await expect(passed(page)).toHaveText(/^Bar \d+ of 12 · 0:0\d left$/);
-  await expect(page.locator('.cl-head')).toHaveAttribute('d', /^M/);
-  await expect(start(page)).toHaveText(isMobile ? /^Speed up/ : /^Start/, { timeout: 15_000 }); // all by itself
+  await reach(page, 14, 15_000); // four bars at each tempo, but no end for the last
+  await expect(passed(page)).toHaveText(/^Bar \d+ · 0:\d\d at 330$/);
+  await expect(page.locator('#speed-is')).toHaveClass(/is-on/);
+  await expect(page.locator('#cl-past rect')).toHaveAttribute('width', String(await page.locator('#climb').evaluate((e) => e.clientWidth)));
+  await expect(bpm(page)).toHaveValue('330');
+  await start(page).click(); // nothing else stops it
+  await expect(start(page)).toHaveText(isMobile ? /^Speed up/ : /^Start/);
   await expect(passed(page)).toBeEmpty();
-  await expect(page.locator('.cl-head')).toHaveAttribute('d', '');
+  await expect(page.locator('#cl-past rect')).toHaveAttribute('width', '0');
   await expect(bpm(page)).toHaveValue('330');
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(seen.every((x) => !x.includes('Silent'))).toBe(true);
   for (const x of seen) {
-    const [, tempo, bar] = x.match(/^(\d+) Bar (\d+) of 12 · 0:0\d left$/)!.map(Number);
-    expect(tempo, x).toBe([300, 320, 330][Math.floor((bar - 1) / 4)]);
+    // with the line on the timeline until it is there
+    const [, tempo, bar] = x.match(/^(\d+) Bar (\d+)(?: of 8 · 330 in 0:0\d \|| · 0:\d\d at 330)$/)!.map(Number);
+    expect(tempo, x).toBe([300, 320, 330][Math.min(2, Math.floor((bar - 1) / 4))]);
+    expect(x.includes(' of '), x).toBe(bar <= 8);
   }
   expect(seen.length).toBeGreaterThan(3);
   // the options are still there for everything else
@@ -541,11 +548,11 @@ test('keeps the tempo when someone takes over from Speed up', async ({ page }) =
   await climb(page, 90, 200, 1, 64);
   await speedUp(page);
   await expect(bpm(page)).toHaveValue('90');
-  await expect(passed(page)).toHaveText(/^Bar 1 of 7104 · 3:\d\d:\d\d left$/);
+  await expect(passed(page)).toHaveText(/^Bar 1 of 7040 · 200 in 3:\d\d:\d\d$/);
   // another pattern doesn't end it
   await tab(page, 'pattern');
   await button(page, 'Eighths').click();
-  await expect(passed(page)).toHaveText(/^Bar \d+ of 7104/);
+  await expect(passed(page)).toHaveText(/^Bar \d+ of 7040/);
   await tab(page, 'tempo');
   await button(page, '+5 beats a minute').click();
   await expect(passed(page)).toHaveText(/^0:\d\d · Bar \d+$/);
@@ -575,7 +582,7 @@ test('takes over from Speed up with any way to set a tempo, also with the one th
     if (await start(page).getByText('Stop').isVisible()) await start(page).click();
     await tab(page, 'speed');
     await speedUp(page);
-    await expect(passed(page)).toHaveText(/^Bar 1 of 6464/);
+    await expect(passed(page)).toHaveText(/^Bar 1 of 6400/);
   };
   await up();
   await tab(page, 'tempo');
@@ -588,7 +595,7 @@ test('takes over from Speed up with any way to set a tempo, also with the one th
   await steady('120');
   await up();
   await button(page, 'Tap').click();
-  await expect(passed(page)).toHaveText(/ of 6464/); // one is not a tempo yet
+  await expect(passed(page)).toHaveText(/ of 6400/); // one is not a tempo yet
   await button(page, 'Tap').click();
   await steady(/^\d+$/);
   await start(page).click();
@@ -615,16 +622,37 @@ test('goes on from the tempo that plays when the numbers of Speed up change', as
   // half a number is none yet
   const [every, to] = ['Bars at each tempo', 'Last tempo'].map((name) => page.getByRole('spinbutton', { name }));
   await to.fill('');
-  await expect(passed(page)).toHaveText(/^Bar \d+ of 22 · /);
+  await expect(passed(page)).toHaveText(/^Bar \d+ of 20 · /);
   await expect(page.locator('.cl-step')).toHaveCount(11);
   await to.fill('500');
   const before = Number(await bpm(page).inputValue());
   await every.fill('64');
   await page.keyboard.press('Tab');
-  await expect(passed(page)).toHaveText(/^Bar \d+ of 704 · /);
+  await expect(passed(page)).toHaveText(/^Bar \d+ of 640 · /);
   const now = Number(await bpm(page).inputValue());
-  expect(now).toBeGreaterThanOrEqual(before); // not back to where bar 5 of 704 would be
+  expect(now).toBeGreaterThanOrEqual(before); // not back to where bar 5 of 640 would be
   expect(Math.floor(((await barNow(page)) - 1) / 64)).toBe((now - 300) / 20);
+  await start(page).click();
+  // a bar of 12 seconds, which is played to its end
+  await climb(page, 10, 20, 5, 4);
+  await speedUp(page);
+  await expect(passed(page)).toHaveText(/^Bar 1 of 8 · 20 in 1:[12]\d$/);
+  await page.getByRole('spinbutton', { name: 'First tempo' }).fill('30');
+  await page.keyboard.press('Tab');
+  await expect(passed(page)).toHaveText('30 from the next bar');
+  await expect(bpm(page)).toHaveValue('10');
+  await expect(page.locator('#cl-past rect')).toHaveAttribute('width', '0');
+  await expect(passed(page)).toHaveText(/^Bar 1 · 0:0\d at 30$/, { timeout: 15_000 });
+  await expect(bpm(page)).toHaveValue('30');
+  // and another time signature doesn't change how long it has been there
+  await expect(passed(page)).toHaveText(/^Bar 2 · 0:0[4-9] at 30$/, { timeout: 10_000 });
+  const held = async () => Number((await passed(page).innerText()).match(/0:(\d\d) at 30$/)![1]);
+  const already = await held();
+  await sign(page, '12/8'); // twice as many beats in a bar
+  await expect(page.locator('.mt-beat')).toHaveCount(4);
+  await expect(passed(page)).toHaveText(/^Bar 2 · /);
+  expect(await held()).toBeGreaterThanOrEqual(already);
+  expect(await held()).toBeLessThan(2 * already);
   await start(page).click();
 });
 
@@ -638,11 +666,11 @@ test('starts again what was paused, from the buttons of a headphone', async ({ p
   const press = (name: string) => page.evaluate((which) => (window as unknown as { media: Record<string, () => void> }).media[which](), name);
   await tab(page, 'speed');
   await speedUp(page);
-  await expect(passed(page)).toHaveText(/^Bar 1 of 36/);
+  await expect(passed(page)).toHaveText(/^Bar 1 of 32/);
   await press('pause');
   await expect(passed(page)).toBeEmpty();
   await press('play');
-  await expect(passed(page)).toHaveText(/^Bar 1 of 36/);
+  await expect(passed(page)).toHaveText(/^Bar 1 of 32/);
   await press('pause');
   await tab(page, 'pattern');
   await start(page).click();
@@ -663,7 +691,7 @@ test('has one button to start with on a phone, for what is in sight', async ({ p
     await expect(start(page)).toHaveText(/^Speed up/);
     await expect(page.locator('#climb-start')).toBeHidden();
     await start(page).click();
-    await expect(passed(page)).toHaveText(/^Bar 1 of 36/);
+    await expect(passed(page)).toHaveText(/^Bar 1 of 32/);
     await tab(page, 'pattern');
     await expect(start(page)).toHaveText(/^Stop/);
     await start(page).click();
@@ -692,12 +720,36 @@ test('goes silent for some bars', async ({ page }) => {
   await start(page).click();
 });
 
+test('has the sound among the options, unless the pattern brings its own', async ({ page }) => {
+  await open(page);
+  const [sound, own, now] = [page.getByLabel('Sound'), page.locator('#sound-is'), page.locator('#options-is')];
+  await tab(page, 'options');
+  await expect(sound.locator('option')).toHaveText(['Woodblock', 'Click', 'Beep', 'Claves', 'Cowbell']);
+  await sound.selectOption('Beep');
+  await expect(now).toHaveText('Beep');
+  await expect(own).toBeHidden();
+  await kind(page, 'drums');
+  await tab(page, 'options');
+  await expect(sound).toBeHidden();
+  await expect(own).toHaveText('Drum kit');
+  await expect(now).toHaveText('Drum kit');
+  await kind(page, 'clave');
+  await expect(own).toHaveText('Claves');
+  await button(page, 'Bell in 12/8').click();
+  await expect(own).toHaveText('Bell');
+  await kind(page, 'poly');
+  await tab(page, 'options');
+  await expect(sound).toHaveValue('beep');
+  await choose(page, 'timer');
+  await expect(now).toHaveText('10 min'); // what is switched on goes first
+});
+
 test('ends after some bars or some minutes, never both', async ({ page }) => {
   await open(page);
   await bpm(page).fill('300');
   await sign(page, '2/4');
   await tab(page, 'options');
-  await expect(page.locator('#options-is')).toHaveText('Off');
+  await expect(page.locator('#options-is')).toHaveText('Woodblock');
   await choose(page, 'timer');
   const [minutes, bars] = ['Minutes', 'Bars'].map((name) => page.getByRole('spinbutton', { name, exact: true }));
   await expect(minutes).toBeVisible();
@@ -766,7 +818,7 @@ test('brings back what was there when another kind of pattern is only looked at'
   await expect(page.locator('#pattern-is')).toHaveText('Custom');
   const mine = await steps(page);
   await kind(page, 'drums');
-  await expect(page.getByLabel('Sound')).toBeHidden();
+  await expect(page.locator('.mt-lane')).toHaveText(['Kick', 'Snare', 'Hi-hat']);
   await tab(page, 'tempo');
   await bpm(page).fill('90');
   await kind(page, 'click');
