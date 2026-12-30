@@ -14,7 +14,7 @@ jobs:
   check:
     name: Types, unit tests and build
     runs-on: ubuntu-latest
-    timeout-minutes: 15 # usually under 2
+    timeout-minutes: 15 # usually about 1
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,7 +32,7 @@ jobs:
   browser:
     name: Browser tests ${{ matrix.part }} of ${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15 # usually under 3, more when nothing is saved and a download is slow
+    timeout-minutes: 15 # usually 2 to 4, more when nothing is saved and a download is slow
     strategy:
       fail-fast: false # when one part fails, the others still say what they find
       matrix:
