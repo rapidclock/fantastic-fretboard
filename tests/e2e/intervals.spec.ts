@@ -228,7 +228,7 @@ test('ignores an address it can’t read', async ({ page }) => {
 
 test('stays still and holds all its words, from any root and for any interval', async ({ page, isMobile }) => {
   await open(page);
-  for (const width of isMobile ? [360, 412] : [634, 927, 1280]) {
+  for (const width of isMobile ? [360, 393, 412] : [634, 927, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await drawn(page);
     const { bad, moved } = await page.evaluate(() => {

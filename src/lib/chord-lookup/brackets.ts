@@ -64,7 +64,8 @@ interface Bracket {
 }
 /** From one note to each of the others: the next ones below the notes, the others above them if there is room, or else further below. */
 export function bracketsFrom(from: number, tones: readonly Tone[], hasRoof: boolean): Bracket[] {
-  const near = (i: number) => Math.abs(i - from) === 1 && !tones[i].apart && !tones[from].apart;
+  // a bass outside the chord stands apart, so its bracket goes with the far ones, unless those would need a sixth line
+  const near = (i: number) => Math.abs(i - from) === 1 && (tones.length > 6 || (!tones[i].apart && !tones[from].apart));
   const all = tones.flatMap((_, i): Bracket[] => (near(i) ? [{ a: Math.min(i, from), b: Math.max(i, from), level: 0, above: false, shift: 0 }] : []));
   const far = tones.map((_, i) => i).filter((i) => i !== from && !near(i));
   const right = far.filter((i) => i > from);

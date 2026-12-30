@@ -7,7 +7,7 @@ import { either, nameCard, NAMES, topOf, upTo } from './names';
 import { mountTwoNotes } from './two';
 import { openGate } from '../account/gate';
 import { $, choose, chosen } from '../chord-lookup/parts';
-import { halfSteps, isEveryday, tintOf, TRITONE, turned, withArticle, type Interval } from '../harmony/intervals';
+import { halfSteps, isEveryday, tintOf, turned, withArticle, type Interval } from '../harmony/intervals';
 import { intervalFromHash, intervalHash, mapLink, pairHash } from '../harmony/links';
 import { noteAt, pitchOf, rootNames, type NoteName } from '../harmony/notes';
 import { isTall } from '../screen';
@@ -17,7 +17,6 @@ const PLAY = '<svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"
 /** Seconds between two notes, and between those of a shape. */
 const GAP = 0.55;
 const QUICK = 0.4;
-const APART = ['', 'Next string', 'Skip 1', 'Skip 2', 'Skip 3', 'Skip 4'];
 
 function start(): void {
   const all = $('iv-all');
