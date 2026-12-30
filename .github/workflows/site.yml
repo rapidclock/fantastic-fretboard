@@ -72,7 +72,7 @@ jobs:
           # the copy of Ubuntu that GitHub prefers takes a second, but 5 and 14 minutes were seen in one region (West Central US)
           if ! fonts 90; then
             echo "::notice::The fonts did not come from the copy of Ubuntu nearby. Trying Ubuntu's own server."
-            sudo dpkg --configure -a
+            sudo dpkg --configure -a || true # tidies up in case the time was over in the middle of installing
             sudo sed -i '/priority:1/d' /etc/apt/apt-mirrors.txt
             fonts 300
           fi
