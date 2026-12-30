@@ -63,18 +63,18 @@ jobs:
             ~/.cache/ms-playwright
             ~/.cache/browser-packages
             ~/.cache/firebase/emulators
-          key: browser-tests-${{ env.MACHINE }}-${{ hashFiles('package.json', 'package-lock.json') }}
+          key: trial-browser-tests-${{ env.MACHINE }}-${{ hashFiles('package.json', 'package-lock.json') }}
       - name: Download the test browser and its fonts
         if: steps.saved.outputs.cache-hit != 'true'
         run: |
           sudo apt-get clean
           fonts() { sudo env "PATH=$PATH" timeout "$1" node_modules/.bin/playwright install-deps chromium; }
           # the copy of Ubuntu that GitHub prefers takes a second, but 5 and 14 minutes were seen in one region (West Central US)
-          if ! fonts 90; then
+          cat /etc/apt/apt-mirrors.txt; if ! fonts 4; then
             echo "::notice::The fonts did not come from the copy of Ubuntu nearby. Trying Ubuntu's own server."
             sudo dpkg --configure -a
             sudo sed -i '/priority:1/d' /etc/apt/apt-mirrors.txt
-            fonts 300
+            cat /etc/apt/apt-mirrors.txt; fonts 300
           fi
           npx playwright install --only-shell chromium
           mkdir -p ~/.cache/browser-packages
