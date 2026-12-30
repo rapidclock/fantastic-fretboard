@@ -2,7 +2,7 @@
  * Chord progressions and songs that use them.
  *
  * Every song is checked against published analyses. The sources for each one
- * are in the project's notes; the two that ask for credit are in the README.
+ * are in the project's notes; the two that ask for credit are named on the page.
  *
  * Chords are Roman numerals counted from the major scale, one entry per bar:
  * capitals are major, small letters minor, ♭ and ♯ move the root.

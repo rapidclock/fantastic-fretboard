@@ -43,6 +43,7 @@ const sounds = [
       </div>
       <div class="detail" data-part="detail"></div>
     </div>
+    <div class="wrap"><p class="credit small soft">Many songs were checked against the <a href="https://rockcorpus.midside.com">Rolling Stone corpus</a> by Trevor de Clercq and David Temperley (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and the <a href="https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/">McGill Billboard</a> annotations.</p></div>
   </div>
 </LockedPage>
 
@@ -152,6 +153,8 @@ const sounds = [
   .page .timing { margin-top: 10px; font-size: var(--t-s); color: var(--soft); }
   .page .cards .cell { height: 34px; font-size: 0.8125rem; }
 
+  .page .credit { margin-top: 34px; }
+
   .page .over { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 12px; }
   .page .over h3 { margin: 0; }
   .page .over .modes span { min-height: 36px; padding: 4px 13px; font-size: var(--t-s); }
@@ -185,7 +188,7 @@ const sounds = [
     .page { --bar: 72px; }
     .page .top { position: sticky; top: 0; z-index: 4; padding-block: 12px; background: var(--page); }
     .page .panes { padding-top: 8px; }
-    .page .panes :is(a, button, input, select) { scroll-margin-top: calc(var(--bar) + 10px); }
+    .page :is(.panes :is(a, button, input, select), .credit a) { scroll-margin-top: calc(var(--bar) + 10px); }
     .page .detail { top: var(--bar); max-height: calc(100dvh - var(--bar)); }
   }
   @media (min-width: 901px) and (max-width: 1240px) {
