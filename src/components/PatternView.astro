@@ -14,6 +14,11 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   <div id="pattern-formula" class="formula"></div>
   <div class="tools">
     <button id="pattern-play" class="btn go" type="button"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span id="pattern-play-says">Play</span></button>
+    <fieldset id="pattern-speed" class="modes">
+      <legend class="sr-only">Speed</legend>
+      <label><input type="radio" name="speed" value="slow" checked /><span>Slow</span></label>
+      <label><input type="radio" name="speed" value="fast" /><span>Fast</span></label>
+    </fieldset>
     <fieldset id="pattern-sides" class="modes">
       <legend class="sr-only">Which side of the root</legend>
       <label><input type="radio" name="sides" value="lower" aria-label="Lower frets" /><span><b>Lower<i> frets</i></b></span></label>
@@ -81,6 +86,9 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   input:focus-visible + .card { outline: 3px solid var(--accent); outline-offset: 3px; }
   @media (forced-colors: active) { input:checked + .card { outline: 3px solid Highlight; } }
 
+  /* the controls stay on one line */
+  @media (max-width: 1360px) { .tools { gap: 10px; } .tools .modes :global(span) { padding-inline: 10px; } }
+  @media (max-width: 1130px) { .tools i { display: none; } .tools .modes :global(span) { padding-inline: 7px; } #pattern-play { min-width: 100px; } }
   @media (max-width: 1280px) { .where { display: grid; } .where i:empty { display: none; } }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     .pattern { display: grid; }
@@ -92,7 +100,7 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
     .where b span { display: none; } .where b { display: block; } .where b::first-letter { text-transform: uppercase; }
     .tools { order: 2; margin-top: 12px; gap: 8px; }
     .tools .modes { flex: 1 0 100%; grid-auto-columns: 1fr; margin: 0; } .tools .modes :global(span) { padding-inline: 2px; }
-    #pattern-play { flex: 1; } .tools #pattern-labels { flex: 2; } #pattern-sides { order: 1; }
+    #pattern-play { flex: 1; } .tools #pattern-speed { flex: 2; } .tools i { display: inline; }
     .plank { order: 3; }
     .formula { margin-top: 12px; }
     .formula :global(.strip) { height: 50px; } .formula :global(.has-notes) { height: 60px; }

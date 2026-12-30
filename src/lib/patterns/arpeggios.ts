@@ -15,7 +15,7 @@ function start(kept: Preferences): void {
   let key: NoteName | null = null;
   const keys = $('keys');
   const picks = $('arpeggio-picks');
-  const view = mountPatternView({ kept, arpeggio: true, pace: 0.26 });
+  const view = mountPatternView({ kept, arpeggio: true, fast: 0.26 });
 
   function paint() {
     const is = key ? chord(key, type) : null;

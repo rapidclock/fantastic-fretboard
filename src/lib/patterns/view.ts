@@ -29,12 +29,16 @@ interface Settings {
   kept: Preferences;
   /** An arpeggio leaves out what sounds lower than the root, and plays up to the highest note of the shape. */
   arpeggio?: boolean;
-  /** Seconds from one note to the next. */
-  pace: number;
+  /** Seconds from one note to the next when it plays fast. */
+  fast: number;
 }
 
 type Shown = Side | 'both';
 type Labels = 'degrees' | 'notes';
+type Speed = 'slow' | 'fast';
+
+/** Seconds from one note to the next when it plays slowly: 50 beats a minute, a note on each. */
+const SLOW = 60 / 50;
 
 /** A pattern without a key is drawn, and heard, as if its root were at this fret. It shows an octave of neck: six frets to each side. */
 const HOME = 8;
@@ -81,12 +85,18 @@ export function foldAfterPress(picks: HTMLElement, fold: HTMLDetailsElement): vo
   });
 }
 
-export function mountPatternView({ kept, arpeggio = false, pace }: Settings): PatternView {
+export function mountPatternView({ kept, arpeggio = false, fast }: Settings): PatternView {
   let subject: Subject = { formula: ['1'], key: null };
   let labels = kept.get<Labels>('patterns.labels', 'notes', ['degrees', 'notes']);
+  let speed = kept.get<Speed>('patterns.speed', 'slow', ['slow', 'fast']);
   /** What sounds, or sounded last. */
   let on: { string: number; fret: number } | null = null;
   let playing: ReturnType<typeof setTimeout> | undefined;
+  /** The notes that are still to come, and when the last one sounded. */
+  let left: { string: number; fret: number }[] = [];
+  let since = 0;
+  /** Keeps a phone's screen on while it plays, where the browser can. A slow scale takes longer than a phone waits. */
+  let lit: Promise<WakeLockSentinel | void> | undefined;
 
   const svg = $<SVGSVGElement>('pattern-neck');
   const button = $<HTMLButtonElement>('pattern-play');
@@ -168,6 +178,8 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
     if (playing === undefined) return;
     clearTimeout(playing);
     playing = undefined;
+    void lit?.then((lock) => lock?.release()).catch(() => {});
+    lit = undefined;
     says('Play');
     on = null;
     light();
@@ -180,13 +192,22 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
     const notes = routeOf(subject.formula, root, side === 'both' && cut ? 'higher' : side, arpeggio).map((n) => ({ string: n.spot.string, fret: (n.side === 'lower' && cut ? homes[1] : homes[0]) + n.spot.away }));
     for (const n of notes) preload(n.string, n.fret);
     says('Stop');
-    let i = 0;
-    const next = () => {
-      if (i === notes.length) return stop();
-      sound(notes[i].string, notes[i].fret);
-      playing = setTimeout(next, (++i === notes.length ? 3 : 1) * pace * 1000);
-    };
+    lit = navigator.wakeLock?.request('screen').catch(() => {}); // it plays without
+    left = notes;
     next();
+  }
+  function next() {
+    const note = left.shift();
+    if (!note) return stop();
+    sound(note.string, note.fret);
+    since = performance.now();
+    wait();
+  }
+  /** Sets the time of the next note, also when the speed changes in the middle of one. The last note rings a little longer. */
+  function wait() {
+    const pace = speed === 'slow' ? SLOW : fast;
+    clearTimeout(playing);
+    playing = setTimeout(next, since + (left.length ? pace : Math.max(pace, fast * 3)) * 1000 - performance.now());
   }
   button.addEventListener('click', () => {
     if (playing === undefined) return start();
@@ -212,6 +233,12 @@ export function mountPatternView({ kept, arpeggio = false, pace }: Settings): Pa
   $('pattern-sides').addEventListener('change', () => {
     side = chosen($('pattern-sides')) as Shown;
     paint();
+  });
+  choose($('pattern-speed'), speed);
+  $('pattern-speed').addEventListener('change', () => {
+    speed = chosen($('pattern-speed')) as Speed;
+    kept.set('patterns.speed', speed);
+    if (playing !== undefined) wait();
   });
   choose($('pattern-labels'), labels);
   $('pattern-labels').addEventListener('change', () => {
