@@ -1,17 +1,18 @@
 ---
-/** "Generic" and the twelve keys, for pages that show a pattern first and put it in a key when asked. */
+/** The twelve keys, and "Generic" before them on pages that show a pattern first and put it in a key when asked. */
 import { rootNames, spoken } from '../lib/harmony/notes';
-interface Props { id?: string }
-const { id = 'keys' } = Astro.props;
+interface Props { id?: string; /** What the choice is called. */ legend?: string; generic?: boolean }
+const { id = 'keys', legend = 'Key', generic = true } = Astro.props;
 const keys = Array.from({ length: 12 }, (_, pitch) => [...rootNames(pitch)].sort((a) => (a.includes('♯') ? -1 : 1)));
 ---
-<fieldset id={id} class="keys">
-  <legend class="sr-only">Key</legend>
-  <label class="generic"><input type="radio" name={id} value="" checked /><span>Generic</span></label>
-  {keys.map((names, pitch) => <label><input type="radio" name={id} value={pitch} aria-label={names.map(spoken).join(' or ')} /><span class:list={{ two: names.length > 1 }}>{names.map((n) => <b>{n}</b>)}</span></label>)}
+<fieldset id={id} class:list={['keys', { bare: !generic }]}>
+  <legend class="sr-only">{legend}</legend>
+  {generic && <label class="generic"><input type="radio" name={id} value="" checked /><span>Generic</span></label>}
+  {keys.map((names, pitch) => <label><input type="radio" name={id} value={pitch} checked={!generic && !pitch} aria-label={names.map(spoken).join(' or ')} /><span class:list={{ two: names.length > 1 }}>{names.map((n) => <b>{n}</b>)}</span></label>)}
 </fieldset>
 <style>
   .keys { display: grid; grid-template-columns: auto repeat(12, minmax(0, 52px)); gap: 4px; border: 0; margin: 0; padding: 0; min-width: 0; }
+  .bare { grid-template-columns: repeat(12, minmax(0, 1fr)); } .bare span { min-width: 0; }
   label { position: relative; }
   input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
   span { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 48px; min-width: 44px; border-radius: 6px; background: var(--page-2); line-height: 1.15; white-space: nowrap; }
@@ -26,4 +27,5 @@ const keys = Array.from({ length: 12 }, (_, pitch) => [...rootNames(pitch)].sort
     span { min-width: 0; padding-inline: 2px; }
     .generic { grid-column: span 2; }
   }
+  @media (max-width: 760px) { .bare { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 </style>

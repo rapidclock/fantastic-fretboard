@@ -6,6 +6,7 @@ import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
 import { chordFromHash, notesFromHash } from '../harmony/links';
 import { SHAPE_FRETS } from '../harmony/shapes';
+import { hush } from '../intervals/hear';
 
 type Mode = 'chart' | 'reverse';
 
@@ -23,6 +24,7 @@ function start(kept: Preferences): void {
   });
 
   function show(next: Mode) {
+    if (next !== mode) hush();
     mode = next;
     choose($('modes'), mode);
     $('chart').hidden = mode !== 'chart';

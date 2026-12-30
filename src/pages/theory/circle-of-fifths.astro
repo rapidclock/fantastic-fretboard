@@ -80,7 +80,7 @@ import { drawCircle } from '../../lib/circle/draw';
   #circle :global(.cf-key:focus) { outline: none; }
   #circle :global(.cf-ring) { fill: none; stroke: transparent; stroke-width: 5; pointer-events: none; }
   #circle :global(.cf-key[aria-checked='true']:not(.is-home) .cf-ring) { stroke: var(--accent); }
-  #circle :global(.cf-key:focus-visible .cf-ring) { stroke: var(--ink); } #circle :global(.cf-key.is-home:focus-visible .cf-ring) { stroke: var(--on-accent); }
+  #circle :global(.cf-key:focus-visible .cf-ring) { stroke: var(--ink); } #circle :global(.cf-key.is-home:focus-visible .cf-ring) { stroke: var(--on-root); }
   #circle :global(.cf-major .cf-name) { font: 800 47px var(--display); translate: 0 -13px; }
   #circle :global(.cf-major .cf-sub) { font-size: 24px; font-weight: 600; fill: var(--soft); translate: 0 26px; }
   #circle :global(.cf-minor .cf-name) { font: 700 33px var(--display); translate: 0 -10px; }
@@ -95,8 +95,8 @@ import { drawCircle } from '../../lib/circle/draw';
   #circle :global(.cf-minor.is-in text) { fill: var(--dot) !important; }
   #circle :global(.cf-dim.is-in .cf-cell) { fill: var(--dim-chord); }
   #circle :global(.cf-dim.is-in text) { fill: var(--ink) !important; }
-  #circle :global(.is-home .cf-cell) { fill: var(--accent) !important; }
-  #circle :global(.is-home text) { fill: var(--on-accent) !important; }
+  #circle :global(.is-home .cf-cell) { fill: var(--root) !important; }
+  #circle :global(.is-home text) { fill: var(--on-root) !important; }
   #circle :global(.is-extra .cf-cell) { fill: var(--page); }
   #circle :global(.is-extra .cf-ring) { stroke: var(--ink); stroke-dasharray: 10 8; stroke-width: 3; }
   #circle :global(.is-extra text) { fill: var(--ink) !important; }
@@ -105,7 +105,7 @@ import { drawCircle } from '../../lib/circle/draw';
   #circle :global(.cf-note) { visibility: hidden; } #circle :global(.cf-note.is-in) { visibility: visible; }
   #circle :global(.cf-note circle) { fill: var(--dot); }
   #circle :global(.cf-note .cf-degree) { font-size: 27px; font-weight: 750; fill: var(--on-dot) !important; }
-  #circle :global(.cf-note.is-home circle) { fill: var(--accent); } #circle :global(.cf-note.is-home .cf-degree) { fill: var(--on-accent) !important; }
+  #circle :global(.cf-note rect) { display: none; fill: var(--root); stroke: var(--dot); stroke-width: 4; } #circle :global(.cf-note.is-home rect) { display: inline; } #circle :global(.cf-note.is-home circle) { display: none; } #circle :global(.cf-note.is-home .cf-degree) { fill: var(--on-root) !important; }
   #circle :global(.cf-note .cf-pitch) { font-size: 28px; font-weight: 700; fill: var(--ink) !important; }
   #circle:global(.is-lit .cf-note.is-in:not(.is-lit-now)) { opacity: 0.22; }
   #circle:global(.is-lit .is-in:not(.is-lit-now, .cf-note)), #circle:global(.is-lit .is-home:not(.is-lit-now, .cf-note)), #circle:global(.is-lit .is-extra:not(.is-lit-now)) { opacity: 0.35; }

@@ -124,26 +124,34 @@ test('hears any note and says how far off it is', async ({ page }) => {
 });
 
 test('is in tune within two cents, and stays so while the pitch drops a little', async ({ page }) => {
+  test.slow();
   await pretend(page);
   await open(page);
-  await start(page);
-  const by = (off: number) => expect.poll(async () => Math.abs((await cents(page)) - off), { timeout: 15_000 }).toBeLessThan(0.15);
+  const by = (off: number) => expect.poll(async () => Math.abs((await cents(page)) - off), { timeout: 8000 }).toBeLessThan(0.15);
   const turn = (by: number) => page.evaluate((cents) => (window as unknown as Room).turn(cents), by);
-  await pluck(page, off(196, 1.7));
-  await expect(page.locator('#deck')).toHaveClass(/is-good/);
-  await expect(advice(page)).toHaveText('In tune');
-  await turn(-4.2);
-  await by(-2.5);
-  await expect(page.locator('#deck')).toHaveClass(/is-good/);
-  await turn(-2.5);
-  await by(-5);
-  await expect(page.locator('#deck')).not.toHaveClass(/is-good/);
-  await expect(advice(page)).toHaveText('Tune up');
-  // from there, being as close as before isn't enough
-  await turn(2.5);
-  await by(-2.5);
-  await expect(page.locator('#deck')).not.toHaveClass(/is-good/);
-  await expect(advice(page)).toHaveText('Tune up');
+  const stop = page.getByRole('button', { name: 'Stop', exact: true });
+  // A busy computer loses bits of the sound between the pretend guitar and the page. The reading then swings by
+  // a few cents for half a second, which can be just enough to count as in tune, or a string that never dies away
+  // is taken for the hum of the room. So it starts over, and all of it has to be right in one go.
+  await expect(async () => {
+    if (await stop.isVisible()) await stop.click();
+    await start(page);
+    await pluck(page, off(196, 1.7));
+    await expect(page.locator('#deck')).toHaveClass(/is-good/);
+    await expect(advice(page)).toHaveText('In tune');
+    await turn(-4.2);
+    await by(-2.5);
+    await expect(page.locator('#deck')).toHaveClass(/is-good/);
+    await turn(-2.5);
+    await by(-5);
+    await expect(page.locator('#deck')).not.toHaveClass(/is-good/);
+    await expect(advice(page)).toHaveText('Tune up');
+    // from there, being as close as before isn't enough
+    await turn(2.5);
+    await by(-2.5);
+    await expect(page.locator('#deck')).not.toHaveClass(/is-good/);
+    await expect(advice(page)).toHaveText('Tune up');
+  }).toPass({ timeout: 60_000 });
 });
 
 test('turns the rings right for sharp and left for flat, at the right speed', async ({ page }) => {

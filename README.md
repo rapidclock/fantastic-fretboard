@@ -7,10 +7,12 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 ## Pages
 
 - **Guitar Fretboard**: a six-string neck in standard tuning, open strings to fret 12. Press a note to hear it. It shows the natural notes, with switches for sharps and flats.
-- **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root and over any bass note, with their formulas and moveable, open and small shapes. The reverse lookup names the notes someone puts on the neck, likeliest name first.
+- **Interval Map** 🔒: every note from the open strings to fret 12 in the color of its interval to a root, in any key or without one, with a switch for each interval. Pressing two notes plays them and names the interval between them.
+- **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root and over any bass note, with their formulas and moveable, open and small shapes. Brackets name the interval from the root, or from any other note of the chord, to each of the others, and play it. The reverse lookup names the notes someone puts on the neck, likeliest name first.
 - **Fretboard Trainer** 🔒: teaches all 72 spots (six strings, frets 0 to 11) a few at a time and brings each one back on later days until it is locked in.
 - **Strobe Tuner** 🔒: hears any note through the microphone and shows how sharp or flat it is, with a strobe, a pointer and a number. It also knows 11 guitar tunings, and A can be anything from 415 to 466 Hz.
 - **Metronome** 🔒: 10 to 500 beats a minute in time signatures of up to 16 beats, with subdivisions, swing, 12 drum grooves, 7 clave and bell patterns, polyrhythms, silent bars and a timer in minutes or bars. Speed up climbs from one tempo to another, stays there, and shows beforehand after how many bars and how long. The tempo is set on a round dial, by tapping or by typing. The bar is drawn as a piece of neck, and every step on it can be changed. The clicks are placed on the sound card's own clock.
+- **Intervals** 🔒: all of them from any root, up to two octaves, with both of their names and why, how consonant they are, a tune to know each one by, their shapes on every pair of strings, their inversion and their compound form. It also names the interval between any two notes.
 - **Circle of Fifths** 🔒: twelve major and twelve minor keys around a circle that turns by fifths or fourths. Pointing at a key shows its seven notes and their numbers around the rim, its major, minor, dominant and diminished chords in place, its signature, and its relative and parallel key.
 - **Harmonizer** 🔒: pick a key to get every chord it offers, from the main ones to borrowed chords and substitutes. Or pick chords: it finds the likely keys, what goes with the chords and what can take the place of each one, most usual first. Every chord comes with the reason it fits and moveable shapes.
 - **Scales** 🔒: 15 of them, from the modes and pentatonics to double harmonic major, each as a pattern on both sides of its root or in any key, with its formula and the chords that belong to it.
@@ -32,7 +34,7 @@ npm run dev        # http://localhost:4321/fantastic-fretboard/
 | Command | What it does |
 | --- | --- |
 | `npm run check` | Type check |
-| `npm test` | Unit tests: notes, chords, scales, every shape in every key, the reverse lookup, neck geometry, string motion, trainer rules, the metronome's clock, patterns and foretold lengths, sound, pitch detection, the tuner's accuracy |
+| `npm test` | Unit tests: notes, intervals, chords, scales, every shape in every key, the reverse lookup, neck geometry, string motion, trainer rules, the metronome's clock, patterns and foretold lengths, sound, pitch detection, the tuner's accuracy |
 | `npm run build` | Build the site into `dist/` |
 | `npm run test:e2e` | Browser tests, with accessibility checks and attempts to get around the database rules. They run against a pretend Firebase on your own computer, so they need Java 21 or later (first time: `npx playwright install chromium`) |
 
@@ -72,9 +74,11 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/data/pages.ts` | Every page by section, and which ones are locked. The menus, the lists, the footer, the sitemap and the padlocks read it |
 | `src/layouts/LockedPage.astro` | The frame of a locked page: the sign-in in front, the page itself hidden until someone approved is in |
 | `src/lib/harmony/` | `notes.ts` spells notes from a root and a degree, `chords.ts` and `scales.ts` hold the formulas, `shapes.ts` the chord shapes, `identify.ts` names notes, `patterns.ts` lays scales and arpeggios on the neck, `favorites.ts` and `links.ts` keep and link to them |
+| `src/lib/harmony/intervals.ts`, `src/styles/intervals.css` | Works out and names intervals, and gives each its color. The color goes by half steps, so ♯5 looks like ♭6. Only the tritone goes by its name |
+| `src/lib/intervals/` | The Interval Map (`map.ts`, `measure.ts`) and the Intervals page (`page.ts`, with `figures.ts` for its drawings, `cards.ts` for the levels of consonance and `two.ts` for any two notes). `facts.ts` holds the tunes, examples and levels, `hear.ts` finds strings for notes and plays them |
 | `src/lib/patterns/` | The Scales, Arpeggios and Chord Chart pages. `view.ts` shows and plays a pattern on the neck |
 | `src/lib/chord-card.ts`, `chord-box.ts` | A chord with arrows through its shapes, and the box it is drawn in |
-| `src/lib/chord-lookup/` | The Chord Lookup page |
+| `src/lib/chord-lookup/` | The Chord Lookup page. `brackets.ts` names the intervals between the notes of a chord |
 | `src/lib/harmony/keys.ts`, `palette.ts`, `why.ts` | A key and its relatives, every chord that it offers, and the reason each one fits, worked out from the notes |
 | `src/lib/harmony/suggest.ts`, `songs.ts`, `guess-key.ts` | What goes with some chords and what can replace one, how many songs use a chord, and the likely keys of some chords |
 | `src/lib/circle/`, `src/lib/harmonizer/` | The two Theory pages. Both show a chord with `src/components/ChordPanel.astro` and `src/lib/chord-panel.ts` |
@@ -83,7 +87,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/data/progressions.ts` | Every progression and song on the Chord Progressions page. The links between progressions are worked out from it |
 | `src/lib/progressions/` | The Chord Progressions page: `roman.ts` reads numerals, `related.ts` finds and links progressions, `voicings.ts` picks shapes that lie close together, `player.ts` plays the loop |
 | `src/lib/theory.ts` | Tuning, note names, frequencies |
-| `src/lib/neck.ts`, `neck-view.ts` | Draws the neck, wide or tall, left- or right-handed, and runs it on a page |
+| `src/lib/neck.ts`, `neck-view.ts`, `neck-pair.ts` | Draws the neck, wide or tall, left- or right-handed, runs it on a page, and joins two notes on it |
 | `src/lib/strings/` | The moving strings on the home page: `motion.ts` works out how a plucked string moves, `scene.ts` draws it (WebGL 2), `mount.ts` runs it |
 | `src/lib/audio.ts` | Plays the recordings, or a generated string when they can't load |
 | `src/lib/trainer/` | The trainer: `engine.ts` holds the learning rules, `app.ts` the page, `door.ts` opens it with someone's progress, `sync.ts` the saving, `backup.ts` the backup file |
@@ -104,6 +108,7 @@ To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/p
 - The metronome's tempo names are the ones on a [Wittner metronome](https://wittner-gmbh.de/mobil/wittner-metronome-maelzel-instruction-manual.html). Its claves and bell were checked against Wikipedia's [Clave](https://en.wikipedia.org/wiki/Clave_(rhythm)) and [Bell pattern](https://en.wikipedia.org/wiki/Bell_pattern).
 - How usual a chord is in the Harmonizer: counted in 910 songs from the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0). `src/data/song-chords.ts` keeps only which kinds of chord each song has, without titles.
 - The rules behind the Harmonizer were checked against [Open Music Theory](https://viva.pressbooks.pub/openmusictheory). The clef, sharps and flats on the staff, and the notes in the metronome, are from [Bravura](https://github.com/steinbergmedia/bravura) by Steinberg, under the SIL Open Font License 1.1.
+- Intervals: names, sizes and inversions were checked against [Open Music Theory](https://viva.pressbooks.pub/openmusictheory/chapter/intervals/) and Wikipedia's [Interval](https://en.wikipedia.org/wiki/Interval_(music)). The levels of consonance follow Vincent Persichetti's *Twentieth-Century Harmony* (1961). The tunes come from published lists of interval songs, each in at least two of them, except Sweet Caroline, which was checked against a printed score.
 - Songs on the Chord Progressions page: checked against the [Rolling Stone corpus](https://rockcorpus.midside.com) by Trevor de Clercq and David Temperley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the [McGill Billboard](https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) annotations (CC0), and published studies and articles for songs that neither has. Only the progression and the part of the song are given.
 - Decades on the same page: counted by `scripts/build-progression-decades.py` in McGill Billboard and, for 1990 to 2016, taken from Mark Richards' study of [the Axis progressions](https://mtosmt.org/issues/mto.17.23.3/mto.17.23.3.richards.html). The script explains the rule.
 - Type: [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Mona Sans](https://github.com/github/mona-sans), both under the SIL Open Font License 1.1.

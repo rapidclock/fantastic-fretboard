@@ -10,14 +10,17 @@ import { fullName, pitchClassAt, placeName, spokenName } from './theory';
 /**
  * root, tone and ghost are for chords and scales: the root, the other notes, and ones that are only hinted at.
  * ghost-root is a root that is only hinted at, and blue the note that turns a pentatonic into a blues scale.
+ * interval is a note in the color of its interval, see `tint`.
  */
-export type MarkKind = 'natural' | 'accidental' | 'hit' | 'bad' | 'unmet' | 'met' | 'locked' | 'root' | 'tone' | 'ghost' | 'ghost-root' | 'blue' | 'ghost-blue';
+export type MarkKind = 'natural' | 'accidental' | 'hit' | 'bad' | 'unmet' | 'met' | 'locked' | 'root' | 'tone' | 'ghost' | 'ghost-root' | 'blue' | 'ghost-blue' | 'interval';
 export interface Mark {
   string: number;
   fret: number;
   kind: MarkKind;
-  /** One line, or two for a note shown under both of its names. */
-  label: string | [string, string];
+  /** One line, or two for a note shown under both of its names. The tritone can have two lines for each of its names, side by side. */
+  label: string | [string, string] | [[string, string], [string, string]];
+  /** The color of an interval: "i3 alt" for a ♭3, or "half" for the tritone, which has two. The classes are in src/styles/intervals.css. */
+  tint?: string;
   /** Overrides the spoken label of the mark's button. */
   spoken?: string;
 }
@@ -71,7 +74,21 @@ export interface NeckGeometry {
 const GAUGES = [5, 4.1, 3.3, 2.6, 2, 1.6];
 const INLAYS = [3, 5, 7, 9, 15, 17, 19, 21];
 const n1 = (v: number) => Math.round(v * 10) / 10;
+const isBox = (m: Mark) => m.kind === 'root' || m.kind === 'ghost-root' || !!m.tint?.startsWith('i1');
+const isWide = (m: Mark) => Array.isArray(m.label) && Array.isArray(m.label[0]);
 const GUTTER = 28;
+
+/** The root is a box among round notes, so that its color isn't the only thing that marks it. */
+export function rootBox(x: number, y: number, radius: number, attrs = ''): string {
+  const half = radius * 0.98;
+  return `<rect ${attrs}${attrs && ' '}x="${n1(x - half)}" y="${n1(y - half)}" width="${n1(half * 2)}" height="${n1(half * 2)}" rx="${n1(radius * 0.34)}"/>`;
+}
+
+/** Half the width of a tritone that shows two notes and two degrees. */
+export const wideHalf = (radius: number, tall: boolean): number => radius * (tall ? 1.3 : 1.45);
+/** The two colors of the tritone, half and half: for the inside and for the rim. */
+export const twoColors = (id: string): string =>
+  ['soft', 'full'].map((shade) => `<linearGradient id="${id}-${shade}"><stop offset=".5" class="iv-${shade} i4"/><stop offset=".5" class="iv-${shade} i5"/></linearGradient>`).join('');
 
 export function geometry(o: NeckOptions): NeckGeometry {
   const first = o.firstFret ?? 0;
@@ -134,6 +151,19 @@ function grain(length: number, across: number, tall: boolean): string {
   return `<path class="nk-grain${soft}" d="${fine}"/><path class="nk-grain nk-grain-bold${soft}" d="${bold}"/>`;
 }
 
+/** A tritone's two notes side by side, each over its degree. */
+function wideText(names: [[string, string], [string, string]], x: number, y: number, r: number, tall: boolean): string {
+  const size = Math.min(13.5, r * 0.62);
+  const at = wideHalf(r, tall) * 0.47;
+  return names
+    .map(([note, degree], i) => {
+      const X = n1(x + (i ? at : -at));
+      const word = (cls: string, text: string, down: number, px: number) => `<text class="${cls}" x="${X}" y="${n1(y + r * down)}" text-anchor="middle" font-size="${n1(text.length > 2 ? px * 0.82 : px)}">${text}</text>`;
+      return word('nk-note', note, -0.06, size) + word('nk-degree', degree, 0.54, size * 0.9);
+    })
+    .join('');
+}
+
 export function markLabel(m: Mark): string {
   return m.spoken ?? `${spokenName(pitchClassAt(m.string, m.fret))}, ${placeName(m.string, m.fret)}`;
 }
@@ -154,7 +184,7 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
     return `<rect x="${n1(Math.min(x0, x1))}" y="${n1(Math.min(y0, y1))}" width="${n1(Math.abs(x1 - x0))}" height="${n1(Math.abs(y1 - y0))}" ${attrs}/>`;
   };
 
-  let h = `<defs><linearGradient id="${o.id}-w" ${tall ? 'x2="1" y2="0"' : 'x2="0" y2="1"'}><stop class="nk-w1"/><stop class="nk-w2" offset=".5"/><stop class="nk-w3" offset="1"/></linearGradient></defs>`;
+  let h = `<defs><linearGradient id="${o.id}-w" ${tall ? 'x2="1" y2="0"' : 'x2="0" y2="1"'}><stop class="nk-w1"/><stop class="nk-w2" offset=".5"/><stop class="nk-w3" offset="1"/></linearGradient>${o.marks?.some((m) => m.tint?.includes('half')) ? twoColors(o.id) : ''}</defs>`;
   h += rect(0, end, 0, across, `fill="url(#${o.id}-w)"`);
   h += `<g${tall ? ` transform="translate(${o.numbers === false ? 0 : GUTTER} 0)"` : ''}>${grain(end, across, tall)}</g>`;
   if (first === 0) h += rect(0, nut, 0, across, 'class="nk-head"');
@@ -211,13 +241,22 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
     const Y = n1(y);
     const size = r < 12 ? 12 : r < 16 ? 13 : 16;
     const two = r < 13 ? 10 : r < 15 ? 10.75 : 12;
-    const text = Array.isArray(m.label)
+    const text = isWide(m)
+      ? wideText(m.label as [[string, string], [string, string]], x, y, r, tall)
+      : Array.isArray(m.label)
       ? `<text class="nk-two" x="${X}" y="${n1(y - 1.5)}" text-anchor="middle" font-size="${two}">${m.label[0]}</text><text class="nk-two" x="${X}" y="${n1(y + (two === 12 ? 11 : 8.5))}" text-anchor="middle" font-size="${two}">${m.label[1]}</text>`
       : `<text x="${X}" y="${n1(y + size * 0.35)}" text-anchor="middle" font-size="${size}">${m.label}</text>`;
     const pressable = o.press === 'marks' ? ` role="button" tabindex="-1" data-s="${m.string}" data-f="${m.fret}" aria-label="${markLabel(m)}"` : '';
     // the invisible circle gives small dots a finger-sized target
     const reach = o.press === 'marks' ? `<circle class="nk-reach" cx="${X}" cy="${Y}" r="${n1(Math.min(24, across / 12.4))}"/>` : '';
-    marks += `<g class="nk-mark nk-${m.kind}"${pressable}>${reach}<circle class="nk-dot" cx="${X}" cy="${Y}" r="${n1(r)}"/>${text}</g>`;
+    const half = isWide(m) ? wideHalf(r, tall) : r;
+    const colors = m.tint?.includes('half') ? ` fill="url(#${o.id}-soft)" stroke="url(#${o.id}-full)"` : '';
+    const dot = isBox(m)
+      ? rootBox(x, y, r, 'class="nk-dot"')
+      : half > r
+        ? `<rect class="nk-dot"${colors} x="${n1(x - half)}" y="${n1(y - r)}" width="${n1(half * 2)}" height="${n1(r * 2)}" rx="${n1(r)}"/>`
+        : `<circle class="nk-dot"${colors} cx="${X}" cy="${Y}" r="${n1(r)}"/>`;
+    marks += `<g class="nk-mark nk-${m.kind}${m.tint ? ` ${m.tint}` : ''}" data-at="${m.string}-${m.fret}"${pressable}>${reach}${dot}${text}</g>`;
   }
   h += `<g class="nk-marks">${marks}</g>`;
 

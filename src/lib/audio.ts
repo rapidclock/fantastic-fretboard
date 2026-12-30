@@ -184,10 +184,8 @@ function clip(string: number, fret: number): Promise<AudioBuffer | null> {
   return p;
 }
 
-/** Fetch a clip early, for example when the pointer reaches its dot. */
-export function preload(string: number, fret: number): void {
-  void clip(string, fret);
-}
+/** Fetch a clip early, for example when the pointer reaches its dot. Resolves to whether there is one. */
+export const preload = async (string: number, fret: number): Promise<boolean> => !!(await clip(string, fret));
 
 /** After the first press, fetch the rest (2 MB in all) so that later ones answer at once. */
 let fetchedAll = false;

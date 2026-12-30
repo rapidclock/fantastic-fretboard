@@ -62,6 +62,7 @@ const here = Astro.url.pathname;
     });
     menu.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !menu.open) return;
+      e.stopPropagation(); // it closes the menu and nothing else
       menu.open = false;
       menu.querySelector('summary')!.focus();
     });

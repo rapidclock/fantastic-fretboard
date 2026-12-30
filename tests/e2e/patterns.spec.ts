@@ -183,6 +183,25 @@ test('plays the pattern, and stops when asked or when something changes', async 
   await expect(on).toHaveCount(1);
 });
 
+test('marks every root with a box, on the neck and in the chord boxes, and nothing else', async ({ page }) => {
+  await openLocked(page, 'theory/scales/#scale=A-minor-pentatonic');
+  const boxed = page.locator('#pattern-neck .nk-mark:has(rect.nk-dot) text');
+  const round = page.locator('#pattern-neck .nk-mark:has(circle.nk-dot) text');
+  expect(new Set(await boxed.allTextContents())).toEqual(new Set(['A']));
+  expect(new Set(await round.allTextContents())).toEqual(new Set(['C', 'D', 'E', 'G']));
+  const root = page.locator('#pattern-neck .nk-root .nk-dot').first();
+  for (const [colorScheme, red] of [['light', 'rgb(200, 32, 15)'], ['dark', 'rgb(222, 35, 23)']] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(root).toHaveCSS('fill', red);
+  }
+
+  await page.goto('theory/chord-chart/#chart=C-');
+  await inside(page).waitFor();
+  await choice(page, '#chart-labels', 'Notes');
+  expect(new Set(await page.locator('.chart .cb-dot:has(rect) text').allTextContents())).toEqual(new Set(['C']));
+  expect(await page.locator('.chart .cb-dot:has(circle) text').allTextContents()).not.toContain('C');
+});
+
 test('keeps what the dots say in the account', async ({ page }) => {
   const { uid } = await openLocked(page, 'theory/arpeggios/#arpeggio=Bb-m7');
   await choice(page, '#pattern-labels', 'Degrees');

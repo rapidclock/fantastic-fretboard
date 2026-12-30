@@ -9,6 +9,7 @@
  */
 import { keysOn, sharpsOf } from '../harmony/keys';
 import { noteAt, spoken } from '../harmony/notes';
+import { rootBox } from '../neck';
 
 export const CENTER = 500;
 /** From the outside in: the edges of the three rings. The last one is the hole. */
@@ -58,7 +59,7 @@ export function drawCircle(): string {
       key('major', major.tonic, 0, m1, major.tonic) +
       key('minor', minor.tonic, 1, m2, `${minor.tonic}m`) +
       `<g class="cf-dim" data-place="${place}" aria-hidden="true"><path class="cf-cell" d="${wedge(RINGS[2], RINGS[3])}"/>${upright(m3, `<text class="cf-name" x="${CENTER}" y="${CENTER - m3}">${noteAt(major.tonic, '7')}°</text>`)}</g>` +
-      `<g class="cf-note" data-place="${place}" aria-hidden="true">${upright(RIM, `<circle cx="${CENTER}" cy="${CENTER - RIM}" r="25"/><text class="cf-degree" x="${CENTER}" y="${CENTER - RIM}"></text>`)}${upright(NAMES, `<text class="cf-pitch" x="${CENTER}" y="${CENTER - NAMES}"></text>`)}</g>` +
+      `<g class="cf-note" data-place="${place}" aria-hidden="true">${upright(RIM, `<circle cx="${CENTER}" cy="${CENTER - RIM}" r="25"/>${rootBox(CENTER, CENTER - RIM, 21.5)}<text class="cf-degree" x="${CENTER}" y="${CENTER - RIM}"></text>`)}${upright(NAMES, `<text class="cf-pitch" x="${CENTER}" y="${CENTER - NAMES}"></text>`)}</g>` +
       '</g>';
   }
   return h;

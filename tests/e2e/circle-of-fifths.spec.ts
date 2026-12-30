@@ -25,6 +25,7 @@ test('shows a key: its notes, chords, signature and relatives', async ({ page })
   await open(page);
   await expect(keyName(page)).toHaveText('C major');
   expect(await rim(page)).toBe('1 C, 5 G, 2 D, 6 A, 3 E, 7 B, 4 F');
+  await expect(page.locator('.cf-note.is-in:has(rect:visible) .cf-degree')).toHaveText(['1']); // the root is a box among round notes
   expect(await lit(page)).toBe('Am B° Dm Em F G');
   await expect(page.locator('.cc-place')).toContainText('Root on the A string, frets 3 to 5'); // a shape that moves, not the open one
 

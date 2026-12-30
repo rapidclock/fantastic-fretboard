@@ -37,7 +37,7 @@ const { id } = Astro.props;
   .cp-notes div:first-child { border-radius: 7px 0 0 7px; } .cp-notes div:last-child { border-radius: 0 7px 7px 0; }
   .cp-notes dt { font: 800 var(--t-0) / 1.2 var(--display); }
   .cp-notes dd { margin: 0; font-size: var(--t-s); font-weight: 600; color: var(--soft); }
-  .cp-notes .root { background: var(--accent); color: var(--on-accent); } .cp-notes .root dd { color: inherit; }
+  .cp-notes .root { background: var(--root); color: var(--on-root); } .cp-notes .root dd { color: inherit; }
   .cp-text { min-height: 6em; line-height: 1.45; }
   .cp-more { margin-top: 4px; font-size: var(--t-s); color: var(--soft); }
   .cp-card .cc-box { max-width: 190px; }
@@ -53,7 +53,7 @@ const { id } = Astro.props;
   .tile { position: relative; display: grid; align-content: center; justify-items: start; min-height: 58px; padding: 6px 10px 7px; border: 0; border-radius: 7px; background: var(--page-2); color: var(--ink); font: inherit; line-height: 1.15; text-align: left; cursor: pointer; }
   .tile .eyes { display: grid; }
   .tile b { font-weight: 750; font-size: var(--t-3); } .tile i { font-style: normal; font-size: var(--t-s); font-weight: 600; opacity: 0.85; white-space: nowrap; }
-  .tile.is-home { background: var(--accent); color: var(--on-accent); }
+  .tile.is-home { background: var(--root); color: var(--on-root); } .tile.is-home i { opacity: 1; }
   .tile.is-major { background: var(--ink); color: var(--page); }
   .tile.is-minor { background: var(--wood-2); color: var(--dot); }
   .tile.is-dim { background: var(--dim-chord); }

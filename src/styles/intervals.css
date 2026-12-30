@@ -1,0 +1,49 @@
+/*
+ * The colors of intervals, for the Interval Map, Intervals and Chord Lookup.
+ * One color for each number. A major or perfect interval is filled with it. A
+ * minor one, or one that is changed in another way, has a softer shade with a
+ * rim of the full color. The root is a red box, so no other color is near red.
+ * Some of these look alike to people who are color-blind, so there is always
+ * the number too.
+ */
+:root {
+  --c1: var(--root); --c2: light-dark(#4a4f00, #f3f3a4); --c3: light-dark(#0b3a96, #8fc6ff); --c4: light-dark(#006b80, #16a6bd);
+  --c5: light-dark(#0b6a22, #5fe89a); --c6: light-dark(#8b1a8f, #f29bf2); --c7: light-dark(#5b35e6, #9d80ff);
+  --s2: light-dark(#d6dc84, #66640f); --s3: light-dark(#a3cbff, #1c559c); --s4: light-dark(#9edbe8, #0b5666);
+  --s5: light-dark(#a6e3b0, #176a3b); --s6: light-dark(#f0b4f2, #7c2484); --s7: light-dark(#c6b9ff, #4632bd);
+  /* the full color with what is written on it, the soft one the same, and the rim of the root */
+  --c: var(--ink); --on-c: light-dark(#ffffff, #21120d); --s: var(--page-2); --on-s: light-dark(#0c1512, #ffffff);
+  --rim: light-dark(#10231f, #fff6e3);
+}
+.i1 { --c: var(--c1); --on-c: var(--on-root); }
+.i2 { --c: var(--c2); --s: var(--s2); } .i3 { --c: var(--c3); --s: var(--s3); } .i4 { --c: var(--c4); --s: var(--s4); }
+.i5 { --c: var(--c5); --s: var(--s5); } .i6 { --c: var(--c6); --s: var(--s6); } .i7 { --c: var(--c7); --s: var(--s7); }
+.iv-full { stop-color: var(--c); } .iv-soft { stop-color: var(--s); }
+
+/* A filled shape on the page. The tritone is half the 4's color and half the 5's. */
+.iv { background: var(--c); color: var(--on-c); --edge: 4px; }
+.iv.alt { background: var(--s); color: var(--on-s); box-shadow: inset 0 0 0 var(--edge) var(--c); }
+.iv.i1 { box-shadow: inset 0 0 0 var(--edge) var(--rim); }
+.iv.half { background: linear-gradient(90deg, var(--s4) 50%, var(--s5) 50%) padding-box, linear-gradient(90deg, var(--c4) 50%, var(--c5) 50%) border-box; border: var(--edge) solid transparent; color: var(--on-s); box-shadow: none; }
+
+/* Notes on a neck: see `tint` in src/lib/neck.ts */
+.nk-interval .nk-dot { stroke-width: 2; }
+.nk-interval:not(.half) .nk-dot { fill: var(--c); stroke: var(--c); } .nk-interval text { fill: var(--on-c); }
+.nk-interval.alt .nk-dot { fill: var(--s); stroke-width: 3; } .nk-interval:is(.alt, .half) text { fill: var(--on-s); }
+.nk-interval.half .nk-dot { stroke-width: 3; }
+.nk-interval.i1 .nk-dot { stroke: var(--rim); stroke-width: 3.5; } .nk-interval.i1 text { font-weight: 850; }
+.nk-interval.i1.is-chosen .nk-dot { stroke-width: 5; }
+.nk-interval .nk-two:first-of-type, .nk-interval .nk-note { font-weight: 800; } .nk-interval .nk-two:last-of-type, .nk-interval .nk-degree { font-weight: 600; }
+.nk-interval.half .nk-two { font-weight: 700; }
+@media (min-width: 1100px) { .nk-interval:not(.half) .nk-two:first-of-type { font-size: 14.5px; } .nk-interval:not(.half) .nk-two:last-of-type { font-size: 13px; } }
+.nk-interval[role='button']:not(:focus-visible):hover .nk-dot { stroke: var(--rim); stroke-width: 4; }
+.nk-interval.nk-mark:focus-visible .nk-dot { stroke: var(--ink); stroke-width: 9; paint-order: stroke; }
+
+/* Rings around two notes on a neck, and an arrow from one to the other: see src/lib/neck-pair.ts */
+.pair { fill: none; stroke: var(--rim); stroke-width: 4; } .pair path { stroke-width: 5; } .pair .tip { fill: var(--rim); stroke: none; }
+
+@media (forced-colors: active) {
+  .pair { stroke: Highlight; } .pair .tip { fill: Highlight; }
+  .iv { border: 2px solid CanvasText; } .iv.i1 { border-width: 4px; }
+  .iv-full { stop-color: CanvasText; } .iv-soft { stop-color: Canvas; }
+}
