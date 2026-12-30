@@ -158,20 +158,20 @@ export function mountPatternView({ kept, arpeggio = false, fast }: Settings): Pa
     return { marks: marks(root, homes, 0, LAST, placeName), press: 'marks', lastFret: LAST, columns: homes };
   }
 
-  /** The pattern of each root string, small. */
+  /** Where the root of each string is, and its pattern on a small neck if the page has those. */
   function paintCards() {
     const tall = isTall();
     for (const string of ROOT_STRINGS) {
-      const small = cards.querySelector<SVGSVGElement>(`#root-${string}`)!;
-      const width = Math.round(small.getBoundingClientRect().width);
+      const at = subject.key ? rootFrets(subject.key, string) : [];
+      cards.querySelector(`[data-at="${string}"]`)!.textContent = at.length ? `${at.length > 1 ? 'frets' : 'fret'} ${at.join(' and ')}` : '';
+      const small = cards.querySelector<SVGSVGElement>(`#root-${string}`);
+      const width = small && Math.round(small.getBoundingClientRect().width);
       if (!width) continue; // hidden: it is drawn again once it shows
       const size = tall ? { tall, width, across: width, length: 236 } : { width, across: 146 };
       const { inner, height } = drawNeck({ id: small.id, ...size, marks: marks(string, [HOME], HOME - REACH, HOME + REACH), firstFret: HOME - REACH, lastFret: HOME + REACH, taper: EVEN, inlays: false, numbers: false, columns: [HOME] });
       small.setAttribute('viewBox', `0 0 ${width} ${height}`);
       small.style.height = `${height}px`;
       small.innerHTML = inner;
-      const at = subject.key ? rootFrets(subject.key, string) : [];
-      cards.querySelector(`[data-at="${string}"]`)!.textContent = at.length ? `${at.length > 1 ? 'frets' : 'fret'} ${at.join(' and ')}` : '';
     }
   }
 

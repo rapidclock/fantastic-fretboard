@@ -2,8 +2,14 @@
 /** A scale or an arpeggio on the neck: its name, its formula, and the pattern from each of three root strings. Run by src/lib/patterns/view.ts. */
 import NeckBand from './NeckBand.astro';
 import { STRING_NAMES } from '../lib/theory';
-interface Props { /** "scale" or "arpeggio". */ what: string }
-const { what } = Astro.props;
+interface Props {
+  /** "scale" or "arpeggio". */
+  what: string;
+  /** How the string of the root is picked: with small necks under the big one, or with a switch on the line of the Play button. */
+  roots?: 'necks' | 'switch';
+}
+const { what, roots: how = 'necks' } = Astro.props;
+const inline = how === 'switch';
 const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]} string` }));
 ---
 <div class="pattern">
@@ -12,7 +18,7 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
     <p><span id="pattern-words"></span> <button id="pattern-relative" class="link" type="button" hidden></button> <button id="pattern-respell" class="link" type="button" hidden></button> <slot /></p>
   </div>
   <div id="pattern-formula" class="formula"></div>
-  <div class="tools">
+  <div class:list={['tools', { 'with-root': inline }]}>
     <button id="pattern-play" class="btn go" type="button"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span id="pattern-play-says">Play</span></button>
     <fieldset id="pattern-speed" class="modes">
       <legend class="sr-only">Speed</legend>
@@ -25,14 +31,23 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
       <label><input type="radio" name="sides" value="both" checked /><span>Both</span></label>
       <label><input type="radio" name="sides" value="higher" aria-label="Higher frets" /><span><b>Higher<i> frets</i></b></span></label>
     </fieldset>
-    <fieldset id="pattern-labels" class="modes" hidden>
-      <legend class="sr-only">What the dots say</legend>
-      <label><input type="radio" name="labels" value="notes" checked /><span>Notes</span></label>
-      <label><input type="radio" name="labels" value="degrees" /><span>Degrees</span></label>
-    </fieldset>
+    <div class="end">
+      <fieldset id="pattern-labels" class="modes" hidden>
+        <legend class="sr-only">What the dots say</legend>
+        <label><input type="radio" name="labels" value="notes" checked /><span>Notes</span></label>
+        <label><input type="radio" name="labels" value="degrees" /><span>Degrees</span></label>
+      </fieldset>
+      {inline && <div class="root-on">
+        <span aria-hidden="true">Root on</span>
+        <fieldset id="pattern-roots" class="modes">
+          <legend class="sr-only">Where the root is</legend>
+          {roots.map(({ string, name }) => <label><input type="radio" name="roots" value={string} checked={string === 0} aria-label={`Root on the ${name}`} aria-describedby={`root-at-${string}`} /><span>{STRING_NAMES[string]}</span><i id={`root-at-${string}`} class="sr-only" data-at={string}></i></label>)}
+        </fieldset>
+      </div>}
+    </div>
   </div>
   <div class="plank"><NeckBand id="pattern-neck" label={`The ${what} on the neck. Press a note to hear it.`} options={{ marks: [], lastFret: 15 }} /></div>
-  <fieldset id="pattern-roots" class="roots">
+  {!inline && <fieldset id="pattern-roots" class="roots">
     <legend class="sr-only">Where the root is</legend>
     {roots.map(({ string, name }) => (
       <label>
@@ -40,7 +55,7 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
         <span class="card"><span class="where"><b><span>Root on the </span>{name}</b> <i id={`root-at-${string}`} data-at={string}></i></span><svg id={`root-${string}`} class="neck" aria-hidden="true"></svg></span>
       </label>
     ))}
-  </fieldset>
+  </fieldset>}
 </div>
 <style>
   .pattern { min-width: 0; }
@@ -69,7 +84,8 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   #pattern-play { min-width: 112px; }
   #pattern-play path { fill: currentColor; }
   #pattern-play:not(.is-playing) .stop, #pattern-play.is-playing .play { display: none; }
-  #pattern-labels { margin-left: auto; }
+  .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 22px; margin-left: auto; } .end:not(:has(> :not([hidden]))) { display: none; }
+  .root-on { display: flex; align-items: center; gap: 8px; } .root-on > span { font-weight: 600; color: var(--soft); white-space: nowrap; } .root-on .modes label { min-width: 38px; }
   .tools b { font-weight: inherit; } .tools i { font-style: normal; }
   .plank { margin-top: 14px; }
 
@@ -88,7 +104,11 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
 
   /* the controls stay on one line */
   @media (max-width: 1360px) { .tools { gap: 10px; } .tools .modes :global(span) { padding-inline: 10px; } }
-  @media (max-width: 1130px) { .tools i { display: none; } .tools .modes :global(span) { padding-inline: 7px; } #pattern-play { min-width: 100px; } }
+  @media (max-width: 1130px) { .tools b i { display: none; } .tools .modes :global(span) { padding-inline: 7px; } #pattern-play { min-width: 100px; } }
+  /* with the root on it too */
+  @media (max-width: 1520px) { .with-root { gap: 10px; } .with-root .modes :global(span) { padding-inline: 10px; } }
+  @media (max-width: 1365px) { .with-root b i { display: none; } }
+  @media (max-width: 1280px) { .with-root .modes :global(span) { padding-inline: 7px; } .with-root #pattern-play { min-width: 105px; } .with-root .end { column-gap: 16px; } }
   @media (max-width: 1280px) { .where { display: grid; } .where i:empty { display: none; } }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     .pattern { display: grid; }
@@ -100,7 +120,8 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
     .where b span { display: none; } .where b { display: block; } .where b::first-letter { text-transform: uppercase; }
     .tools { order: 2; margin-top: 12px; gap: 8px; }
     .tools .modes { flex: 1 0 100%; grid-auto-columns: 1fr; margin: 0; } .tools .modes :global(span) { padding-inline: 2px; }
-    #pattern-play { flex: 1; } .tools #pattern-speed { flex: 2; } .tools i { display: inline; }
+    #pattern-play { flex: 1; } .tools #pattern-speed { flex: 2; } .tools b i { display: inline; }
+    .end { display: contents; } .root-on { flex: 1 0 100%; } .root-on .modes { flex: 1; }
     .plank { order: 3; }
     .formula { margin-top: 12px; }
     .formula :global(.strip) { height: 50px; } .formula :global(.has-notes) { height: 60px; }

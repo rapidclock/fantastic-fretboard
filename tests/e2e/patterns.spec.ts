@@ -261,14 +261,47 @@ test('keeps the screen on while it plays, and stops when the page is hidden', as
   await expect.poll(held).toBe(0);
 });
 
-test('keeps the controls of a pattern on one line on every wide screen', async ({ page, isMobile }) => {
-  test.skip(isMobile);
+// a scale has the root on that line too, and needs more room in a key than without one
+for (const { what, path, last, widths } of [
+  { what: 'an arpeggio', path: 'arpeggios/#arpeggio=C-maj7', last: '#pattern-labels', widths: [761, 900, 980, 981, 1000, 1024, 1130, 1131, 1280, 1360, 1361, 1440] },
+  { what: 'a scale in a key', path: 'scales/#scale=C-major', last: '#pattern-roots', widths: [900, 980, 1200, 1280, 1281, 1365, 1366, 1440, 1520, 1521] },
+  { what: 'a scale', path: 'scales/#scale=major', last: '#pattern-roots', widths: [761, 980, 1024, 1130, 1200] },
+])
+  test(`keeps the controls of ${what} on one line on wide screens`, async ({ page, isMobile }) => {
+    test.skip(isMobile);
+    await openLocked(page, `theory/${path}`);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 });
+      const [play, end] = await Promise.all(['#pattern-play', last].map((id) => page.locator(id).boundingBox()));
+      expect(Math.abs(play!.y - end!.y), `at ${width}`).toBeLessThan(20);
+    }
+  });
+
+test('picks the string of the root beside Play, with the chords right below the neck', async ({ page, isMobile }) => {
   await openLocked(page, 'theory/scales/#scale=C-major');
-  for (const width of [761, 900, 980, 981, 1000, 1024, 1130, 1131, 1280, 1360, 1361, 1440]) {
-    await page.setViewportSize({ width, height: 800 });
-    const [play, labels] = await Promise.all(['#pattern-play', '#pattern-labels'].map((id) => page.locator(id).boundingBox()));
-    expect(Math.abs(play!.y - labels!.y), `at ${width}`).toBeLessThan(20);
+  const switches = page.getByRole('group', { name: 'Where the root is' });
+  await expect(switches.getByRole('radio')).toHaveCount(3);
+  await expect(switches.locator('svg')).toHaveCount(0);
+  const box = async (id: string) => (await page.locator(id).boundingBox())!;
+  for (const width of isMobile ? [320, 360, 393, 600, 760] : [761, 900, 1024, 1150, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 850 });
+    const [root, plank, chords] = [await box('#pattern-roots'), await box('.plank'), await box('.chords')];
+    expect(Math.abs(root.x + root.width - plank.x - plank.width), `the right edge at ${width}`).toBeLessThan(1.5);
+    expect(root.y + root.height, `above the neck at ${width}`).toBeLessThan(plank.y);
+    expect(chords.y - plank.y - plank.height, `the chords at ${width}`).toBeLessThan(60);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `sideways at ${width}`).toBeLessThanOrEqual(width); // a phone's innerWidth grows with what is too wide
+    for (const one of await switches.locator('label').all()) expect((await one.boundingBox())!.width, `a string at ${width}`).toBeGreaterThanOrEqual(38);
   }
+  const low = page.getByRole('radio', { name: 'Root on the low E string' });
+  await expect(low).toBeChecked();
+  await expect(low).toHaveAccessibleDescription('fret 8');
+  await low.focus();
+  await page.keyboard.press('ArrowRight');
+  const next = page.getByRole('radio', { name: 'Root on the A string' });
+  await expect(next).toBeChecked();
+  await expect(next).toHaveAccessibleDescription('frets 3 and 15');
+  await choice(page, '#pattern-sides', 'Higher frets');
+  expect(await frets(page)).toBe('3 5 7 15, 3 5 7 15, 3 5 7 15, 4 5, 3 5 6 15, 3 5 7 15'); // up from the C at fret 3, and the start of the same an octave higher
 });
 
 test('marks every root with a box, on the neck and in the chord boxes, and nothing else', async ({ page }) => {
@@ -307,6 +340,7 @@ test('keeps what the dots say in the account', async ({ page }) => {
 test('shows all ten arpeggios from three strings', async ({ page }) => {
   await openLocked(page, 'theory/arpeggios/');
   await expect(page.locator('#arpeggio-picks input')).toHaveCount(10);
+  await expect(page.locator('#pattern-roots svg:has(.nk-mark)')).toHaveCount(3); // the small necks
   await choice(page, '#pattern-sides', 'Higher frets');
   // a major arpeggio, with its root at a pretend fret 8 of each string
   for (const [string, where] of [['low E', '8 12, 10, 10, 9, 8, 8 12'], ['A', ', 8 12, 10, 10, 10, 8'], ['D', ', , 8 12, 10, 11, 10']]) {
