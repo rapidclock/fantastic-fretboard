@@ -5,14 +5,13 @@
  * call these chords.
  */
 import { OPEN_STRINGS, type PitchClass } from '../theory';
-import { chordOn, CHORD_TYPES, degreeOf, nameOf, overBass, type Chord, type ChordType } from './chords';
-import { noteAt, plainly, rootNames, semitonesOf, type Degree, type NoteName } from './notes';
+import { chordOn, CHORD_TYPES, nameOf, over, symbolOf, type Chord, type ChordType } from './chords';
+import { pitchOf, rootNames, semitonesOf, type Degree } from './notes';
 import type { Frets } from './shapes';
 
 export interface Guess {
+  /** With its bass, when that isn't the root: C/E. */
   chord: Chord;
-  /** The lowest note, when it isn't the root: the E of C/E. */
-  bass: NoteName | null;
   /** The bass is under the chord and not part of it, as in F/G. */
   outside: boolean;
   /** "Am7", "C/E". */
@@ -63,12 +62,9 @@ export function identify(midis: readonly number[]): Guess[] {
   if (all.length < 2) return [];
   const guesses: Guess[] = [];
 
-  const add = (c: Chord, cost: number, outside: boolean, missing: Degree[]) => {
-    const degree = degreeOf(c, bass);
-    const atRoot = degree === '1';
-    // a bass outside the chord is spelled by its distance from the root, with the simplest sign
-    const note = atRoot ? null : degree ? plainly(noteAt(c.root, degree)) : spellOutside(c, bass);
-    guesses.push({ chord: c, bass: note, outside, symbol: overBass(c, note), name: nameOf(c) + (note ? ` over ${note}` : ''), missing, cost });
+  const add = (plain: Chord, cost: number, outside: boolean, missing: Degree[]) => {
+    const c = over(plain, bass);
+    guesses.push({ chord: c, outside, symbol: symbolOf(c), name: nameOf(c), missing, cost });
   };
 
   for (const t of CHORD_TYPES)
@@ -93,7 +89,7 @@ export function identify(midis: readonly number[]): Guess[] {
     }
 
   // C/D already says what Cadd9/D says, and Am/G what Am7/G says. Only a sixth is known by its own name: Am7 is C6, more than it is C/A
-  const inside = (g: Guess) => (g.bass && !g.outside ? degreeOf(g.chord, bass)! : '1');
+  const inside = (g: Guess) => (g.outside ? '1' : (g.chord.bass?.degree ?? '1'));
   const isSixth = (g: Guess) => inside(g) === '6' && /^m?6$/.test(g.chord.type.id);
   const alike = (g: Guess, test: (o: Guess) => boolean) => guesses.some((o) => o.chord.root === g.chord.root && test(o));
   const said = (g: Guess) => (g.outside ? alike(g, isSixth) : !isSixth(g) && !/^[♭♯]*[135]$/.test(inside(g)) && alike(g, (o) => o.outside));
@@ -104,11 +100,13 @@ export function identify(midis: readonly number[]): Guess[] {
     .slice(0, MOST_GUESSES);
 }
 
-function spellOutside(c: Chord, pitch: PitchClass): NoteName {
-  // the letters that the chord leaves free, then the plainer sign
-  const used = new Set(c.notes.map((n) => n[0]));
-  const names = [...rootNames(pitch)].sort((a, b) => Number(used.has(a[0])) - Number(used.has(b[0])) || a.length - b.length);
-  return names[0];
+/** What a chord over another bass is also called when that bass is the root: Am7 for C/A. */
+export function alsoCalled(c: Chord): string | null {
+  const above = c.type.formula.map((d) => 48 + pitchOf(c.root) + semitonesOf(d));
+  const other = c.bass && identify([24 + pitchOf(c.bass.note), ...above]).find((g) => !g.chord.bass && !g.missing.length)?.chord;
+  if (!c.bass || !other) return null;
+  // E♭dim7 for Cdim7/E♭, and not D♯dim7
+  return symbolOf({ ...other, root: rootNames(pitchOf(other.root)).includes(c.bass.note) ? c.bass.note : other.root });
 }
 
 export const midisOf = (frets: Frets): number[] => frets.flatMap((f, s) => (f == null ? [] : [OPEN_STRINGS[s] + f]));

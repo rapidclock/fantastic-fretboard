@@ -1,18 +1,20 @@
 /** Small things that Chord Lookup and the pages with patterns share. */
+import type { Chord } from '../harmony/chords';
 import type { Degree, NoteName } from '../harmony/notes';
 import { spoken } from '../harmony/notes';
 
 export const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
-/** The chord's formula, with the note of each step below it. `out` are steps that nobody plays here. */
-export function formulaCells(degrees: readonly Degree[], notes: readonly NoteName[], out: readonly Degree[] = []): string {
+/** The chord's formula, with the note of each step below it. `out` are steps that nobody plays here. A bass other than the root gets a cell of its own. */
+export function formulaCells(degrees: readonly Degree[], notes: readonly NoteName[], out: readonly Degree[] = [], bass?: Chord['bass']): string {
+  const low = bass ? `<div class="bass"><dt aria-label="in the bass, ${spoken(bass.degree)}">${bass.degree}</dt><dd aria-label="${spoken(bass.note)}">${bass.note}</dd></div>` : '';
   return degrees
     .map((d, i) => {
       const missing = out.includes(d);
       const kind = d === '1' ? ' class="root"' : missing ? ' class="out"' : '';
       return `<div${kind}><dt aria-label="${spoken(d)}">${d}</dt><dd aria-label="${spoken(notes[i])}${missing ? ', not played' : ''}">${notes[i]}</dd></div>`;
     })
-    .join('');
+    .join('') + low;
 }
 
 /** The one that is chosen in a group of radio buttons. */
@@ -28,5 +30,8 @@ export const forBoth = (words: string, eyes: string): string => `<span class="sr
 export function write(at: HTMLElement, symbol: string, words: string): void {
   at.innerHTML = '<span class="sr-only"></span><span aria-hidden="true"></span>';
   at.children[0].textContent = words;
-  at.children[1].textContent = symbol;
+  // on a narrow screen a long name breaks before its bass
+  const slash = symbol.lastIndexOf('/');
+  if (slash > 0 && /[A-G]/.test(symbol[slash + 1])) at.children[1].append(symbol.slice(0, slash), document.createElement('wbr'), symbol.slice(slash));
+  else at.children[1].textContent = symbol;
 }

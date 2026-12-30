@@ -7,6 +7,7 @@
 import { OPEN_STRINGS, pitchClassAt, type PitchClass } from '../theory';
 import { noteAt, pitchOf, semitonesOf, type Degree, type NoteName } from './notes';
 import { chordType, degreeOf, type Chord, type ChordType } from './chords';
+import { slashShapes } from './slash';
 
 /** One entry for each string, low E first. A fret of null is a string that isn't played. */
 export type Frets = readonly (number | null)[];
@@ -394,17 +395,31 @@ function describe(c: Chord, id: string, group: ShapeGroup, p: Pattern): Shape {
     id,
     group,
     ...p,
-    bass: degreeOf(c, lowest.pitch)!,
+    bass: degreeOf(c, lowest.pitch) ?? c.bass!.degree,
     missing: c.type.formula.filter((d) => !pitches.includes((root + semitonesOf(d)) % 12)),
   };
 }
 
 const cache = new Map<string, Shape[]>();
-/** Every shape for a chord: open ones first, then roots on low E, A and D, then inversions, each from the nut up. */
+/**
+ * Every shape for a chord: open ones first, then roots on low E, A and D, then
+ * inversions, each from the nut up. Over another bass, the best shape comes
+ * first with those of its group, and few of the busiest chords have none.
+ */
 export function shapesFor(c: Chord): Shape[] {
-  const key = `${c.root} ${c.type.id}`;
+  const key = `${c.root} ${c.type.id} ${c.bass?.note ?? ''}`;
   const known = cache.get(key);
   if (known) return known;
+  if (c.bass) {
+    const { bass, ...plain } = c;
+    const own = shapesFor(plain);
+    const kind = `${c.type.like ?? c.type.id}/${(pitchOf(bass.note) - pitchOf(c.root) + 12) % 12}`;
+    const shapes = slashShapes(c, pitchOf(bass.note), own.filter((s) => s.group !== 'inversion').map((s) => s.frets)).map(({ group, frets, fingers }) => describe(c, `${kind}:${frets.map((f) => f ?? 'x').join('.')}`, group, { frets, fingers }));
+    // the small shapes on neighboring strings that have this bass
+    if (shapes.length) shapes.push(...own.filter((s) => s.group === 'inversion' && s.bass === bass.degree && !shapes.some((o) => s.frets.every((f, i) => f == null || f === o.frets[i]))));
+    cache.set(key, shapes);
+    return shapes;
+  }
   const root = pitchOf(c.root);
   const kind = c.type.like ?? c.type.id;
   const shapes: Shape[] = [];
@@ -466,11 +481,14 @@ export const isMoved = (a: Frets, b: Frets): boolean => {
   return a.every((f, s) => (f == null) === (b[s] == null) && (f == null || away[s] === by));
 };
 
-/** What each string of a shape plays. */
+/** What each string of a shape plays. A note outside the chord is its bass. */
 export function voicesOf(c: Chord, frets: Frets): ({ degree: Degree; note: NoteName } | null)[] {
   return frets.map((f, s) => {
-    const degree = f == null ? null : degreeOf(c, pitchClassAt(s, f));
-    return degree ? { degree, note: noteAt(c.root, degree) } : null;
+    if (f == null) return null;
+    const pitch = pitchClassAt(s, f);
+    const degree = degreeOf(c, pitch);
+    if (degree) return { degree, note: noteAt(c.root, degree) };
+    return c.bass && pitchOf(c.bass.note) === pitch ? c.bass : null;
   });
 }
 

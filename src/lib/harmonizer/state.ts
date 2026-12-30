@@ -27,7 +27,7 @@ function pickedFrom(text: string): Picked | null {
   const [whole, list, rest] = /^chords=([\w.-]*)(?:&(key=[\w-]+))?$/.exec(text) ?? [];
   if (whole === undefined) return null;
   const chords = list.split('.').filter(Boolean).slice(0, MOST_CHORDS).map((one) => chordFromHash(PREFIX + one));
-  if (!chords.every((c): c is Chord => !!c)) return null;
+  if (!chords.every((c): c is Chord => !!c && !c.bass)) return null;
   return { chords, key: rest ? keyFromHash(`#${rest}`) : null };
 }
 export function stateOf(hash: string): State | null {
