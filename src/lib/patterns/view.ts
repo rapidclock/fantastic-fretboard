@@ -95,6 +95,8 @@ export function mountPatternView({ kept, arpeggio = false, fast }: Settings): Pa
   /** The notes that are still to come, and when the last one sounded. */
   let left: { string: number; fret: number }[] = [];
   let since = 0;
+  /** Keeps a phone's screen on while it plays, where the browser can. A slow scale takes longer than a phone waits. */
+  let lit: Promise<WakeLockSentinel | void> | undefined;
 
   const svg = $<SVGSVGElement>('pattern-neck');
   const button = $<HTMLButtonElement>('pattern-play');
@@ -176,6 +178,8 @@ export function mountPatternView({ kept, arpeggio = false, fast }: Settings): Pa
     if (playing === undefined) return;
     clearTimeout(playing);
     playing = undefined;
+    void lit?.then((lock) => lock?.release()).catch(() => {});
+    lit = undefined;
     says('Play');
     on = null;
     light();
@@ -188,6 +192,7 @@ export function mountPatternView({ kept, arpeggio = false, fast }: Settings): Pa
     const notes = routeOf(subject.formula, root, side === 'both' && cut ? 'higher' : side, arpeggio).map((n) => ({ string: n.spot.string, fret: (n.side === 'lower' && cut ? homes[1] : homes[0]) + n.spot.away }));
     for (const n of notes) preload(n.string, n.fret);
     says('Stop');
+    lit = navigator.wakeLock?.request('screen').catch(() => {}); // it plays without
     left = notes;
     next();
   }
