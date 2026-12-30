@@ -80,16 +80,16 @@ export function bracketsFrom(from: number, tones: readonly Tone[], hasRoof: bool
 
 /* Heights in pixels. They are the same for every chord, so that nothing moves from one to the next. */
 /** From the top of the page's switch down to the notes, where the brackets above them have room beside the page's title. */
-const ROOF = 87;
+const ROOF = 100;
 const NOTES = 69;
 const NOTES_PHONE = 62;
 /** Below the notes: one line of brackets, or all of them. */
 const LINE = 33;
-const BELOW = 113;
-/** Where a line of brackets starts, and how high it is. The first never moves, and the more there are, the closer the others stand. */
+const BELOW = 123;
+/** Where a line of brackets starts, and how high it is: never less than the 24 that a finger needs. */
 function lineOf(level: number, count: number): { at: number; high: number } {
-  const high = count > 5 ? 16 : count > 4 ? 18 : count > 3 ? 21 : 27;
-  return level ? { at: 27 + (level - 1) * high, high } : { at: 0, high: 27 };
+  const high = count > 3 ? 24 : 27;
+  return { at: level * high, high };
 }
 
 export interface BracketSettings {
@@ -136,7 +136,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     area.classList.toggle('beside', beside);
     box.style.width = `${width}px`;
     if (inChart) area.style.minHeight = hasRoof ? `${ROOF + NOTES + LINE - down}px` : '';
-    else text.style.minHeight = beside && !hasRoof ? `${NOTES + BELOW + 24}px` : '';
+    else text.style.minHeight = beside ? `${hasRoof ? ROOF + NOTES + LINE - down + 8 : NOTES + BELOW + 24}px` : '';
     text.style.maxWidth = beside ? `${inner - width - 40}px` : '';
     return { beside, width, room: beside ? inner - width - 40 : inner, down };
   }
@@ -160,14 +160,17 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     if (wide > room) name.style.fontSize = `${parseFloat(getComputedStyle(name).fontSize) * Math.max(0.5, room / wide)}px`;
     if (!inChart) return;
     const kind = $('kinds-now');
+    const fold = kind.parentElement!;
+    const least = parseFloat(getComputedStyle(fold).minHeight);
     kind.style.fontSize = '';
-    for (const size of ['0.9375rem', '0.875rem', '0.8125rem', '0.75rem']) if (isPhone() && kind.parentElement!.offsetHeight > 48.5) kind.style.fontSize = size;
+    for (const size of ['0.9375rem', '0.875rem', '0.8125rem', '0.75rem']) if (isPhone() && fold.offsetHeight > least + 0.5) kind.style.fontSize = size;
     for (const size of ['1rem', '0.9375rem', '0.875rem']) if (text.offsetHeight > high) words.style.fontSize = size;
   }
 
   function draw(): void {
     if (!area.clientWidth) return; // hidden: it is drawn once it shows
     const { beside, width, room, down } = place();
+    name.style.fontSize = ''; // a long name before this one may have made it smaller
     const title = parseFloat(getComputedStyle(name).fontSize);
     if (inChart && !beside) text.style.minHeight = '';
     fit(room, hasRoof ? ROOF + NOTES + LINE - down : beside ? NOTES + BELOW : title + (isPhone() ? 40 : 30));
@@ -179,7 +182,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
       above.hidden = true;
       above.innerHTML = below.innerHTML = '';
       below.style.height = `${hasRoof ? LINE : BELOW}px`;
-      box.style.marginTop = hasRoof ? '22px' : beside ? '18px' : '';
+      box.style.marginTop = hasRoof ? `${ROOF - down}px` : beside ? '18px' : '';
       return;
     }
     space(width);
@@ -192,7 +195,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
       const mine = all.filter((x) => x.above === (rail === above));
       const count = Math.max(0, ...mine.map((x) => x.level + 1));
       const last = lineOf(count - 1, count);
-      const need = count ? last.at + last.high + 6 : 0;
+      const need = count ? last.at + last.high + 3 : 0;
       rail.hidden = rail === above && !count;
       rail.style.height = `${rail === above ? need : Math.max(need, hasRoof ? LINE : BELOW)}px`;
       const had = rail.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : null;
@@ -206,12 +209,12 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
         const end = middle[b] - near + (from === b ? shift : 0);
         const like = soundsLike(n);
         const says = `${n.name}, ${halfSteps(n.semis)}${like ? `, sounds like ${withArticle(like.name)}` : ''}`;
-        return `<button type="button" class="bracket ${tintOf(n)}${pair?.[0] === a && pair[1] === b ? ' lit' : ''}${line.high < 22 ? ' low' : ''}${line.high < 18 ? ' lower' : ''}" data-a="${a}" data-b="${b}" style="left:${start}px;width:${end - start}px;${up ? 'bottom' : 'top'}:${line.at + 5}px;--line:${line.high}px;--leg:${line.at + line.high / 2}px" aria-label="${spoken(low.note)} up to ${spoken(high.note)}, ${says}" title="${low.note} up to ${high.note}: ${says}"><span>${isWordy ? brief(n) : n.short}</span></button>`;
+        return `<button type="button" class="bracket ${tintOf(n)}${pair?.[0] === a && pair[1] === b ? ' lit' : ''}" data-a="${a}" data-b="${b}" style="left:${start}px;width:${end - start}px;${up ? 'bottom' : 'top'}:${line.at + 5}px;--line:${line.high}px;--leg:${line.at + line.high / 2}px" title="${low.note} up to ${high.note}: ${says}"><small class="sr-only">${spoken(low.note)} up to ${spoken(high.note)}, ${says}</small><span aria-hidden="true">${isWordy ? brief(n) : n.short}</span></button>`;
       }).join('');
       if (had?.a) rail.querySelector<HTMLElement>(`[data-a="${had.a}"][data-b="${had.b}"]`)?.focus({ preventScroll: true });
     }
     if (pair || from) below.insertAdjacentHTML('beforeend', `<button type="button" class="undo" aria-label="Back to the root" title="Back to the root" style="left:${middle[middle.length - 1] + (isPhone() ? 6 : 9)}px"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M1.5 1.5l9 9m0-9l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>`);
-    box.style.marginTop = hasRoof ? `${(inChart ? ROOF - down : 22) - above.offsetHeight}px` : !inChart && beside ? '18px' : '';
+    box.style.marginTop = hasRoof ? `${ROOF - down - above.offsetHeight}px` : !inChart && beside ? '18px' : '';
     cells().forEach((c, i) => {
       c.classList.toggle('chosen', i === from || !!pair?.includes(i));
       c.setAttribute('aria-pressed', String(i === from));
@@ -261,7 +264,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
       notes.innerHTML = tones.map((t) => {
         const kind = t.bass ? 'bass' : t.missing ? 'out' : t.degree === '1' ? 'root' : '';
         const more = t.bass ? ', in the bass' : t.missing ? ', not played' : '';
-        return `<button type="button" class="tone ${tintAt(t.degree)} ${kind}${t.degree.length > 2 ? ' long' : ''}" aria-label="${spoken(t.degree)}, ${spoken(t.note)}${more}" title="Show its intervals"><b>${t.degree}</b><span>${t.note}</span></button>`;
+        return `<button type="button" class="tone ${tintAt(t.degree)} ${kind}${t.degree.length > 2 ? ' long' : ''}" title="Show its intervals"><small class="sr-only">${spoken(t.degree)}, ${spoken(t.note)}${more}</small><b aria-hidden="true">${t.degree}</b><span aria-hidden="true">${t.note}</span></button>`;
       }).join('');
       // another shape of the same chord keeps the two notes, without playing them
       choose(pair, false);
@@ -269,16 +272,18 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
   };
 }
 
-/** Marks two notes of the chord on a neck, wherever they are, with an arrow between the two that sound. Call `paint` whenever the neck was drawn again. */
-export function markPairs(svg: SVGSVGElement): { set: BracketSettings['onPair']; paint(): void } {
+/** Marks two notes of the chord on a neck, wherever they are, with an arrow between the two that sound, and in the songbook drawing that a phone shows instead. Call `paint` whenever the neck was drawn again. */
+export function markPairs(svg: SVGSVGElement, songbook?: HTMLElement): { set: BracketSettings['onPair']; paint(): void } {
   let pair: readonly [Tone, Tone] | null = null;
   let places: Pair | null = null;
   function paint(): void {
-    svg.classList.toggle('picking', !!pair);
     const wanted = pair?.map((t) => pitchOf(t.note)) ?? [];
-    for (const m of svg.querySelectorAll<SVGElement>('.nk-mark')) {
-      const [string, fret] = m.dataset.at!.split('-').map(Number);
-      m.classList.toggle('chosen', wanted.includes(pitchClassAt(string, fret)));
+    for (const drawing of [svg, songbook]) {
+      drawing?.classList.toggle('picking', !!pair);
+      for (const dot of drawing?.querySelectorAll<SVGElement>('[data-at]') ?? []) {
+        const [string, fret] = dot.dataset.at!.split('-').map(Number);
+        dot.classList.toggle('chosen', wanted.includes(pitchClassAt(string, fret)));
+      }
     }
     const [a, b] = places?.map((spot) => outlineOf(svg, spot)) ?? [];
     drawPair(svg, a && b ? arrowBetween(a, b, 5) : '');

@@ -32,7 +32,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
   const basses = $('bass');
   const list = $('shapes');
 
-  const pairs = markPairs($<SVGSVGElement>('chart-neck'));
+  const pairs = markPairs($<SVGSVGElement>('chart-neck'), $('stepper'));
   const neck = mountNeck($<SVGSVGElement>('chart-neck'), { marks: [], lastFret: SHAPE_FRETS }, {
     onPress(s, f) {
       wakeAudio();
@@ -114,18 +114,20 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     return [turn && `${turn} inversion`, other && `also ${other}`].filter(Boolean).join(', ');
   }
 
-  /** What changes with the chord, or with what the dots say. */
-  function paint() {
+  /** The name and the words below it. The brackets beside them are drawn after this, because they share the room. */
+  function paintName() {
     const { type } = current;
     write($('chord-name'), symbolOf(current), spokenChord(current));
     $('chord-words').textContent = [nameOf(current), alias()].filter(Boolean).join(', ');
-    paintBasses();
     const other = otherSpelling(current);
     const flip = $<HTMLButtonElement>('respell');
     flip.hidden = !other;
     if (other) flip.textContent = `Write it as ${symbolOf(other)}`;
     $('kinds-now').textContent = type.name[0].toUpperCase() + type.name.slice(1);
-
+    paintBasses();
+  }
+  /** The list of shapes. It changes with the chord, or with what the dots say. */
+  function paint() {
     const groups = new Map<string, string[]>();
     card.shapes.forEach((s, i) => groups.set(groupOf(s), [...(groups.get(groupOf(s)) ?? []), small(s, i)]));
     list.innerHTML = [...groups].map(([title, boxes]) => `<section class="set"><h3>${title}</h3><div class="row">${boxes.join('')}</div></section>`).join('');
@@ -135,6 +137,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     // an address can ask for a bass that no hand can reach
     const c = shapesFor(wanted).length ? wanted : over(wanted, pitchOf(wanted.root));
     current = c;
+    paintName();
     card.show(c, index);
     choose(roots, String(pitchOf(c.root)));
     choose(kinds, c.type.id);
@@ -190,6 +193,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
 
   choose(roots, String(pitchOf(current.root)));
   choose(kinds, current.type.id);
+  paintName();
   paint();
   return { open: setChord, hash: () => chordHash(current) };
 }

@@ -86,9 +86,10 @@ function start(kept: Preferences): void {
       kind: 'interval',
       tint: (both ? 'half' : tintAt(degree)) + (!key && string === rootString && fret === HOME ? ' is-chosen' : ''),
       label: label(),
-      spoken: [notes && spoken(both ? (notes as string[]).join(' or ') : (notes as string)), both ? 'tritone' : step ? ofDegree(degree).name : 'root', placeOf(string, fret)].filter(Boolean).join(', '),
+      spoken: `${both ? TWELVE[TRITONE].map((d, i) => sayDot(notes?.[i], d)).join(' or ') : sayDot(notes as string, degree)}, ${both ? 'tritone' : step ? ofDegree(degree).name : 'the root'}, ${placeOf(string, fret)}`,
     };
   }
+  const sayDot = (note: string | null | undefined, degree: Degree) => [note, degree].filter(Boolean).map((part) => spoken(part!)).join(', ');
   function placeOf(string: number, fret: number): string {
     if (key) return placeName(string, fret);
     const away = fret - HOME;
@@ -203,7 +204,7 @@ function start(kept: Preferences): void {
       const { name } = ofDegree(names[0]);
       const notes = key && (both ? tritoneNotes(key) : [noteAt(key, names[0])]);
       const short = both ? 'tritone' : step ? name.replace('major', 'maj').replace('minor', 'min') : 'root';
-      return `<button type="button" class="cell ${both ? 'half' : tintAt(names[0])}" data-step="${step}" aria-pressed="${shown.has(step)}" aria-label="${both ? 'tritone' : step ? name : 'root'}${notes ? `, ${spoken(notes.join(' or '))}` : ''}"><b>${names.join('<i>/</i>')}</b><span>${short}</span>${notes ? `<em>${notes.join('<i>/</i>')}</em>` : ''}</button>`;
+      return `<button type="button" class="cell ${both ? 'half' : tintAt(names[0])}" data-step="${step}" aria-pressed="${shown.has(step)}"><small class="sr-only">${both ? 'tritone' : step ? name : 'root'}${notes ? `, ${spoken(notes.join(' or '))}` : ''}</small><b aria-hidden="true">${names.join('<i>/</i>')}</b><span aria-hidden="true">${short}</span>${notes ? `<em aria-hidden="true">${notes.join('<i>/</i>')}</em>` : ''}</button>`;
     }).join('');
   }
   function paint(): void {

@@ -163,8 +163,8 @@ const ends = [
   #iv-scale { display: flex; gap: 14px; margin-top: 8px; }
   .ivs .level { flex: var(--n) 1 0; min-width: 0; } .ivs .level > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding-bottom: 7px; border-bottom: 2.5px solid var(--strong-line); }
   .ivs .level.here > div { border-color: var(--ink); }
-  .ivs .sound { display: grid; gap: 2px; height: 48px; padding: 0; border: 0; border-radius: 8px; background: none; font: 800 var(--t-0) / 1 var(--display); cursor: pointer; touch-action: manipulation; }
-  .ivs .sound b { --edge: 2.5px; display: grid; place-items: center; border-radius: 7px; font: inherit; } .ivs .sound b.i1 { box-shadow: none; } .ivs .sound b:not(:only-child) { font-size: 0.8125rem; border-radius: 5px; }
+  .ivs .sound { position: relative; display: grid; gap: 2px; height: 48px; padding: 0; border: 0; border-radius: 8px; background: none; font: 800 var(--t-0) / 1 var(--display); cursor: pointer; touch-action: manipulation; }
+  .ivs .sound b { --edge: 2.5px; display: grid; place-items: center; border-radius: 7px; font: inherit; } .ivs .sound b.i1 { box-shadow: none; } .ivs .sound b:not(:only-of-type) { font-size: 0.8125rem; border-radius: 5px; }
   .ivs .sound[aria-pressed='true'] { outline: 3px solid var(--ink); outline-offset: 2px; } .ivs .sound:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   /* the name of a level, and the card with what it means */
   .ivs .tipped { position: relative; display: block; margin-top: 6px; min-height: 2.5em; color: var(--soft); font-size: var(--t-s); line-height: 1.25; text-align: center; } .ivs .level.here .ask { color: var(--ink); font-weight: 700; }
@@ -242,7 +242,7 @@ const ends = [
   }
   @media (max-width: 900px) { .ivs .nm b { font-size: 1rem; } .ivs .pair-of { grid-template-columns: 1fr; } .ivs .ladder span { font-size: 0.8125rem; } }
   @media (max-width: 760px) {
-    .ivs .bar { gap: 10px; padding-block: 4px 12px; } #iv-view { width: 100%; } #iv-view span { padding-inline: 4px; } #iv-width { width: 100%; grid-auto-columns: 1fr; }
+    .ivs .bar { gap: 10px; padding-block: 4px 12px; } :is(#iv-view, #iv-width) { width: 100%; } :is(#iv-view, #iv-width) span { padding-inline: 4px; } #iv-width { grid-auto-columns: 1fr; }
     .ivs .root-line { display: grid; grid-template-columns: 1fr auto; gap: 2px 18px; } #iv-keys { grid-column: 1 / 3; grid-row: 2; } #iv-respell { min-height: 44px; }
     .ivs .col { padding-inline: 1px; } .ivs .col i { font-size: 0.75rem; } .ivs .nm { border-radius: 4px; } .ivs .nm b { font-size: 0.8125rem; font-stretch: 70%; }
     #iv-tune-row { flex: 1 0 100%; } .ivs .words { font-size: 1.375rem; } #iv-all .who { flex: 1 0 100%; } #iv-all .who p { min-height: 0; } .ivs .legend .hear { flex: 0 1 auto; }
@@ -256,5 +256,6 @@ const ends = [
   }
   @media (max-width: 639px) { .ivs .col::before { top: -99px; } #iv-string .nk-interval.alt .nk-dot { stroke-width: 2; } #iv-string .nk-interval.i1 .nk-dot { stroke-width: 2.5; } }
   @media (max-width: 480px) { #iv-all .who p { min-height: 2.8em; } .ivs .hear { width: 100%; margin-top: 4px; } .ivs .hear button { flex: 1 1 auto; min-height: 42px; padding-inline: 4px; } .ivs .turned { grid-template-columns: 1fr; } }
+  @media (max-width: 370px) { .ivs .hear { flex-wrap: wrap; } .ivs .hear > span { flex: 1 0 100%; } .ivs .iv-name header { flex-wrap: wrap; } .ivs .iv-name dl { flex: 1 0 100%; } }
   @media (pointer: coarse) { .ivs .tip button { min-height: 44px; padding-inline: 16px; } }
 </style>

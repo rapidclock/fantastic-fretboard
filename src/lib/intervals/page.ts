@@ -50,8 +50,8 @@ function start(): void {
   function paintNames(): void {
     grid.style.gridTemplateColumns = FRETS.map((share) => `minmax(0, ${share.toFixed(4)}fr)`).join(' ');
     grid.innerHTML = NAMES[wide].map((two, i) => {
-      const cells = two.map((n) => `<span class="nm ${tintOf(n)} ${isEveryday(n) ? 'iv' : 'second'}"><b>${n.short}</b><span>${n.name.replace(/ (?=\S+$)/, '<br>')}</span></span>`).join('');
-      return `<button type="button" class="col" data-step="${i}" aria-label="${halfSteps(two[0].semis)}: ${either(two.map((n) => n.name))}">${cells}<i>${two[0].semis}</i></button>`;
+      const cells = two.map((n) => `<span aria-hidden="true" class="nm ${tintOf(n)} ${isEveryday(n) ? 'iv' : 'second'}"><b>${n.short}</b><span>${n.name.replace(/ (?=\S+$)/, '<br>')}</span></span>`).join('');
+      return `<button type="button" class="col" data-step="${i}"><small class="sr-only">${halfSteps(two[0].semis)}: ${either(two.map((n) => n.name))}</small>${cells}<i aria-hidden="true">${two[0].semis}</i></button>`;
     }).join('');
   }
   /** Every sound in one row, from the smoothest to the roughest. */
@@ -59,7 +59,7 @@ function start(): void {
     scale.innerHTML = LEVELS.map(({ steps }, level) => {
       const buttons = steps.map((i) => {
         const shown = NAMES[wide][i].filter(isEveryday);
-        return `<button type="button" class="sound" data-step="${i}" aria-label="${everyday(shown)}">${shown.map((n) => `<b class="iv ${tintOf(n)}">${n.short}</b>`).join('')}</button>`;
+        return `<button type="button" class="sound" data-step="${i}"><small class="sr-only">${everyday(shown)}</small>${shown.map((n) => `<b aria-hidden="true" class="iv ${tintOf(n)}">${n.short}</b>`).join('')}</button>`;
       }).join('');
       return `<div class="level" style="--n:${steps.length}"><div>${buttons}</div>${levelName(level, root)}</div>`;
     }).join('');

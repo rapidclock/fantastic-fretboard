@@ -56,7 +56,7 @@ export function drawBox({ frets, fingers, voices, labels, moveable = false }: Bo
     const size = text.length > 2 ? 9.5 : text.length > 1 ? 11 : 13;
     const root = voice?.degree === '1';
     const r = open && !text ? 5.5 : RADIUS;
-    h += `<g class="cb-dot${root ? ' cb-root' : ''}${open ? ' cb-open' : ''}">${root ? rootBox(x(s), cy, r) : `<circle cx="${x(s)}" cy="${cy}" r="${r}"/>`}${text && `<text x="${x(s)}" y="${cy + size * 0.35}" font-size="${size}" text-anchor="middle">${text}</text>`}</g>`;
+    h += `<g class="cb-dot${root ? ' cb-root' : ''}${open ? ' cb-open' : ''}" data-at="${s}-${f}">${root ? rootBox(x(s), cy, r) : `<circle cx="${x(s)}" cy="${cy}" r="${r}"/>`}${text && `<text x="${x(s)}" y="${cy + size * 0.35}" font-size="${size}" text-anchor="middle">${text}</text>`}</g>`;
   });
   return `<svg class="box" viewBox="0 0 ${BOX_WIDTH} ${bottom + 3}" aria-hidden="true">${h}</svg>`;
 }

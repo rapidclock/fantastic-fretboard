@@ -1,12 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { deleteAccount, inside, logOut, newEmail, onlineChoices, onlineProgress, openLocked, openTrainer, saved, setOnlineProgress, signInAs } from './pretend';
+import { expectNotes, listen } from './sounds';
 
 const PATH = 'tools/chord-lookup/';
 const open = (page: Page, hash = '', email?: string) => openLocked(page, PATH + hash, email);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const name = (page: Page) => page.locator('#chord-name [aria-hidden]');
-const formula = (page: Page, id = 'formula') => page.locator(`#${id} > div`).allInnerTexts().then((t) => t.map((c) => c.replace(/\s+/g, ' ')).join(', '));
+const formula = (page: Page, id = 'formula') => page.locator(`#${id} .tone`).evaluateAll((all) => all.map((t) => `${t.querySelector('b')!.textContent} ${t.querySelector('span')!.textContent}`).join(', '));
 const cards = (page: Page) => page.locator('#shapes .shape');
 const place = (page: Page) => page.locator('.cc-place');
 /** Presses a spot on the neck of the reverse lookup. */
@@ -26,6 +27,12 @@ async function pickBass(page: Page, note: string) {
   if (await fold.isVisible()) await fold.click();
   await page.locator('#bass label').filter({ has: page.getByText(note, { exact: true }) }).click();
 }
+/** "G up to B, major 3rd, 4 half steps" for each bracket, by its first note. */
+const brackets = (page: Page, view = 'chart') => page.locator(`#${view} .bracket .sr-only`).allTextContents().then((t) => t.sort());
+const bracket = (page: Page, words: string, view = 'chart') => page.locator(`#${view} .bracket`).filter({ hasText: words });
+const tone = (page: Page, name: string, view = 'chart') => page.locator(`#${view} .tone`).filter({ hasText: name });
+/** What is marked on the neck, or on the songbook drawing of a phone. */
+const marked = (page: Page, isMobile: boolean) => page.locator(isMobile ? '#stepper .cb-dot.chosen' : '#chart-neck .nk-mark.chosen');
 const root = (page: Page, note: string) => page.locator('#roots').getByRole('radio', { name: note, exact: true }).click({ force: true });
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -58,6 +65,157 @@ test('shows any chord with its formula, its notes and its shapes', async ({ page
   expect(await formula(page)).toBe('1 D♭, ♭3 F♭, 5 A♭, ♭7 C♭');
 });
 
+test('names the interval from one note to each of the others', async ({ page, isMobile }) => {
+  await listen(page);
+  await open(page, '#chord=G-7');
+  const fromRoot = ['G up to B, major 3rd, 4 half steps', 'G up to D, perfect 5th, 7 half steps', 'G up to F, minor 7th, 10 half steps'];
+  expect(await brackets(page)).toEqual(fromRoot);
+  for (const words of ['maj 3rd', '5th', 'min 7th']) await expect(page.locator('#chart .bracket > span').getByText(words, { exact: true })).toBeVisible();
+  await expect(page.locator('#formula .root')).toHaveAccessibleName('1, G');
+
+  // another note shows its own, without a sound
+  await tone(page, '5, D').click();
+  await expect(tone(page, '5, D')).toHaveAttribute('aria-pressed', 'true');
+  expect(await brackets(page)).toEqual(['B up to D, minor 3rd, 3 half steps', 'D up to F, minor 3rd, 3 half steps', 'G up to D, perfect 5th, 7 half steps']);
+  // two notes of the open G7 are a 5th apart, and are marked
+  await bracket(page, 'G up to D').click();
+  await expectNotes(page, [43, 50]);
+  await expect(bracket(page, 'G up to D')).toHaveClass(/lit/);
+  await expect(marked(page, isMobile)).toHaveCount(3); // two Gs and a D
+  if (!isMobile) await expect(page.locator('#chart-neck .pair .tip')).toHaveCount(1);
+  // no D and F of this shape are a minor 3rd apart, so they are played elsewhere and nothing joins them
+  await bracket(page, 'D up to F').click();
+  await expectNotes(page, [50, 53]);
+  await expect(marked(page, isMobile)).toHaveCount(2);
+  await expect(page.locator('#chart-neck .pair .tip')).toHaveCount(0);
+
+  // three ways back to the root
+  await button(page, 'Back to the root').click();
+  expect(await brackets(page)).toEqual(fromRoot);
+  await expect(tone(page, '1, G')).toBeFocused();
+  await expect(marked(page, isMobile)).toHaveCount(0);
+  await tone(page, '3, B').click();
+  await expect(tone(page, '3, B')).toHaveAttribute('aria-pressed', 'true');
+  await tone(page, '3, B').click();
+  expect(await brackets(page)).toEqual(fromRoot);
+  await tone(page, 'flat 7, F').click();
+  await page.keyboard.press('Escape');
+  expect(await brackets(page)).toEqual(fromRoot);
+  await expect(button(page, 'Back to the root')).toHaveCount(0);
+
+  // another shape keeps the two notes, another chord starts at its root
+  await bracket(page, 'G up to D').click();
+  await cards(page).nth(3).click();
+  await expect(bracket(page, 'G up to D')).toHaveClass(/lit/);
+  await pick(page, 'minor 7');
+  await expect(page.locator('#chart .lit')).toHaveCount(0);
+  expect(await brackets(page)).toEqual(['G up to B flat, minor 3rd, 3 half steps', 'G up to D, perfect 5th, 7 half steps', 'G up to F, minor 7th, 10 half steps']);
+});
+
+test('names intervals of altered chords and from a bass outside the chord', async ({ page }) => {
+  await listen(page);
+  await open(page, '#chord=C-7s9');
+  expect(await brackets(page)).toContain('C up to D sharp, augmented 9th, 15 half steps, sounds like a minor 10th');
+  await page.evaluate(() => (location.hash = '#chord=C-7s5'));
+  await expect(name(page)).toHaveText('C7♯5');
+  expect(await brackets(page)).toContain('C up to G sharp, augmented 5th, 8 half steps, sounds like a minor 6th');
+  await page.evaluate(() => (location.hash = '#chord=D-maj-E'));
+  await expect(name(page)).toHaveText('D/E');
+  // the bass sounds below all of the chord, so the interval is counted up from it
+  expect(await brackets(page)).toEqual(['D up to A, perfect 5th, 7 half steps', 'D up to F sharp, major 3rd, 4 half steps', 'E up to D, minor 7th, 10 half steps']);
+  await bracket(page, 'E up to D').click();
+  await expectNotes(page, [40, 50]); // the lowest E and the open D
+});
+
+test('works the brackets from the keyboard', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await listen(page);
+  await open(page, '#chord=C-maj');
+  await tone(page, '1, C').focus();
+  await page.keyboard.press('Tab');
+  await expect(tone(page, '3, E')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(tone(page, '3, E')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#chart .bracket:focus')).toHaveCount(1);
+  const said = await page.locator('#chart .bracket:focus .sr-only').textContent();
+  await page.keyboard.press('Enter');
+  await expectNotes(page, said!.startsWith('C up to E') ? [48, 52] : [52, 55]);
+  await expect(page.locator('#chart .bracket.lit:focus')).toHaveCount(1); // the focus stays on it
+});
+
+/** Goes through chords and notes, and reports what touches, sticks out or moves. */
+const tour = (page: Page, view: 'chart' | 'reverse') =>
+  page.evaluate(async (view) => {
+    const all = <T extends HTMLElement>(q: string) => [...document.querySelectorAll<T>(`#${view} ${q}`)];
+    const frame = () => new Promise(requestAnimationFrame);
+    const bad: string[] = [];
+    const places: Record<string, number[]> = { left: [], top: [], neck: [] };
+    const gap = (a: DOMRect, b: DOMRect) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+    const neck = all(view === 'reverse' ? '#lookup-neck' : innerWidth > 760 ? '#chart-neck' : '#stepper')[0];
+    function look(what: string) {
+      const tones = all('.tone').map((t) => t.getBoundingClientRect());
+      const labels = all('.bracket > span:not(.sr-only)').map((l) => l.getBoundingClientRect());
+      if (labels.length !== tones.length - 1) bad.push(`${what}: ${labels.length} brackets for ${tones.length} notes`);
+      const words = document.createRange();
+      words.selectNodeContents(document.querySelector(view === 'chart' ? '#chord-name [aria-hidden]' : '#guess [aria-hidden]')!);
+      const menus = [...document.querySelectorAll('header :is(a, summary)')].filter((m) => m.checkVisibility()).map((m) => ['top bar', m.getBoundingClientRect()] as const);
+      const others = [...menus, ['name', words.getBoundingClientRect()], ['switch', document.getElementById('modes')!.getBoundingClientRect()], ...tones.map((t) => ['note', t] as const)] as const;
+      labels.forEach((l, i) => {
+        for (const o of labels.slice(i + 1)) if (gap(l, o) < 1) bad.push(`${what}: two labels touch`);
+        for (const [kind, o] of others) if (gap(l, o) < 1) bad.push(`${what}: a label touches the ${kind}`);
+      });
+      tones.forEach((t, i) => i && t.left - tones[i - 1].right < 0 && bad.push(`${what}: two notes touch`));
+      for (const t of tones) if (gap(t, words.getBoundingClientRect()) < 1) bad.push(`${what}: a note touches the name`);
+      if (document.documentElement.scrollWidth > innerWidth) bad.push(`${what}: too wide`);
+      // a sixth bracket below the notes takes a line more: a bass from outside a chord of six notes
+      if (tones.length > 6) return;
+      places.left.push(tones[0].left);
+      places.top.push(tones[0].top + scrollY);
+      places.neck.push(neck.getBoundingClientRect().top + scrollY);
+    }
+    async function each(what: string) {
+      await frame();
+      await frame(); // what follows the size of the page is drawn by now
+      look(what);
+      const count = all('.tone').length;
+      for (let i = 1; i < count; i++) {
+        all('.tone')[i].click();
+        look(`${what} from note ${i + 1}`);
+      }
+      all('.tone')[0].click();
+    }
+    if (view === 'chart') {
+      const kinds = all<HTMLInputElement>('#kinds input').map((i) => i.value);
+      for (const [root, bass] of [['0', false], ['1', true]] as const)
+        for (const kind of kinds) {
+          all<HTMLInputElement>(`#roots input[value="${root}"]`)[0].click();
+          all<HTMLInputElement>(`#kinds input[value="${kind}"]`)[0].click();
+          if (bass) all<HTMLInputElement>('#bass input:enabled').at(-2)!.click();
+          await each(document.querySelector('#chord-name [aria-hidden]')!.textContent!);
+        }
+    } else
+      for (const notes of ['x-3-2-0-1-0', 'x-3-2-3-1-0', 'x-3-2-2-1-0', 'x-3-2-3-3-3', '8-x-8-9-10-10', 'x-3-4-2-4-2', '1-3-3-2-1-0', '3-x-3-2-1-1']) {
+        location.hash = `#notes=${notes}`;
+        await new Promise((done) => addEventListener('hashchange', done, { once: true }));
+        await each(notes);
+      }
+    // by less than a pixel, where a font has a fraction of one
+    const moved = Object.entries(places).filter(([, all]) => Math.max(...all) - Math.min(...all) >= 1).map(([what, all]) => `${what}: ${Math.min(...all)} to ${Math.max(...all)}`);
+    return { bad: bad.slice(0, 8), moved };
+  }, view);
+for (const view of ['chart', 'reverse'] as const)
+  for (const width of [1440, 1200, 927, 412, 360])
+    test(`the brackets leave room for each other, and nothing moves from chord to chord: ${view} at ${width}`, async ({ page, isMobile }) => {
+      test.skip(isMobile !== width < 700);
+      if (view === 'chart') test.slow(); // about 400 drawings
+      await open(page, view === 'chart' ? '#chord=C-maj' : '#notes=x-0-2-2-1-0');
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.locator(`#${view}`)).toBeVisible();
+      expect(await tour(page, view)).toEqual({ bad: [], moved: [] });
+    });
+
 test('steps through the shapes, on the arrows and in the list', async ({ page }) => {
   await open(page, '#chord=F-maj');
   const count = await cards(page).count();
@@ -80,8 +238,7 @@ test('puts any note in the bass, from the chord or not', async ({ page }) => {
   await expect(name(page)).toHaveText('D/F♯');
   await expect(page.locator('#chord-words')).toHaveText('D major over F♯, first inversion');
   expect(await formula(page)).toBe('1 D, 3 F♯, 5 A'); // each note once, with the bass marked in its place
-  await expect(page.locator('#formula .bass')).toHaveText(/^\s*3\s*F♯\s*$/);
-  await expect(page.locator('#formula .bass dd')).toHaveAttribute('aria-label', 'F sharp, in the bass');
+  await expect(page.locator('#formula .bass')).toHaveAccessibleName('3, F sharp, in the bass');
   await expect(place(page)).toContainText('Open chord, frets 2 to 3');
   await expect(cards(page).first()).toHaveAccessibleName(/^D major over F sharp\. Open\. Frets 2 to 3\./);
   await expect(page.locator('#shapes h3').filter({ hasText: / on the / })).toContainText(['Bass on the', 'Bass on the', 'Bass on the']);
@@ -107,7 +264,7 @@ test('puts any note in the bass, from the chord or not', async ({ page }) => {
   await pickBass(page, 'E');
   await expect(page.locator('#chord-words')).toHaveText('D major over E');
   expect(await formula(page)).toBe('1 D, 3 F♯, 5 A, 2 E'); // not in the chord, so it comes after it
-  await expect(page.locator('#formula .bass')).toHaveText(/^\s*2\s*E\s*$/);
+  await expect(page.locator('#formula .bass')).toHaveAccessibleName('2, E, in the bass');
   await pickBass(page, 'B');
   await expect(page.locator('#chord-words')).toHaveText('D major over B, also Bm7');
 
@@ -215,6 +372,13 @@ test('names the notes that are put on the neck, likeliest first', async ({ page 
   await expect(others(page)).toHaveText(['C major 6 over AC6/A']); // in words for a screen reader, and as written
   expect(await formula(page, 'guess-formula')).toBe('1 A, ♭3 C, 5 E, ♭7 G');
   await expect(page).toHaveURL(/#notes=x-0-2-0-1-0$/);
+  // the brackets of these notes, marked on the neck where they were put
+  expect(await brackets(page, 'reverse')).toEqual(['A up to C, minor 3rd, 3 half steps', 'A up to E, perfect 5th, 7 half steps', 'A up to G, minor 7th, 10 half steps']);
+  await bracket(page, 'A up to E', 'reverse').click();
+  await expect(page.locator('#lookup-neck .nk-mark.chosen')).toHaveCount(3); // the open A, and E twice
+  await expect(page.locator('#lookup-neck .pair .tip')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#lookup-neck .chosen')).toHaveCount(0);
 
   await others(page).click(); // another name for the same notes
   await expect(guess(page)).toHaveText('C6/A');
