@@ -51,6 +51,10 @@ test('every page carries its own styles', async ({ request }) => {
   for (const path of PAGES) expect(await (await request.get(path)).text(), path).not.toMatch(/rel="?stylesheet/);
 });
 
+test('no page mentions where the code is', async ({ request }) => {
+  for (const path of PAGES) expect(await (await request.get(path)).text(), path).not.toContain('github.com/rapidclock');
+});
+
 test('fits narrow, short and very wide screens', async ({ page }) => {
   for (const [width, height] of [[320, 640], [667, 375], [820, 1180], [2560, 1300]])
     for (const path of PAGES.filter((p) => p !== '404.html')) {
