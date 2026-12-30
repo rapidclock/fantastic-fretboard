@@ -150,7 +150,8 @@ function start(kept: Preferences): void {
   }
   function tell(): void {
     // a note that was just hidden can't stay chosen
-    if (!isShown(from) || !isShown(to)) from = to = null;
+    if (!isShown(from)) from = to = null;
+    if (!isShown(to)) to = null;
     joinPair();
     const held = says.querySelector<HTMLElement>(':focus-visible')?.dataset.act;
     says.innerHTML = wordsNow();
@@ -221,8 +222,9 @@ function start(kept: Preferences): void {
   }
   function setRoot(note: NoteName | null): void {
     hush();
+    // written in the other way, it is still the same root
+    if (!key || !note || pitchOf(key) !== pitchOf(note)) from = to = null;
     key = note;
-    from = to = null;
     kept.set('map.root', key ?? '');
     paint();
   }

@@ -58,8 +58,8 @@ export function patternOf(formula: readonly Degree[], root: RootString, side: Si
  * The notes in the order they are played: from the lowest root up and back.
  * A scale turns around on the highest root, because it sounds like itself only
  * from root to root. An arpeggio goes on to the highest note of its shape, the
- * way guitarists practice one. With both sides, up on the higher frets and down
- * on the lower ones.
+ * way guitarists practice one. With both sides, from the lowest root that both
+ * have, up on the higher frets and down on the lower ones.
  */
 export function routeOf(formula: readonly Degree[], root: RootString, side: Side | 'both', arpeggio = false): { spot: Spot; side: Side }[] {
   const along = (way: Side) =>
@@ -70,7 +70,6 @@ export function routeOf(formula: readonly Degree[], root: RootString, side: Side
   const lower = along(side === 'both' ? 'lower' : side);
   // what the lower frets don't reach stays on the higher ones on the way back too
   const down = [...lower, ...up.filter((n) => n.spot.above > lower[lower.length - 1].spot.above)];
-  // two sides start and meet at a root that they share
   const roots = up.filter((a) => a.spot.degree === '1' && lower.some((b) => b.spot.above === a.spot.above)).map((n) => n.spot.above);
   const start = roots[0];
   const top = arpeggio ? up[up.length - 1].spot.above : roots[roots.length - 1];

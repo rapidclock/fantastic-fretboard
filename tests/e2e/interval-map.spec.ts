@@ -19,6 +19,20 @@ const title = (page: Page) => page.locator('#map-says h2');
 const words = (page: Page) => page.locator('#map-says .words p');
 /** The rings around the two chosen notes, and the arrow between them. */
 const joined = (page: Page) => page.locator('#map-neck .pair').evaluate((g) => `${g.querySelectorAll('circle, rect').length} rings, ${g.querySelectorAll('.tip').length} arrow`);
+/** The root inside the first ring, and what it says. */
+const start = (page: Page) =>
+  page.locator('#map-neck').evaluate((neck) => {
+    const middle = (el: Element) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return [x + width / 2, y + height / 2];
+    };
+    const [x, y] = middle(neck.querySelector('.pair rect')!);
+    const at = [...neck.querySelectorAll<SVGElement>('.nk-mark')].find((m) => {
+      const [a, b] = middle(m.querySelector('.nk-dot')!);
+      return Math.hypot(a - x, b - y) < 2;
+    });
+    return at ? `${at.dataset.at} ${at.querySelector('text')!.textContent}` : 'nowhere';
+  });
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 let problems: string[];
@@ -146,20 +160,28 @@ test('the neck stays in its place, whatever the root and however it is written',
 test('starts on the low E string, whatever the root', async ({ page }) => {
   await open(page);
   await expect(page.locator('#map-strings').getByRole('radio', { name: 'low E', exact: true })).toBeChecked();
-  /** The spot inside the ring, and what it says. */
-  const start = () => page.locator('#map-neck').evaluate((neck) => {
-    const middle = (el: Element) => { const { x, y, width, height } = el.getBoundingClientRect(); return [x + width / 2, y + height / 2]; };
-    const [x, y] = middle(neck.querySelector('.pair rect')!);
-    const at = [...neck.querySelectorAll<SVGElement>('.nk-mark')].find((m) => { const [a, b] = middle(m.querySelector('.nk-dot')!); return Math.hypot(a - x, b - y) < 2; });
-    return at ? `${at.dataset.at} ${at.querySelector('text')!.textContent}` : 'nowhere';
-  });
-  expect(await start()).toBe('0-8 1');
+  expect(await start(page)).toBe('0-8 1');
   const found = [];
   for (const note of ['E', 'F', 'F sharp or G flat', 'G', 'G sharp or A flat', 'A', 'A sharp or B flat', 'B', 'C', 'C sharp or D flat', 'D', 'D sharp or E flat']) {
     await key(page, note);
-    found.push(await start());
+    found.push(await start(page));
   }
   expect(found).toEqual(['0-0 E', '0-1 F', '0-2 F♯', '0-3 G', '0-4 A♭', '0-5 A', '0-6 B♭', '0-7 B', '0-8 C', '0-9 C♯', '0-10 D', '0-11 E♭']);
+});
+
+test('leaves the start where someone put it', async ({ page }) => {
+  await open(page, '#map=Cs');
+  await press(page, '2-11'); // another C♯
+  expect(await start(page)).toBe('2-11 C♯');
+  await page.getByRole('button', { name: 'Write it as D♭' }).click();
+  expect(await start(page)).toBe('2-11 D♭');
+  await press(page, '3-10');
+  await expect(title(page)).toHaveText('major 3rd');
+  await cell(page, 4).click(); // hides the note at the end
+  await expect(title(page)).toHaveText('Start: D♭');
+  expect(await start(page)).toBe('2-11 D♭');
+  await key(page, 'C'); // another root starts on the low E string again
+  expect(await start(page)).toBe('0-8 C');
 });
 
 test('starts at the root, and another red square moves the start', async ({ page }) => {
