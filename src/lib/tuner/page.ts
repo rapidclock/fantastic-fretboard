@@ -1,5 +1,6 @@
 /** The Strobe Tuner page. The microphone is on from Start to Stop, and never while the page is hidden. */
-import { Meter, type Reading } from './meter';
+import { IN, InTune } from './in-tune';
+import { LOOKS, Meter, type Reading } from './meter';
 import { openMicrophone } from './microphone';
 import { A4, centsBetween, HIGHEST_A4, hzOf, LOWEST_A4, nameOf, nearestNote, nearestString, octaveOf, TUNINGS } from './notes';
 import { Strobe } from './strobe';
@@ -9,14 +10,12 @@ import { Preferences } from '../account/preferences';
 import { $ } from '../chord-lookup/parts';
 import { spoken } from '../harmony/notes';
 
-/** Cents within which a string counts as in tune, and past which it no longer does. */
-const IN = 1;
-const OUT = 1.4;
-/** Milliseconds that it has to stay there first, and that a string has to be off before it loses its tick. */
-const STAYS = 400;
+/** Milliseconds that a string has to be off before it loses its tick. */
 const LEAVES = 1000;
 /** Milliseconds that a string may be too faint to measure and still be the same pick. */
 const GAP = 400;
+/** Milliseconds without a pitch before the strobe goes dim. */
+const BLINK = 300;
 /** Milliseconds between two numbers: any faster and nobody can read them. */
 const NUMBERS = 125;
 const SPEAKS = 2500;
@@ -52,10 +51,11 @@ function start(kept: Preferences): Inside {
   let target: number | null = null;
   let reading: Reading | null = null;
   let age = 0;
-  /** When it last was outside of what counts as in tune, and inside. */
-  let since = 0;
+  const tuned = new InTune();
+  /** When it last was in tune. */
   let goodAt = 0;
-  let good = false;
+  /** Milliseconds of sound so far, and how many it was when a string was last heard. A page may stop for a moment, and the sound goes on. */
+  let sound = 0;
   let heardAt = 0;
   /** When a string was last picked or a pitch last changed, and that pitch: a hum that goes on for hours is nobody playing. */
   let playedAt = 0;
@@ -73,44 +73,41 @@ function start(kept: Preferences): Inside {
   /* ---------- what is heard ---------- */
   function hear(next: Reading | null) {
     const now = performance.now();
+    sound += 1000 / LOOKS;
     if (!next) {
-      if (reading) strobe.show(null, good);
+      // a faint string comes and goes, and shouldn't flicker
+      if (sound - heardAt < BLINK) return;
+      if (reading) strobe.show(null, tuned.now);
       reading = null;
-      if (now - heardAt > 1200) $('readout').classList.add('is-old');
+      if (sound - heardAt > 1200) $('readout').classList.add('is-old');
       return;
     }
     // a new pick may be another string, so it starts from nothing
-    const fresh = target === null || next.age < age || now - heardAt > GAP;
+    const fresh = target === null || next.age < age || sound - heardAt > GAP;
     const last = fresh ? null : target;
     const was = target;
     target = held ?? (tuning ? nearestString(next.steady, a4, tuning, last) : nearestNote(next.steady, a4, last));
     reading = next;
     age = next.age;
-    heardAt = now;
+    heardAt = sound;
     const goal = hzOf(midiOf(target), a4);
     const off = centsBetween(next.steady, goal);
     if (next.age < 2 || Math.abs(centsBetween(next.steady, playedHz)) > 5) {
       playedAt = now;
       playedHz = next.steady;
     }
-    if (target !== was) {
-      good = false;
-      shownAt = 0;
-    }
-    if (fresh || good || target !== was) goodAt = now;
-    if (fresh || Math.abs(off) > (good ? OUT : IN)) {
-      since = now;
-      good = false;
-    } else if (now - since > STAYS) good = true;
+    if (target !== was) shownAt = 0;
+    if (fresh || tuned.now || target !== was) goodAt = now;
+    const good = tuned.hear(off, sound, fresh || target !== was);
     // the phase itself: how far the string runs ahead of its note in a second, on a scale that is the same for every string
     strobe.show((1200 / Math.LN2) * (next.quick / goal - 1), good, off);
     if (now - shownAt > NUMBERS) {
       shownAt = now;
-      paint(off, next.steady);
+      paint(off, next.steady, good);
     }
   }
 
-  function paint(off: number, hz: number) {
+  function paint(off: number, hz: number, good: boolean) {
     if (target === null) return;
     const midi = midiOf(target);
     const name = labelOf(target);
@@ -152,7 +149,7 @@ function start(kept: Preferences): Inside {
   function clear() {
     target = null;
     reading = null;
-    good = false;
+    tuned.clear();
     $('spoken').textContent = said = '';
     deck.classList.remove('is-good');
     $('readout').classList.add('is-empty');
@@ -200,7 +197,8 @@ function start(kept: Preferences): Inside {
       if (mine.signal.aborted) return;
       on = true;
       deaf = false;
-      heardAt = aliveAt = playedAt = performance.now();
+      heardAt = sound;
+      aliveAt = playedAt = performance.now();
       paintGo();
       clear();
       // a phone that lies next to the guitar shouldn't go dark

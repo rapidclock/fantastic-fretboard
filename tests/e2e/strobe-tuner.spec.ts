@@ -6,6 +6,8 @@ import { logOut, onlineChoices, openLocked } from './pretend';
 interface Room {
   /** Sounds a string that doesn't die away, and stops the one before. Nothing for 0. */
   pluck: (hz: number) => void;
+  /** Tightens the string that sounds by this many cents, or loosens it, within a quarter of a second. */
+  turn: (cents: number) => void;
   asked: number;
   tracks: MediaStreamTrack[];
   /** Seconds of sound since the last pluck. */
@@ -36,6 +38,12 @@ async function pretend(page: Page, answer: 'allow' | 'refuse' | 'wait' = 'allow'
           before = null;
           if (!hz) return;
           const string = (before = context.createGain());
+          const partials: OscillatorNode[] = [];
+          w.turn = (cents) =>
+            partials.forEach(({ frequency }) => {
+              frequency.setValueAtTime(frequency.value, context.currentTime);
+              frequency.linearRampToValueAtTime(frequency.value * 2 ** (cents / 1200), context.currentTime + 0.25);
+            });
           string.gain.setValueAtTime(0, now);
           string.gain.setTargetAtTime(1, now + 0.08, 0.002);
           string.connect(out);
@@ -46,6 +54,7 @@ async function pretend(page: Page, answer: 'allow' | 'refuse' | 'wait' = 'allow'
             level.gain.value = 0.06 / n;
             partial.connect(level).connect(string);
             partial.start();
+            partials.push(partial);
           }
         };
         w.tracks.push(...out.stream.getTracks());
@@ -112,6 +121,29 @@ test('hears any note and says how far off it is', async ({ page }) => {
   await expect.poll(() => live(page)).toBe(0);
   await expect(page.locator('#readout')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused();
+});
+
+test('is in tune within two cents, and stays so while the pitch drops a little', async ({ page }) => {
+  await pretend(page);
+  await open(page);
+  await start(page);
+  const by = (off: number) => expect.poll(async () => Math.abs((await cents(page)) - off), { timeout: 15_000 }).toBeLessThan(0.15);
+  const turn = (by: number) => page.evaluate((cents) => (window as unknown as Room).turn(cents), by);
+  await pluck(page, off(196, 1.7));
+  await expect(page.locator('#deck')).toHaveClass(/is-good/);
+  await expect(advice(page)).toHaveText('In tune');
+  await turn(-4.2);
+  await by(-2.5);
+  await expect(page.locator('#deck')).toHaveClass(/is-good/);
+  await turn(-2.5);
+  await by(-5);
+  await expect(page.locator('#deck')).not.toHaveClass(/is-good/);
+  await expect(advice(page)).toHaveText('Tune up');
+  // from there, being as close as before isn't enough
+  await turn(2.5);
+  await by(-2.5);
+  await expect(page.locator('#deck')).not.toHaveClass(/is-good/);
+  await expect(advice(page)).toHaveText('Tune up');
 });
 
 test('turns the rings right for sharp and left for flat, at the right speed', async ({ page }) => {
