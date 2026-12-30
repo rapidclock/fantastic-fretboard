@@ -274,6 +274,7 @@ export class BarView {
   rest(): void {
     this.last = null;
     this.light([]);
+    for (const { head } of this.rows) head.style.visibility = 'hidden';
     this.box.classList.remove('is-playing', 'is-silent');
     this.swing(performance.now(), true);
   }

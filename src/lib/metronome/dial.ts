@@ -80,7 +80,7 @@ export function turnable(box: HTMLElement, ring: HTMLElement, now: () => number,
     const { angle, far } = at(e);
     const by = between(turning.angle, angle);
     turning.angle = angle;
-    if (far < 0.25) return; // so close to the middle, a small move is a big turn
+    if (far < 0.25 || !by) return; // so close to the middle, a small move is a big turn
     if (Math.round(turning.bpm) !== now()) turning.bpm = now(); // it went up by itself meanwhile
     // it stops at both ends, and comes back from there at once
     turning.bpm = Math.min(TEMPO.most, Math.max(TEMPO.least, turning.bpm + (by / 360) * TURN));

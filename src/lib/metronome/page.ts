@@ -2,8 +2,9 @@
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
 import { BarView } from './bar-view';
+import { barsOf, ClimbView, clock, inWords, many, secondsTo, temposOf, type Climb } from './climb';
 import { degreesOf, turnable } from './dial';
-import { clampTempo, countedNotes, groupings, meterOf, spokenNote, TEMPO, tempoName, type Bottom } from './meter';
+import { beatsOf, clampTempo, countedNotes, groupings, meterOf, spokenNote, TEMPO, tempoName, type Bottom } from './meter';
 import { drawCounted, drawFigure } from './notes';
 import * as pattern from './pattern';
 import { canSwing, figuresFor, fromText, grooveOf, GROOVES, isEdited, SWING, toText, usual, type Kind, type State } from './pattern';
@@ -31,10 +32,11 @@ export function readSaved(text: string): Saved {
   }
 }
 
-const TABS = ['tempo', 'sign', 'pattern', 'practice', 'saved'] as const;
+const TABS = ['tempo', 'sign', 'pattern', 'speed', 'options', 'saved'] as const;
 type Tab = (typeof TABS)[number];
 
 function start(kept: Preferences): void {
+  let tab: Tab = 'tempo';
   let state: State = fromText(kept.get(NOW, '')) ?? usual();
   let saved = readSaved(kept.get(SAVED, '[]'));
   const tapped = new Taps();
@@ -42,7 +44,7 @@ function start(kept: Preferences): void {
   // the layouts, with the same widths and heights as in the styles
   const phone = matchMedia('(max-width: 43.75em) and (min-height: 31.26em), (max-width: 34.99em)');
   const onSide = matchMedia('(min-width: 35em) and (max-height: 31.25em)');
-  const roomy = matchMedia('(min-width: 100em) and (min-height: 57.5em)');
+  const roomy = matchMedia('(min-width: 100em) and (min-height: 68em)');
   const low = matchMedia('(max-height: 46em)');
   const volume = $<HTMLInputElement>('volume');
   volume.value = String(kept.get(VOLUME, 80));
@@ -62,61 +64,85 @@ function start(kept: Preferences): void {
   );
   const view = new BarView($('bar'), (beat, step, lane) => set(pattern.withStep(state, beat, step, lane)), () => calm.matches, () => low.matches);
 
-  /* Practice */
+  /* Speed up, and the options of everything else */
 
+  /** Whether Speed up is what plays. It has its own start and end, so the timer and the silent bars have no part in it. */
+  let climbing = false;
   const number = (id: string) => {
     const input = $<HTMLInputElement>(id);
     return Math.min(Number(input.max), Math.max(Number(input.min), Math.round(Number(input.value)) || Number(input.min)));
   };
   const isOn = (id: string) => $<HTMLInputElement>(id).checked;
-  const FIELDS = ['faster-from', 'faster-to', 'faster-add', 'faster-every', 'gap-play', 'gap-rest', 'timer-minutes', 'timer-bars'];
-  const DRILLS = ['faster', 'gap', 'timer'];
-  /** In this order in the account. The last two came later, so older ones end before them. */
-  const SWITCHES = [...DRILLS, ...FIELDS.slice(0, 7), 'by-bars', 'timer-bars'];
+  const FIELDS = ['climb-from', 'climb-to', 'climb-add', 'climb-every', 'gap-play', 'gap-rest', 'timer-minutes', 'timer-bars'];
+  /** In this order in the account. The first one was a switch for Speed up, and the last two came later, so older texts end before them. */
+  const PRACTISED = [null, 'gap', 'timer', ...FIELDS.slice(0, 7), 'by-bars', 'timer-bars'];
   function keepPractice() {
-    kept.set(PRACTICE, SWITCHES.map((id) => (FIELDS.includes(id) ? number(id) : Number(isOn(id)))).join(' '));
+    kept.set(PRACTICE, PRACTISED.map((id) => (!id ? 0 : FIELDS.includes(id) ? number(id) : Number(isOn(id)))).join(' '));
   }
   function readPractice() {
     const values = kept.get(PRACTICE, '').split(' ').map(Number);
-    if ([SWITCHES.length - 2, SWITCHES.length].includes(values.length) && values.every(Number.isFinite))
+    if ([PRACTISED.length - 2, PRACTISED.length].includes(values.length) && values.every(Number.isFinite))
       values.forEach((value, i) => {
-        const input = $<HTMLInputElement>(SWITCHES[i]);
-        if (!FIELDS.includes(input.id)) return void (input.checked = !!value);
+        const id = PRACTISED[i];
+        if (!id) return;
+        const input = $<HTMLInputElement>(id);
+        if (!FIELDS.includes(id)) return void (input.checked = !!value);
         input.value = String(value);
-        input.value = String(number(input.id));
+        input.value = String(number(id));
       });
-    paintPractice();
+    climb = typed();
+    paintOptions();
   }
-  const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-  function paintPractice() {
+  /** The numbers in the fields. */
+  const typed = (): Climb => {
+    const from = number('climb-from');
+    return { from, to: Math.max(from, number('climb-to')), add: number('climb-add'), every: number('climb-every') };
+  };
+  /** The same, once nobody is typing in them any more. This is what plays. */
+  let climb = typed();
+  /** A bar's length in the note that the tempo counts. */
+  const long = () => state.meter.top / state.counted;
+  const climbView = new ClimbView($('climb'), (now, step) => {
+    const from = step * now.every;
+    return `${temposOf(now)[step]} · ${now.every === 1 ? `bar ${from + 1}` : `bars ${from + 1} to ${from + now.every}`} · at ${clock(secondsTo(now, long(), from))}`;
+  });
+  function paintClimb(now = climb) {
+    climbView.show(now);
+    $('climb-bars').textContent = now.every === 1 ? 'bar' : 'bars';
+    $('climb-is').textContent = `${many(barsOf(now), 'bar')} · ${inWords(secondsTo(now, long(), barsOf(now)))}`;
+    $('speed-is').textContent = `${now.from}–${now.to}`;
+  }
+  function paintOptions() {
     const byBars = isOn('by-bars');
     $('timer-minutes').hidden = byBars;
     $('timer-bars').hidden = !byBars;
     const about: Record<string, string> = {
-      faster: `${number('faster-from')} to ${number('faster-to')}, up ${number('faster-add')} every ${number('faster-every') === 1 ? 'bar' : `${number('faster-every')} bars`}`,
-      gap: `Play ${number('gap-play')}, then ${number('gap-rest')} silent`,
       timer: `Stop after ${byBars ? many(number('timer-bars'), 'bar') : many(number('timer-minutes'), 'minute')}`,
+      gap: `Play ${number('gap-play')}, then ${number('gap-rest')} silent`,
     };
-    for (const id of DRILLS) {
+    for (const id of ['timer', 'gap']) {
       $(`${id}-how`).hidden = !isOn(id);
       $(`${id}-about`).hidden = isOn(id);
       $(`${id}-about`).textContent = about[id];
     }
-    const on = DRILLS.filter(isOn);
-    $('practice-is').textContent = on.length ? 'On' : 'Off';
-    $('practice-is').classList.toggle('is-on', on.length > 0);
-    // what is on stays in sight, also when another tab is open
-    resting = on.map((id) => (id === 'faster' ? `${number('faster-from')} to ${number('faster-to')}` : id === 'gap' ? 'Silent bars' : about.timer)).join(' · ');
-    if (!player.playing) $('passed').textContent = resting;
+    const timer = byBars ? many(number('timer-bars'), 'bar') : `${number('timer-minutes')} min`;
+    $('options-is').textContent = isOn('timer') && isOn('gap') ? '2 on' : isOn('timer') ? timer : isOn('gap') ? 'Silent' : 'Off';
+    paintTaken();
   }
-  /** What stands under the bar while nothing plays. */
-  let resting = '';
+  /** A mark on what has a part in what plays, or will. */
+  function paintTaken() {
+    $('speed-is').classList.toggle('is-on', climbing);
+    $('options-is').classList.toggle('is-on', !climbing && (isOn('timer') || isOn('gap')));
+  }
 
   const program = (): Program => ({
     beats: pattern.beatsToPlay(state),
-    ...(isOn('faster') && { faster: { add: number('faster-add'), every: number('faster-every'), to: number('faster-to') } }),
-    ...(isOn('gap') && { gaps: { play: number('gap-play'), rest: number('gap-rest') } }),
-    ...(isOn('timer') && (isOn('by-bars') ? { bars: number('timer-bars') } : { seconds: number('timer-minutes') * 60 })),
+    ...(climbing
+      ? { climb: { tempos: temposOf(climb), every: climb.every } }
+      : {
+          ...(isOn('gap') && { gaps: { play: number('gap-play'), rest: number('gap-rest') } }),
+          ...(isOn('timer') && (isOn('by-bars') ? { bars: number('timer-bars') } : { seconds: number('timer-minutes') * 60 })),
+        }),
   });
 
   /* Playing */
@@ -125,13 +151,20 @@ function start(kept: Preferences): void {
   let frame = 0;
   /** When the timer was switched on, if that was later. */
   let timed = 0;
-  async function go() {
+  async function go(speedUp = false) {
     commit();
-    if (isOn('faster')) setTempo(number('faster-from'));
+    if (speedUp) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#panel-speed input')?.blur(); // takes the number that is being typed
+    cancelAnimationFrame(frame); // it may still play something else
+    climbing = speedUp;
+    if (climbing) {
+      state = { ...state, bpm: climb.from };
+      paintTempo();
+    }
     paintPlaying(true);
     began = timed = 0;
     $('trouble').hidden = true;
     if (!(await player.start(() => [program(), state.bpm]))) {
+      climbing = false;
       paintPlaying(false);
       $('trouble').hidden = false;
       return;
@@ -140,16 +173,31 @@ function start(kept: Preferences): void {
     if (!player.playing) return;
     frame = requestAnimationFrame(tick);
     // on a phone that lies on its side the bar goes away with the page
-    if (onSide.matches) $('bar').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
+    if (onSide.matches && !climbing) $('bar').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
   }
+  /** Whether it was Speed up that stopped. The buttons of a headphone or a keyboard then start it again. */
+  let climbed = false;
   function stop() {
     player.stop();
     cancelAnimationFrame(frame);
     view.rest();
+    climbed = climbing;
+    climbing = false;
     paintPlaying(false);
     keepSoon();
   }
-  const toggle = () => (player.playing ? stop() : void go());
+  /** On a phone the big button starts what is in sight. Elsewhere Speed up has its own. */
+  const forClimb = () => (phone.matches || onSide.matches) && tab === 'speed';
+  const toggle = () => (player.playing ? stop() : void go(forClimb()));
+  /** Someone who sets the tempo while it climbs wants to stay there. It plays on, as after Start, at the tempo that is shown. */
+  function stay() {
+    if (!climbing) return;
+    climbing = false;
+    timed = performance.now();
+    player.change(program());
+    player.tempo(state.bpm);
+    paintPlaying(true);
+  }
   function tick(now: number) {
     if (!player.playing) return;
     frame = requestAnimationFrame(tick);
@@ -157,22 +205,39 @@ function start(kept: Preferences): void {
     if (!heard) return;
     const { place, phase } = heard;
     began ||= now;
-    // the tempo that is heard, which a drill may have changed
-    if (isOn('faster') && Math.round(place.bpm) !== state.bpm && now - touched > 400) {
-      state = { ...state, bpm: Math.round(place.bpm) };
-      paintTempo();
-    }
     view.move(place.bar, place.beat, phase, place.silent, now);
-    const timer = isOn('timer') && !isOn('by-bars');
-    const seconds = timer ? Math.max(0, Math.ceil(number('timer-minutes') * 60 - (now - Math.max(began, timed)) / 1000)) : Math.floor((now - began) / 1000);
-    const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}${timer ? ' left' : ''}`;
-    const words = [time, `Bar ${place.bar + 1}`, place.left && `${many(place.left, 'bar')} left`, place.silent && 'Silent'].filter(Boolean).join(' · ');
-    if ($('passed').textContent !== words) $('passed').textContent = words;
+    let words: (string | number | false | undefined)[];
+    if (climbing) {
+      // the tempo that is heard
+      if (Math.round(place.bpm) !== state.bpm) {
+        state = { ...state, bpm: Math.round(place.bpm) };
+        paintTempo(false);
+      }
+      const beats = beatsOf(state.meter).map((beat) => beat.length);
+      const beat = place.beat % beats.length;
+      const all = barsOf(climb);
+      if (place.climb?.bars !== all) return; // the numbers have just changed, and this is from before
+      const { passed } = place.climb;
+      const at = passed + (beats.slice(0, beat).reduce((a, b) => a + b, 0) + phase * beats[beat]) / state.meter.top;
+      climbView.move(at);
+      words = [`Bar ${passed + 1} of ${all}`, `${clock(secondsTo(climb, long(), all) - secondsTo(climb, long(), at))} left`];
+    } else {
+      const timer = isOn('timer') && !isOn('by-bars');
+      const time = timer ? `${clock(number('timer-minutes') * 60 - (now - Math.max(began, timed)) / 1000)} left` : clock(Math.floor((now - began) / 1000));
+      words = [time, `Bar ${place.bar + 1}`, place.left && `${many(place.left, 'bar')} left`, place.silent && 'Silent'];
+    }
+    const text = words.filter(Boolean).join(' · ');
+    if ($('passed').textContent !== text) $('passed').textContent = text;
   }
+  const paintStart = () => ($('start-word').textContent = $('start').classList.contains('is-playing') ? 'Stop' : forClimb() ? 'Speed up' : 'Start');
   function paintPlaying(on: boolean) {
-    $('start-word').textContent = on ? 'Stop' : 'Start';
-    $('metronome').classList.toggle('is-playing', on);
-    if (!on) $('passed').textContent = resting;
+    $('climb-word').textContent = climbing ? 'Stop' : 'Speed up';
+    $('start').classList.toggle('is-playing', on);
+    $('climb-start').classList.toggle('is-playing', climbing);
+    paintStart();
+    if (!climbing) climbView.move(null);
+    paintTaken();
+    if (!on) $('passed').textContent = '';
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
   }
 
@@ -192,11 +257,10 @@ function start(kept: Preferences): void {
   // someone who leaves right after a change still finds it next time. Before Preferences hears of it, which then saves it online
   addEventListener('visibilitychange', () => document.hidden && keeping && keep(), true);
   addEventListener('pagehide', () => keeping && keep(), true);
-  /** When the tempo was last changed by hand. */
-  let touched = 0;
+  /** By hand. */
   function setTempo(bpm: number) {
-    touched = performance.now();
     const next = clampTempo(bpm);
+    stay();
     if (next !== state.bpm) {
       state = { ...state, bpm: next };
       player.tempo(next);
@@ -210,7 +274,10 @@ function start(kept: Preferences): void {
     const before = state;
     if (next.kind !== before.kind) left.set(before.kind, before);
     state = next;
-    if (next.bpm !== before.bpm) player.tempo(next.bpm);
+    if (next.bpm !== before.bpm) {
+      stay();
+      player.tempo(next.bpm);
+    }
     if (next.kind !== before.kind || next.sound !== before.sound || next.from !== before.from) player.refresh();
     player.change(program());
     paint();
@@ -222,9 +289,10 @@ function start(kept: Preferences): void {
   const ring = $('ring');
   const big = $<HTMLInputElement>('bpm');
   const steps = [...document.querySelectorAll<HTMLButtonElement>('#metronome .step')];
-  function paintTempo() {
+  /** A tempo that comes by itself leaves alone what someone is typing. */
+  function paintTempo(byHand = true) {
     const { bpm } = state;
-    if (document.activeElement !== big || Number(big.value) !== bpm) big.value = String(bpm);
+    if (document.activeElement !== big || (byHand && Number(big.value) !== bpm)) big.value = String(bpm);
     ring.setAttribute('aria-valuenow', String(bpm));
     ring.setAttribute('aria-valuetext', `${bpm} beats a minute`);
     ring.style.setProperty('--turned', `${degreesOf(bpm)}deg`);
@@ -251,6 +319,8 @@ function start(kept: Preferences): void {
           : `<label><input type="radio" name="counted" value="${length}"${length === counted ? ' checked' : ''} aria-label="Count ${name}s" /><span>${glyph}</span></label>`;
       })
       .join('');
+    // Speed up counts the same one, and says so where there is a choice
+    $('climb-note').innerHTML = notes.length > 1 ? `${drawCounted(counted, meter.bottom)}<span class="sr-only">${spokenNote(counted, meter.bottom)}s</span>` : '';
     paintTempo();
     // time signature
     const sign = `${meter.top}/${meter.bottom}`;
@@ -297,6 +367,7 @@ function start(kept: Preferences): void {
     bar.setAttribute('role', kind === 'poly' ? 'img' : 'group');
     bar.setAttribute('aria-label', kind === 'poly' ? `${state.across} clicks spread over ${state.grid.length} beats` : 'The bar. Each step has a button on every string.');
     view.show(state);
+    paintClimb();
     paintSaved();
   }
   function openOther(open: boolean) {
@@ -306,7 +377,6 @@ function start(kept: Preferences): void {
 
   /* Tabs: on a phone the dial is one of them, and with enough room there are none. */
 
-  let tab: Tab = 'tempo';
   function paintTabs() {
     const shown = tab === 'tempo' && !phone.matches ? 'pattern' : tab;
     for (const id of TABS) {
@@ -315,6 +385,7 @@ function start(kept: Preferences): void {
       b.tabIndex = id === shown ? 0 : -1;
       $(`panel-${id}`).hidden = !(id === shown || roomy.matches || (id === 'tempo' && !phone.matches));
     }
+    paintStart();
     // where the dial is always there, the Tab key goes from a tab to what it opened
     const [tabs, dial] = [$('tabs'), $('panel-tempo')];
     if ((tabs.nextElementSibling === dial) === phone.matches) return;
@@ -356,7 +427,7 @@ function start(kept: Preferences): void {
     openTab(b.id.slice(4) as Tab);
     b.focus({ preventScroll: true });
   });
-  for (const width of [phone, roomy]) width.addEventListener('change', relay);
+  for (const layout of [phone, onSide, roomy]) layout.addEventListener('change', relay);
   low.addEventListener('change', () => view.show(state));
 
   /* Saved ones */
@@ -420,7 +491,10 @@ function start(kept: Preferences): void {
     const b = (e.target as Element).closest<HTMLElement>('button');
     if (!b) return;
     const i = Number(b.dataset.i);
-    if (b.classList.contains('load')) return set(fromText(saved[i][1])!);
+    if (b.classList.contains('load')) {
+      stay();
+      return set(fromText(saved[i][1])!);
+    }
     keepSaved(saved.filter((_, at) => at !== i));
     ($('saved').querySelectorAll<HTMLElement>('.drop')[Math.min(i, saved.length - 1)] ?? $('save')).focus();
   });
@@ -444,7 +518,6 @@ function start(kept: Preferences): void {
     typing = setTimeout(commit, 600);
     if (typed * 10 > TEMPO.most) commit(); // 20 may still become 200
   });
-  big.addEventListener('focus', () => big.select());
   big.addEventListener('blur', () => {
     commit();
     paintTempo();
@@ -575,7 +648,7 @@ function start(kept: Preferences): void {
     swinging = requestAnimationFrame(() => set({ ...state, swing: Number($<HTMLInputElement>('swing').value) }));
   });
 
-  /* Sound and practice */
+  /* Sound, speed up and options */
 
   $('sound').addEventListener('change', () => {
     set({ ...state, sound: $<HTMLSelectElement>('sound').value as ClickSound });
@@ -583,23 +656,45 @@ function start(kept: Preferences): void {
   });
   volume.addEventListener('input', () => player.setVolume(loudness()));
   volume.addEventListener('change', () => kept.set(VOLUME, Number(volume.value)));
-  $('panel-practice').addEventListener('change', (e) => {
+  // what is typed takes the place of the old number. Some browsers put the cursor somewhere after the focus, so it is done again after the press
+  let byPointer = false;
+  let entered: EventTarget | null = null;
+  $('metronome').addEventListener('focusin', (e) => {
+    const input = e.target as HTMLInputElement;
+    const takes = input.matches('#bpm, [type="number"]');
+    if (takes) input.select();
+    entered = takes && byPointer ? input : null;
+  });
+  $('metronome').addEventListener('click', (e) => {
+    if (entered && e.target === entered) (e.target as HTMLInputElement).select();
+    entered = null;
+  });
+  $('climb-start').addEventListener('click', () => (climbing ? stop() : void go(true)));
+  // the timeline follows every number that is typed, but what plays waits until it is done
+  $('panel-speed').addEventListener('input', () => !climbing && paintClimb(typed()));
+  $('panel-speed').addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    input.value = String(number(input.id));
+    // the last tempo is never below the first
+    const [from, to] = [$<HTMLInputElement>('climb-from'), $<HTMLInputElement>('climb-to')];
+    if (Number(from.value) > Number(to.value)) (input === from ? to : from).value = input.value;
+    climb = typed();
+    if (climbing) player.change(program());
+    paintClimb();
+    keepPractice();
+  });
+  $('panel-options').addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement;
     if (input.type === 'number') input.value = String(number(input.id));
     if (input.id === 'timer' || input.name === 'timer-by') timed = performance.now();
-    if (input.id === 'faster' && input.checked && player.playing) setTempo(number('faster-from'));
-    // the last tempo is never below the first
-    const [from, to] = [$<HTMLInputElement>('faster-from'), $<HTMLInputElement>('faster-to')];
-    if ((input === from || input === to) && number('faster-from') > number('faster-to')) (input === from ? to : from).value = input.value;
-    player.change(program());
-    paintPractice();
+    if (!climbing) player.change(program());
+    paintOptions();
     keepPractice();
     if (input.type === 'checkbox') reveal();
   });
 
   /* Keys: space starts and stops, T taps, up and down change the tempo */
 
-  let byPointer = false;
   document.addEventListener('pointerdown', () => (byPointer = true), true);
   const isTyping = (e: Element) => e.matches('input:not([type="radio"], [type="checkbox"], [type="range"]), textarea, [contenteditable]');
   const takes = (e: KeyboardEvent) => {
@@ -632,7 +727,7 @@ function start(kept: Preferences): void {
   $('start').addEventListener('click', toggle);
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: 'Metronome', artist: 'Fantastic Fretboard' });
-    navigator.mediaSession.setActionHandler('play', () => !player.playing && void go());
+    navigator.mediaSession.setActionHandler('play', () => !player.playing && void go(climbed));
     navigator.mediaSession.setActionHandler('pause', () => player.playing && stop());
     navigator.mediaSession.setActionHandler('stop', () => player.playing && stop());
   }

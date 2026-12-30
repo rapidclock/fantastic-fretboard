@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countOf, rowsOf } from '../../src/lib/metronome/bar-view';
+import { barsOf, clock, inWords, numbered, secondsTo, temposOf, type Climb } from '../../src/lib/metronome/climb';
 import { between, degreesOf, Wheel } from '../../src/lib/metronome/dial';
 import { beatsOf, clampTempo, countedNotes, groupings, meterOf, spokenNote, tempoName, type Bottom } from '../../src/lib/metronome/meter';
 import * as p from '../../src/lib/metronome/pattern';
@@ -95,13 +96,44 @@ describe('the clock', () => {
     expect(run.places.at(-1)!.beat).toBe(1);
   });
 
-  it('speeds up at the start of every so many bars, and stops there', () => {
+  it('climbs from tempo to tempo at the start of a bar, and ends after the last', () => {
     const run = record();
-    run.sequencer.start({ ...bar(2), faster: { add: 7, every: 2, to: 80 } }, 60, 0);
-    run.play(20);
-    const byBar = run.places.filter((x) => x.beat === 0).map((x) => x.bpm);
-    expect(byBar.slice(0, 10)).toEqual([60, 60, 67, 67, 74, 74, 80, 80, 80, 80]);
-    expect(run.places.every((x, i) => x.bpm === byBar[Math.floor(i / 2)])).toBe(true);
+    run.sequencer.start({ ...bar(2), climb: { tempos: [60, 67, 74, 80], every: 2 } }, 60, 0);
+    run.play(30);
+    expect(run.places.filter((x) => x.beat === 0).map((x) => x.bpm)).toEqual([60, 60, 67, 67, 74, 74, 80, 80]);
+    expect(run.places.filter((x) => x.beat === 1).map((x) => x.bpm)).toEqual([60, 60, 67, 67, 74, 74, 80, 80]);
+    expect(run.hits).toHaveLength(16);
+    expect(run.sequencer.running).toBe(false);
+  });
+
+  // 80 to 120, up 5 every 4 bars, is at 105 from bar 21 to 24. Something changes in the second of these
+  it.each<[string, Partial<Climb>, rest: string, climbed: number]>([
+    ['nothing, or only the pattern', {}, '105x3 110x4 115x4 120x4', 21],
+    ['fewer bars at each', { every: 2 }, '105x1 110x2 115x2 120x2', 11],
+    ['more bars at each', { every: 8 }, '105x7 110x8 115x8 120x8', 41],
+    ['bigger steps', { add: 10 }, '105x1 110x4 120x4', 11],
+    ['smaller steps', { add: 1, to: 107 }, '105x3 106x4 107x4', 101],
+    ['a higher start', { from: 100 }, '105x3 110x4 115x4 120x4', 5],
+    ['a start that is higher than now', { from: 118, add: 1 }, '105x1 118x4 119x4 120x4', 0],
+    ['a higher end', { to: 125 }, '105x3 110x4 115x4 120x4 125x4', 21],
+    ['a lower end', { to: 100 }, '105x1', 19],
+  ])('goes on from the tempo that plays when the climb changes meanwhile: %s', (_, change, rest, climbed) => {
+    const before: Climb = { from: 80, to: 120, add: 5, every: 4 };
+    const after = { ...before, ...change };
+    const run = record();
+    run.sequencer.start({ ...bar(2), climb: { tempos: temposOf(before), every: before.every } }, 80, 0);
+    while (run.places.at(-1)!.bar < 21) run.play(0.1);
+    expect(run.places.at(-1)).toMatchObject({ bpm: 105, bar: 21, climb: { passed: 21, bars: 36 } });
+    // twice, because every change of the pattern sends the climb again
+    for (let i = 0; i < 2; i++) run.sequencer.change({ ...bar(2, 2), climb: { tempos: temposOf(after), every: after.every } }, run.at());
+    expect(run.places.at(-1)!.climb).toEqual({ passed: climbed, bars: barsOf(after) });
+    const bars = () => [...new Map(run.places.filter((x) => x.bar >= 21).map((x) => [x.bar, x])).values()];
+    run.play(200);
+    expect(run.sequencer.running).toBe(false);
+    const counts = new Map<number, number>();
+    for (const { bpm } of bars()) counts.set(bpm, (counts.get(bpm) ?? 0) + 1);
+    expect([...counts].map(([bpm, n]) => `${bpm}x${n}`).join(' ')).toBe(rest);
+    expect(run.places.at(-1)!.climb!.passed).toBe(barsOf(after) - 1); // it is always the last bar that is the end
   });
 
   it('goes silent for whole bars and comes back in time', () => {
@@ -132,16 +164,16 @@ describe('the clock', () => {
     expect(run.hits).toHaveLength(12);
     expect(run.ended() / RATE).toBeCloseTo(6, 1);
     expect(run.places.map((x) => x.left)).toEqual([3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1]);
-    // at any tempo, and with silent bars, which count as well
-    const faster = record();
-    faster.sequencer.start({ ...bar(2), bars: 10, gaps: { play: 1, rest: 1 }, faster: { add: 10, every: 1, to: 300 } }, 60, 0);
-    faster.play(60);
-    expect(faster.places.at(-1)).toMatchObject({ bar: 9, bpm: 150, silent: true, left: 1 });
-    expect(faster.sequencer.running).toBe(false);
+    // silent bars count as well
+    const gaps = record();
+    gaps.sequencer.start({ ...bar(2), bars: 10, gaps: { play: 1, rest: 1 } }, 200, 0);
+    gaps.play(60);
+    expect(gaps.places.at(-1)).toMatchObject({ bar: 9, silent: true, left: 1 });
+    expect(gaps.sequencer.running).toBe(false);
   });
 });
 
-describe('drills that are switched on while it plays', () => {
+describe('options that are switched on while it plays', () => {
   it('count from that moment', () => {
     const run = record();
     run.sequencer.start(bar(2), 120, 0); // bars of one second
@@ -182,11 +214,66 @@ describe('drills that are switched on while it plays', () => {
     const other = record();
     other.sequencer.start(bar(2), 120, 0);
     other.play(3.2);
-    other.sequencer.change({ ...bar(2), gaps: { play: 2, rest: 1 }, faster: { add: 60, every: 2, to: 180 } }, other.at());
+    other.sequencer.change({ ...bar(2), gaps: { play: 2, rest: 1 } }, other.at());
     other.play(4);
-    const firsts = other.places.filter((x) => x.beat === 0);
-    expect(firsts.filter((x) => x.silent).map((x) => x.bar)).toEqual([5, 8]);
-    expect(firsts.find((x) => x.bpm === 180)!.bar).toBe(5);
+    expect(other.places.filter((x) => x.beat === 0 && x.silent).map((x) => x.bar)).toEqual([5]);
+  });
+});
+
+describe('speed up', () => {
+  const climb: Climb = { from: 80, to: 120, add: 5, every: 4 };
+  it('goes through every tempo up to the last, also when the last step is smaller', () => {
+    expect(temposOf(climb)).toEqual([80, 85, 90, 95, 100, 105, 110, 115, 120]);
+    expect(barsOf(climb)).toBe(36);
+    expect(temposOf({ ...climb, add: 15 })).toEqual([80, 95, 110, 120]);
+    expect(temposOf({ ...climb, to: 80 })).toEqual([80]);
+  });
+
+  it('knows how long that takes', () => {
+    // four bars of four beats at each tempo, by hand
+    const seconds = [80, 85, 90, 95, 100, 105, 110, 115, 120].reduce((sum, bpm) => sum + (16 * 60) / bpm, 0);
+    expect(secondsTo(climb, 4, 36)).toBeCloseTo(seconds, 9);
+    expect(secondsTo(climb, 4, 0)).toBe(0);
+    expect(secondsTo(climb, 4, 4)).toBe(12);
+    expect(secondsTo(climb, 4, 6.5)).toBeCloseTo(12 + (10 * 60) / 85, 9);
+    expect(secondsTo(climb, 4, 99)).toBeCloseTo(seconds, 9); // there is nothing after the end
+  });
+
+  it.each([
+    ['4/4', climb, p.usual()],
+    ['6/8 in dotted quarters', { from: 47, to: 131, add: 13, every: 3 }, p.withMeter(p.usual(), meterOf(6, 8))],
+    ['7/8 in quarters', { from: 100, to: 143, add: 11, every: 1 }, p.withMeter(p.usual(), meterOf(7, 8))],
+    ['7/8 in eighths', { from: 200, to: 300, add: 50, every: 2 }, p.withCounted(p.withMeter(p.usual(), meterOf(7, 8)), 1)],
+    ['a clave of two bars', { from: 90, to: 180, add: 7, every: 1 }, p.withGroove(p.usual(), 'son32')],
+    ['7 against 4', { from: 90, to: 120, add: 10, every: 3 }, p.withPolyrhythm(p.usual(), 7, 4)],
+  ] as [string, Climb, p.State][])('foretells to the sample when the last bar ends: %s', (_, how, it) => {
+    const run = record();
+    run.sequencer.start({ beats: p.beatsToPlay(it), climb: { tempos: temposOf(how), every: how.every } }, how.from, 0);
+    const all = secondsTo(how, it.meter.top / it.counted, barsOf(how));
+    run.play(all - 0.01);
+    expect(run.sequencer.running).toBe(true);
+    expect(run.places.at(-1)!.bar).toBe(barsOf(how) - 1);
+    const { frame, length } = run.places.at(-1)!;
+    expect(frame + length).toBeCloseTo(all * RATE, 3);
+    run.play(0.02);
+    expect(run.sequencer.running).toBe(false);
+  });
+
+  it('writes times the way people read them', () => {
+    expect([0, 4.2, 59.9995, 60, 87.4, 600, 3725].map(clock)).toEqual(['0:00', '0:05', '1:00', '1:00', '1:28', '10:00', '1:02:05']);
+    expect([0, 41, 60, 87.4, 600, 3600, 3725, 7200].map(inWords)).toEqual(['0 s', '41 s', '1 min', '1 min 28 s', '10 min', '1 h', '1 h 3 min', '2 h']);
+  });
+
+  it('numbers as many steps as there is room for, and always the first and the last', () => {
+    expect(numbered(1, 300)).toEqual([0]);
+    expect(numbered(9, 900)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(numbered(9, 354)).toEqual([0, 2, 4, 6, 8]);
+    for (const width of [250, 284, 354, 640, 1140])
+      for (let steps = 2; steps <= 491; steps++) {
+        const at = numbered(steps, width).map((i) => Math.min((i * width) / steps, width - 42));
+        expect([numbered(steps, width)[0], numbered(steps, width).at(-1)]).toEqual([0, steps - 1]);
+        at.slice(1).forEach((x, i) => expect(x - at[i], `${steps} steps in ${width}`).toBeGreaterThanOrEqual(41.999));
+      }
   });
 });
 
