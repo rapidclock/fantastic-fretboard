@@ -25,7 +25,9 @@ interface Look {
   pad: number;
   /** Between two strings. */
   gap: number;
+  /** The height under the wood, and how far down in it the counts stand. */
   under: number;
+  count: number;
   /** The narrowest that a step may get. */
   step: number;
 }
@@ -68,9 +70,10 @@ export function rowsOf(lengths: readonly number[], bars: number, fits: (from: nu
   return split(each);
 }
 
-export function measure(state: State, width: number): Geometry {
+/** `low` for a window without much height. */
+export function measure(state: State, width: number, low = false): Geometry {
   const small = width < 620;
-  const look: Look = small ? { gutter: 63, pad: 25, gap: 42, under: 38, step: 30 } : { gutter: 92, pad: 32, gap: 54, under: 50, step: 34 };
+  let look: Look = small ? { gutter: 63, pad: 22, gap: 38, under: 33, count: 25, step: 30 } : { gutter: 92, pad: 32, gap: 54, under: 50, count: 34, step: 34 };
   const beats = beatsOf(state.meter);
   const lengths = state.grid.map((_, i) => beats[i % beats.length].length);
   const room = width - look.gutter;
@@ -81,6 +84,9 @@ export function measure(state: State, width: number): Geometry {
   const rows = rowsOf(lengths, barsIn(state), (from, to) => units(from, to) * least <= room);
   const unit = room / Math.max(...rows.map(({ from, to }) => units(from, to)));
   const lanes = laneNames(state).length;
+  // the dial still has to go under it
+  if (small && rows.length > 1) look = { ...look, pad: 17, gap: 30, under: 30, count: 23 };
+  if (!small && low) look = { ...look, pad: 25, gap: 42, under: 42, count: 30 };
   return { ...look, width, rows, unit, inset: Math.min(unit / dense / 2, small ? 22 : 32), lanes, wood: look.pad * 2 + look.gap * (lanes - 1) };
 }
 
@@ -154,7 +160,7 @@ export function drawBar(state: State, g: Geometry, id: string): string {
         if (b % beats.length === 0) before = 0;
         const count = (at: number, step: number, steps: number) => {
           const { text, main } = countOf(meter, before, b % beats.length, step, steps, length);
-          if (text) counts += `<text class="mt-count${main ? ' is-main' : ''}" data-b="${b}" data-at="${at}" x="${n1(left + at * wide + g.inset)}" y="${g.wood + (g.under > 40 ? 34 : 28)}" text-anchor="middle">${text}</text>`;
+          if (text) counts += `<text class="mt-count${main ? ' is-main' : ''}" data-b="${b}" data-at="${at}" x="${n1(left + at * wide + g.inset)}" y="${g.wood + g.count}" text-anchor="middle">${text}</text>`;
         };
         if (kind === 'poly') {
           dots += dot(b, 0, 0, true);
@@ -216,7 +222,7 @@ export class BarView {
   private last: { bar: number; beat: number; phase: number } | null = null;
   private focus = '0-0-1';
 
-  constructor(private readonly box: HTMLElement, private readonly press: (beat: number, step: number, lane: number) => void, private readonly still: () => boolean) {
+  constructor(private readonly box: HTMLElement, private readonly press: (beat: number, step: number, lane: number) => void, private readonly still: () => boolean, private readonly low: () => boolean) {
     box.addEventListener('click', (e) => {
       const spot = (e.target as Element).closest<SVGElement>('.mt-press');
       if (!spot) return;
@@ -231,7 +237,7 @@ export class BarView {
     const width = this.box.clientWidth;
     if (!width) return;
     const had = this.box.contains(document.activeElement);
-    this.g = measure(state, width);
+    this.g = measure(state, width, this.low());
     this.box.innerHTML = drawBar(state, this.g, 'mt');
     this.box.dataset.rows = String(this.g.rows.length);
     const beats = beatsOf(state.meter);

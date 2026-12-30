@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countOf, rowsOf } from '../../src/lib/metronome/bar-view';
+import { between, degreesOf, Wheel } from '../../src/lib/metronome/dial';
 import { beatsOf, clampTempo, countedNotes, groupings, meterOf, spokenNote, tempoName, type Bottom } from '../../src/lib/metronome/meter';
 import * as p from '../../src/lib/metronome/pattern';
 import { Sequencer, type Place, type Program } from '../../src/lib/metronome/sequencer';
@@ -123,6 +124,21 @@ describe('the clock', () => {
     exact.play(9);
     expect(exact.hits).toHaveLength(12);
   });
+
+  it('ends after a number of bars, and says how many are left', () => {
+    const run = record();
+    run.sequencer.start({ ...bar(4), bars: 3 }, 120, 0); // bars of two seconds
+    run.play(20);
+    expect(run.hits).toHaveLength(12);
+    expect(run.ended() / RATE).toBeCloseTo(6, 1);
+    expect(run.places.map((x) => x.left)).toEqual([3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1]);
+    // at any tempo, and with silent bars, which count as well
+    const faster = record();
+    faster.sequencer.start({ ...bar(2), bars: 10, gaps: { play: 1, rest: 1 }, faster: { add: 10, every: 1, to: 300 } }, 60, 0);
+    faster.play(60);
+    expect(faster.places.at(-1)).toMatchObject({ bar: 9, bpm: 150, silent: true, left: 1 });
+    expect(faster.sequencer.running).toBe(false);
+  });
 });
 
 describe('drills that are switched on while it plays', () => {
@@ -136,14 +152,41 @@ describe('drills that are switched on while it plays', () => {
     run.play(5);
     expect(run.ended() / RATE).toBeCloseTo(9, 1);
 
+    const bars = record();
+    bars.sequencer.start(bar(2), 120, 0);
+    bars.play(5.2); // in the sixth bar
+    bars.sequencer.change({ ...bar(2), bars: 2 }, bars.at());
+    expect(bars.places.at(-1)).toMatchObject({ bar: 5, left: 2 });
+    bars.play(1);
+    bars.sequencer.change({ ...bar(2, 2), bars: 3 }, bars.at()); // one more of them doesn't start it over
+    expect(bars.places.at(-1)).toMatchObject({ bar: 6, left: 2 });
+    bars.play(5);
+    expect(bars.ended() / RATE).toBeCloseTo(8, 1);
+    // fewer than have gone by: it ends with the bar
+    const late = record();
+    late.sequencer.start({ ...bar(2), bars: 9 }, 120, 0);
+    late.play(5.2);
+    late.sequencer.change({ ...bar(2), bars: 2 }, late.at());
+    expect(late.places.at(-1)!.left).toBe(1);
+    late.play(3);
+    expect(late.ended() / RATE).toBeCloseTo(6, 1);
+    // and from bars to seconds, which count from then
+    const both = record();
+    both.sequencer.start({ ...bar(2), bars: 9 }, 120, 0);
+    both.play(5.2);
+    both.sequencer.change({ ...bar(2), seconds: 4 }, both.at());
+    expect(both.places.at(-1)!.left).toBeUndefined();
+    both.play(9);
+    expect(both.ended() / RATE).toBeCloseTo(10, 1);
+
     const other = record();
     other.sequencer.start(bar(2), 120, 0);
     other.play(3.2);
     other.sequencer.change({ ...bar(2), gaps: { play: 2, rest: 1 }, faster: { add: 60, every: 2, to: 180 } }, other.at());
     other.play(4);
-    const bars = other.places.filter((x) => x.beat === 0);
-    expect(bars.filter((x) => x.silent).map((x) => x.bar)).toEqual([5, 8]);
-    expect(bars.find((x) => x.bpm === 180)!.bar).toBe(5);
+    const firsts = other.places.filter((x) => x.beat === 0);
+    expect(firsts.filter((x) => x.silent).map((x) => x.bar)).toEqual([5, 8]);
+    expect(firsts.find((x) => x.bpm === 180)!.bar).toBe(5);
   });
 });
 
@@ -305,6 +348,37 @@ describe('patterns', () => {
       expect(p.fromText(good.replace(from, to)), `${from} to ${to}`).toBeNull();
     }
     for (const bad of ['', 'x', good + ' 1']) expect(p.fromText(bad)).toBeNull();
+  });
+});
+
+describe('the dial', () => {
+  it('has 60 beats a minute in a turn, so that 60, 120 and 180 are at the top', () => {
+    expect([10, 60, 75, 90, 120, 121, 500].map(degreesOf)).toEqual([60, 0, 90, 180, 0, 6, 120]);
+  });
+  it('goes the short way round, also over the top', () => {
+    expect([[350, 10], [10, 350], [0, 90], [90, 0], [-170, 170], [170, -170], [5, 5]].map(([a, b]) => between(a, b))).toEqual([20, -20, 90, -90, -20, 20, 0]);
+  });
+  /** What a row of events adds up to, with this many milliseconds between them. */
+  const all = (ups: number[], apart: number) => {
+    const wheel = new Wheel();
+    return ups.map((up, i) => wheel.steps(up, i * apart)).reduce((sum, steps) => sum + steps, 0);
+  };
+  it('takes one step for each click of a wheel, however slow or quick', () => {
+    for (const apart of [15, 100, 150, 300]) {
+      expect(all(Array(8).fill(120), apart)).toBe(8);
+      expect(all(Array(8).fill(-100), apart)).toBe(-8);
+    }
+    for (const apart of [100, 150, 300]) expect(all(Array(8).fill(4), apart)).toBe(8); // slow clicks on a Mac
+    expect(all([120, 360], 15)).toBe(4); // quick clicks that came as one
+  });
+  it('goes evenly with fingers on a trackpad, slow and fast', () => {
+    expect(all(Array(57).fill(5), 16)).toBe(1 + 14);
+    expect(all(Array(57).fill(1), 90)).toBe(1 + 2);
+    expect(all([8, ...Array(20).fill(49)], 16)).toBe(1 + 49);
+    expect(all([8, ...Array(20).fill(50)], 16)).toBe(1 + 50);
+    expect(all([8, 40, 90, 160, 90, 40, 8], 16)).toBe(1 + 21);
+    expect(all([100, 5, 5, 5, 5], 16)).toBe(1 + 1); // the end of a movement isn't a row of clicks
+    expect(all([-5, -15, 10, 10, 0], 16)).toBe(-1 + 1); // turning back starts from nothing
   });
 });
 

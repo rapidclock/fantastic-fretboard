@@ -23,8 +23,9 @@ export interface Program {
   faster?: { add: number; every: number; to: number };
   /** Plays some bars, then stays silent for some, over and over. */
   gaps?: { play: number; rest: number };
-  /** Ends at the first new bar after this many seconds. They count from when this is switched on, as the bars of the other two do. */
+  /** Ends at the first new bar after this many seconds, or after this many bars. Both count from when they are switched on, as the bars of the other two do. */
   seconds?: number;
+  bars?: number;
 }
 
 /** Where the bar stood at one moment. Everything between two of these moves evenly. */
@@ -39,6 +40,8 @@ export interface Place {
   bar: number;
   bpm: number;
   silent: boolean;
+  /** Bars until it ends, with this one, if it ends after a number of bars. */
+  left?: number;
 }
 export interface Listener {
   /** A click starts on this sample of the block that is being made. */
@@ -56,8 +59,9 @@ export class Sequencer {
   /** When this beat began, in samples. */
   private began = 0;
   private bar = 0;
-  /** When the timer was switched on, in samples, and the bars in which the other two were. */
+  /** When the seconds were switched on, in samples, and the bars in which the others were. */
   private timed = 0;
+  private barsFrom = 0;
   private fasterFrom = 0;
   private gapsFrom = 0;
   running = false;
@@ -68,7 +72,7 @@ export class Sequencer {
   start(program: Program, bpm: number, frame: number): void {
     this.program = program;
     this.bpm = bpm;
-    this.beat = this.next = this.bar = this.fasterFrom = this.gapsFrom = 0;
+    this.beat = this.next = this.bar = this.barsFrom = this.fasterFrom = this.gapsFrom = 0;
     this.began = this.timed = frame;
     this.running = true;
     this.tell(frame);
@@ -89,6 +93,7 @@ export class Sequencer {
   change(program: Program, frame: number): void {
     const phase = this.phaseAt(frame);
     if (!this.program.seconds) this.timed = frame;
+    if (!this.program.bars) this.barsFrom = this.bar;
     if (!this.program.faster) this.fasterFrom = this.bar;
     if (!this.program.gaps) this.gapsFrom = this.bar;
     this.program = program;
@@ -116,13 +121,13 @@ export class Sequencer {
 
   /** On to the next beat, which begins at this moment. */
   private turn(at: number): void {
-    const { beats, faster, seconds } = this.program;
+    const { beats, faster, seconds, bars } = this.program;
     this.beat = (this.beat + 1) % beats.length;
     this.next = 0;
     this.began = at;
     if (this.beatNow.bar) {
       this.bar++;
-      if (seconds && at - this.timed >= seconds * this.rate - 1) {
+      if ((seconds && at - this.timed >= seconds * this.rate - 1) || (bars && this.bar - this.barsFrom >= bars)) {
         this.running = false;
         return this.to.end();
       }
@@ -145,6 +150,7 @@ export class Sequencer {
     return (frame - this.began) / this.length;
   }
   private tell(frame: number): void {
-    this.to.place({ frame, beat: this.beat, phase: Math.max(0, this.phaseAt(frame)), length: this.length, bar: this.bar, bpm: this.bpm, silent: this.silent });
+    const { bars } = this.program;
+    this.to.place({ frame, beat: this.beat, phase: Math.max(0, this.phaseAt(frame)), length: this.length, bar: this.bar, bpm: this.bpm, silent: this.silent, ...(bars && { left: Math.max(1, bars - (this.bar - this.barsFrom)) }) });
   }
 }
