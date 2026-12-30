@@ -5,14 +5,14 @@ import { Preferences } from '../account/preferences';
 import { preload, silence } from '../audio';
 import { drawBox, spokenBox } from '../chord-box';
 import { strumFrets } from '../chord-card';
-import { spokenChord, symbolOf } from '../harmony/chords';
+import { over, spokenChord, symbolOf } from '../harmony/chords';
 import { favoriteOf } from '../harmony/favorites';
 import { chordLink } from '../harmony/links';
-import { rootNames, pitchOf, spoken } from '../harmony/notes';
+import { noteAt, rootNames, pitchOf, spoken } from '../harmony/notes';
 import { voicesOf } from '../harmony/shapes';
 import { bassIn, chordIn, homeName, KEYS } from './keys';
 import { Player, TEMPO, tempoFrom } from './player';
-import { byId, find, genresOf, partnersOf, placesOf, swapsFor, type Found, type Search } from './related';
+import { byId, decadesOf, find, genresOf, partnersOf, placesOf, swapsFor, usesFor, type Found, type Search } from './related';
 import { chordKey, plainName, type Numeral } from './roman';
 import { rootsHtml } from './roots';
 import { escape, romanFace, sayStrip, spokenNumeral, spansOf, stripHtml, type Face } from './strip';
@@ -20,6 +20,7 @@ import { voicingsFor, writtenAs, type Position, type Voicing } from './voicings'
 
 const POSITIONS: Record<Position, string> = { low: 'Low', middle: 'Middle', high: 'High' };
 const GENERIC = -1;
+const SONGS_SHOWN = 8; // a longer list opens with a button
 
 export function start(page: HTMLElement, kept: Preferences): void {
   const part = <T extends HTMLElement>(name: string) => page.querySelector<T>(`[data-part="${name}"]`)!;
@@ -39,6 +40,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
   /** Half steps that links to another key have moved the key by, up to this point in the browser's history. */
   let moved = Number(history.state?.moved) || 0;
   let voicings: Voicing[] = [];
+  let allSongs = false;
 
   /* Names */
 
@@ -62,17 +64,18 @@ export function start(page: HTMLElement, kept: Preferences): void {
 
   /* The list */
 
-  /** Two of each at most. What is being filtered by comes first, so that it always shows. */
+  /** Two parts and two genres at most. What is being filtered by comes first, so that it always shows. */
   function badges(progression: Progression, { genre, place }: Search): string {
     const two = <T>(all: T[], first: T | undefined) => [...all].sort((a, b) => Number(b === first) - Number(a === first)).slice(0, 2);
     return [
       ...two(placesOf(progression), place).map((one) => `<span class="badge place">${PARTS[one]}</span>`),
       ...two(genresOf(progression), genre).map((one) => `<span class="badge">${GENRES[one]}</span>`),
+      ...[decadesOf(progression)].filter(Boolean).map((decades) => `<span class="badge decade">${decades}</span>`),
     ].join('');
   }
 
-  const examples = (progression: Progression) =>
-    progression.uses.slice(0, 2).map((use) => escape(SONGS[use.song].title)).join(', ');
+  const examples = (progression: Progression, filter: Search) =>
+    usesFor(progression, filter).slice(0, 2).map((use) => escape(SONGS[use.song].title)).join(', ');
 
   function row({ progression, home: fits }: Found, filter: Search): string {
     const at = fits ?? home;
@@ -83,7 +86,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
         <span class="sr-only">${escape(sayStrip(progression, sayIn(progression, at)))}. </span>
         ${progression.name ? `<span class="name">${escape(progression.name)}</span>` : ''}
         ${fits === undefined ? '' : `<span class="name">In ${keyName(progression, fits)}</span>`}
-        <span class="songs">${examples(progression)}</span>
+        <span class="songs">${examples(progression, filter)}</span>
         <span class="badges">${badges(progression, filter)}</span>
       </span>`, current)}</li>`;
   }
@@ -121,6 +124,19 @@ export function start(page: HTMLElement, kept: Preferences): void {
       <span class="where">${use.parts.map((at) => PARTS[at]).join(', ')}</span>${use.note ? `<span class="note">${escape(sentence(use.note))}</span>` : ''}</li>`;
   };
 
+  function songList(progression: Progression): string {
+    const uses = usesFor(progression, search());
+    const shown = allSongs || uses.length <= SONGS_SHOWN + 2 ? uses.length : SONGS_SHOWN;
+    return `<ul class="uses">${uses.slice(0, shown).map(songRow).join('')}</ul>
+      ${shown < uses.length ? `<button class="btn" type="button" data-do="songs">Show ${uses.length - shown} more songs</button>` : ''}`;
+  }
+
+  /** After a search or a filter, its songs come first here too. */
+  function drawSongs(): void {
+    const songs = detail.querySelector('[data-part="songs"]');
+    if (songs && chosen) songs.innerHTML = songList(chosen);
+  }
+
   const shifted = (shift: number) => (home === GENERIC ? GENERIC : (home + shift) % 12);
   const card = (progression: Progression, shift: number, why: string) => {
     const at = shifted(shift);
@@ -148,10 +164,11 @@ export function start(page: HTMLElement, kept: Preferences): void {
     const { source, shape, chord, numeral } = voicing;
     const words = escape(say(numeral));
     const name = writtenAs(tonic, voicing);
+    const whole = numeral.bass ? over(chord, pitchOf(noteAt(tonic, numeral.bass))) : chord;
     // C♭ is the right name in E♭, and B is the one that people know
     const known = /^(C♭|F♭|E♯|B♯)$/.test(chord.root) ? `<small>same as ${rootNames(pitchOf(chord.root))[0]}${chord.type.symbol}</small>` : '';
     return `<li data-voicing="${i}">
-      <a href="${chordLink(source)}"><span aria-hidden="true">${escape(name)}</span><span class="sr-only">${words} in Chord Lookup</span></a>
+      <a href="${chordLink(whole)}"><span aria-hidden="true">${escape(name)}</span><span class="sr-only">${words} in Chord Lookup</span></a>
       <button type="button" class="shape"><span class="sr-only">Play ${words}. ${spokenBox(shape.frets)}</span>${drawBox({ ...shape, voices: voicesOf(source, shape.frets), labels: 'fingers' })}</button>${known}</li>`;
   }
 
@@ -166,6 +183,11 @@ export function start(page: HTMLElement, kept: Preferences): void {
       ? `<fieldset class="modes" data-part="positions"><legend class="sr-only">Where on the neck</legend>${places.map(({ at }) => `<label><input type="radio" name="position" value="${at}"${at === now ? ' checked' : ''} /><span>${POSITIONS[at]}</span></label>`).join('')}</fieldset>`
       : '';
     return `<section><div class="over"><h3>Shapes</h3>${choice}</div><ul class="shapes">${voicings.map((voicing, i) => shapeCard(tonic, voicing, i, sayIn(progression, home))).join('')}</ul></section>`;
+  }
+
+  function popularity(progression: Progression): string {
+    const decades = decadesOf(progression);
+    return decades && `<p class="popular">Especially common in US hits of the <strong>${decades.replace('–', ' and ')}</strong></p>`;
   }
 
   function drawDetail(): void {
@@ -187,7 +209,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
         <span class="key soft">${inKey ? keyName(progression, home) : `Plays in ${progression.mode === 'major' ? 'C major' : 'A minor'}`}</span>
       </div>
       ${shapesHtml(progression)}
-      ${section(progression.uses.length === 1 ? 'Song' : 'Songs', `<ul class="uses">${progression.uses.map(songRow).join('')}</ul>${progression.blues ? '' : '<p class="timing">Timing differs from song to song.</p>'}`)}
+      ${section(progression.uses.length === 1 ? 'Song' : 'Songs', `${popularity(progression)}<div data-part="songs">${songList(progression)}</div>${progression.blues ? '' : '<p class="timing">Timing differs from song to song.</p>'}`)}
       ${section('Goes well with', cards(partnerCards(progression)))}
       ${section('Try instead', cards(swapsFor(progression, 6).map(({ to, why, shift }) => card(to, shift, escape(why))).join('')))}`;
   }
@@ -239,6 +261,11 @@ export function start(page: HTMLElement, kept: Preferences): void {
     if (playing) player.start(spansOf(chosen!));
   }
 
+  function drawFound(): void {
+    drawList();
+    drawSongs();
+  }
+
   /* Moving between progressions */
 
   const rowOf = (progression?: Progression) => list.querySelector<HTMLElement>(`a[href="#${progression?.id}"]`);
@@ -261,6 +288,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
   function choose(progression: Progression, at: number, shift: number, listed: boolean): void {
     if (!open) left = scrollY;
     history.replaceState({ moved }, '');
+    allSongs = false;
     chosen = progression;
     open = true;
     if (at !== home) setHome(at);
@@ -288,6 +316,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
     const to = Number(history.state.moved) || 0;
     if (to !== moved && home !== GENERIC) setHome((((home + to - moved) % 12) + 12) % 12);
     moved = to;
+    if (next && next !== chosen) allSongs = false;
     chosen = next ?? chosen;
     if (!next && open && phone.matches) return backToList();
     open = !!next;
@@ -316,9 +345,19 @@ export function start(page: HTMLElement, kept: Preferences): void {
         history.pushState({ moved }, '', location.pathname + location.search);
         backToList();
         break;
+      case 'songs': {
+        const songs = detail.querySelector('[data-part="songs"]')!;
+        const shown = songs.querySelectorAll('li').length;
+        allSongs = true;
+        drawSongs();
+        const next = songs.querySelectorAll<HTMLElement>('li')[shown]; // the button is gone, so go on from here
+        next.tabIndex = -1;
+        next.focus({ preventScroll: true });
+        break;
+      }
       case 'clear':
         filters.reset();
-        drawList();
+        drawFound();
         filters.querySelector<HTMLInputElement>('[name="words"]')!.focus();
         break;
     }
@@ -344,7 +383,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
     setHome(Number(keys.querySelector<HTMLInputElement>('input:checked')!.value));
     redraw();
   });
-  filters.addEventListener('input', drawList);
+  filters.addEventListener('input', drawFound);
   filters.addEventListener('submit', (event) => event.preventDefault());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && player.playing) hush();

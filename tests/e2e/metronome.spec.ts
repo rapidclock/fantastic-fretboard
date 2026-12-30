@@ -122,16 +122,16 @@ test('puts every click on its exact sample at 500 beats a minute, with a busy pa
   const more = (await clicks(page, 0.022)).found.length;
   await expect.poll(async () => (await clicks(page, 0.022)).found.length).toBeGreaterThan(more + 40);
   await start(page).click();
-  const { found, rate } = await clicks(page, 0.022);
+  const { found: all, rate } = await clicks(page, 0.022);
   const sixteenth = (rate * 60) / 500 / 4;
-  // the first may be the one that choosing the sound played
-  const from = found[1];
-  const off = found.slice(1).map((at) => {
-    const place = (at - from) / sixteenth;
+  // Choosing the sound plays it once, for 0.04 seconds. The browser can skip a few blocks while the ear is being connected, and that click then counts as two.
+  const found = all.filter((at) => at > all[0] + 0.1 * rate);
+  const off = found.map((at) => {
+    const place = (at - found[0]) / sixteenth;
     return Math.abs(place - Math.round(place)) * sixteenth;
   });
   expect(Math.max(...off)).toBeLessThanOrEqual(1);
-  const gaps = found.slice(2).map((at, i) => Math.round((at - found[i + 1]) / sixteenth));
+  const gaps = found.slice(1).map((at, i) => Math.round((at - found[i]) / sixteenth));
   expect(gaps.join('')).toMatch(/^1{80,}2{20,}$/); // none missing, none twice
 });
 

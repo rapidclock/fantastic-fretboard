@@ -121,6 +121,41 @@ test('finds a progression from chords, a song or an artist', async ({ page }) =>
   await expect(page.getByRole('status').filter({ hasText: /^\d+ progressions$/ })).toBeVisible();
 });
 
+test('keeps a long list of songs short, and puts the ones that were searched for first', async ({ page, isMobile }) => {
+  await open(page);
+  await search(page).fill('blink-182');
+  await expect(row(page, 'I-V-vi-IV').locator('.songs')).toContainText("What’s My Age Again?");
+  await row(page, 'I-V-vi-IV').click();
+  const songs = sectionOf(page, 'Songs').getByRole('listitem');
+  await expect(songs).toHaveCount(8);
+  await expect(songs.first()).toContainText('Blink-182');
+  const more = page.getByRole('button', { name: /^Show \d+ more songs$/ });
+  const hidden = Number(/\d+/.exec((await more.textContent())!)![0]);
+  await more.click();
+  await expect(songs).toHaveCount(8 + hidden);
+  await expect(songs.nth(8)).toBeFocused();
+  await expect(more).toHaveCount(0);
+  await key(page, 'G'); // the list stays open in another key
+  await expect(songs).toHaveCount(8 + hidden);
+  if (isMobile) return; // the list is on another page there
+  await search(page).fill('adele');
+  await expect(songs.first()).toContainText('Someone Like You');
+  await row(page, 'I-V-vi-IV').click();
+  await expect(songs).toHaveCount(8);
+});
+
+test('says in which decades a progression was unusually common', async ({ page }) => {
+  await open(page);
+  await search(page).fill('1980s');
+  await expect(page.locator('.list a')).toHaveCount(2);
+  for (const one of await page.locator('.list li').all()) await expect(one.locator('.decade')).toHaveText('1980s');
+  await row(page, 'i-bVII').click();
+  await expect(page.locator('.popular')).toHaveText('Especially common in US hits of the 1980s');
+  await page.evaluate(() => (location.hash = '#I-IV'));
+  await expect(cells(page)).toHaveText(['I', 'IV']);
+  await expect(page.locator('.popular')).toHaveCount(0);
+});
+
 test('filters by sound, genre and part of the song', async ({ page }) => {
   await open(page);
   await page.locator('.sounds').getByRole('radio', { name: 'Minor' }).click({ force: true });
@@ -220,6 +255,17 @@ test('shows the shapes in other places on the neck, and keeps the choice in the 
   await elsewhere.context().close();
 });
 
+test('a chord with another bass note opens as such in Chord Lookup', async ({ page }) => {
+  await open(page, '#descending-bass');
+  await key(page, 'C');
+  await expect(page.locator('.shapes a > :first-child')).toHaveText(['C', 'G/B', 'Am', 'C/G', 'F', 'G']);
+  const links = await page.locator('.shapes a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).hash));
+  expect(links).toEqual(['#chord=C-maj', '#chord=G-maj-B', '#chord=A-m', '#chord=C-maj-G', '#chord=F-maj', '#chord=G-maj']);
+  await page.locator('.shapes a').nth(1).click();
+  await expect(page).toHaveURL(/tools\/chord-lookup\/#chord=G-maj-B$/);
+  await expect(page.getByRole('heading', { name: 'G/B' }).or(page.getByText('G/B', { exact: true })).first()).toBeVisible();
+});
+
 test('on a phone, a progression opens by itself and goes back to the same place in the list', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'a computer shows both side by side');
   await open(page);
@@ -248,7 +294,7 @@ for (const colorScheme of ['light', 'dark'] as const)
   test(`is accessible and fits in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await open(page, '', `${'long'.repeat(12)}-${newEmail()}`);
-    for (const [view, name] of [['', 'Generic'], ['#IV-iv-I', 'Generic'], ['#descending-bass', 'C sharp or D flat'], ['#bVI-bIII-bVII-IV-I', 'D sharp or E flat'], ['#12-bar', 'G']]) {
+    for (const [view, name] of [['', 'Generic'], ['#IV-iv-I', 'Generic'], ['#descending-bass', 'C sharp or D flat'], ['#bVI-bIII-bVII-IV-I', 'D sharp or E flat'], ['#I-III7-vi-I7-IV-V', 'F sharp or G flat'], ['#12-bar', 'G']]) {
       if (view) await page.evaluate((h) => (location.hash = h), view);
       await key(page, name);
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
