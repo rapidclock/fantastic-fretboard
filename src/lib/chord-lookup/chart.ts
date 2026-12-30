@@ -1,14 +1,15 @@
-/** The chord chart: pick a root and a kind of chord, and step through the shapes that play it. */
+/** The chord chart: pick a root, a kind of chord and maybe another bass, and step through the shapes that play it. */
 import { $, choose, chosen, formulaCells, write } from './parts';
 import type { Preferences } from '../account/preferences';
 import { play, preload, wakeAudio } from '../audio';
 import { drawBox, spokenBox, type BoxLabels } from '../chord-box';
 import { fretsOf, groupOf, mountChordCard, slashOf, without } from '../chord-card';
-import { chord, chordOn, degreeOf, nameOf, otherSpelling, spokenChord, symbolOf, type Chord } from '../harmony/chords';
-import { clearFavorite, favoriteOf, isMoveable, setFavorite } from '../harmony/favorites';
+import { chord, chordOn, degreeOf, nameOf, otherSpelling, over, spokenChord, symbolOf, type Chord } from '../harmony/chords';
+import { clearFavorite, favoriteOf, isForEveryRoot, setFavorite } from '../harmony/favorites';
+import { alsoCalled } from '../harmony/identify';
 import { chordHash } from '../harmony/links';
 import { noteAt, pitchOf, spoken } from '../harmony/notes';
-import { barresOf, SHAPE_FRETS, voicesOf, type Shape } from '../harmony/shapes';
+import { barresOf, SHAPE_FRETS, shapesFor, voicesOf, type Shape } from '../harmony/shapes';
 import type { Mark } from '../neck';
 import { mountNeck } from '../neck-view';
 import { pitchClassAt, placeName } from '../theory';
@@ -27,6 +28,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
   let everywhere = kept.get<boolean>('chords.everywhere', false);
   const roots = $('roots');
   const kinds = $('kinds');
+  const basses = $('bass');
   const list = $('shapes');
 
   const neck = mountNeck($<SVGSVGElement>('chart-neck'), { marks: [], lastFret: SHAPE_FRETS }, {
@@ -46,13 +48,15 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
 
   function marks(s: Shape): Mark[] {
     const all: Mark[] = [];
+    const voices = voicesOf(current, s.frets);
     for (let string = 5; string >= 0; string--)
       for (let fret = 0; fret <= SHAPE_FRETS; fret++) {
         const played = s.frets[string] === fret;
         if (!played && !everywhere) continue;
-        const degree = degreeOf(current, pitchClassAt(string, fret));
-        if (!degree) continue;
-        const note = noteAt(current.root, degree);
+        const tone = degreeOf(current, pitchClassAt(string, fret));
+        const voice = played ? voices[string] : tone && { degree: tone, note: noteAt(current.root, tone) };
+        if (!voice) continue;
+        const { degree, note } = voice;
         const finger = played && labels === 'fingers' ? s.fingers[string] : null;
         const label = labels === 'degrees' ? degree : finger != null ? String(finger) : note;
         all.push({ string, fret, kind: played ? (degree === '1' ? 'root' : 'tone') : 'ghost', label, spoken: [spoken(note), spoken(degree), finger != null && (finger ? `finger ${finger}` : '0, no finger'), placeName(string, fret)].filter(Boolean).join(', ') });
@@ -63,16 +67,16 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
   /** What changes when another shape of the same chord is chosen. */
   function paintShape(s: Shape, index: number) {
     for (const b of list.querySelectorAll<HTMLElement>('.shape')) b.setAttribute('aria-pressed', String(Number(b.dataset.i) === index));
-    $('formula').innerHTML = formulaCells(current.type.formula, current.notes, s.missing);
+    $('formula').innerHTML = formulaCells(current.type.formula, current.notes, s.missing, current.bass);
     neck.show({ marks: marks(s), press: 'marks', lastFret: SHAPE_FRETS, barres: barresOf(s).filter(([, fret]) => fret).map(([, fret, from, to]) => [fret, from, to]), mutes: everywhere ? [] : s.frets.flatMap((f, string) => (f == null ? [string] : [])) });
     const star = $<HTMLButtonElement>('favorite');
     const mine = favoriteOf(kept, current) === s.id;
     star.setAttribute('aria-pressed', String(mine));
-    star.querySelector('span')!.textContent = mine ? `Favorite for ${isMoveable(s) ? current.type.symbol || 'major' : symbolOf(current)}` : 'Favorite';
+    star.querySelector('span')!.textContent = mine ? `Favorite for ${isForEveryRoot(current, s) ? current.type.symbol || 'major' : symbolOf(current)}` : 'Favorite';
   }
 
   function small(s: Shape, i: number): string {
-    const slash = s.bass === '1' ? '' : slashOf(current, s);
+    const slash = s.bass === '1' || current.bass ? '' : slashOf(current, s); // over a bass of their own, all have it
     const mine = favoriteOf(kept, current) === s.id;
     const frets = fretsOf(s);
     const where = frets[0].toUpperCase() + frets.slice(1);
@@ -81,11 +85,37 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     return `<button type="button" class="shape" data-i="${i}" aria-pressed="${i === card.index}"><span class="sr-only">${words}</span>${mine ? STAR : ''}${drawBox({ ...s, voices: voicesOf(current, s.frets), labels })}<span class="cap" aria-hidden="true">${slash ? `<b>${slash}</b><i>${where}</i>` : `<b>${where}</b>`}${missing}</span></button>`;
   }
 
+  /** The twelve notes that can be below the chord, by the names they have there. */
+  function paintBasses() {
+    const low = current.bass?.note ?? current.root;
+    for (const input of basses.querySelectorAll('input')) {
+      const c = over(current, Number(input.value));
+      const note = c.bass?.note ?? c.root;
+      const inside = degreeOf(c, Number(input.value));
+      input.disabled = !shapesFor(c).length;
+      input.ariaLabel = `${spoken(note)}, ${inside === '1' ? 'the root' : inside ? `${spoken(inside)} of the chord` : 'not in the chord'}`;
+      input.closest('label')!.className = inside ? 'in' : '';
+      input.nextElementSibling!.textContent = note;
+    }
+    choose(basses, String(pitchOf(low)));
+    $('bass-now').textContent = low;
+  }
+  /** "first inversion", or another name for the same notes. */
+  function alias(): string {
+    const { type, root, bass } = current;
+    if (!bass) return type.also.length ? `also ${type.also.slice(0, 2).map((a) => root + a).join(' or ')}` : '';
+    const third = type.formula.some((d) => /^♭?3$/.test(d));
+    const turn = third && degreeOf(current, pitchOf(bass.note)) ? { 3: 'first', 5: 'second', 7: 'third' }[bass.degree.replace(/[♭♯]/g, '')] : null;
+    const other = alsoCalled(current);
+    return [turn && `${turn} inversion`, other && `also ${other}`].filter(Boolean).join(', ');
+  }
+
   /** What changes with the chord, or with what the dots say. */
   function paint() {
-    const { type, root } = current;
+    const { type } = current;
     write($('chord-name'), symbolOf(current), spokenChord(current));
-    $('chord-words').textContent = nameOf(current) + (type.also.length ? `, also ${type.also.slice(0, 2).map((a) => root + a).join(' or ')}` : '');
+    $('chord-words').textContent = [nameOf(current), alias()].filter(Boolean).join(', ');
+    paintBasses();
     const other = otherSpelling(current);
     const flip = $<HTMLButtonElement>('respell');
     flip.hidden = !other;
@@ -97,7 +127,9 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     list.innerHTML = [...groups].map(([title, boxes]) => `<section class="set"><h3>${title}</h3><div class="row">${boxes.join('')}</div></section>`).join('');
   }
 
-  function setChord(c: Chord, index?: number) {
+  function setChord(wanted: Chord, index?: number) {
+    // an address can ask for a bass that no hand can reach
+    const c = shapesFor(wanted).length ? wanted : over(wanted, pitchOf(wanted.root));
     current = c;
     card.show(c, index);
     choose(roots, String(pitchOf(c.root)));
@@ -106,14 +138,20 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     onChange();
   }
 
-  const pick = () => setChord(chordOn(Number(chosen(roots)), chosen(kinds)));
-  roots.addEventListener('change', pick);
-  kinds.addEventListener('change', pick);
-  // on a phone the kinds fold away once one is pressed. Arrow keys also change the choice, but aren't a press
-  kinds.addEventListener('click', (e) => {
-    const folding = $<HTMLDetailsElement>('kinds-fold');
-    if ((e.target as Element).matches('input') && (e as MouseEvent).detail > 0 && getComputedStyle(folding.querySelector('summary')!).display !== 'none') folding.open = false;
-  });
+  const pick = () => chordOn(Number(chosen(roots)), chosen(kinds));
+  roots.addEventListener('change', () => setChord(pick()));
+  // another kind of chord keeps its bass, if there is a way to play that
+  kinds.addEventListener('change', () => setChord(over(pick(), Number(chosen(basses)))));
+  basses.addEventListener('change', () => setChord(over(current, Number(chosen(basses)))));
+  // on a phone the kinds and basses fold away once one is pressed. Arrow keys also change the choice, but aren't a press
+  for (const [group, fold] of [[kinds, 'kinds-fold'], [basses, 'bass-fold']] as const)
+    group.addEventListener('click', (e) => {
+      const folding = $<HTMLDetailsElement>(fold);
+      const summary = folding.querySelector('summary')!;
+      if (!(e.target as Element).matches('input') || !(e as MouseEvent).detail || !summary.checkVisibility()) return;
+      folding.open = false;
+      summary.focus({ preventScroll: true });
+    });
   $('respell').addEventListener('click', () => {
     const other = otherSpelling(current);
     if (other) setChord(other, card.index);

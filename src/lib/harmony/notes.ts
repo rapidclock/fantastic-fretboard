@@ -65,6 +65,21 @@ export const rootNames = (pitch: PitchClass): readonly NoteName[] => ROOTS[pitch
 /** How a bass note is written after a slash: Fdim7/D, although D is E♭♭ in that chord. */
 export const plainly = (note: NoteName): NoteName => (Math.abs(read(note).alter) > 1 ? ROOTS[pitchOf(note)][0] : note);
 
+/** What a note below a chord is counted as from the root. Where there are two ways, the easier one to read is taken, or else the first. */
+const BELOW: readonly (readonly Degree[])[] = [['1'], ['♭2', '♯1'], ['2'], ['♭3', '♯2'], ['3', '♭4'], ['4'], ['♯4', '♭5'], ['5'], ['♭6', '♯5'], ['6'], ['♭7'], ['7']];
+/** The degree and name of a bass note that isn't part of the chord: the 2 of C is D, so C/D. */
+export function bassBelow(root: NoteName, pitch: PitchClass): { degree: Degree; note: NoteName } {
+  const ways = BELOW[mod(pitch - pitchOf(root), 12)].flatMap((degree) => {
+    try {
+      return [{ degree, note: noteAt(root, degree) }];
+    } catch {
+      return []; // it would need three signs
+    }
+  });
+  const { degree, note } = ways.reduce((a, b) => (effort(b.note) < effort(a.note) ? b : a));
+  return { degree, note: plainly(note) };
+}
+
 /** How much there is to read: each sign counts, and C♭, B♯, E♯ and F♭ a little more. */
 const effort = (note: NoteName): number => Math.abs(read(note).alter) + (/^(C♭|F♭|E♯|B♯)$/.test(note) ? 0.5 : 0);
 

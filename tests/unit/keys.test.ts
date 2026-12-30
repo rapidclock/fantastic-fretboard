@@ -55,7 +55,7 @@ describe('keys', () => {
       expect(s.view).toBe('key');
       expect(keptHash(s.key!, s.picked ?? { chords: [], key: null })).toBe(hash);
     }
-    for (const bad of ['', '#', '#chords=C', '#chords=C-nope', '#chord=C-maj', '#chords=C-maj&key', '#chords=<b>', '#key=C-major&chords=X', '#key=H-major&chords=C-maj', '#key=C-major&nope']) expect(stateOf(bad), bad).toBeNull();
+    for (const bad of ['', '#', '#chords=C', '#chords=C-nope', '#chords=C-maj-G', '#chord=C-maj', '#chords=C-maj&key', '#chords=<b>', '#key=C-major&chords=X', '#key=H-major&chords=C-maj', '#key=C-major&nope']) expect(stateOf(bad), bad).toBeNull();
     expect(stateOf('#chords=C-maj&key=Hb-major')).toEqual({ view: 'chords', key: null, picked: { chords: read('C'), key: null } });
     expect(stateOf(`#chords=${Array(20).fill('C-maj').join('.')}`)!.picked!.chords).toHaveLength(8);
   });

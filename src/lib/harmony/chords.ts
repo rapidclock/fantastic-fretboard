@@ -1,6 +1,6 @@
 /** Every kind of chord on the site, with the formula that defines it. */
 import type { PitchClass } from '../theory';
-import { bestRoot, notesOf, pitchOf, rootNames, semitonesOf, spoken, type Degree, type NoteName } from './notes';
+import { bassBelow, bestRoot, noteAt, notesOf, pitchOf, plainly, rootNames, semitonesOf, spoken, type Degree, type NoteName } from './notes';
 
 export type Family = 'major' | 'minor' | 'dominant' | 'altered' | 'suspended' | 'diminished' | 'augmented';
 
@@ -114,6 +114,8 @@ export interface Chord {
   root: NoteName;
   type: ChordType;
   notes: NoteName[];
+  /** The lowest note, when it isn't the root: the G of C/G. It doesn't have to be part of the chord. */
+  bass?: { degree: Degree; note: NoteName };
 }
 export const chord = (root: NoteName, type: ChordType | string): Chord => {
   const t = typeof type === 'string' ? chordType(type) : type;
@@ -125,17 +127,25 @@ export const chordOn = (pitch: PitchClass, type: ChordType | string): Chord => {
   return chord(bestRoot(pitch, t.formula), t);
 };
 
-export const symbolOf = (c: Pick<Chord, 'root' | 'type'>): string => c.root + c.type.symbol;
-/** The same over another bass: "C/E". A 6/9 chord loses its own slash there: "C69/D". */
-export const overBass = (c: Pick<Chord, 'root' | 'type'>, bass: NoteName | null): string => (bass ? `${symbolOf(c).replace('6/9', '69')}/${bass}` : symbolOf(c));
-export const nameOf = (c: Pick<Chord, 'root' | 'type'>): string => `${c.root} ${c.type.name}`;
-export const spokenChord = (c: Pick<Chord, 'root' | 'type'>): string => spoken(`${c.root} ${c.type.name}`);
+/** The chord with another note in the bass. Over its own root it is the plain chord. */
+export function over(c: Chord, pitch: PitchClass): Chord {
+  const { bass, ...plain } = c;
+  if (pitch === pitchOf(c.root)) return plain;
+  const degree = degreeOf(c, pitch);
+  return { ...plain, bass: degree ? { degree, note: plainly(noteAt(c.root, degree)) } : bassBelow(c.root, pitch) };
+}
+
+type Named = Pick<Chord, 'root' | 'type' | 'bass'>;
+/** "Am7", "C/E". A 6/9 chord loses its own slash over another bass: "C69/D". */
+export const symbolOf = (c: Named): string => c.root + (c.bass ? `${c.type.symbol.replace('6/9', '69')}/${c.bass.note}` : c.type.symbol);
+export const nameOf = (c: Named): string => `${c.root} ${c.type.name}${c.bass ? ` over ${c.bass.note}` : ''}`;
+export const spokenChord = (c: Named): string => spoken(nameOf(c));
 
 /** The same chord under the root's other name: D♭ minor for C♯ minor. */
 export function otherSpelling(c: Chord): Chord | null {
   const root = rootNames(pitchOf(c.root)).find((r) => r !== c.root);
   try {
-    return root ? chord(root, c.type) : null;
+    return root ? over(chord(root, c.type), pitchOf(c.bass?.note ?? root)) : null;
   } catch {
     return null; // it would need a triple flat
   }

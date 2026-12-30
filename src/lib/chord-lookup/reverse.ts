@@ -6,7 +6,7 @@ import { strumFrets, without } from '../chord-card';
 import { degreeOf, nameOf, type Chord } from '../harmony/chords';
 import { identify, midisOf, type Guess } from '../harmony/identify';
 import { notesHash } from '../harmony/links';
-import { noteAt, spoken } from '../harmony/notes';
+import { noteAt, pitchOf, spoken } from '../harmony/notes';
 import { SHAPE_FRETS, type Frets } from '../harmony/shapes';
 import type { Mark } from '../neck';
 import { mountNeck } from '../neck-view';
@@ -47,7 +47,7 @@ export function mountReverse(kept: Preferences, onChange: () => void, openChart:
     const pitch = pitchClassAt(s, f);
     const degree = g && degreeOf(g.chord, pitch);
     if (degree) return noteAt(g.chord.root, degree);
-    return g?.outside && g.bass ? g.bass : fullName(pitch);
+    return g?.chord.bass && pitchOf(g.chord.bass.note) === pitch ? g.chord.bass.note : fullName(pitch);
   }
   function marks(): Mark[] {
     return frets.flatMap((f, s): Mark[] => {
@@ -56,7 +56,7 @@ export function mountReverse(kept: Preferences, onChange: () => void, openChart:
       const degree = g ? degreeOf(g.chord, pitchClassAt(s, f)) : null;
       const name = nameAt(s, f);
       const both = name.split(' / ');
-      const label = labels === 'degrees' && g ? (degree ?? name) : both.length > 1 ? (both as [string, string]) : name;
+      const label = labels === 'degrees' && g ? (degree ?? g.chord.bass?.degree ?? name) : both.length > 1 ? (both as [string, string]) : name;
       return [{ string: s, fret: f, kind: degree === '1' ? 'root' : 'tone', label }];
     });
   }
@@ -71,13 +71,13 @@ export function mountReverse(kept: Preferences, onChange: () => void, openChart:
     else if (pitches.length) write(title, pitches.map(fullName).join(', '), pitches.map(spokenName).join(', '));
     else title.textContent = 'What chord is this?';
     title.className = g || !placed ? '' : 'plain';
-    if (g) words.textContent = [nameOf(g.chord) + (g.bass ? ` over ${g.bass}` : ''), without(g.missing)].filter(Boolean).join(', ');
+    if (g) words.textContent = [nameOf(g.chord), without(g.missing)].filter(Boolean).join(', ');
     else if (!placed) words.textContent = 'Press the frets you are playing. Fret 0 is the open string.';
     else if (pitches.length < 2) words.textContent = 'Add another note.';
     else if (pitches.length === 2) words.textContent = `Two notes, a ${DISTANCES[(pitches[1] - pitches[0] + 12) % 12]} apart. Add another to make a chord.`;
     else words.textContent = 'No common chord has exactly these notes.';
 
-    $('guess-formula').innerHTML = g ? formulaCells(g.chord.type.formula, g.chord.notes, g.missing) : '';
+    $('guess-formula').innerHTML = g ? formulaCells(g.chord.type.formula, g.chord.notes, g.missing, g.chord.bass) : '';
     const others = $('others');
     others.hidden = guesses.length < 2;
     others.innerHTML = guesses.map((o, i) => i === at ? '' : `<button type="button" class="name" data-i="${i}"><span class="sr-only">${spoken(o.name)}</span><span aria-hidden="true">${o.symbol}</span></button>`).join('');
