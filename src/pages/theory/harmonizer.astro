@@ -196,7 +196,7 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
   /* upright phones and tablets: the chord stays in reach at the bottom */
   @media (max-width: 860px) and (min-height: 501px), (max-width: 600px) {
     .stage { grid-template-columns: minmax(0, 1fr); }
-    .side { grid-column: 1; grid-row: 2; z-index: 3; top: auto; bottom: 0; max-height: none; margin: 18px calc(-1 * var(--gutter)) 0; padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: var(--raised); border-top: 1.5px solid var(--strong-line); }
+    .side { grid-column: 1; grid-row: 2; z-index: 3; top: auto; bottom: 0; max-height: none; margin: 18px calc(-1 * var(--gutter)) 0; padding: 12px var(--gutter) max(12px, var(--lift)); background: var(--raised); border-top: 1.5px solid var(--strong-line); }
     .side:has(> [hidden]) { display: none; }
   }
   /* a small window: it would cover too much */
@@ -224,5 +224,5 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
 </style>
 <style is:global>
   /* what has the focus shouldn't end up behind the chord at the bottom */
-  @media (max-width: 860px) and (min-height: 501px) { :is(#by-key, #by-chords) :is(button, input, select) { scroll-margin-bottom: 260px; } }
+  @media (max-width: 860px) and (min-height: 501px) { :is(#by-key, #by-chords) :is(button, input, select) { scroll-margin-bottom: calc(260px + var(--lift)); } }
 </style>

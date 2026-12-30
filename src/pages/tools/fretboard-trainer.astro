@@ -223,7 +223,8 @@ const doi = (id: string) => `https://doi.org/${id}`;
     :global(#answers .note) { min-height: 48px; font-size: var(--t-3); }
     :global(.all #answers .note) { font-size: 1rem; flex-direction: column; gap: 2px; }
     #tip { font-size: 0.9375rem; line-height: 1.4; }
-    .foot { padding-top: 8px; min-height: 56px; }
+    /* the neck above is as tall as the screen allows, and leaves 4px below this */
+    .foot { padding-block: 8px max(0px, calc(var(--lift) - 4px)); min-height: 56px; }
     :global(#actions .btn) { padding-inline: 12px; font-size: 1rem; }
     :global(.foot:has(#actions .btn:nth-child(2)) #left) { display: none; }
     .counts { grid-template-columns: 1fr 1fr; }

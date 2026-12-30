@@ -89,8 +89,8 @@ const groups = [
     .with-shape { grid-template-columns: minmax(0, 1fr); }
     #chord-lists :global(button) { min-height: 74px; }
     /* the shape stays at the bottom of the screen while the chords are pressed */
-    #chord-lists :global(button) { scroll-margin-bottom: 270px; }
-    #chord-detail { position: sticky; bottom: 0; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 0 12px; margin-inline: -8px; padding: 10px 14px 8px; box-shadow: 0 -8px 24px -8px #0005; }
+    #chord-lists :global(button) { scroll-margin-bottom: calc(270px + var(--lift)); }
+    #chord-detail { position: sticky; bottom: 0; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 0 12px; margin-inline: -8px; padding: 10px 14px max(8px, var(--lift)); box-shadow: 0 -8px 24px -8px #0005; }
     #chord-title { text-align: left; font-size: var(--t-3); }
     #chord-notes { margin: 0; justify-content: end; } #chord-notes :global(div) { flex-basis: 44px; padding: 2px 4px 3px; }
     #chord-plain { text-align: right; } #chord-notes:not(:empty) + #chord-plain { grid-column: 1 / -1; }
