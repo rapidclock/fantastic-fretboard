@@ -11,33 +11,78 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  check:
+    name: Types, unit tests and build
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # usually 10 to 13, more when the browser download is slow
+    timeout-minutes: 15 # usually about 1
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      # for the pretend Firebase that the browser tests run against
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 25
       - run: npm ci
       - run: npm run check
       - run: npm test
       - run: npm run build
       - name: The published site has nothing from the pretend Firebase in it
         run: "! grep -rlE 'demo-fretboard|signInAs' dist"
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+
+  # Each part runs on a machine of its own. Playwright gives every test to exactly one part.
+  browser:
+    name: Browser tests ${{ matrix.part }} of ${{ strategy.job-total }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15 # usually 2 to 4, more when nothing is saved and a download is slow
+    strategy:
+      fail-fast: false # when one part fails, the others still say what they find
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          # package.json too: it names the version of the pretend Firebase, which `check` does not download
+          cache-dependency-path: |
+            package.json
+            package-lock.json
+      # for the pretend Firebase that the browser tests run against
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - run: echo "MACHINE=$ImageOS-$ImageVersion" >> "$GITHUB_ENV"
+      # what an earlier run downloaded, as long as neither the machine's software nor a version in this project has changed
+      - name: Get the saved test browser, its fonts and the pretend database
+        id: saved
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/browser-packages
+            ~/.cache/firebase/emulators
+          key: browser-tests-${{ env.MACHINE }}-${{ hashFiles('package.json', 'package-lock.json') }}
+      - name: Download the test browser and its fonts
+        if: steps.saved.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get clean
+          npx playwright install --with-deps --only-shell chromium
+          mkdir -p ~/.cache/browser-packages
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/browser-packages {} +
+          fc-list | sort > ~/.cache/browser-packages/fonts.txt
+      - name: Install the saved fonts, and check that they are the same as after a download
+        if: steps.saved.outputs.cache-hit == 'true'
+        run: |
+          find ~/.cache/browser-packages -name '*.deb' -exec sudo dpkg --install {} +
+          fc-list | sort | diff ~/.cache/browser-packages/fonts.txt -
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
       - name: Keep what the browser did when a test failed
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: playwright-report
           if-no-files-found: ignore
           retention-days: 7
@@ -45,7 +90,7 @@ jobs:
   # in one job, so that a version is online before the next one is built: scripts/keep-old-files.mjs looks at what is there
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: test
+    needs: [check, browser] # all of it, every part
     runs-on: ubuntu-latest
     permissions:
       contents: read
