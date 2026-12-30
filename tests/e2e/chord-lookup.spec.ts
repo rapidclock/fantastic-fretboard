@@ -79,7 +79,9 @@ test('puts any note in the bass, from the chord or not', async ({ page }) => {
   await pickBass(page, 'F♯');
   await expect(name(page)).toHaveText('D/F♯');
   await expect(page.locator('#chord-words')).toHaveText('D major over F♯, first inversion');
-  expect(await formula(page)).toBe('1 D, 3 F♯, 5 A, 3 F♯');
+  expect(await formula(page)).toBe('1 D, 3 F♯, 5 A'); // each note once, with the bass marked in its place
+  await expect(page.locator('#formula .bass')).toHaveText(/^\s*3\s*F♯\s*$/);
+  await expect(page.locator('#formula .bass dd')).toHaveAttribute('aria-label', 'F sharp, in the bass');
   await expect(place(page)).toContainText('Open chord, frets 2 to 3');
   await expect(cards(page).first()).toHaveAccessibleName(/^D major over F sharp\. Open\. Frets 2 to 3\./);
   await expect(page.locator('#shapes h3').filter({ hasText: / on the / })).toContainText(['Bass on the', 'Bass on the', 'Bass on the']);
@@ -104,13 +106,15 @@ test('puts any note in the bass, from the chord or not', async ({ page }) => {
   await pick(page, 'major');
   await pickBass(page, 'E');
   await expect(page.locator('#chord-words')).toHaveText('D major over E');
-  expect(await formula(page)).toBe('1 D, 3 F♯, 5 A, 2 E');
+  expect(await formula(page)).toBe('1 D, 3 F♯, 5 A, 2 E'); // not in the chord, so it comes after it
+  await expect(page.locator('#formula .bass')).toHaveText(/^\s*2\s*E\s*$/);
   await pickBass(page, 'B');
   await expect(page.locator('#chord-words')).toHaveText('D major over B, also Bm7');
 
   // its own root makes it a plain chord again, and so does another root
   await pickBass(page, 'D');
   await expect(name(page)).toHaveText('D');
+  await expect(page.locator('#formula .bass')).toHaveCount(0);
   await expect(page).toHaveURL(/#chord=D-maj$/);
   await pickBass(page, 'C');
   await root(page, 'C sharp or D flat');
