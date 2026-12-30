@@ -68,7 +68,15 @@ jobs:
         if: steps.saved.outputs.cache-hit != 'true'
         run: |
           sudo apt-get clean
-          npx playwright install --with-deps --only-shell chromium
+          fonts() { sudo env "PATH=$PATH" timeout "$1" node_modules/.bin/playwright install-deps chromium; }
+          # the copy of Ubuntu that GitHub prefers takes a second, but 5 and 14 minutes were seen in one region (West Central US)
+          if ! fonts 90; then
+            echo "::notice::The fonts did not come from the copy of Ubuntu nearby. Trying Ubuntu's own server."
+            sudo dpkg --configure -a || true # tidies up in case the time was over in the middle of installing
+            sudo sed -i '/priority:1/d' /etc/apt/apt-mirrors.txt
+            fonts 300
+          fi
+          npx playwright install --only-shell chromium
           mkdir -p ~/.cache/browser-packages
           find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/browser-packages {} +
           fc-list | sort > ~/.cache/browser-packages/fonts.txt
@@ -99,6 +107,7 @@ jobs:
     concurrency:
       group: pages
       cancel-in-progress: false
+      queue: max # all of them wait for their turn; otherwise the last to arrive would push out a newer one
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -107,6 +116,7 @@ jobs:
       - uses: withastro/action@v6
         with:
           node-version: 24
-          build-cmd: npm run build && node scripts/keep-old-files.mjs
+          build-cmd: npm run build && node scripts/keep-old-files.mjs && node scripts/newer-online.mjs
       - id: deployment
+        if: env.NEWER_ONLINE != 'yes' # from scripts/newer-online.mjs
         uses: actions/deploy-pages@v5

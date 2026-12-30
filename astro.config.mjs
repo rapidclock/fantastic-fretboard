@@ -6,7 +6,8 @@ import { sections } from './src/data/pages.ts';
 // locked pages and the settings stay out of search engines
 const closed = ['/settings/', ...sections.flatMap((s) => s.pages.filter((p) => p.locked).map((p) => `/${s.id}/${p.slug}/`))];
 
-// For a custom domain: set `site` to it, remove `base`, and add public/CNAME.
+// For a custom domain: set `site` to it, remove `base`, and add public/CNAME. It has to answer before that is merged,
+// because scripts/newer-online.mjs asks it what is online before anything is published.
 export default defineConfig({
   site: 'https://rapidclock.github.io',
   base: '/fantastic-fretboard',
