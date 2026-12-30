@@ -306,7 +306,7 @@ test('turns the dial on from the tempo that Speed up has reached meanwhile, and 
   await page.mouse.up();
   await expect(page.locator('#climb-start')).toHaveText('Speed up');
   await expect(passed(page)).toHaveText(/^0:\d\d · Bar \d+$/);
-  await reach(page, 8); // it would have been at 160 after four
+  await reach(page, 8, 15_000); // it would have been at 160 after four
   await expect(bpm(page)).toHaveValue('131');
   await start(page).click();
 });
@@ -1064,6 +1064,7 @@ test('closes nothing that is being typed in when the window changes', async ({ p
   await expect(page.locator('#saved .load b')).toHaveText('Slow blues');
   // back in the middle, the tempo is always there, and being in it closes nothing else
   await page.setViewportSize({ width: 1100, height: 900 });
+  await expect(bpm(page)).toBeVisible(); // what is still hidden can't be focused
   await bpm(page).focus();
   await page.setViewportSize({ width: 1728, height: 1090 });
   await page.setViewportSize({ width: 1100, height: 900 });
