@@ -226,25 +226,27 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     about.follow();
   }
 
-  /** The card about a bracket lies on the name of the chord: beside the notes, or else above them, near the bracket. */
+  /** The card about a bracket lies on the name of the chord: beside the notes, or else above them, near the bracket. It stays inside the window. */
   const about = mountAbout(box, (a, b) => {
     const [low, high] = upward(a, b);
     return aboutCard(upTo(low, high), low.note, high.note);
   }, (card, bracket) => {
     const gap = 12;
+    const edge = 6;
     const [whole, tiles] = [box, notes].map((part) => part.getBoundingClientRect());
     const { offsetWidth: wide, offsetHeight: high } = card;
     let left = -wide - gap;
     // down to the lowest bracket, but clear of the page's switch
-    let top = Math.max($('modes').getBoundingClientRect().bottom + 6 - whole.top, whole.height + (inChart ? 6 : -2) - high);
+    let top = Math.max($('modes').getBoundingClientRect().bottom + edge, whole.bottom + (inChart ? edge : -2) - high);
     if (!area.classList.contains('beside')) {
       const { left: start, width } = bracket.getBoundingClientRect();
       left = Math.max(0, Math.min(whole.width - wide, start + width / 2 - whole.left - wide / 2));
-      // below the brackets if the page is scrolled so far that there is no room above
-      const above = tiles.top - gap - high;
-      top = above < 0 && whole.bottom + high < innerHeight ? whole.height : above - whole.top;
+      top = tiles.top - gap - high;
+      // on a scrolled page there may only be room below the brackets
+      if (top < edge) top = Math.max(...[...below.children].map((b) => b.getBoundingClientRect().bottom)) + edge;
     }
-    Object.assign(card.style, { left: `${left}px`, top: `${top}px` });
+    top = Math.max(edge, Math.min(top, innerHeight - edge - high));
+    Object.assign(card.style, { left: `${left}px`, top: `${top - whole.top}px` });
   });
 
   function choose(next: readonly [number, number] | null, sound: boolean): void {
@@ -260,7 +262,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
   /** Shows the intervals of one note. It makes no sound until one of them is pressed. */
   function start(at: number): void {
     hush();
-    about.forget();
+    about.close();
     from = at;
     choose(null, false);
   }
