@@ -31,11 +31,11 @@ describe('a version that is about to be published', () => {
     expect(asked).toEqual(['https://example.com/site/run.txt']);
   });
 
-  it('is published when what is online has no number yet', async () => {
+  it('is published when what is online has no id yet', async () => {
     expect(await ask(new Response('Page not found', { status: 404 }))).toBe(false);
   });
 
-  it('carries the number of its own run', async () => {
+  it('carries the id of its own run', async () => {
     await ask(new Response('74\n'));
     const mine = await readFile(join(dir, 'run.txt'), 'utf8');
     expect(mine).toBe('75\n');

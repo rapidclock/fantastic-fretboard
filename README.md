@@ -38,7 +38,7 @@ npm run dev        # http://localhost:4321/fantastic-fretboard/
 
 ## Publishing
 
-`.github/workflows/site.yml` tests every pull request. The browser tests are split over six machines that run at the same time, and each test runs on exactly one of them. When a test fails, its part keeps a `playwright-report` for a week. A push to `main` is tested the same way and then, only if every part passed, published to GitHub Pages. An older version is never published over a newer one: `scripts/newer-online.mjs` compares the number of the run with the one in `run.txt` on the site. This needs one setting: **Settings > Pages > Source: GitHub Actions**.
+`.github/workflows/site.yml` tests every pull request. The browser tests are split over six machines that run at the same time, and each test runs on exactly one of them. When a test fails, its part keeps a `playwright-report` for a week. A push to `main` is tested the same way and then, only if every part passed, published to GitHub Pages. An older version is never published over a newer one: `scripts/newer-online.mjs` compares the id of the run with the one in `run.txt` on the site. This needs one setting: **Settings > Pages > Source: GitHub Actions**.
 
 Someone may be on the site while a new version goes online. So every page carries its own styles, and `scripts/keep-old-files.mjs` keeps the files of earlier versions online for a week after they were replaced, for pages that are still open. `_astro/files.json` lists them.
 
