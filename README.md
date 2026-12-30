@@ -9,6 +9,7 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 - **Guitar Fretboard**: a six-string neck in standard tuning, open strings to fret 12. Press a note to hear it. It shows the natural notes, with switches for sharps and flats.
 - **Chord Lookup** 🔒: a chord chart with 46 kinds of chord on every root, their formulas, and moveable, open and small shapes for each. The reverse lookup names the notes someone puts on the neck, likeliest name first.
 - **Fretboard Trainer** 🔒: teaches all 72 spots (six strings, frets 0 to 11) a few at a time and brings each one back on later days until it is locked in.
+- **Strobe Tuner** 🔒: hears any note through the microphone and shows how sharp or flat it is, with a strobe, a pointer and a number. It also knows 11 guitar tunings, and A can be anything from 415 to 466 Hz.
 - **Metronome** 🔒: 10 to 500 beats a minute in time signatures of up to 16 beats, with subdivisions, swing, 12 drum grooves, 7 clave and bell patterns, polyrhythms, and drills that speed up, go silent or stop after a while. The bar is drawn as a piece of neck, and every step on it can be changed. The clicks are placed on the sound card's own clock.
 - **Circle of Fifths** 🔒: twelve major and twelve minor keys around a circle that turns by fifths or fourths. Pointing at a key shows its seven notes and their numbers around the rim, its major, minor, dominant and diminished chords in place, its signature, and its relative and parallel key.
 - **Harmonizer** 🔒: pick a key to get every chord it offers, from the main ones to borrowed chords and substitutes. Or pick chords: it finds the likely keys, what goes with the chords and what can take the place of each one, most usual first. Every chord comes with the reason it fits and moveable shapes.
@@ -31,7 +32,7 @@ npm run dev        # http://localhost:4321/fantastic-fretboard/
 | Command | What it does |
 | --- | --- |
 | `npm run check` | Type check |
-| `npm test` | Unit tests: notes, chords, scales, every shape in every key, the reverse lookup, neck geometry, string motion, trainer rules, the metronome's clock and patterns, sound, pitch detection |
+| `npm test` | Unit tests: notes, chords, scales, every shape in every key, the reverse lookup, neck geometry, string motion, trainer rules, the metronome's clock and patterns, sound, pitch detection, the tuner's accuracy |
 | `npm run build` | Build the site into `dist/` |
 | `npm run test:e2e` | Browser tests, with accessibility checks and attempts to get around the database rules. They run against a pretend Firebase on your own computer, so they need Java 21 or later (first time: `npx playwright install chromium`) |
 
@@ -85,6 +86,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/strings/` | The moving strings on the home page: `motion.ts` works out how a plucked string moves, `scene.ts` draws it (WebGL 2), `mount.ts` runs it |
 | `src/lib/audio.ts` | Plays the recordings, or a generated string when they can't load |
 | `src/lib/trainer/` | The trainer: `engine.ts` holds the learning rules, `app.ts` the page, `door.ts` opens it with someone's progress, `sync.ts` the saving, `backup.ts` the backup file |
+| `src/lib/tuner/` | The Strobe Tuner: `guess.ts` finds the note, `meter.ts` measures its pitch from the phase of its partials, `strobe.ts` draws, `notes.ts` holds the tunings, `microphone.ts` and `capture.worklet.js` bring in the sound, `page.ts` runs the page |
 | `src/lib/metronome/` | The metronome: `sequencer.ts` decides which sample each click starts on, `worklet.ts` plays them inside the sound's own thread, `meter.ts` and `pattern.ts` hold time signatures, figures, grooves and what can be saved, `sounds.ts` the sounds, `bar-view.ts` draws and runs the bar, `notes.ts` writes the figures, `page.ts` runs the page |
 | `src/lib/account/` | `firebase.ts` Google sign-in and the database, `gate.ts` the door to every locked page, `menu.ts` logging in and out in the top bar, `settings.ts` the settings page, `leaving.ts` what logging out and deleting do, `note.ts` what the top bar is drawn from before Firebase is there, `preferences.ts` choices that follow the account |
 | `firestore.rules` | Who may read and write what |
