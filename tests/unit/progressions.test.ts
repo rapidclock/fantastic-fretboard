@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, test, vi } from 'vitest';
 import { DECADES } from '../../src/data/progression-decades';
-import { GENRES, PARTS, PROGRESSIONS, SONGS, type Progression } from '../../src/data/progressions';
+import { GENRES, PARTS, PROGRESSIONS, SONGS, type Genre, type Progression } from '../../src/data/progressions';
 import { symbolOf } from '../../src/lib/harmony/chords';
 import { bassIn, chordIn, homeName, KEYS } from '../../src/lib/progressions/keys';
 import { lengthOf, Player, strumsOf, tempoFrom } from '../../src/lib/progressions/player';
-import { barsOf, byId, changesOf, decadesOf, find, genresOf, partnersOf, placesOf, readChords, swapsFor, usesFor } from '../../src/lib/progressions/related';
+import { barsOf, byId, changesOf, decadesOf, find, genresOf, partnersOf, PLACES, placesOf, readChords, swapsFor, usesFor } from '../../src/lib/progressions/related';
 import { chordKey, readNumeral, romanName, type Numeral } from '../../src/lib/progressions/roman';
 import { REACH, rootsOf } from '../../src/lib/progressions/roots';
 import { BAR, sayStrip, spansOf, spokenNumeral, stripHtml, toneOf } from '../../src/lib/progressions/strip';
@@ -194,6 +194,12 @@ describe('goes well with', () => {
 });
 
 describe('finding', () => {
+  it('finds something for every choice in every filter', () => {
+    for (const sound of ['major', 'minor', 'blues'] as const) expect(find({ sound }), sound).not.toEqual([]);
+    for (const genre of Object.keys(GENRES) as Genre[]) expect(find({ genre }), genre).not.toEqual([]);
+    for (const place of PLACES) expect(find({ place }), place).not.toEqual([]);
+  });
+
   it('finds a loop from its chords in any key', () => {
     expect(find({ words: 'Am F C G' })[0]).toMatchObject({ progression: { id: 'vi-IV-I-V' }, home: 0 });
     expect(find({ words: 'Am F C G' })[1]).toMatchObject({ progression: { id: 'i-bVI-bIII-bVII' }, home: 9 });
