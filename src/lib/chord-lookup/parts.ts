@@ -5,16 +5,16 @@ import { spoken } from '../harmony/notes';
 
 export const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
-/** The chord's formula, with the note of each step below it. `out` are steps that nobody plays here. A bass other than the root gets a cell of its own. */
+/** The chord's formula, with the note of each step below it. `out` are steps that nobody plays here. A bass other than the root is marked, and gets a cell of its own only if it isn't part of the chord. */
 export function formulaCells(degrees: readonly Degree[], notes: readonly NoteName[], out: readonly Degree[] = [], bass?: Chord['bass']): string {
-  const low = bass ? `<div class="bass"><dt aria-label="in the bass, ${spoken(bass.degree)}">${bass.degree}</dt><dd aria-label="${spoken(bass.note)}">${bass.note}</dd></div>` : '';
-  return degrees
-    .map((d, i) => {
-      const missing = out.includes(d);
-      const kind = d === '1' ? ' class="root"' : missing ? ' class="out"' : '';
-      return `<div${kind}><dt aria-label="${spoken(d)}">${d}</dt><dd aria-label="${spoken(notes[i])}${missing ? ', not played' : ''}">${notes[i]}</dd></div>`;
-    })
-    .join('') + low;
+  const cell = (kind: string, d: Degree, note: NoteName, more = '') => `<div class="${kind}"><dt aria-label="${spoken(d)}">${d}</dt><dd aria-label="${spoken(note)}${more}">${note}</dd></div>`;
+  const cells = degrees.map((d, i) => {
+    if (d === bass?.degree) return cell('bass', d, notes[i], ', in the bass');
+    const missing = out.includes(d);
+    return cell(d === '1' ? 'root' : missing ? 'out' : '', d, notes[i], missing ? ', not played' : '');
+  });
+  if (bass && !degrees.includes(bass.degree)) cells.push(cell('bass apart', bass.degree, bass.note, ', in the bass'));
+  return cells.join('');
 }
 
 /** The one that is chosen in a group of radio buttons. */
