@@ -4,9 +4,11 @@ import { swing } from './pluck-motion';
 import { isTall } from './screen';
 
 /** What the neck shows. The size is worked out here. */
-export type NeckContent = Omit<NeckOptions, 'id' | 'width' | 'tall' | 'across' | 'length'>;
+export type NeckContent = Omit<NeckOptions, 'id' | 'width' | 'tall' | 'length'>;
+/** Content that depends on the width is worked out again whenever that changes. */
+type Shown = NeckContent | (() => NeckContent);
 export interface NeckView {
-  show(content: NeckContent): void;
+  show(content: Shown): void;
   /** Makes a string swing, as if it was just played. */
   swing(string: number, fret: number): void;
 }
@@ -20,7 +22,7 @@ interface Settings {
   tallLength?(): number;
 }
 
-export function mountNeck(svg: SVGSVGElement, content: NeckContent, { onPress, onReach, onDraw, tallLength = () => 560 }: Settings): NeckView {
+export function mountNeck(svg: SVGSVGElement, content: Shown, { onPress, onReach, onDraw, tallLength = () => 560 }: Settings): NeckView {
   let options: NeckOptions;
   let focus = '0-0';
   const pressable = '.nk-mark[role="button"], .nk-press';
@@ -30,8 +32,8 @@ export function mountNeck(svg: SVGSVGElement, content: NeckContent, { onPress, o
     const had = svg.contains(document.activeElement);
     const width = Math.round(svg.getBoundingClientRect().width);
     if (!width && options) return; // hidden: it is drawn again once it shows
-    options = { ...content, id: svg.id, width: width || 1200 };
-    if (isTall()) Object.assign(options, { tall: true, length: tallLength() });
+    options = { ...(typeof content === 'function' ? content() : content), id: svg.id, width: width || 1200 };
+    if (isTall()) Object.assign(options, { tall: true, length: tallLength(), across: undefined });
     const { inner, height } = drawNeck(options);
     svg.setAttribute('viewBox', `0 0 ${options.width} ${height}`);
     svg.style.height = `${height}px`;

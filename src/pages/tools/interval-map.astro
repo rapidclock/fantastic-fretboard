@@ -1,0 +1,113 @@
+---
+import '../../styles/intervals.css';
+import LockedPage from '../../layouts/LockedPage.astro';
+import KeyPicker from '../../components/KeyPicker.astro';
+import NeckBand from '../../components/NeckBand.astro';
+import { pageOf, tools } from '../../data/pages';
+import { PRESETS } from '../../lib/intervals/facts';
+import { STRING_NAMES } from '../../lib/theory';
+---
+<LockedPage page={pageOf(tools, 'interval-map')} title="Interval Map: every interval on the guitar neck, in color | Fantastic Fretboard" description="Pick a root and see every note of the guitar neck in the color of its interval, then press any two notes to hear and name the interval between them. In limited release.">
+  <div class="map">
+    <div class="wrap bar">
+      <h1 tabindex="-1">Interval Map</h1>
+      <KeyPicker id="map-keys" legend="Root" />
+    </div>
+    <div class="wrap">
+      <div id="map-strip" role="group" aria-label="Which intervals to show"></div>
+      <div class="row">
+        <div id="map-presets" role="group" aria-label="Quick choices">{PRESETS.map(([name]) => <button type="button" class="chip">{name}</button>)}</div>
+        <div class="right">
+          <div class="pick"><span class="lab" aria-hidden="true">Start at</span>
+            <fieldset id="map-start" class="modes">
+              <legend class="sr-only">Where an interval starts</legend>
+              <label><input type="radio" name="map-start" value="root" checked /><span>Root</span></label>
+              <label><input type="radio" name="map-start" value="any" /><span>Any note</span></label>
+            </fieldset>
+          </div>
+          <button id="map-respell" class="link" type="button" hidden></button>
+          <fieldset id="map-dots" class="modes" hidden>
+            <legend class="sr-only">What the dots say</legend>
+            <label><input type="radio" name="map-dots" value="both" checked /><span>Both</span></label>
+            <label><input type="radio" name="map-dots" value="notes" /><span>Notes</span></label>
+            <label><input type="radio" name="map-dots" value="intervals" /><span>Intervals</span></label>
+          </fieldset>
+          <div id="map-string-pick" class="pick"><span class="lab" aria-hidden="true">Root on</span>
+            <fieldset id="map-strings" class="modes">
+              <legend class="sr-only">String of the root</legend>
+              {STRING_NAMES.map((name, i) => <label><input type="radio" name="map-strings" value={i} checked={i === 1} /><span>{name}</span></label>)}
+            </fieldset>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="wrap plank"><NeckBand id="map-neck" label="The notes on the neck by their interval to the root. Press two to hear and name the interval between them." options={{ marks: [] }} /></div>
+    <div id="map-says" class="wrap" aria-live="polite"></div>
+  </div>
+</LockedPage>
+
+<script>
+  import { openIntervalMap } from '../../lib/intervals/map';
+  openIntervalMap();
+</script>
+
+<style is:global>
+  .map { padding-bottom: 40px; }
+  .map fieldset { border: 0; margin: 0; min-width: 0; }
+  .map .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 40px; padding-block: clamp(4px, 1.2vw, 18px) 18px; }
+  .map h1 { font-size: var(--t-7); } .map h1:focus { outline: none; }
+
+  /* the colors and what they mean, which is also what shows */
+  #map-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; }
+  .map .cell { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 84px; padding: 8px 2px; border: 0; border-radius: 9px; background: var(--page-2); color: var(--soft); font: inherit; line-height: 1.15; cursor: pointer; touch-action: manipulation; }
+  .map .cell:focus-visible { z-index: 1; }
+  .map .cell b { font: 800 var(--t-7) / 1.05 var(--display); } .map .cell i { font-style: normal; font-weight: 400; opacity: 0.7; }
+  .map .cell.half b { font-size: 1.15rem; font-stretch: 80%; }
+  .map .cell span { font-size: 0.875rem; } .map .cell em { font-style: normal; font-weight: 700; font-size: var(--t-0); }
+  .map .cell[aria-pressed='true'] { background: var(--c); color: var(--on-c); }
+  .map .cell.i1[aria-pressed='true'] { box-shadow: inset 0 0 0 4px var(--rim); }
+  .map .cell.alt[aria-pressed='true'] { background: var(--s); color: var(--on-s); box-shadow: inset 0 0 0 4px var(--c); }
+  .map .cell.half[aria-pressed='true'] { background: linear-gradient(90deg, var(--s4) 50%, var(--s5) 50%) padding-box, linear-gradient(90deg, var(--c4) 50%, var(--c5) 50%) border-box; border: 4px solid transparent; color: var(--on-s); }
+  .map .cell[aria-pressed='false'] b { text-decoration: line-through; text-decoration-thickness: 2px; }
+  .map .cell[aria-pressed='false']:hover { box-shadow: inset 0 0 0 1.5px var(--strong-line); }
+
+  .map .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 12px; min-height: 50px; }
+  #map-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .map .chip { min-height: 44px; padding: 6px 16px; border: 0; border-radius: 6px; background: var(--page-2); color: inherit; font: 600 var(--t-0) / 1.2 var(--text); cursor: pointer; touch-action: manipulation; }
+  .map .chip:hover { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
+  .map .chip[aria-pressed='true'] { background: var(--ink); color: var(--page); box-shadow: none; }
+  .map .right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+  .map .pick { display: flex; align-items: center; gap: 12px; } .map .lab { font-weight: 600; color: var(--soft); white-space: nowrap; }
+  .map .link { padding: 8px 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; } .map .link:hover { text-decoration-thickness: 2px; }
+  .map .plank { margin-top: 14px; }
+
+  /* the two ends of an interval, and the arrow between them */
+  .map .pair { fill: none; stroke: var(--rim); stroke-width: 4; } .map .pair path { stroke-width: 5; } .map .pair .tip { fill: var(--rim); stroke: none; }
+  #map-says { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-height: 76px; padding-top: 14px; }
+  #map-says h2 { font-size: var(--t-7); } #map-says h2::first-letter { text-transform: uppercase; } #map-says p { color: var(--soft); max-width: none; }
+  #map-says .ends { display: flex; align-items: center; gap: 10px; } #map-says .ends svg { flex: none; } #map-says .ends path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  #map-says .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .map .badge { --edge: 5px; display: grid; place-items: center; align-content: center; gap: 3px; min-width: 60px; height: 60px; padding-inline: 8px; border-radius: 30px; font: 800 var(--t-7) / 1 var(--display); }
+  .map .badge:has(small) { font-size: 1.25rem; } .map .badge small { font: 650 0.9375rem / 1 var(--text); }
+  .map .badge.i1 { border-radius: 14px; } .map .badge.half { font-size: 1rem; } .map .badge.empty { border: 3px dashed var(--strong-line); }
+  .map .badge.two { grid-template-columns: 1fr 1fr; min-width: 104px; padding: 0; font-size: 1.25rem; } .map .badge.two span { display: grid; gap: 3px; justify-items: center; }
+
+  @media (forced-colors: active) {
+    .map :is(.cell, .chip) { border: 1px solid CanvasText; } .map :is(.cell, .chip)[aria-pressed='true'] { outline: 3px solid Highlight; }
+    .map .pair { stroke: Highlight; } .map .pair .tip { fill: Highlight; }
+  }
+  @media (max-width: 760px) {
+    .map { padding-bottom: 0; }
+    .map .bar { gap: 10px; padding-block: 4px 12px; }
+    #map-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+    .map .cell { min-height: 66px; } .map .cell b { font-size: var(--t-3); } .map .cell.half b { font-size: 0.9375rem; } .map .cell span { font-size: 0.75rem; } .map .cell em { font-size: 0.9375rem; }
+    #map-presets { flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 2 * var(--gutter)); margin: -8px calc(-1 * var(--gutter)); padding: 8px var(--gutter); scrollbar-width: none; scroll-padding-inline: var(--gutter); } .map .chip { flex: none; padding-inline: 13px; }
+    .map .right { width: 100%; } .map .right .modes { width: 100%; grid-auto-columns: 1fr; } .map .right .modes span { padding-inline: 2px; }
+    .map .pick { width: 100%; } .map .pick .modes { flex: 1; width: auto; } #map-string-pick { flex-wrap: wrap; gap: 6px; } #map-strings { flex: 1 0 100%; } #map-strings span { font-size: 0.9375rem; }
+    /* what it says stays at the bottom of the screen while the neck is pressed */
+    #map-says { position: sticky; bottom: 0; gap: 10px 14px; min-height: 0; padding-block: 10px max(10px, var(--lift)); background: var(--page); box-shadow: 0 -8px 24px -8px #0005; } #map-says:has(.hint) { position: static; box-shadow: none; }
+    #map-says h2 { font-size: var(--t-3); } #map-says p { line-height: 1.4; } #map-says .words { flex: 1 1 165px; min-width: 0; }
+    #map-says .acts { flex: 1 0 100%; margin: 0; } #map-says .acts .btn { flex: 1 1 auto; padding-inline: 8px; }
+    .map .badge { min-width: 50px; height: 50px; font-size: var(--t-3); } .map .badge:has(small) { font-size: 1.0625rem; } .map .badge small { font-size: 0.8125rem; } .map .badge.two { min-width: 84px; }
+  }
+</style>

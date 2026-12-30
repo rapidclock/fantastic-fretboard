@@ -32,6 +32,26 @@ export function notesFromHash(hash: string, lastFret: number): Frets | null {
   return frets.every((f) => f == null || f <= lastFret) ? frets : null;
 }
 
+/** "#map=A" for the Interval Map from A, "#map=A-0.4.7" with only some of its twelve steps, "#map=generic" for any root. */
+export const mapHash = (key: NoteName | null, shown: readonly number[]): string => `#map=${key ? plain(key) : 'generic'}${shown.length < 12 ? `-${shown.join('.')}` : ''}`;
+export const mapLink = (key: NoteName | null, shown: readonly number[]): string => to('/tools/interval-map/') + mapHash(key, shown);
+export function mapFromHash(hash: string): { key: NoteName | null; shown: number[] } | null {
+  const [, letter, sign, steps] = /^#map=(?:generic|([A-G])(b|s|))(?:-((?:\d+(?:\.\d+)*)?))?$/.exec(hash) ?? [];
+  if (!hash.startsWith('#map=') || (!letter && !hash.startsWith('#map=generic'))) return null;
+  const shown = steps === undefined ? Array.from({ length: 12 }, (_, i) => i) : [...new Set(steps.split('.').filter(Boolean).map(Number))];
+  return shown.every((i) => i < 12) ? { key: letter ? signed(letter, sign) : null, shown } : null;
+}
+
+/** "#interval=C-3" for three half steps up from C on the Intervals page, "#pair=E-C" for its two notes E and C. */
+export const intervalHash = (root: NoteName, semis: number): string => `#interval=${plain(root)}-${semis}`;
+export const pairHash = (from: NoteName, to: NoteName): string => `#pair=${plain(from)}-${plain(to)}`;
+export function intervalFromHash(hash: string): { root: NoteName; semis: number } | { from: NoteName; to: NoteName } | null {
+  const [, letter, sign, semis] = /^#interval=([A-G])(b|s|)-(\d{1,2})$/.exec(hash) ?? [];
+  if (letter) return Number(semis) <= 24 ? { root: signed(letter, sign), semis: Number(semis) } : null;
+  const [, low, lowSign, high, highSign] = /^#pair=([A-G])(b|s|)-([A-G])(b|s|)$/.exec(hash) ?? [];
+  return low ? { from: signed(low, lowSign), to: signed(high, highSign) } : null;
+}
+
 /** The Theory pages that show patterns, and what their addresses call them. */
 const PATTERN_PAGES = { scale: '/theory/scales/', arpeggio: '/theory/arpeggios/', chart: '/theory/chord-chart/' };
 export type PatternPage = keyof typeof PATTERN_PAGES;

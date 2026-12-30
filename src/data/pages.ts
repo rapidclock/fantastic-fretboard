@@ -25,6 +25,12 @@ export const tools: readonly SitePage[] = [
     summary: 'All six strings and twelve frets in standard tuning. Press any note to hear it, and turn sharps and flats on when you want them.',
   },
   {
+    slug: 'interval-map',
+    name: 'Interval Map',
+    summary: 'Pick a root and every note on the neck takes the color of its interval to it. Press any two notes to hear and name the interval between them.',
+    locked: true,
+  },
+  {
     slug: 'chord-lookup',
     name: 'Chord Lookup',
     summary: 'Every common chord in every key, with the shapes that play it. Or put your fingers down first and find out what the chord is called.',
@@ -50,6 +56,12 @@ export const tools: readonly SitePage[] = [
   },
 ];
 export const theory: readonly SitePage[] = [
+  {
+    slug: 'intervals',
+    name: 'Intervals',
+    summary: 'The distance from one note to another: what each is called and why, how it sounds, a tune to know it by, and its shapes on the neck.',
+    locked: true,
+  },
   {
     slug: 'circle-of-fifths',
     name: 'Circle of Fifths',
