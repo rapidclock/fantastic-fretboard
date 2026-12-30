@@ -96,7 +96,7 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
   h1 { font-size: var(--t-7); }
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   .bar .modes span { grid-auto-flow: column; gap: 8px; }
-  #count { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-size: 0.8125rem; font-weight: 750; }
+  #count { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); font-size: 0.8125rem; font-weight: 750; }
   .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); gap: 0 clamp(28px, 3.6vw, 72px); align-items: start; padding-top: clamp(14px, 1.8vw, 28px); }
   .side { grid-column: 2; grid-row: 1; position: sticky; top: 18px; }
   .side #add { flex: 1 0 100%; }
@@ -113,8 +113,8 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
   .roots .any { display: grid; justify-items: center; } .roots .is-own .any { display: none; }
   .roots b { font-weight: 750; font-size: var(--t-3); } .roots b + b, .roots b:has(+ b) { font-size: 0.9375rem; }
   .roots input:hover + span, .roots button:hover { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
-  .roots input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-  .roots input:focus-visible + span, .roots button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .roots input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
+  .roots input:focus-visible + span, .roots button:focus-visible { outline: 3px solid var(--accent-line); outline-offset: 2px; }
   .roots button:disabled { opacity: 0.5; cursor: default; }
   /* a long name gets smaller letters: a letter is about 0.6 of its size wide */
   .roots { container-type: inline-size; --in-row: 12; }
@@ -141,7 +141,7 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
   #mine { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
   #mine :global(li) { display: flex; min-height: 64px; border-radius: 9px; background: var(--page-2); }
   #mine :global(li.is-at) { background: var(--ink); color: var(--page); }
-  #mine :global(li.is-playing) { box-shadow: 0 0 0 3px var(--accent); }
+  #mine :global(li.is-playing) { box-shadow: 0 0 0 3px var(--accent-line); }
   #mine :global(button) { position: relative; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 9px; }
   #mine :global(.chip) { padding: 0 4px 0 18px; font: 800 1.625rem / 1 var(--display); white-space: nowrap; }
   #mine :global(.off) { display: grid; place-items: center; width: 40px; opacity: 0.75; } #mine :global(.off:hover) { opacity: 1; }
@@ -159,7 +159,7 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
   /* a neighbor doesn't cover the outline */
   .roots button:focus-visible, .kinds :global(:focus-visible) { z-index: 1; }
   #likely :global(label) { position: relative; } #likely :global(input) { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-  #likely :global(input:focus-visible + span) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #likely :global(input:focus-visible + span) { outline: 3px solid var(--accent-line); outline-offset: 2px; }
 
   /* what fits them */
   #ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px clamp(24px, 3vw, 52px); align-items: start; margin-top: 16px; }

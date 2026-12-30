@@ -2,8 +2,9 @@
  * The notes of a chord, as far apart as their half steps, with a square
  * bracket from one of them to each of the others that names the interval. At
  * first they start at the root. Pressing another note shows its intervals, and
- * pressing a bracket plays its two notes.
+ * pressing a bracket plays its two notes. A card says more about each bracket.
  */
+import { aboutCard, mountAbout, spokenFeel } from './about';
 import { $ } from './parts';
 import type { Chord } from '../harmony/chords';
 import { halfSteps, interval, LETTERS, numberOf, soundsLike, tintAt, tintOf, withArticle, type Interval } from '../harmony/intervals';
@@ -169,7 +170,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
   }
 
   function draw(): void {
-    if (!area.clientWidth) return; // hidden: it is drawn once it shows
+    if (!area.clientWidth) return about.forget(); // hidden: it is drawn once it shows
     const onUndo = !!below.querySelector('.undo:focus');
     const { beside, width, room, down } = place();
     name.style.fontSize = ''; // a long name before this one may have made it smaller
@@ -211,9 +212,9 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
         const end = middle[b] - near + (from === b ? shift : 0);
         const like = soundsLike(n);
         const says = `${n.name}, ${halfSteps(n.semis)}${like ? `, sounds like ${withArticle(like.name)}` : ''}`;
-        return `<button type="button" class="bracket ${tintOf(n)}${pair?.[0] === a && pair[1] === b ? ' lit' : ''}" data-a="${a}" data-b="${b}" style="left:${start}px;width:${end - start}px;${up ? 'bottom' : 'top'}:${line.at + 5}px;--line:${line.high}px;--leg:${line.at + line.high / 2}px" title="${low.note} up to ${high.note}: ${says}"><small class="sr-only">${spoken(low.note)} up to ${spoken(high.note)}, ${says}</small><span aria-hidden="true">${isWordy ? brief(n) : n.short}</span></button>`;
+        return `<button type="button" class="bracket ${tintOf(n)}${pair?.[0] === a && pair[1] === b ? ' lit' : ''}" data-key="${a}-${b}" aria-describedby="${box.id}-${a}-${b}" style="left:${start}px;width:${end - start}px;${up ? 'bottom' : 'top'}:${line.at + 5}px;--line:${line.high}px;--leg:${line.at + line.high / 2}px"><small class="sr-only">${spoken(low.note)} up to ${spoken(high.note)}, ${says}</small><span aria-hidden="true">${isWordy ? brief(n) : n.short}</span><small id="${box.id}-${a}-${b}" hidden>${spokenFeel(n, spoken(low.note))}</small></button>`;
       }).join('');
-      if (had?.a) rail.querySelector<HTMLElement>(`[data-a="${had.a}"][data-b="${had.b}"]`)?.focus({ preventScroll: true });
+      if (had?.key) rail.querySelector<HTMLElement>(`[data-key="${had.key}"]`)?.focus({ preventScroll: true });
     }
     if (pair || from) below.insertAdjacentHTML('beforeend', `<button type="button" class="undo" aria-label="Back to the root" title="Back to the root" style="left:${middle[middle.length - 1] + (isPhone() ? 6 : 9)}px"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M1.5 1.5l9 9m0-9l-9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>`);
     if (onUndo) below.querySelector<HTMLElement>('.undo')?.focus({ preventScroll: true });
@@ -222,7 +223,31 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
       c.classList.toggle('chosen', i === from || !!pair?.includes(i));
       c.setAttribute('aria-pressed', String(i === from));
     });
+    about.follow();
   }
+
+  /** The card about a bracket lies on the name of the chord: beside the notes, or else above them, near the bracket. It stays inside the window. */
+  const about = mountAbout(box, (a, b) => {
+    const [low, high] = upward(a, b);
+    return aboutCard(upTo(low, high), low.note, high.note);
+  }, (card, bracket) => {
+    const gap = 12;
+    const edge = 6;
+    const [whole, tiles] = [box, notes].map((part) => part.getBoundingClientRect());
+    const { offsetWidth: wide, offsetHeight: high } = card;
+    let left = -wide - gap;
+    // down to the lowest bracket, but clear of the page's switch
+    let top = Math.max($('modes').getBoundingClientRect().bottom + edge, whole.bottom + (inChart ? edge : -2) - high);
+    if (!area.classList.contains('beside')) {
+      const { left: start, width } = bracket.getBoundingClientRect();
+      left = Math.max(0, Math.min(whole.width - wide, start + width / 2 - whole.left - wide / 2));
+      top = tiles.top - gap - high;
+      // on a scrolled page there may only be room below the brackets
+      if (top < edge) top = Math.max(...[...below.children].map((b) => b.getBoundingClientRect().bottom)) + edge;
+    }
+    top = Math.max(edge, Math.min(top, innerHeight - edge - high));
+    Object.assign(card.style, { left: `${left}px`, top: `${top - whole.top}px` });
+  });
 
   function choose(next: readonly [number, number] | null, sound: boolean): void {
     pair = next;
@@ -237,6 +262,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
   /** Shows the intervals of one note. It makes no sound until one of them is pressed. */
   function start(at: number): void {
     hush();
+    about.close();
     from = at;
     choose(null, false);
   }
@@ -250,14 +276,16 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     rail.addEventListener('click', (e) => {
       const button = (e.target as Element).closest<HTMLElement>('button');
       if (button?.classList.contains('undo')) undo();
-      else if (button) choose([Number(button.dataset.a), Number(button.dataset.b)], true);
+      else if (button) choose(button.dataset.key!.split('-').map(Number) as [number, number], true);
     });
   notes.addEventListener('click', (e) => {
     const at = cells().indexOf((e.target as Element).closest<HTMLElement>('.tone')!);
     if (at >= 0) start(at === from ? 0 : at);
   });
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (pair || from)) undo();
+    if (e.key !== 'Escape') return;
+    about.close();
+    if (pair || from) undo();
   });
   // only a new width asks for a new drawing: a phone's toolbar that hides while scrolling changes the height
   let widths = '';
@@ -276,6 +304,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
       tones = next;
       if (!isSame) {
         [from, pair] = [0, null];
+        about.forget();
         drop(); // the second note of an interval would belong to the chord before
       }
       notes.innerHTML = tones.map((t) => {

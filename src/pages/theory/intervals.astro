@@ -132,7 +132,7 @@ const ends = [
   .ivs .col::before { content: ''; position: absolute; inset: -103px -1px -2px; border-radius: 10px; }
   .ivs .col:hover::before { box-shadow: 0 0 0 2px var(--strong-line); }
   .ivs .col[aria-pressed='true'] { z-index: 1; } .ivs .col[aria-pressed='true']::before { box-shadow: 0 0 0 3px var(--ink); }
-  .ivs .col:focus-visible { outline: none; z-index: 2; } .ivs .col:focus-visible::before { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .ivs .col:focus-visible { outline: none; z-index: 2; } .ivs .col:focus-visible::before { outline: 3px solid var(--accent-line); outline-offset: 3px; }
   .ivs .col i { padding: 3px 0 2px; font-style: normal; font-size: var(--t-s); text-align: center; color: var(--soft); } .ivs .col[aria-pressed='true'] i { color: var(--ink); font-weight: 700; }
   .ivs .nm { --edge: 3px; display: grid; align-content: center; justify-items: center; height: 72px; padding: 6px 1px; border-radius: 6px; font-size: 0.8125rem; line-height: 1.2; text-align: center; }
   .ivs .nm.i1 { box-shadow: none; } .ivs .nm b { font: 800 var(--t-3) / 1.15 var(--display); }
@@ -144,7 +144,7 @@ const ends = [
   .ivs .hear { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-s); } .ivs .legend .hear { margin-left: auto; }
   .ivs .hear > span { display: inline-flex; align-items: center; gap: 7px; margin-right: 4px; color: var(--soft); }
   .ivs :is(.hear button, .tip button) { min-height: 34px; padding: 3px 10px; border: 1.5px solid var(--strong-line); border-radius: 7px; background: none; color: var(--ink); font: 600 0.875rem / 1.2 var(--text); white-space: nowrap; cursor: pointer; touch-action: manipulation; }
-  .ivs :is(.hear button, .tip button):hover { background: var(--raised); border-color: var(--ink); } .ivs :is(.hear button, .tip button):active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .ivs :is(.hear button, .tip button):hover { background: var(--raised); border-color: var(--ink); } .ivs :is(.hear button, .tip button):active { background: var(--accent); border-color: var(--accent-edge); color: var(--on-accent); }
 
   .ivs .hero { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 18px 40px; margin-top: 22px; }
   .ivs .hero h2 { font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1; } .ivs .hero small { font: 500 var(--t-3) / 1 var(--text); letter-spacing: 0; white-space: nowrap; }
@@ -165,7 +165,7 @@ const ends = [
   .ivs .level.here > div { border-color: var(--ink); }
   .ivs .sound { position: relative; display: grid; gap: 2px; height: 48px; padding: 0; border: 0; border-radius: 8px; background: none; font: 800 var(--t-0) / 1 var(--display); cursor: pointer; touch-action: manipulation; }
   .ivs .sound b { --edge: 2.5px; display: grid; place-items: center; border-radius: 7px; font: inherit; } .ivs .sound b.i1 { box-shadow: none; } .ivs .sound b:not(:only-of-type) { font-size: 0.8125rem; border-radius: 5px; }
-  .ivs .sound[aria-pressed='true'] { outline: 3px solid var(--ink); outline-offset: 2px; } .ivs .sound:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .ivs .sound[aria-pressed='true'] { outline: 3px solid var(--ink); outline-offset: 2px; } .ivs .sound:focus-visible { outline: 3px solid var(--accent-line); outline-offset: 3px; }
   /* the name of a level, and the card with what it means */
   .ivs .tipped { position: relative; display: block; margin-top: 6px; min-height: 2.5em; color: var(--soft); font-size: var(--t-s); line-height: 1.25; text-align: center; } .ivs .level.here .ask { color: var(--ink); font-weight: 700; }
   .ivs .level[style*='--n:1'] .tipped { margin-inline: -6px; font-size: 0.8125rem; }
@@ -201,14 +201,14 @@ const ends = [
 
   .ivs .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-height: 50px; } .ivs .line .link { margin-left: auto; }
   #iv-shapes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px clamp(8px, 1.2vw, 18px); margin-top: 12px; }
-  .ivs .card { display: block; padding: 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; } .ivs .card:hover { background: var(--page-2); } .ivs .card[aria-pressed='true'] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent); }
+  .ivs .card { display: block; padding: 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; } .ivs .card:hover { background: var(--page-2); } .ivs .card[aria-pressed='true'] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent-line); }
   .ivs .card span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 0 2px 6px; line-height: 1.3; } .ivs .card b { font-weight: 600; } .ivs .card b::first-letter { text-transform: uppercase; } .ivs .card i { font-style: normal; font-size: var(--t-s); color: var(--soft); } .ivs .card svg { border-radius: 4px; }
 
   /* the root an octave up, and the interval with an octave added */
   .ivs .pair-of { display: grid; grid-template-columns: 1.4fr 1fr; gap: 30px clamp(28px, 4vw, 64px); align-items: start; margin-top: 38px; } .ivs .pair-of small { margin-left: 6px; font: 400 var(--t-s) / 1.3 var(--text); color: var(--soft); }
   .ivs .pair-of .lead { min-height: 3em; margin-top: 4px; font-size: var(--t-s); }
   .ivs .scale { display: block; width: 100%; height: 160px; margin: 14px 0 6px; } .ivs .string { stroke: var(--strong-line); stroke-width: 3; } .ivs .tick { stroke: var(--strong-line); stroke-width: 1.5; }
-  .ivs :is(.lift, .lift-end) { fill: none; stroke: var(--root-line); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; } .ivs .lift { stroke-dasharray: 2 7; }
+  .ivs :is(.lift, .lift-end) { fill: none; stroke: var(--root-line); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; } .ivs .lift { stroke-dasharray: 2 7; } .ivs .lift-end { fill: var(--root-line); stroke-width: 1.5; }
   .ivs .span { fill: none; stroke: var(--c); stroke-width: 3; stroke-linejoin: round; } .ivs .span.i1 { stroke: var(--root-line); } .ivs .say { font: 500 0.875rem var(--text); fill: var(--ink); }
   .ivs .turned { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; } .ivs .turned button { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 14px 10px 10px; border: 1.5px solid var(--strong-line); border-radius: 12px; background: none; color: var(--soft); font: 400 var(--t-s) / 1.35 var(--text); text-align: left; cursor: pointer; touch-action: manipulation; } .ivs .turned button:hover { background: var(--raised); border-color: var(--ink); }
   .ivs .turned span { flex: 1; min-width: 0; } .ivs .turned span b { display: block; color: var(--ink); font-size: var(--t-0); } .ivs .turned .chip { min-width: 50px; height: 50px; } .ivs .turned svg { flex: none; color: var(--ink); }
@@ -218,14 +218,14 @@ const ends = [
   .ivs .pickers { display: grid; grid-template-columns: auto 1fr; gap: 10px 24px; align-items: center; } .ivs .pickers > div { grid-column: 1; display: grid; grid-template-columns: 52px auto auto; gap: 14px; align-items: center; } .ivs .pickers .modes span { min-width: 48px; }
   .ivs .pickers small { display: block; font: 500 var(--t-s) / 1.2 var(--text); } #pair-swap { grid-column: 2; grid-row: 1 / 3; justify-self: start; }
   .ivs .letter-row { display: grid; grid-template-columns: repeat(7, 60px); gap: 4px; padding: 0; } .ivs .letter-row label { position: relative; } .ivs .letter-row input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-  .ivs .letter-row span { display: grid; place-items: center; min-height: 48px; border-radius: 6px; background: var(--page-2); font-weight: 750; font-size: var(--t-3); } .ivs .letter-row input:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); } .ivs .letter-row input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .ivs .letter-row span { display: grid; place-items: center; min-height: 48px; border-radius: 6px; background: var(--page-2); font-weight: 750; font-size: var(--t-3); } .ivs .letter-row input:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); } .ivs .letter-row input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; }
   .ivs #to-letter input:checked + span { background: var(--c); color: var(--on-c); box-shadow: none; } .ivs #to-letter.alt input:checked + span { background: var(--s); color: var(--on-s); box-shadow: inset 0 0 0 4px var(--c); }
   #iv-two .hero { align-items: end; margin-top: 36px; } #pair-name { display: flex; align-items: flex-end; height: 3.25rem; white-space: nowrap; } #pair-name.long { font-size: 2.25rem; }
   .ivs .about { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 64px; } .ivs .about p { display: grid; line-height: 1.4; } .ivs .about p span { color: var(--soft); font-size: var(--t-s); line-height: 1.3; } #iv-two .names { margin-top: 24px; }
 
   @media (forced-colors: active) {
     .ivs :is(.col, .sound)[aria-pressed='true'], .ivs .card[aria-pressed='true'] { outline: 3px solid Highlight; } .ivs :is(.nm, .chip, .letters span, .ladder span, .notes > span, .letter-row span) { border: 1px solid CanvasText; } .ivs .letter-row input:checked + span, .ivs #iv-keys input:checked + span { outline: 3px solid Highlight; }
-    .ivs :is(.string, .tick, .span, .lift, .lift-end), #iv-curve, #iv-wave path { stroke: CanvasText; } .ivs mark { background: Highlight; color: HighlightText; }
+    .ivs :is(.string, .tick, .span, .lift, .lift-end), #iv-curve, #iv-wave path { stroke: CanvasText; } .ivs .lift-end { fill: CanvasText; } .ivs mark { background: Highlight; color: HighlightText; }
   }
   @media (max-width: 1340px) { .ivs .nm span { font-size: 0.6875rem; } }
   @media (max-width: 1320px) { .ivs .iv-name .meet { min-height: 7.2em; } .ivs .iv-name h3 { font-size: 1.35rem; } .ivs .iv-name header { min-height: 62px; } }

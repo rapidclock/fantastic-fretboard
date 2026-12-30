@@ -48,7 +48,7 @@ const { id } = Astro.props;
   /* its words change with a press, so it has a line to itself where it could jump to one */
   @container (max-width: 540px) { .cp-favorite { order: 2; margin-top: -6px; } .cp-doing::after { content: ''; order: 1; flex-basis: 100%; } }
   .cp-favorite path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-  .cp-favorite[aria-pressed='true'] path { fill: var(--accent); stroke: var(--accent); }
+  .cp-favorite[aria-pressed='true'] path { fill: var(--accent); stroke: light-dark(var(--accent-edge), var(--accent)); }
 
   /* a chord to press: the colors are those of the circle */
   :root { --dim-chord: light-dark(#a9c9bb, #24564c); }
@@ -61,7 +61,7 @@ const { id } = Astro.props;
   .tile.is-dim { background: var(--dim-chord); }
   .tile.is-extra { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
   .tile:hover { filter: brightness(1.08); }
-  .tile[aria-pressed='true'] { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .tile[aria-pressed='true'] { outline: 3px solid var(--accent-line); outline-offset: 2px; }
   .tile.is-home[aria-pressed='true'] { outline-color: var(--ink); }
   .tile:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 7px; }
 </style>

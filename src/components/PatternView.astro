@@ -82,8 +82,8 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   .where i { font-style: normal; color: var(--soft); font-size: var(--t-s); }
   .card svg { border-radius: 4px; overflow: hidden; }
   input:hover + .card { background: var(--page-2); }
-  input:checked + .card { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent); }
-  input:focus-visible + .card { outline: 3px solid var(--accent); outline-offset: 3px; }
+  input:checked + .card { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent-line); }
+  input:focus-visible + .card { outline: 3px solid var(--accent-line); outline-offset: 3px; }
   @media (forced-colors: active) { input:checked + .card { outline: 3px solid Highlight; } }
 
   /* the controls stay on one line */

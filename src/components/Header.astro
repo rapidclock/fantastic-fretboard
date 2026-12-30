@@ -36,14 +36,14 @@ const here = Astro.url.pathname;
   summary { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 3px solid transparent; cursor: pointer; list-style: none; user-select: none; -webkit-user-select: none; }
   summary::-webkit-details-marker { display: none; }
   summary:hover { border-color: var(--line); }
-  summary.here { border-color: var(--accent); }
+  summary.here { border-color: var(--accent-line); }
   summary:focus-visible { position: relative; z-index: 4; } /* its outline stays above a bar that sticks to the top of the page */
   .arrow { width: 12px; height: 8px; transition: rotate 0.18s; }
   [open] .arrow { rotate: 180deg; }
   ul { position: absolute; z-index: 5; top: calc(100% + 8px); right: 0; min-width: 260px; margin: 0; padding: 8px; list-style: none; background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 10px; box-shadow: 0 12px 32px #0000003d; }
   li a { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 11px 14px; border-left: 4px solid transparent; border-radius: 5px; text-decoration: none; white-space: nowrap; }
   li a:hover { background: var(--page-2); }
-  li a[aria-current] { border-color: var(--accent); background: var(--page-2); font-weight: 700; }
+  li a[aria-current] { border-color: var(--accent-line); background: var(--page-2); font-weight: 700; }
   li:last-child { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
   /* phones: the theme switch is in the footer, and the menus open under the whole bar */
   @media (max-width: 640px) { .theme { display: none; } header { position: relative; } nav details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { deleteAccount, inside, logOut, newEmail, onlineChoices, onlineProgress, openLocked, openTrainer, saved, setOnlineProgress, signInAs } from './pretend';
 import { expectNotes, listen } from './sounds';
 
@@ -156,6 +156,185 @@ test('works the brackets from the keyboard', async ({ page, isMobile }) => {
   await expect(page.locator('#chart .bracket').filter({ hasText: 'C up to' })).toHaveCount(2);
   expect(await page.evaluate(() => !!document.activeElement?.closest('#chart-spelled'))).toBe(true);
 });
+
+/** The card about a bracket, line by line. */
+const card = (page: Page, view = 'chart') => page.locator(`#${view} .about`);
+const cardSays = (page: Page, view = 'chart') => card(page, view).evaluate((c) => [c.querySelector('.chip')!, ...c.querySelectorAll('.what, .feel')].map((e) => (e as HTMLElement).innerText.replace(/\n+/g, ' / ')));
+
+test('says in a card what an interval is and how consonant it sounds', async ({ page, isMobile }) => {
+  await listen(page);
+  await open(page, '#chord=G-7');
+  await expect(card(page)).toBeHidden();
+  const label = (words: string) => bracket(page, words).locator('span[aria-hidden]');
+  const show = (words: string) => (isMobile ? label(words).tap() : label(words).hover());
+  await show('G up to D');
+  await expect(card(page)).toBeVisible();
+  expect(await cardSays(page)).toEqual(['P5', 'perfect 5th / G up to D, 7 half steps', 'Open consonance / Smooth and hollow.']);
+  await expect(bracket(page, 'G up to D')).not.toHaveAttribute('title'); // or the browser's own box comes on top
+  await expect(bracket(page, 'G up to D')).toHaveAccessibleDescription('Open consonance. Smooth and hollow.');
+  if (isMobile) await expectNotes(page, [43, 50]); // a tap also plays the two notes
+  await show('G up to F');
+  await expect.poll(() => cardSays(page)).toEqual(['m7', 'minor 7th / G up to F, 10 half steps', 'Mild dissonance / A gentle rub.']);
+  // further to the right for a rougher sound
+  const spot = () => card(page).locator('.scale i').evaluate((i) => parseFloat((i as HTMLElement).style.left));
+  const rough = await spot();
+  await show('G up to B');
+  await expect.poll(() => cardSays(page)).toEqual(['M3', 'major 3rd / G up to B, 4 half steps', 'Soft consonance / Smooth and full.']);
+  expect(await spot()).toBeLessThan(rough);
+
+  if (isMobile) {
+    // and marks them. The card stays until the next tap elsewhere
+    await expect(marked(page, true)).toHaveCount(4);
+    await page.locator('#stepper .cc-place').tap();
+    await expect(card(page)).toBeHidden();
+    await expect(bracket(page, 'G up to B')).toHaveClass(/lit/);
+  } else {
+    // the mouse can go to the card, and a press keeps it open
+    await card(page).hover();
+    await page.waitForTimeout(400);
+    await expect(card(page)).toBeVisible();
+    await label('G up to B').click();
+    await expect(bracket(page, 'G up to B')).toHaveClass(/lit/);
+    await expect(card(page)).toBeVisible();
+    await page.mouse.move(5, 5);
+    await expect(card(page)).toBeHidden();
+  }
+
+  // a 4th depends on the bass, and theory calls a smooth sound dissonant if its name is diminished
+  await page.evaluate(() => (location.hash = '#chord=C-sus4'));
+  await expect(name(page)).toHaveText('Csus4');
+  await expect(card(page)).toBeHidden();
+  await show('C up to F');
+  await expect.poll(() => cardSays(page)).toEqual(['P4', 'perfect 4th / C up to F, 5 half steps', 'Depends on the bass / Tense when C is the bass, stable when the bass is a lower note.']);
+  await page.evaluate(() => (location.hash = '#chord=C-dim7'));
+  await expect(name(page)).toHaveText('Cdim7');
+  await expect(card(page)).toBeHidden();
+  await show('9 half steps');
+  await expect.poll(() => cardSays(page)).toEqual(['d7', 'diminished 7th / C up to B♭♭, 9 half steps / Sounds like a major 6th', 'Soft consonance / Smooth and full. In theory it counts as dissonant.']);
+});
+
+test('gives a slow mouse the time to reach the card', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await open(page, '#chord=C-maj13');
+  for (const width of [800, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const label = bracket(page, 'C up to A').locator('span[aria-hidden]');
+    await label.hover();
+    await expect.poll(async () => (await card(page).isVisible()) && (await cardSays(page))[0]).toBe('M13');
+    const middle = async (part: Locator) => part.boundingBox().then((b) => [b!.x + b!.width / 2, b!.y + b!.height / 2]);
+    const [from, to] = [await middle(label), await middle(card(page))];
+    // over the other brackets and the notes, for about a second
+    for (let i = 1; i <= 50; i++) {
+      await page.mouse.move(from[0] + ((to[0] - from[0]) * i) / 50, from[1] + ((to[1] - from[1]) * i) / 50);
+      await page.waitForTimeout(20);
+    }
+    await page.waitForTimeout(400);
+    await expect(card(page), `at ${width}`).toBeVisible();
+    expect((await cardSays(page))[0], `at ${width}`).toBe('M13');
+    await page.mouse.move(5, 5);
+    await expect(card(page)).toBeHidden();
+  }
+});
+
+test('a tap on the card only puts it away, and a swipe leaves it', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await open(page, '#chord=C-dim7');
+  await bracket(page, '9 half steps').locator('span[aria-hidden]').tap();
+  await expect(card(page)).toBeVisible();
+  await card(page).dispatchEvent('pointerdown', { pointerType: 'touch' });
+  await page.locator('#stepper').dispatchEvent('pointerdown', { pointerType: 'touch' });
+  await page.locator('#stepper').dispatchEvent('pointercancel', { pointerType: 'touch' });
+  await expect(card(page)).toBeVisible();
+  await card(page).tap({ position: { x: 30, y: 15 } }); // the buttons for the root are below it
+  await expect(card(page)).toBeHidden();
+  await expect(name(page)).toHaveText('Cdim7');
+  await expect(page).toHaveURL(/#chord=C-dim7$/);
+  await expect(page.locator('details[name="picking"][open]')).toHaveCount(0);
+});
+
+test('keeps the card inside the window on a scrolled page', async ({ page, isMobile }) => {
+  await open(page, '#chord=C-dim7');
+  for (const [width, height] of isMobile ? [[390, 664], [844, 390], [750, 342]] : [[1000, 700], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    for (const down of [0, 90, 180, 270]) {
+      const out = await page.evaluate(async (down) => {
+        document.querySelector<HTMLElement>('#chart .bracket')!.click();
+        scrollTo(0, down);
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        document.querySelectorAll<HTMLElement>('#chart .bracket')[1].click();
+        const { top, bottom } = document.querySelector('#chart .about')!.getBoundingClientRect();
+        return Math.max(-top, bottom - innerHeight);
+      }, down);
+      expect(out, `${width} by ${height}, scrolled by ${down}`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test('opens the card about an interval from the keyboard, and Escape closes it', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await open(page, '#chord=C-maj');
+  await tone(page, '5, G').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#chart .bracket:focus')).toHaveCount(1);
+  await expect(card(page)).toBeVisible();
+  const [first] = await cardSays(page);
+  // Enter plays it, and the card stays
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#chart .bracket.lit:focus')).toHaveCount(1);
+  await expect(card(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card(page)).toBeHidden();
+  await expect(page.locator('#chart .lit')).toHaveCount(0);
+  await expect(page.locator('#chart .bracket:focus')).toHaveCount(1);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(card(page)).toBeVisible();
+  expect((await cardSays(page))[0]).toBe(first);
+  await page.keyboard.press('Shift+Tab');
+  await expect(tone(page, '5, G')).toBeFocused();
+  await expect(card(page)).toBeHidden();
+  // also right after a press on an empty place took the focus away
+  await page.keyboard.press('Tab');
+  await expect(card(page)).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect(card(page)).toBeHidden();
+  await page.locator('#chart .bracket').first().focus();
+  await expect(card(page)).toBeVisible();
+});
+
+for (const view of ['chart', 'reverse'] as const)
+  test(`the card covers no note, no bracket and no neck: ${view}`, async ({ page, isMobile }) => {
+    await open(page, view === 'chart' ? '#chord=C-maj' : '#notes=x-3-2-3-1-0');
+    await expect(page.locator(`#${view}`)).toBeVisible();
+    for (const width of isMobile ? [320, 412, 700] : [800, 927, 1000, 1200, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bad = await page.evaluate(async (view) => {
+        const all = <T extends HTMLElement>(q: string) => [...document.querySelectorAll<T>(`#${view} ${q}`)];
+        const gap = (a: DOMRect, b: DOMRect) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+        const bad: string[] = [];
+        for (const chord of view === 'chart' ? ['C-maj', 'C-dim7', 'Fs-7s5b9', 'C-maj13', 'Cs-mmaj9-A'] : ['']) {
+          if (chord) location.hash = `#chord=${chord}`;
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+          for (let from = 0; from < all('.tone').length; from++) {
+            if (from) all('.tone')[from].click();
+            for (const { key } of all('.bracket').map((b) => ({ ...b.dataset }))) {
+              all(`.bracket[data-key="${key}"]`)[0].click();
+              const [about] = all('.about');
+              const box = about.getBoundingClientRect();
+              const what = `${chord} ${key}`;
+              if (!box.height || about.scrollWidth > about.clientWidth) bad.push(`${what}: not shown whole`);
+              if (box.left < 0 || box.top < 0 || box.right > document.documentElement.clientWidth) bad.push(`${what}: off the page`);
+              for (const [kind, q] of [['a note', '.tone'], ['a bracket', '.bracket > span'], ['the neck', view === 'reverse' ? '#lookup-neck' : innerWidth > 760 ? '#chart-neck' : '#stepper']])
+                for (const other of all(q)) if (gap(box, other.getBoundingClientRect()) < 0) bad.push(`${what}: covers ${kind}`);
+            }
+          }
+          all('.tone')[0].click();
+        }
+        return bad;
+      }, view);
+      expect(bad, `at ${width}`).toEqual([]);
+    }
+  });
 
 test('leaves out the second note of an interval once another chord or view is chosen', async ({ page }) => {
   await listen(page);
@@ -534,12 +713,18 @@ for (const colorScheme of ['light', 'dark'] as const)
     await open(page, '#chord=Cs-m7b5', `${'long'.repeat(12)}-${newEmail()}`);
     for (const view of ['#chord=Cs-m7b5', '#chord=F-maj13', '#chord=Cs-mmaj9-Gs', '#notes=3-x-0-0-1-0', '#notes=x-3-x-6-3-11']) {
       await page.evaluate((h) => (location.hash = h), view);
-      await expect(page.locator(view.startsWith('#chord') ? '#chart' : '#reverse')).toBeVisible();
+      const part = view.startsWith('#chord') ? 'chart' : 'reverse';
+      await expect(page.locator(`#${part}`)).toBeVisible();
+      if (await page.locator(`#${part} .bracket`).count()) {
+        await page.locator(`#${part} .bracket`).last().click();
+        await expect(card(page, part)).toBeVisible();
+      }
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
       expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 160)).join(' | ')}`), view).toEqual([]);
       const size = page.viewportSize()!;
       for (const width of [320, 390, 667, 820, 1000, 1280, 2560]) {
         await page.setViewportSize({ width, height: 800 });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); // it is drawn again for this width
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${view} at ${width}`).toBeLessThanOrEqual(0);
       }
       await page.setViewportSize(size);

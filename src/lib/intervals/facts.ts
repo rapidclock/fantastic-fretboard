@@ -107,6 +107,8 @@ export interface Level {
   name: string;
   /** Its intervals by half steps, from the smoothest to the roughest. */
   steps: readonly number[];
+  /** What it feels like, in a few words. {low} is the lower note. */
+  feel: string;
   /** What a press on its name explains. */
   title: string;
   words: string;
@@ -124,6 +126,7 @@ export const LEVELS: readonly Level[] = [
   {
     name: 'Open consonance',
     steps: [0, 12, 7],
+    feel: 'Smooth and hollow.',
     title: 'Unison, octave, perfect 5th',
     words: 'Smooth and hollow. They leave open whether a chord is major or minor.',
     cases: [
@@ -134,6 +137,7 @@ export const LEVELS: readonly Level[] = [
   {
     name: 'Depends on the bass',
     steps: [5],
+    feel: 'Tense when {low} is the bass, stable when the bass is a lower note.',
     title: 'Perfect 4th',
     words: 'The bass is the lowest note you hear.',
     cases: [
@@ -144,6 +148,7 @@ export const LEVELS: readonly Level[] = [
   {
     name: 'Soft consonance',
     steps: [4, 9, 8, 3],
+    feel: 'Smooth and full.',
     title: '3rds and 6ths',
     words: 'Smooth and full. The 3rd makes a chord major or minor. A 6th is a 3rd with its notes swapped.',
     cases: [
@@ -154,6 +159,7 @@ export const LEVELS: readonly Level[] = [
   {
     name: 'Neutral or restless',
     steps: [6],
+    feel: 'In a key it wants to move on.',
     title: 'Tritone',
     words: 'It cuts the octave in half.',
     cases: [
@@ -164,6 +170,7 @@ export const LEVELS: readonly Level[] = [
   {
     name: 'Mild dissonance',
     steps: [10, 2],
+    feel: 'A gentle rub.',
     title: 'Minor 7th, major 2nd',
     words: 'A gentle rub, often used as a color that stays.',
     cases: [
@@ -174,6 +181,7 @@ export const LEVELS: readonly Level[] = [
   {
     name: 'Sharp dissonance',
     steps: [11, 1],
+    feel: 'The strongest clash.',
     title: 'Major 7th, minor 2nd',
     words: 'The strongest clash.',
     cases: [
@@ -183,4 +191,8 @@ export const LEVELS: readonly Level[] = [
   },
 ];
 /** An interval past the octave is taken as the one an octave smaller. */
-export const levelOf = (semis: number): Level => LEVELS.find(({ steps }) => steps.includes(semis > 12 ? semis - 12 : semis))!;
+const within = (semis: number): number => (semis > 12 ? semis - 12 : semis);
+export const levelOf = (semis: number): Level => LEVELS.find(({ steps }) => steps.includes(within(semis)))!;
+const ORDER = LEVELS.flatMap(({ steps }) => steps);
+/** Where it is in that order: 0 for the smoothest, 1 for the roughest. */
+export const roughnessOf = (semis: number): number => ORDER.indexOf(within(semis)) / (ORDER.length - 1);

@@ -78,7 +78,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/intervals/` | The Interval Map (`map.ts`, `measure.ts`) and the Intervals page (`page.ts`, with `figures.ts` for its drawings, `cards.ts` for the levels of consonance and `two.ts` for any two notes). `facts.ts` holds the tunes, examples and levels, `hear.ts` finds strings for notes and plays them |
 | `src/lib/patterns/` | The Scales, Arpeggios and Chord Chart pages. `view.ts` shows and plays a pattern on the neck |
 | `src/lib/chord-card.ts`, `chord-box.ts` | A chord with arrows through its shapes, and the box it is drawn in |
-| `src/lib/chord-lookup/` | The Chord Lookup page. `brackets.ts` names the intervals between the notes of a chord |
+| `src/lib/chord-lookup/` | The Chord Lookup page. `brackets.ts` names the intervals between the notes of a chord, and `about.ts` is the card about each |
 | `src/lib/harmony/keys.ts`, `palette.ts`, `why.ts` | A key and its relatives, every chord that it offers, and the reason each one fits, worked out from the notes |
 | `src/lib/harmony/suggest.ts`, `songs.ts`, `guess-key.ts` | What goes with some chords and what can replace one, how many songs use a chord, and the likely keys of some chords |
 | `src/lib/circle/`, `src/lib/harmonizer/` | The two Theory pages. Both show a chord with `src/components/ChordPanel.astro` and `src/lib/chord-panel.ts` |
