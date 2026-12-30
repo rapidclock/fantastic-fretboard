@@ -4,7 +4,7 @@ import { chord, chordOn, chordType, SCALE_ONLY, soundsLike, symbolOf } from '../
 import { chordFromHash, chordHash, patternFromHash, patternHash, type PatternPage } from '../../src/lib/harmony/links';
 import { bestRoot, noteAt, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
 import { patternOf, REACH, ROOT_STRINGS, routeOf, SIDES, type RootString, type Side } from '../../src/lib/harmony/patterns';
-import { basicChords, blueNoteOf, changesOf, nameInText, relativeOf, scaleNotes, SCALES, scaleOf } from '../../src/lib/harmony/scales';
+import { basicChords, blueNoteOf, changesOf, chordIn, nameInText, relativeOf, scaleNotes, SCALES, scaleOf, unitOf } from '../../src/lib/harmony/scales';
 import { isMoved, moveableShapes, shapesFor } from '../../src/lib/harmony/shapes';
 import { ARPEGGIOS } from '../../src/lib/patterns/arpeggio-kinds';
 import { CHART, CHART_IDS } from '../../src/lib/patterns/chart-kinds';
@@ -115,6 +115,10 @@ describe('scales next to each other', () => {
     ['minor-pentatonic', 'i ♭III', 'i7'],
     ['major-blues', 'I i vi vi°', 'vi7 viø7'],
     ['minor-blues', 'i i° ♭III ♭iii', 'i7 iø7'],
+    // those alike stand together
+    ['whole-tone', 'I+ II+ III+ ♯IV+ ♯V+ ♭VII+', 'I+7 II+7 III+7 ♯IV+7 ♯V+7 ♭VII+7 I7♭5 II7♭5 III7♭5 ♯IV7♭5 ♯V7♭5 ♭VII7♭5'],
+    ['half-whole-diminished', 'I ♭III ♯IV VI i ♭iii ♯iv vi i° ♭iii° ♯iv° vi° ♭ii° iii° v° ♭vii°', 'i7 ♭iii7 ♯iv7 vi7 I7 ♭III7 ♯IV7 VI7 I7♭5 ♭III7♭5 ♯IV7♭5 VI7♭5 iø7 ♭iiiø7 ♯ivø7 viø7 i°7 ♭iii°7 ♯iv°7 vi°7 ♭ii°7 iii°7 v°7 ♭vii°7'],
+    ['whole-half-diminished', 'i° ♭iii° ♭v° vi° II IV ♭VI VII ii iv ♭vi vii ii° iv° ♭vi° vii°', 'i°7 ♭iii°7 ♭v°7 vi°7 ii7 iv7 ♭vi7 vii7 II7 IV7 ♭VI7 VII7 II7♭5 IV7♭5 ♭VI7♭5 VII7♭5 iiø7 ivø7 ♭viø7 viiø7 ii°7 iv°7 ♭vi°7 vii°7'],
   ])('finds the basic chords of %s', (id, triads, sevenths) => {
     const found = basicChords(id);
     expect(found.triads.map((c) => c.roman).join(' ')).toBe(triads);
@@ -126,6 +130,36 @@ describe('scales next to each other', () => {
       const { triads, sevenths } = basicChords(s);
       for (const c of [...triads, ...sevenths]) for (const d of c.type.formula) expect(inScale, `${s.id} ${c.degree} ${d}`).toContain((semitonesOf(c.degree) + semitonesOf(d)) % 12);
     }
+  });
+
+  it('gives a mode the chords of the scale that it is a mode of', () => {
+    for (const s of SCALES.filter((s) => s.formula.length === 7)) {
+      const group = SCALES.filter((other) => other.group === s.group);
+      const by = group.indexOf(s);
+      for (const size of ['triads', 'sevenths'] as const) {
+        const parent = basicChords(group[0])[size].map((c) => c.type.id);
+        expect(basicChords(s)[size].map((c) => c.type.id), s.id).toEqual([...parent.slice(by), ...parent.slice(0, by)]);
+      }
+    }
+  });
+
+  it('calls the chords of a symmetrical scale by names that people use', () => {
+    const names = (root: string, id: string, size: 'triads' | 'sevenths') => basicChords(id)[size].map((c) => symbolOf(chordIn(root, scaleOf(id), c))).join(' ');
+    expect(names('C', 'whole-tone', 'triads')).toBe('Caug Daug Eaug F♯aug G♯aug B♭aug');
+    expect(names('B', 'whole-tone', 'triads')).toBe('Baug C♯aug D♯aug Faug Gaug Aaug'); // not E♯aug and F𝄪aug
+    expect(names('C', 'half-whole-diminished', 'triads')).toBe('C E♭ F♯ A Cm E♭m F♯m Am Cdim E♭dim F♯dim Adim D♭dim Edim Gdim B♭dim');
+    expect(names('C', 'whole-half-diminished', 'triads')).toBe('Cdim E♭dim G♭dim Adim D F A♭ B Dm Fm A♭m Bm Ddim Fdim A♭dim Bdim');
+    // the others keep their own notes, whatever those are called
+    expect(names('G♯', 'harmonic-minor', 'triads')).toBe('G♯m A♯dim Baug C♯m D♯ E F𝄪dim');
+    for (const s of SCALES.filter(unitOf))
+      for (let pitch = 0; pitch < 12; pitch++) {
+        const root = bestRoot(pitch, s.formula);
+        const { triads, sevenths } = basicChords(s);
+        for (const c of [...triads, ...sevenths]) {
+          const { root: name } = chordIn(root, s, c);
+          expect(rootNames((pitch + semitonesOf(c.degree)) % 12), `${root} ${s.id} ${c.degree}`).toContain(name);
+        }
+      }
   });
 
   it('spells each of them with the notes of the scale, in every key', () => {
@@ -155,7 +189,15 @@ describe('scales next to each other', () => {
     expect(relatives).toEqual({
       major: 'minor on 6', dorian: 'major on ♭7', phrygian: 'major on ♭6', lydian: 'major on 5', mixolydian: 'major on 4', minor: 'major on ♭3', locrian: 'major on ♭2',
       'major-pentatonic': 'minor-pentatonic on 6', 'minor-pentatonic': 'major-pentatonic on ♭3', 'major-blues': 'minor-blues on 6', 'minor-blues': 'major-blues on ♭3',
-      'harmonic-minor': null, 'melodic-minor': null, 'hungarian-minor': 'double-harmonic-major on 5', 'double-harmonic-major': 'hungarian-minor on 4',
+      'melodic-minor': null, 'dorian-b2': 'melodic-minor on ♭7', 'lydian-augmented': 'melodic-minor on 6', 'lydian-dominant': 'melodic-minor on 5',
+      'mixolydian-b6': 'melodic-minor on 4', 'locrian-n2': 'melodic-minor on ♭3', 'super-locrian': 'melodic-minor on ♭2',
+      'harmonic-minor': null, 'locrian-n6': 'harmonic-minor on ♭7', 'ionian-s5': 'harmonic-minor on 6', 'dorian-s4': 'harmonic-minor on 5',
+      'phrygian-dominant': 'harmonic-minor on 4', 'lydian-s2': 'harmonic-minor on 3', 'super-locrian-bb7': 'harmonic-minor on ♭2',
+      'harmonic-major': null, 'dorian-b5': 'harmonic-major on ♭7', 'phrygian-b4': 'harmonic-major on ♭6', 'lydian-b3': 'harmonic-major on 5',
+      'mixolydian-b2': 'harmonic-major on 4', 'lydian-s2-s5': 'harmonic-major on 3', 'locrian-bb7': 'harmonic-major on ♭2',
+      'hungarian-minor': 'double-harmonic-major on 5', oriental: 'hungarian-minor on ♭7', 'ionian-s2-s5': 'hungarian-minor on 6', 'locrian-bb3-bb7': 'hungarian-minor on ♭5',
+      'double-harmonic-major': 'hungarian-minor on 4', 'lydian-s2-s6': 'hungarian-minor on 3', ultraphrygian: 'hungarian-minor on ♭2',
+      'whole-tone': null, 'half-whole-diminished': 'whole-half-diminished on ♭2', 'whole-half-diminished': 'half-whole-diminished on 2',
     });
   });
 
@@ -164,7 +206,7 @@ describe('scales next to each other', () => {
     for (const s of SCALES) {
       const changes = changesOf(s);
       if (!changes) {
-        expect(s.id).toBe('major');
+        expect(s.id === 'major' || s.group === 'symmetrical', s.id).toBe(true);
         continue;
       }
       const { from, how, degrees } = changes;
@@ -190,9 +232,11 @@ describe('scales next to each other', () => {
         const notes = scaleNotes(root, s);
         if (notes.length === 7) expect(new Set(notes.map((n) => n[0])).size, `${root} ${s.id}`).toBe(7);
         const { triads, sevenths } = basicChords(s);
-        for (const c of [...triads, ...sevenths]) expect(shapesFor(chord(noteAt(root, c.degree), c.type)).length, `${root} ${s.id} ${c.degree}`).toBeGreaterThan(0);
+        for (const c of [...triads, ...sevenths]) expect(shapesFor(chordIn(root, s, c)).length, `${root} ${s.id} ${c.degree}`).toBeGreaterThan(0);
       }
-    expect(['dorian', 'minor-pentatonic', 'hungarian-minor', 'major'].map((id) => nameInText(scaleOf(id)))).toEqual(['Dorian', 'minor pentatonic', 'Hungarian minor', 'major']);
+    const inText = (ids: string[]) => ids.map((id) => nameInText(scaleOf(id)));
+    expect(inText(['dorian', 'minor-pentatonic', 'hungarian-minor', 'major'])).toEqual(['Dorian', 'minor pentatonic', 'Hungarian minor', 'major']);
+    expect(inText(['harmonic-major', 'super-locrian', 'oriental', 'whole-tone', 'half-whole-diminished'])).toEqual(['harmonic major', 'Super Locrian', 'Oriental', 'whole tone', 'half-whole diminished']);
   });
 });
 

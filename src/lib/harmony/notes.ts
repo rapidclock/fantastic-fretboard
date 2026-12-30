@@ -105,9 +105,9 @@ export function bestRoot(pitch: PitchClass, degrees: readonly Degree[]): NoteNam
   return best;
 }
 
-const SPOKEN: Record<string, string> = { '♭♭': ' double flat', '♭': ' flat', '♯': ' sharp', '𝄪': ' double sharp' };
+const SPOKEN: Record<string, string> = { '♭♭': ' double flat', '♭': ' flat', '♮': ' natural', '♯': ' sharp', '𝄪': ' double sharp' };
 /** A note, a degree or a chord's symbol as a screen reader should say it. */
-export const spoken = (text: string): string => text.replace(/♭♭|♭|♯|𝄪/g, (s) => `${SPOKEN[s]} `).replace(/ +/g, ' ').trim();
+export const spoken = (text: string): string => text.replace(/♭♭|♭|♮|♯|𝄪/g, (s) => `${SPOKEN[s]} `).replace(/ +/g, ' ').trim();
 
 const QUALITY = ['minor', 'major'];
 const NUMBERS = ['unison', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'];

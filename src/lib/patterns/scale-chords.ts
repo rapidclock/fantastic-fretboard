@@ -3,10 +3,10 @@ import { $, formulaCells } from '../chord-lookup/parts';
 import type { Preferences } from '../account/preferences';
 import type { BoxLabels } from '../chord-box';
 import { mountChordCard } from '../chord-card';
-import { chord, chordType, SCALE_ONLY, soundsLike, spokenChord, symbolOf } from '../harmony/chords';
+import { chord, chordType, SCALE_ONLY, soundsLike, spokenChord, symbolOf, type Chord } from '../harmony/chords';
 import { chordLink, patternLink } from '../harmony/links';
-import { noteAt, spoken, type NoteName } from '../harmony/notes';
-import { basicChords, type BasicChord, type Scale } from '../harmony/scales';
+import { spoken, type NoteName } from '../harmony/notes';
+import { basicChords, chordIn, unitOf, type BasicChord, type Scale } from '../harmony/scales';
 import { ARPEGGIOS } from './arpeggio-kinds';
 
 export interface ScaleChords {
@@ -23,7 +23,7 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 export function mountScaleChords(kept: Preferences, onPlay: () => void): ScaleChords {
   const lists = $('chord-lists');
   const detail = $('chord-detail');
-  let chords: BasicChord[] = [];
+  let chords: (BasicChord & { is: Chord })[] = [];
   let current: Scale | null = null;
   let key: NoteName | null = null;
   /** The one that was pressed, with the shape it was left at, and the one on the small neck. */
@@ -38,10 +38,8 @@ export function mountScaleChords(kept: Preferences, onPlay: () => void): ScaleCh
     onPlay,
   });
 
-  const inKey = ({ degree, type }: BasicChord) => chord(key ? noteAt(key, degree) : 'C', type);
-
-  function tile(c: BasicChord, i: number): string {
-    const is = inKey(c);
+  function tile(i: number): string {
+    const { is, ...c } = chords[i];
     const formula = c.type.formula.join(' ');
     const words = [key ? spokenChord(is) : spoken(c.type.name), `on ${spoken(c.degree)}`, spoken(formula)].join(', ');
     return `<li><button type="button" data-i="${i}" aria-pressed="${i === at}"><span class="sr-only">${words}</span><span class="step" aria-hidden="true">${c.roman}</span><b aria-hidden="true">${breakable(key ? symbolOf(is) : (WORDS[c.type.id] ?? c.type.symbol))}</b><small aria-hidden="true">${formula}</small></button></li>`;
@@ -51,8 +49,7 @@ export function mountScaleChords(kept: Preferences, onPlay: () => void): ScaleCh
   function look(i: number) {
     if (i === seen) return;
     seen = i;
-    const { type } = chords[i];
-    const is = inKey(chords[i]);
+    const { type, is } = chords[i];
     card.show(is, i === at ? shape : undefined, !key);
     $('chord-title').textContent = key ? symbolOf(is) : capital(type.name);
     $('chord-notes').innerHTML = key ? formulaCells(type.formula, is.notes) : '';
@@ -96,7 +93,11 @@ export function mountScaleChords(kept: Preferences, onPlay: () => void): ScaleCh
     show(scale, inThis) {
       key = inThis;
       const { triads, sevenths } = basicChords(scale);
-      chords = [...triads, ...sevenths];
+      chords = [...triads, ...sevenths].map((c) => ({ ...c, is: key ? chordIn(key, scale, c) : chord('C', c.type) }));
+      // a symmetrical scale has the same chords again on each repeat: one below the other in the same column
+      const unit = unitOf(scale);
+      const repeats = unit && scale.formula.length / unit;
+      const columns = repeats ? ` class="repeats" style="--repeats: ${repeats}; --narrow: ${repeats > 4 ? repeats / 2 : repeats}"` : '';
       if (scale !== current) at = 0; // the same step stays chosen from key to key
       shape = undefined;
       current = scale;
@@ -104,7 +105,7 @@ export function mountScaleChords(kept: Preferences, onPlay: () => void): ScaleCh
         { title: 'Triads', list: triads, from: 0 },
         { title: 'Seventh chords', list: sevenths, from: triads.length },
       ]
-        .map(({ title, list, from }) => `<section><h3>${title}</h3><ul>${list.map((c, i) => tile(c, from + i)).join('')}</ul></section>`)
+        .map(({ title, list, from }) => `<section><h3>${title}</h3><ul${columns}>${list.map((_, i) => tile(from + i)).join('')}</ul></section>`)
         .join('');
       seen = -1;
       look(at);

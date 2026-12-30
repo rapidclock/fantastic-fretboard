@@ -77,7 +77,7 @@ export const theory: readonly SitePage[] = [
   {
     slug: 'scales',
     name: 'Scales',
-    summary: 'Modes, pentatonics, blues and the darker minors: the pattern on both sides of the root, in any key, with the chords that belong to each scale.',
+    summary: '42 scales, from the modes and pentatonics to the symmetrical ones: the pattern on both sides of the root, in any key, with the chords that belong to each scale.',
     locked: true,
   },
   {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { chord, chordOn, CHORD_TYPES, otherSpelling, spokenChord, symbolOf } from '../../src/lib/harmony/chords';
 import { chordFromHash, chordHash, notesFromHash, notesHash } from '../../src/lib/harmony/links';
-import { bestRoot, degreeBetween, intervalName, noteAt, pitchOf, plainly, semitonesOf } from '../../src/lib/harmony/notes';
-import { chordsOf, MAJOR_KEYS, MINOR_KEYS, scaleNotes, SCALES, signatureOf } from '../../src/lib/harmony/scales';
+import { bestRoot, degreeBetween, intervalName, noteAt, pitchOf, plainly, semitonesOf, spoken } from '../../src/lib/harmony/notes';
+import { chordsOf, MAJOR_KEYS, MINOR_KEYS, SCALE_GROUPS, scaleNotes, SCALES, signatureOf, unitOf } from '../../src/lib/harmony/scales';
 
 // Everything in these tables is written out by hand from music theory, so the code is checked against something it didn't compute.
 
@@ -27,7 +27,19 @@ const CHORDS: Record<string, string> = {
 const SCALE_NOTES: Record<string, string> = {
   major: 'A♭ B♭ C D♭ E♭ F G', dorian: 'D E F G A B C', phrygian: 'E F G A B C D', lydian: 'F G A B C D E', mixolydian: 'G A B C D E F', minor: 'A B C D E F G', locrian: 'B C D E F G A',
   'major-pentatonic': 'C D E G A', 'minor-pentatonic': 'A C D E G', 'major-blues': 'C D E♭ E G A', 'minor-blues': 'A C D E♭ E G',
-  'harmonic-minor': 'A B C D E F G♯', 'melodic-minor': 'A B C D E F♯ G♯', 'hungarian-minor': 'A B C D♯ E F G♯', 'double-harmonic-major': 'C D♭ E F G A♭ B',
+  // A melodic minor from each of its notes
+  'melodic-minor': 'A B C D E F♯ G♯', 'dorian-b2': 'B C D E F♯ G♯ A', 'lydian-augmented': 'C D E F♯ G♯ A B', 'lydian-dominant': 'D E F♯ G♯ A B C',
+  'mixolydian-b6': 'E F♯ G♯ A B C D', 'locrian-n2': 'F♯ G♯ A B C D E', 'super-locrian': 'G♯ A B C D E F♯',
+  // A harmonic minor
+  'harmonic-minor': 'A B C D E F G♯', 'locrian-n6': 'B C D E F G♯ A', 'ionian-s5': 'C D E F G♯ A B', 'dorian-s4': 'D E F G♯ A B C',
+  'phrygian-dominant': 'E F G♯ A B C D', 'lydian-s2': 'F G♯ A B C D E', 'super-locrian-bb7': 'G♯ A B C D E F',
+  // C harmonic major
+  'harmonic-major': 'C D E F G A♭ B', 'dorian-b5': 'D E F G A♭ B C', 'phrygian-b4': 'E F G A♭ B C D', 'lydian-b3': 'F G A♭ B C D E',
+  'mixolydian-b2': 'G A♭ B C D E F', 'lydian-s2-s5': 'A♭ B C D E F G', 'locrian-bb7': 'B C D E F G A♭',
+  // A Hungarian minor, but double harmonic major as it is usually shown, from C
+  'hungarian-minor': 'A B C D♯ E F G♯', oriental: 'B C D♯ E F G♯ A', 'ionian-s2-s5': 'C D♯ E F G♯ A B', 'locrian-bb3-bb7': 'D♯ E F G♯ A B C',
+  'double-harmonic-major': 'C D♭ E F G A♭ B', 'lydian-s2-s6': 'F G♯ A B C D♯ E', ultraphrygian: 'G♯ A B C D♯ E F',
+  'whole-tone': 'C D E F♯ G♯ B♭', 'half-whole-diminished': 'C D♭ E♭ E F♯ G A B♭', 'whole-half-diminished': 'C D E♭ F G♭ A♭ A B',
 };
 
 describe('chords', () => {
@@ -88,6 +100,31 @@ describe('scales', () => {
     for (const [id, notes] of Object.entries(SCALE_NOTES)) expect(scaleNotes(notes.split(' ')[0], id).join(' '), id).toBe(notes);
   });
 
+  it('lists every mode as the first scale of its group, started on the next note', () => {
+    const symmetrical = SCALES.filter((s) => s.group === 'symmetrical');
+    for (const { id } of SCALE_GROUPS) {
+      const group = SCALES.filter((s) => s.group === id);
+      if (id === 'pentatonic' || id === 'symmetrical') continue;
+      expect(group, id).toHaveLength(7);
+      const parent = scaleNotes('C', group[0]);
+      expect(group.map((s) => s.id)).toContain(id);
+      group.forEach((s, i) => expect(scaleNotes(parent[i], s).join(' '), s.id).toBe([...parent.slice(i), ...parent.slice(0, i)].join(' ')));
+    }
+    // these repeat before the octave, and nothing else does
+    expect(SCALES.flatMap((s) => (unitOf(s) ? [`${s.id} ${unitOf(s)}`] : []))).toEqual(['whole-tone 1', 'half-whole-diminished 2', 'whole-half-diminished 2']);
+    // so there are only two sets of notes for the whole tone scale, and three for each diminished one
+    const sets = symmetrical.map((s) => new Set(Array.from({ length: 12 }, (_, root) => s.formula.map((d) => (root + semitonesOf(d)) % 12).sort((a, b) => a - b).join())).size);
+    expect(sets).toEqual([2, 3, 3]);
+    // each scale is in the list once: no two have the same formula or name
+    expect(new Set(SCALES.map((s) => s.formula.map(semitonesOf).join())).size).toBe(SCALES.length);
+    const names = SCALES.flatMap((s) => [s.name, ...(s.also ? [s.also] : [])]);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('are read aloud with their signs', () => {
+    expect(['Locrian ♮2', 'Super Locrian ♭♭7', 'Ionian ♯2 ♯5'].map(spoken)).toEqual(['Locrian natural 2', 'Super Locrian double flat 7', 'Ionian sharp 2 sharp 5']);
+  });
+
   it('knows the signature of all 15 major keys, and their relative minors', () => {
     const order = 'F♯ C♯ G♯ D♯ A♯ E♯ B♯'.split(' ');
     const flats = 'B♭ E♭ A♭ D♭ G♭ C♭ F♭'.split(' ');
@@ -107,6 +144,9 @@ describe('scales', () => {
     ['harmonic-minor', 3, 'i ii° ♭III+ iv V ♭VI vii°'],
     ['harmonic-minor', 4, 'i(maj7) iiø7 ♭III+maj7 iv7 V7 ♭VImaj7 vii°7'],
     ['melodic-minor', 3, 'i ii ♭III+ IV V vi° vii°'],
+    // C Dm7♭5 Em7 Fm(maj7) G7 A♭maj7♯5 Bdim7
+    ['harmonic-major', 3, 'I ii° iii iv V ♭VI+ vii°'],
+    ['harmonic-major', 4, 'Imaj7 iiø7 iii7 iv(maj7) V7 ♭VI+maj7 vii°7'],
     // some steps have no chord with a common name: B D♯ F and D♯ F A in A Hungarian minor
     ['hungarian-minor', 3, 'i - ♭III+ - V ♭VI vii'],
     ['double-harmonic-major', 3, 'I ♭II iii iv - ♭VI+ -'],
