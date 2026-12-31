@@ -48,7 +48,9 @@ export async function listen(page: Page): Promise<void> {
     AudioBufferSourceNode.prototype.start = function (...when) {
       const [, string, fret] = /(\d)-(\d+)\.mp3$/.exec((this.buffer && files.get(this.buffer)) ?? '') ?? [];
       if (this.buffer && this.buffer.length > 5000) {
-        heard.push(string ? [40, 45, 50, 55, 59, 64][Number(string)] + Number(fret) : pitchOf(this.buffer));
+        // a note above fret 12 is the clip of that fret, played faster
+        const raised = Math.round(12 * Math.log2(this.playbackRate.value));
+        heard.push((string ? [40, 45, 50, 55, 59, 64][Number(string)] + Number(fret) : pitchOf(this.buffer)) + raised);
         moments.push(performance.now());
         starts.push(when[0] ?? this.context.currentTime);
       }

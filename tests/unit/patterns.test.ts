@@ -104,6 +104,19 @@ describe('patterns on the neck', () => {
   });
 });
 
+describe('the way that Play goes', () => {
+  it('starts with every note of the scale in turn, up to the octave', () => {
+    for (const { id, formula } of SCALES)
+      for (const root of ROOT_STRINGS)
+        for (const side of [...SIDES, 'both'] as const) {
+          const route = routeOf(formula, root, side).slice(0, formula.length + 1);
+          const [low] = route;
+          expect(route.map(({ spot }) => spot.degree), `${id} ${root} ${side}`).toEqual([...formula, '1']);
+          expect(route.map(({ spot }) => spot.above - low.spot.above), `${id} ${root} ${side}`).toEqual([...formula.map(semitonesOf), 12]);
+        }
+  });
+});
+
 describe('scales next to each other', () => {
   it.each([
     ['major', 'I ii iii IV V vi vii°', 'Imaj7 ii7 iii7 IVmaj7 V7 vi7 viiø7'],

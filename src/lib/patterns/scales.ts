@@ -1,6 +1,8 @@
 /** Scales: pick one, with or without a key, and see its pattern, its formula and its chords. */
 import { mountScaleChords } from './scale-chords';
 import { mountGroups } from './groups';
+import { mountHeading } from './heading';
+import { mountSteps } from './steps';
 import { foldAfterPress, mountPatternView } from './view';
 import { $, choose, chosen, write } from '../chord-lookup/parts';
 import { openGate } from '../account/gate';
@@ -64,7 +66,8 @@ function start(kept: Preferences): void {
   const keys = $('keys');
   const picks = $('scale-picks');
   const groups = mountGroups(picks);
-  const view = mountPatternView({ kept, fast: 0.24 });
+  const view = mountPatternView({ kept, fast: 0.24, steps: mountSteps });
+  const fitHeading = mountHeading($('pattern-name'), $('pattern-words').parentElement!);
   const chords = mountScaleChords(kept, view.stop);
 
   const nameOf = (s: Scale, k: NoteName | null) => (k ? `${k} ${nameInText(s)}` : s.name);
@@ -84,6 +87,7 @@ function start(kept: Preferences): void {
     const flip = $<HTMLButtonElement>('pattern-respell');
     flip.hidden = !other;
     if (other) flip.textContent = `Write it as ${nameOf(scale, other)}`;
+    fitHeading();
 
     view.show({ formula: scale.formula, key, blue: blueNoteOf(scale) });
     chords.show(scale, key);

@@ -4,12 +4,12 @@
  * first they start at the root. Pressing another note shows its intervals, and
  * pressing a bracket plays its two notes. A card says more about each bracket.
  */
-import { aboutCard, mountAbout, spokenFeel } from './about';
 import { $ } from './parts';
 import type { Chord } from '../harmony/chords';
 import { halfSteps, interval, LETTERS, numberOf, soundsLike, tintAt, tintOf, withArticle, type Interval } from '../harmony/intervals';
 import { pitchOf, semitonesOf, spoken, type Degree, type NoteName } from '../harmony/notes';
 import type { Frets } from '../harmony/shapes';
+import { aboutCard, mountAbout, spokenFeel } from '../intervals/about';
 import { drop, hear, hush, pairFrom, type Pair } from '../intervals/hear';
 import { arrowBetween, drawPair, outlineOf } from '../neck-pair';
 import { OPEN_STRINGS, pitchClassAt } from '../theory';
@@ -229,7 +229,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
   /** The card about a bracket lies on the name of the chord: beside the notes, or else above them, near the bracket. It stays inside the window. */
   const about = mountAbout(box, (a, b) => {
     const [low, high] = upward(a, b);
-    return aboutCard(upTo(low, high), low.note, high.note);
+    return aboutCard(upTo(low, high), `${low.note} up to ${high.note}`, low.note);
   }, (card, bracket) => {
     const gap = 12;
     const edge = 6;
@@ -283,9 +283,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     if (at >= 0) start(at === from ? 0 : at);
   });
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    about.close();
-    if (pair || from) undo();
+    if (e.key === 'Escape' && (pair || from)) undo();
   });
   // only a new width asks for a new drawing: a phone's toolbar that hides while scrolling changes the height
   let widths = '';

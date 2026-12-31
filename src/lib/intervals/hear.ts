@@ -34,9 +34,10 @@ const PATIENCE = 700;
 /**
  * Plays a few notes. Call it from a press, or browsers keep it silent. `each`
  * hears of every note as it sounds. `end` is called once, a little after the
- * last note or when something else takes over.
+ * last note or when something else takes over. With `alone` each note stops the
+ * one before it, also on another string.
  */
-export async function playNotes(notes: readonly Note[], each?: (index: number) => void, end?: () => void): Promise<void> {
+export async function playNotes(notes: readonly Note[], each?: (index: number) => void, end?: () => void, alone = false): Promise<void> {
   wakeAudio();
   hush();
   const mine = turn;
@@ -48,6 +49,7 @@ export async function playNotes(notes: readonly Note[], each?: (index: number) =
   if (mine !== turn) return;
   const voice = got.every(Boolean) ? 'acoustic' : 'clean'; // all alike, or they would sound like two instruments
   waiting = notes.map(({ spot, at }, i) => setTimeout(() => {
+    if (alone) silence();
     void play(...spot, voice);
     each?.(i);
   }, at));

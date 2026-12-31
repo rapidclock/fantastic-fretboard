@@ -7,17 +7,20 @@ interface Props {
   what: string;
   /** How the string of the root is picked: with small necks under the big one, or with a switch on the line of the Play button. */
   roots?: 'necks' | 'switch';
+  /** The name and the words beside it are always as high: see src/lib/patterns/heading.ts. */
+  steady?: boolean;
 }
-const { what, roots: how = 'necks' } = Astro.props;
+const { what, roots: how = 'necks', steady = false } = Astro.props;
 const inline = how === 'switch';
 const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]} string` }));
 ---
-<div class="pattern">
+<div class:list={['pattern', { steady }]}>
   <div class="head">
     <h2 id="pattern-name" aria-live="polite"></h2>
     <p><span id="pattern-words"></span> <button id="pattern-relative" class="link" type="button" hidden></button> <button id="pattern-respell" class="link" type="button" hidden></button> <slot /></p>
   </div>
   <div id="pattern-formula" class="formula"></div>
+  <slot name="steps" />
   <div class:list={['tools', { 'with-root': inline }]}>
     <button id="pattern-play" class="btn go" type="button"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span id="pattern-play-says">Play</span></button>
     <fieldset id="pattern-speed" class="modes">
@@ -67,9 +70,17 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   .link { padding: 0; border: 0; background: none; font: inherit; font-size: var(--t-0); color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; }
   .link:hover { text-decoration-thickness: 2px; }
 
-  .formula { margin-top: 16px; }
+  /* on the narrowest phones the formula and its brackets reach into the margin, so that a half step stays 24px wide, enough for a finger */
+  .steady { --reach: clamp(-14px, (100% - 312px) / 2, 0px); }
+  .steady .head { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); align-items: end; gap: 0 24px; min-height: 4.625rem; }
+  .steady h2 { min-width: 0; line-height: 1.12; white-space: nowrap; }
+  .steady .head p { display: block; padding-bottom: 5px; font-size: var(--t-0); line-height: 1.4; }
+  .steady #pattern-words, .steady .link { margin-right: 10px; } .steady .link { font-size: inherit; text-align: left; }
+  @media (max-width: 1240px) { .steady .head { grid-template-columns: fit-content(48%) minmax(0, 1fr); column-gap: 18px; } }
+
+  .formula { margin-top: 16px; } .steady .formula { margin-inline: var(--reach); }
   .formula :global(.strip) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); height: 58px; border-radius: 7px; background: var(--page-2); overflow: hidden; }
-  .formula :global(.has-notes) { height: 74px; }
+  .formula :global(.has-notes) { height: 74px; } .formula :global(.octave) { grid-template-columns: repeat(13, minmax(0, 1fr)); }
   .formula :global(.strip > span) { display: grid; place-content: center; justify-items: center; border-left: 1px solid var(--line); line-height: 1.1; }
   .formula :global(.strip > :first-child) { border-left: 0; }
   .formula :global(b) { font: 800 var(--t-7) / 1.1 var(--display); }
@@ -77,6 +88,7 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   .formula :global(.fs-same) { background: var(--raised); }
   .formula :global(.fs-changed) { background: var(--ink); color: var(--page); }
   .formula :global(.fs-root) { background: var(--root); color: var(--on-root); }
+  .formula :global(.strip > .fs-again) { border-left-color: transparent; border-radius: 0 7px 7px 0; background: var(--page); color: var(--root-line); box-shadow: inset 0 0 0 3px var(--root); }
   .formula :global(.fs-blue) { background: var(--blue-note); color: var(--on-blue-note); }
   .formula :global(.fs-left b) { font-weight: 550; font-size: var(--t-3); color: var(--soft); text-decoration: line-through; text-decoration-thickness: 1.5px; }
 
@@ -100,7 +112,7 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   input:hover + .card { background: var(--page-2); }
   input:checked + .card { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent-line); }
   input:focus-visible + .card { outline: 3px solid var(--accent-line); outline-offset: 3px; }
-  @media (forced-colors: active) { input:checked + .card { outline: 3px solid Highlight; } }
+  @media (forced-colors: active) { input:checked + .card { outline: 3px solid Highlight; } .formula :global(.strip > .fs-again) { border: 2px solid CanvasText; } }
 
   /* the controls stay on one line */
   @media (max-width: 1360px) { .tools { gap: 10px; } .tools .modes :global(span) { padding-inline: 10px; } }
@@ -110,6 +122,14 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   @media (max-width: 1365px) { .with-root b i { display: none; } }
   @media (max-width: 1280px) { .with-root .modes :global(span) { padding-inline: 7px; } .with-root #pattern-play { min-width: 105px; } .with-root .end { column-gap: 16px; } }
   @media (max-width: 1280px) { .where { display: grid; } .where i:empty { display: none; } }
+  @media (max-width: 760px) {
+    .steady .head { grid-template: 2.5rem auto / minmax(0, 1fr); align-items: start; min-height: 5.625rem; }
+    .steady h2 { line-height: 2.5rem; } .steady .head p { padding: 0; font-size: 1rem; line-height: 1.5rem; }
+    /* a finger needs more than the line, and two links that lie below each other share what there is */
+    .steady .link { --up: 10px; --down: 10px; padding-block: var(--up) var(--down); margin-block: calc(-1 * var(--up)) calc(-1 * var(--down)); }
+    .steady .link:has(~ .link:not([hidden])) { --down: 0px; } .steady .link:not([hidden]) ~ .link { --up: 0px; }
+  }
+  @media (max-width: 520px) { .steady .head { min-height: 6.75rem; } .steady .head p { font-size: 0.9375rem; line-height: 1.375rem; } }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     .pattern { display: grid; }
     h2 { font-size: 2rem; } .head p { font-size: var(--t-0); } .link, .head :global(a) { padding-block: 8px; }
@@ -124,7 +144,9 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
     .end { display: contents; } .root-on { flex: 1 0 100%; } .root-on .modes { flex: 1; }
     .plank { order: 3; }
     .formula { margin-top: 12px; }
-    .formula :global(.strip) { height: 50px; } .formula :global(.has-notes) { height: 60px; }
+    .formula :global(.strip) { height: 50px; } .formula :global(.has-notes) { height: 60px; } .formula :global(.strip > .fs-again) { box-shadow: inset 0 0 0 2px var(--root); }
+    .formula :global(.octave .fs-long b) { font-size: 0.9375rem; font-stretch: 68%; }
     .formula :global(b) { font-size: 1.0625rem; font-stretch: 84%; } .formula :global(i) { font-size: 0.875rem; } .formula :global(.fs-left b) { font-size: 0.875rem; }
   }
+  @media (max-width: 350px) { .formula :global(.octave i) { font-stretch: 80%; } }
 </style>
