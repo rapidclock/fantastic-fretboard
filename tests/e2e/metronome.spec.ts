@@ -852,6 +852,40 @@ test('stops, and says so, when the browser never lets the sound start', async ({
   await expect(start(page)).toHaveText(/Start/);
 });
 
+test('stops when the browser takes the sound away, as when headphones are pulled out, and starts again', async ({ page }) => {
+  await page.addInitScript(() => {
+    const plugged = new Set<AudioNode>();
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super();
+        Object.assign(window, { context: this });
+      }
+    };
+    const { connect, disconnect } = AudioNode.prototype;
+    AudioNode.prototype.connect = function (this: AudioNode, ...to: unknown[]) {
+      if (this instanceof AudioWorkletNode) plugged.add(this);
+      return Reflect.apply(connect, this, to);
+    } as typeof connect;
+    AudioNode.prototype.disconnect = function (this: AudioNode, ...from: unknown[]) {
+      plugged.delete(this);
+      return Reflect.apply(disconnect, this, from);
+    } as typeof disconnect;
+    Object.assign(window, { plugged: () => plugged.size });
+  });
+  await open(page);
+  const plugged = () => page.evaluate(() => (window as unknown as { plugged(): number }).plugged());
+  await start(page).click();
+  await expect(passed(page)).toHaveText(/Bar/); // now it is heard
+  await page.evaluate(() => (window as unknown as { context: AudioContext }).context.suspend());
+  await expect(start(page)).toHaveText(/Start/);
+  await expect.poll(plugged).toBe(0); // or Safari would mark the tab as playing sound
+  await start(page).click();
+  await expect(start(page)).toHaveText(/Stop/);
+  await expect.poll(plugged).toBe(1); // "Stop" shows a moment before the clicks are ready
+  await page.waitForTimeout(500);
+  await expect(start(page)).toHaveText(/Stop/);
+});
+
 test('lets the screen go dark again after a quick start, stop, start and stop', async ({ page }) => {
   await page.addInitScript(() => {
     let held = 0;

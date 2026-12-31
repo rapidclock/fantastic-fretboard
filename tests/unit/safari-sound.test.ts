@@ -1,33 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** Just enough of a browser to watch when the sound is on its way and when it sleeps. */
+/** Just enough of a browser to watch when notes start and when the sound sleeps. */
 function pretend() {
   const node = () => ({ connect: (to: unknown) => to, disconnect() {} });
   const value = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
   const page = { hidden: false, listener: () => {} };
   const started: string[] = [];
-  let element: Element;
   let context: Context;
-  class Element {
-    paused = true;
-    srcObject: unknown;
-    constructor() {
-      element = this;
-    }
-    onpause = () => {};
-    addEventListener(_: string, listener: () => void) {
-      this.onpause = listener;
-    }
-    /** How long it takes until it says that it plays. */
-    slow = 0;
-    async play() {
-      this.paused = false;
-      if (this.slow) await new Promise((done) => setTimeout(done, this.slow));
-    }
-    pause() {
-      this.paused = true;
-    }
-  }
   class Context {
     state = 'running';
     sampleRate = 8000;
@@ -40,27 +19,35 @@ function pretend() {
     get currentTime() {
       return this.at + (this.state === 'running' ? (Date.now() - this.from) / 1000 : 0);
     }
+    falling = false;
     stop(state: string) {
+      this.falling = false;
       this.at = this.currentTime;
       this.state = state;
     }
+    /** Goes on saying that it runs until the speakers have stopped, and does one thing after the other. */
     async suspend() {
-      this.stop('suspended');
+      this.falling = true;
+      this.stopping = new Promise((done) => setTimeout(done, 30)).then(() => this.stop('suspended'));
+      await this.stopping;
     }
+    stopping = Promise.resolve();
+    /** How long it takes until it runs. */
+    slow = 0;
     async resume() {
+      await this.stopping;
       if (this.state === 'running') return;
+      if (this.slow) await new Promise((done) => setTimeout(done, this.slow));
       this.from = Date.now();
       this.state = 'running';
     }
     createConstantSource = () => ({ ...node(), offset: value(), start() {}, stop() {} });
     createGain = () => ({ ...node(), gain: value() });
     createDynamicsCompressor = () => ({ ...node(), threshold: value(), ratio: value(), attack: value(), release: value() });
-    createMediaStreamDestination = () => ({ ...node(), stream: {} });
     createBuffer = (_: number, length: number, rate: number) => ({ duration: length / rate, copyToChannel() {} });
-    createBufferSource = () => ({ ...node(), playbackRate: value(), stop() {}, start: () => started.push(`${context.state} ${element.paused ? 'paused' : 'playing'}`) });
+    createBufferSource = () => ({ ...node(), playbackRate: value(), stop() {}, start: () => started.push(context.state) });
   }
   vi.stubGlobal('navigator', { vendor: 'Apple Computer, Inc.' });
-  vi.stubGlobal('Audio', Element);
   vi.stubGlobal('AudioContext', Context);
   vi.stubGlobal('document', {
     get hidden() {
@@ -70,13 +57,10 @@ function pretend() {
   });
   return {
     started,
-    state: () => `${context.state} ${element.paused ? 'paused' : 'playing'}`,
-    slow: (ms: number) => (element.slow = ms),
+    state: () => context.state,
+    falling: () => context.falling,
+    slow: (ms: number) => (context.slow = ms),
     interrupt: () => context.stop('interrupted'),
-    pullOut: () => {
-      element.pause();
-      element.onpause();
-    },
     show: (shown: boolean) => {
       page.hidden = !shown;
       page.listener();
@@ -87,12 +71,7 @@ function pretend() {
 describe('sound in Safari', () => {
   let browser: ReturnType<typeof pretend>;
   let audio: typeof import('../../src/lib/audio');
-  /** One note, and the moment that it waits for the audio element. */
-  const pluck = async () => {
-    const played = audio.play(0, 0, 'clean');
-    await vi.advanceTimersByTimeAsync(200);
-    await played;
-  };
+  const pluck = () => audio.play(0, 0, 'clean');
   beforeEach(async () => {
     vi.useFakeTimers();
     browser = pretend();
@@ -106,98 +85,71 @@ describe('sound in Safari', () => {
     vi.unstubAllGlobals();
   });
 
-  it('waits a moment for the audio element: it says that it plays before any sound comes through', async () => {
-    await vi.advanceTimersByTimeAsync(31_000);
-    void audio.play(0, 0, 'clean');
-    await vi.advanceTimersByTimeAsync(140);
-    expect(browser.state()).toBe('running playing');
+  it('waits with a note until the sound runs, but not for long', async () => {
+    browser.interrupt();
+    browser.slow(200);
+    void pluck();
+    await vi.advanceTimersByTimeAsync(190);
     expect(browser.started).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(20);
-    expect(browser.started).toHaveLength(2);
+    expect(browser.started).toEqual(['running', 'running']);
+    browser.interrupt();
+    browser.slow(5_000);
+    void pluck();
+    await vi.advanceTimersByTimeAsync(410);
+    expect(browser.started).toHaveLength(3);
   });
 
-  it('waits that moment too when the audio element takes long to play', async () => {
-    await vi.advanceTimersByTimeAsync(31_000);
-    browser.slow(350);
-    void audio.play(0, 0, 'clean');
-    await vi.advanceTimersByTimeAsync(490);
-    expect(browser.started).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(20);
-    expect(browser.started).toHaveLength(2);
-  });
-
-  it('stops the audio element after half a minute without a note', async () => {
-    expect(browser.started).toEqual(['running playing']);
-    await vi.advanceTimersByTimeAsync(29_000);
-    expect(browser.state()).toBe('running playing');
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(browser.state()).toBe('running paused');
+  it('stays awake while the page can be seen', async () => {
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(browser.state()).toBe('running');
   });
 
   it('lets the last note ring in a hidden page, and then sleeps until the page is back', async () => {
     browser.show(false);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(browser.state()).toBe('running playing');
+    expect(browser.state()).toBe('running');
     await vi.advanceTimersByTimeAsync(2_000);
-    expect(browser.state()).toBe('suspended paused');
+    expect(browser.state()).toBe('suspended');
     browser.show(true);
     await vi.advanceTimersByTimeAsync(0);
-    expect(browser.state()).toBe('running paused');
+    expect(browser.state()).toBe('running');
     await pluck();
-    expect(browser.started).toEqual(['running playing', 'running playing']);
+    expect(browser.started).toEqual(['running', 'running']);
+  });
+
+  it('wakes up when the page is back just as it falls asleep', async () => {
+    browser.show(false);
+    while (browser.state() === 'running' && !browser.falling()) await vi.advanceTimersByTimeAsync(5);
+    expect(browser.state()).toBe('running');
+    browser.show(true);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(browser.state()).toBe('running');
   });
 
   it('plays a note that a hidden page asks for by itself', async () => {
     browser.show(false);
     await vi.advanceTimersByTimeAsync(3_000);
     await pluck();
-    expect(browser.started).toEqual(['running playing', 'running playing']);
+    expect(browser.started).toEqual(['running', 'running']);
     await vi.advanceTimersByTimeAsync(3_000);
-    expect(browser.state()).toBe('suspended paused');
+    expect(browser.state()).toBe('suspended');
   });
 
   it('keeps going in a hidden page for as long as the metronome plays', async () => {
-    const cut = vi.fn();
-    audio.keepAwake(cut);
+    audio.keepAwake(true);
     browser.show(false);
     await vi.advanceTimersByTimeAsync(600_000);
-    expect(browser.state()).toBe('running playing');
-    browser.pullOut(); // the browser may pause the element of a hidden page: it goes on
-    await vi.advanceTimersByTimeAsync(500);
-    expect(browser.state()).toBe('running playing');
-    browser.pullOut(); // and may do so again right after
-    await vi.advanceTimersByTimeAsync(60);
-    browser.pullOut();
-    await vi.advanceTimersByTimeAsync(500);
-    expect(browser.state()).toBe('running playing');
-    expect(cut).not.toHaveBeenCalled();
-    audio.keepAwake(null);
+    expect(browser.state()).toBe('running');
+    audio.keepAwake(false);
     await vi.advanceTimersByTimeAsync(3_000);
-    expect(browser.state()).toBe('suspended paused');
+    expect(browser.state()).toBe('suspended');
   });
 
-  it('tells the metronome when the browser stops the sound in front of someone, for example without headphones', () => {
-    const cut = vi.fn();
-    audio.keepAwake(cut);
-    browser.pullOut();
-    expect(cut).toHaveBeenCalledOnce();
-    audio.keepAwake(null);
-    browser.pullOut();
-    expect(cut).toHaveBeenCalledOnce();
-  });
-
-  it('stops the audio element when a phone cuts a note short', async () => {
+  it('sleeps in a hidden page when a phone has cut a note short', async () => {
     browser.interrupt();
     browser.show(false);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(browser.state()).toBe('suspended paused');
-  });
-
-  it('does not keep the audio element going with the sound off', async () => {
-    await vi.advanceTimersByTimeAsync(31_000);
-    audio.wakeAudio();
-    await audio.play(0, 0, 'off');
-    expect(browser.state()).toBe('running paused');
-    expect(browser.started).toHaveLength(1);
+    expect(browser.state()).toBe('suspended');
   });
 });

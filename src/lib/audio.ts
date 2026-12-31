@@ -60,10 +60,14 @@ export function wakeAudio(): AudioContext | null {
       hum.connect(master);
       hum.start();
       hum.stop(OPEN_AT);
-      if (!safari || !throughElement(context, exit)) exit.connect(context.destination);
+      exit.connect(context.destination);
+      if (safari)
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) rest();
+          else run();
+        });
     }
-    if (context.state !== 'running') void context.resume().catch(() => {});
-    unmute();
+    run();
   } catch {
     context = null;
   }
@@ -74,101 +78,56 @@ export function wakeAudio(): AudioContext | null {
 export function joinSound(node: AudioNode): void {
   if (exit) node.connect(exit);
 }
-/**
- * For sound that goes on by itself: until this is called with null, nothing
- * sleeps, not even while the page is hidden. `cut` is called if the browser
- * stops the sound, as it may when headphones are pulled out.
- */
-export function keepAwake(cut: (() => void) | null): void {
-  awake = cut;
-  if (speaker) rest();
+/** For sound that goes on by itself: until this is called with false, nothing sleeps, not even while the page is hidden. */
+export function keepAwake(on: boolean): void {
+  awake = on;
+  rest();
 }
-let awake: (() => void) | null = null;
-/** Resolves once the way to the speakers is open. */
-export const whenAudible = async (): Promise<void> => (await opening) ?? undefined;
+let awake = false;
+/** Resolves once the sound's clock runs, or after 0.4 seconds. */
+export async function whenAudible(): Promise<void> {
+  await starting;
+}
+
+const after = <T>(ms: number, value: T) => new Promise<T>((done) => setTimeout(done, ms, value));
+/** The context on its way to running. Its clock stands still until then, so notes would crowd together. */
+let starting: Promise<void> | null = null;
+/** Told to sleep. The context still says "running" for a moment after that. */
+let asleep = false;
+function run(): void {
+  rest();
+  if (!context || (context.state === 'running' && !asleep)) return;
+  asleep = false;
+  const mine = Promise.race([context.resume().catch(() => {}), after(400, undefined)]).then(() => {
+    if (starting === mine) starting = null;
+  });
+  starting = mine;
+}
 
 /*
  * Safari can lose the sound of a tab. Everything here still says "running", but
  * nothing reaches the speakers until the page is opened in another tab: reloading
- * doesn't help, and a page can't tell (WebKit bugs 276687 and 335814). Two things
- * against it, in Safari only: the notes leave through an audio element instead of
- * straight from the context, and the context is put to sleep while the page is
- * hidden, which kept the sound for the person who reported the first of the two.
+ * doesn't help, and a page can't tell (WebKit bugs 276687 and 335814). So in Safari
+ * the context sleeps while the page is hidden, which kept the sound for the person
+ * who reported the first of the two.
+ *
+ * An audio element that plays a MediaStream is said to help too. Never use one for
+ * notes: whenever a little too much or too little sound is waiting, Safari plays it
+ * 5 percent faster or slower to catch up, which is almost a fret, for up to a second
+ * or more (AudioSampleDataConverter in WebKit). A chord then starts as another one
+ * and jumps to the right one.
  */
-let speaker: HTMLAudioElement | null = null;
-/** Connects the notes straight to the speakers, or no longer. */
-let straight = (_on: boolean) => {};
-/** The audio element on its way to being heard: the start of a note would be lost before that. */
-let opening: Promise<void> | null = null;
 let resting: ReturnType<typeof setTimeout> | undefined;
-const after = <T>(ms: number, value: T) => new Promise<T>((done) => setTimeout(done, ms, value));
-
-function throughElement(of: AudioContext, from: AudioNode): boolean {
-  try {
-    const out = of.createMediaStreamDestination();
-    speaker = new Audio();
-    speaker.srcObject = out.stream;
-    from.connect(out);
-  } catch {
-    speaker = null;
-    return false;
-  }
-  let on = false;
-  straight = (next) => {
-    if (next === on) return;
-    on = next;
-    if (on) from.connect(of.destination);
-    else from.disconnect(of.destination);
-  };
-  speaker.addEventListener('pause', () => {
-    // a hidden page plays on, straight to the speakers if the element isn't allowed to
-    if (awake && document.hidden) unmute();
-    else awake?.();
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) void of.resume().catch(() => {});
-    rest();
-  });
-  return true;
-}
-/** Starts the audio element, if there is one and it stands still, and wakes the context if the hidden page put it to sleep. */
-function unmute(): void {
-  if (!speaker) return;
-  rest();
-  if (context && context.state !== 'running') void context.resume().catch(() => {});
-  if (!speaker.paused) return;
-  const playing = speaker.play().then(
-    () => {
-      straight(false);
-      return true;
-    },
-    // not allowed to play this time: straight to the speakers is better than nothing
-    (e: DOMException) => {
-      if (e.name !== 'AbortError') straight(true);
-      return false;
-    },
-  );
-  // it says that it plays a little before any sound comes through (WebKit's AudioTrackPrivateMediaStream)
-  const mine = Promise.race([playing, after(400, false)])
-    .then((plays) => (plays ? after(150, undefined) : undefined))
-    .then(() => {
-      if (opening === mine) opening = null;
-    });
-  opening = mine;
-}
-/** Stops it after half a minute without a note, or Safari would mark the tab as playing sound for as long as it is open. A hidden page goes quiet with its last note. */
+/** Puts the sound of a hidden page to sleep after its last note. */
 function rest(): void {
   clearTimeout(resting);
-  if (awake) return;
-  resting = setTimeout(
-    () => {
-      // its clock stands still while it isn't running, so a note would never be over
-      if (context?.state === 'running' && isSounding()) return rest();
-      speaker?.pause();
-      if (document.hidden) void context?.suspend().catch(() => {});
-    },
-    document.hidden ? 500 : 30_000,
-  );
+  if (!safari || awake || !document.hidden) return;
+  resting = setTimeout(() => {
+    // its clock stands still while it isn't running, so a note would never be over
+    if (context?.state === 'running' && isSounding()) return rest();
+    asleep = true;
+    void context?.suspend().catch(() => {});
+  }, 500);
 }
 
 /** The recordings end at fret 12. Higher notes are that clip, played faster by as many semitones. */
@@ -307,7 +266,7 @@ function start(string: number, buffer: AudioBuffer, level: number, { shape, rele
     gain.disconnect();
   };
   source.start(now);
-  unmute(); // the clip may have taken so long to load that a hidden page fell asleep
+  run(); // the clip may have taken so long to load that a hidden page fell asleep
   const lasts = buffer.duration / rate;
   quietFrom = Math.max(quietFrom, now + (release ? Math.min(lasts, release + 0.6) : lasts));
 }
@@ -348,13 +307,10 @@ function generate(string: number, fret: number, voice: 'clean' | 'crunch', wait 
 export async function play(string: number, fret: number, voice: Voice = 'acoustic', short = false): Promise<Voice> {
   const mine = ++presses;
   latest.set(string, mine);
-  if (voice === 'off' || !context) {
-    if (!isSounding()) speaker?.pause(); // the press has started it for nothing
-    return 'off';
-  }
-  unmute(); // a round goes on by itself, long after the last press
-  if (opening) {
-    await opening;
+  if (voice === 'off' || !context) return 'off';
+  run(); // a round goes on by itself, also in a hidden page
+  if (starting) {
+    await starting;
     if (latest.get(string) !== mine) return 'off';
   }
   if (voice !== 'acoustic') {
@@ -385,14 +341,14 @@ export async function play(string: number, fret: number, voice: Voice = 'acousti
  */
 export async function strum(spots: readonly { string: number; fret: number }[], gap = 0.032): Promise<void> {
   if (!context) return;
-  unmute();
+  run();
   silence();
   const mine = ++presses;
   for (const { string } of spots) latest.set(string, mine);
   const late = after(900, null);
   // all of them first, so that a slow one doesn't break up the chord
   const got = await Promise.all(spots.map(({ string, fret }) => Promise.race([clip(string, fret), late])));
-  if (opening) await opening;
+  if (starting) await starting;
   // never some of each: generated strings stop sooner, and the chord would change while it rings
   const recorded = got.every((buffer) => buffer !== null);
   spots.forEach(({ string, fret }, i) => {
