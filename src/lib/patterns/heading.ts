@@ -11,8 +11,12 @@ export function mountHeading(name: HTMLElement, words: HTMLElement): () => void 
   const head = name.parentElement!;
   function fit(): void {
     name.style.fontSize = words.style.fontSize = words.style.lineHeight = '';
-    const wide = name.lastElementChild?.getBoundingClientRect().width ?? 0;
-    if (wide > name.clientWidth) name.style.fontSize = `${(parseFloat(getComputedStyle(name).fontSize) * name.clientWidth) / wide}px`;
+    // some screens round the width of each letter, so that a smaller name is a little wider than it should be: then once more
+    for (let i = 0; i < 4; i++) {
+      const wide = name.lastElementChild?.getBoundingClientRect().width ?? 0;
+      if (wide <= name.clientWidth) break;
+      name.style.fontSize = `${((parseFloat(getComputedStyle(name).fontSize) * name.clientWidth) / wide) * (i ? 0.99 : 1)}px`;
+    }
     const high = parseFloat(getComputedStyle(head).minHeight);
     const isTooHigh = () => head.offsetHeight > high + 0.5;
     for (const size of SMALLER) if (isTooHigh()) words.style.fontSize = size;
