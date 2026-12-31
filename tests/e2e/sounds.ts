@@ -6,7 +6,9 @@ export async function listen(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const heard: number[] = [];
     const moments: number[] = [];
-    Object.assign(window, { heard, moments });
+    /** When each starts by the sound's own clock, which may stand still at first. */
+    const starts: number[] = [];
+    Object.assign(window, { heard, moments, starts });
     // a clip is known by its file, "string-fret.mp3", so follow it from there to its sound
     const files = new WeakMap<object, string>();
     const follow = <T extends object>(from: object | null, to: T): T => {
@@ -48,6 +50,7 @@ export async function listen(page: Page): Promise<void> {
       if (this.buffer && this.buffer.length > 5000) {
         heard.push(string ? [40, 45, 50, 55, 59, 64][Number(string)] + Number(fret) : pitchOf(this.buffer));
         moments.push(performance.now());
+        starts.push(when[0] ?? this.context.currentTime);
       }
       return start.apply(this, when);
     };

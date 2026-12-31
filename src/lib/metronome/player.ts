@@ -35,6 +35,7 @@ export class Player {
   /** Seconds between the page's clock and the sound's. */
   private apart: number | null = null;
   private away: ReturnType<typeof setTimeout> | undefined;
+  private quiet: ReturnType<typeof setTimeout> | undefined;
   private lock: { release(): Promise<void> } | null = null;
   /** Counts every start and stop, so that whatever arrives late from an earlier one is left alone. */
   private turn = 0;
@@ -56,7 +57,8 @@ export class Player {
     const ready = await this.wake();
     if (turn !== this.turn) return true; // stopped or started again in the meantime
     if (!ready) return (this.playing = false);
-    keepAwake(() => this.ended(false));
+    keepAwake(true);
+    this.plug();
     this.places = [];
     const [now, bpm] = program(); // it may have changed while the sound was loading
     this.order({ do: 'start', run: turn, program: now, bpm, wait: WAIT });
@@ -70,7 +72,8 @@ export class Player {
     clearTimeout(this.away);
     this.away = undefined;
     this.order({ do: 'stop' });
-    keepAwake(null);
+    this.unplug(100);
+    keepAwake(false);
     void this.lock?.release().catch(() => {});
     this.lock = null;
   }
@@ -88,8 +91,10 @@ export class Player {
   async try(lane: number): Promise<void> {
     if (!(await this.wake())) return;
     // later, it would sound together with something else
-    await Promise.race([this.context!.resume().catch(() => {}), new Promise((done) => setTimeout(done, 300))]);
-    if (this.context!.state === 'running' && !this.playing) this.order({ do: 'try', lane });
+    if (this.context!.state !== 'running' || this.playing) return;
+    this.plug();
+    this.order({ do: 'try', lane });
+    this.unplug(3000);
   }
   setVolume(loudness: number): void {
     this.loudness = loudness;
@@ -111,6 +116,15 @@ export class Player {
     return { place, phase: Math.min(0.9999, place.phase + (frame - place.frame) / place.length), held: (frame - (place.climb?.since ?? frame)) / sampleRate };
   }
 
+  /** Connects the clicks only while there are any. Safari marks a tab as playing sound for as long as they are connected, even silent. */
+  private plug(): void {
+    clearTimeout(this.quiet);
+    this.node?.connect(this.volume!);
+  }
+  private unplug(after: number): void {
+    clearTimeout(this.quiet);
+    this.quiet = setTimeout(() => this.node?.disconnect(), after);
+  }
   private order(order: Order): void {
     this.node?.port.postMessage(order);
   }
@@ -146,9 +160,13 @@ export class Player {
     };
     this.volume = context.createGain();
     this.volume.gain.value = this.loudness;
-    joinSound(this.node.connect(this.volume));
+    joinSound(this.volume);
     this.refresh();
-    context.addEventListener('statechange', () => this.watch(context));
+    context.addEventListener('statechange', () => {
+      // headphones pulled out, or the pause key. A phone call says "interrupted" instead, and the clicks go on after it
+      if (this.playing && this.places.length && context.state === 'suspended') this.ended(false);
+      else this.watch(context);
+    });
   }
   /** A phone call or another app can take the sound away. */
   private watch(context: AudioContext): void {

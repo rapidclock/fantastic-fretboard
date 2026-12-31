@@ -107,13 +107,18 @@ test('never mixes recorded and generated strings in a chord', async ({ page }) =
 });
 
 test('plays the first note of a scale in full when the sound takes long to start', async ({ page }) => {
-  // Chrome with Safari's name, and with an audio element that needs 0.3 seconds: longer than a note of the scale lasts
+  // the sound's clock needs 0.2 seconds to run: almost as long as a note of the scale lasts
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'vendor', { value: 'Apple Computer, Inc.' });
-    const { play } = HTMLMediaElement.prototype;
-    HTMLMediaElement.prototype.play = async function () {
-      await play.call(this);
-      await new Promise((done) => setTimeout(done, 300));
+    const NativeContext = AudioContext;
+    window.AudioContext = class extends NativeContext {
+      constructor() {
+        super();
+        void this.suspend();
+      }
+      override async resume() {
+        await new Promise((done) => setTimeout(done, 200));
+        return super.resume();
+      }
     };
   });
   await listen(page);
@@ -127,8 +132,8 @@ test('plays the first note of a scale in full when the sound takes long to start
   await expect.poll(async () => (await heard()).length).toBeGreaterThan(2);
   const [root, second, third] = await heard();
   expect([second - root, third - root]).toEqual([2, 4]); // a major scale from its root
-  const moments = await page.evaluate(() => (window as unknown as { moments: number[] }).moments);
-  expect(moments[1] - moments[0]).toBeGreaterThan(200);
+  const starts = await page.evaluate(() => (window as unknown as { starts: number[] }).starts);
+  expect(starts[1] - starts[0]).toBeGreaterThan(0.15);
 });
 
 test('loads every recording ahead, so that the next chord is ready', async ({ page }) => {
