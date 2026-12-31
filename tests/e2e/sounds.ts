@@ -63,3 +63,6 @@ export async function expectNotes(page: Page, notes: readonly number[], together
     heard.length = moments.length = 0;
   });
 }
+
+/** Waits until this many notes have started since the page opened. Playing a row of notes counts on from when each one sounds, so a test that moves the clock by hand waits for that first. */
+export const expectStarted = (page: Page, count: number): Promise<void> => expect.poll(() => page.evaluate(() => (window as unknown as { heard: number[] }).heard.length), { timeout: 15_000 }).toBe(count);

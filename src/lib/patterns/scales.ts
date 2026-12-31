@@ -1,24 +1,38 @@
 /** Scales: pick one, with or without a key, and see its pattern, its formula and its chords. */
 import { mountScaleChords } from './scale-chords';
+import { mountGroups } from './groups';
 import { foldAfterPress, mountPatternView } from './view';
 import { $, choose, chosen, write } from '../chord-lookup/parts';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
-import { chord } from '../harmony/chords';
 import { patternFromHash, patternHash } from '../harmony/links';
 import { bestRoot, noteAt, notesOf, pitchOf, rootNames, spoken, type NoteName } from '../harmony/notes';
-import { basicChords, blueNoteOf, changesOf, nameInText, relativeOf, SCALES, scaleOf, type Scale } from '../harmony/scales';
+import { basicChords, blueNoteOf, changesOf, chordIn, inText, nameInText, relativeOf, SCALES, scaleOf, unitOf, type Scale } from '../harmony/scales';
 
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const list = (words: readonly string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0]);
 
+/** How the scales without a better known one next to them are made. */
+const STEPS: Record<string, string> = { 'whole-tone': 'whole steps all the way', 'half-whole-diminished': 'half steps and whole steps in turn', 'whole-half-diminished': 'whole steps and half steps in turn' };
+/** What someone may have learned about a scale that doesn't show here. */
+const NOTES: Record<string, string> = { 'melodic-minor': ' (in classical music only on the way up)' };
 /** What a scale is, next to one that is better known: "Minor with a raised 6". */
 function about(s: Scale): string {
+  const also = s.also && `also ${/^(Altered|Acoustic)$/.test(s.also) ? `the ${s.also.toLowerCase()} scale` : inText(s.also)}`;
   const changes = changesOf(s);
-  if (!changes) return s.also ? `Also ${s.also}` : '';
-  const { from, how, degrees } = changes;
-  const which = how === 'added' ? `plus the ${degrees[0]}` : how === 'left out' ? `without the ${list(degrees)}` : `with ${degrees.length > 1 ? '' : 'a '}${how} ${list(degrees.map((d) => d.replace(/[♭♯]/g, '')))}`;
-  return capital([s.also && `also ${s.also}`, `${nameInText(from)} ${which}`].filter(Boolean).join(', '));
+  let how = STEPS[s.id];
+  // "Mixolydian ♭2 ♭5" already says how it is made
+  if (changes && !(s.also?.startsWith(changes.from.name) && /\d/.test(s.also))) {
+    const { from, how: way, degrees } = changes;
+    const which =
+      way === 'added' ? `plus the ${degrees[0]}`
+      : way === 'left out' ? `without the ${list(degrees)}`
+      // what is lowered was often lowered before: only the degree itself tells how far
+      : degrees.some((d) => d.startsWith('♭♭')) ? `with ${degrees.length > 1 ? '' : 'a '}${list(degrees)}`
+      : `with ${degrees.length > 1 ? '' : 'a '}${way} ${list(degrees.map((d) => d.replace(/[♭♯]/g, '')))}`;
+    how = `${nameInText(from)} ${which}`;
+  }
+  return capital([also, how].filter(Boolean).join(', ')) + (NOTES[s.id] ?? '');
 }
 
 /** Whether a scale and all its chords can be written from a root without three flats or sharps in front of a note. */
@@ -26,7 +40,7 @@ function canWrite(s: Scale, root: NoteName): boolean {
   try {
     notesOf(root, s.formula);
     const { triads, sevenths } = basicChords(s);
-    for (const c of [...triads, ...sevenths]) chord(noteAt(root, c.degree), c.type);
+    for (const c of [...triads, ...sevenths]) chordIn(root, s, c);
     return true;
   } catch {
     return false;
@@ -34,12 +48,22 @@ function canWrite(s: Scale, root: NoteName): boolean {
 }
 /** The key's other name: C♯ minor for D♭ minor. */
 const otherName = (s: Scale, key: NoteName): NoteName | undefined => rootNames(pitchOf(key)).find((name) => name !== key && canWrite(s, name));
+/** The scale with the same notes in this key, on a root with one sign at most: D melodic minor rather than E♭♭. */
+function relativeIn(s: Scale, key: NoteName): { scale: Scale; key: NoteName } | null {
+  const relative = relativeOf(s);
+  if (!relative) return null;
+  const root = noteAt(key, relative.degree);
+  // a symmetrical scale has no letter for each note to keep
+  const usual = !unitOf(s) && rootNames(pitchOf(root)).includes(root) && canWrite(relative.scale, root);
+  return { scale: relative.scale, key: usual ? root : bestRoot(pitchOf(root), relative.scale.formula) };
+}
 
 function start(kept: Preferences): void {
   let scale = scaleOf('major');
   let key: NoteName | null = null;
   const keys = $('keys');
   const picks = $('scale-picks');
+  const groups = mountGroups(picks);
   const view = mountPatternView({ kept, fast: 0.24 });
   const chords = mountScaleChords(kept, view.stop);
 
@@ -47,15 +71,15 @@ function start(kept: Preferences): void {
 
   function paint() {
     choose(keys, key ? String(pitchOf(key)) : '');
-    choose(picks, scale.id);
+    groups.choose(scale.id);
     $('scale-now').textContent = scale.name;
     write($('pattern-name'), nameOf(scale, key), spoken(nameOf(scale, key)));
-    $('pattern-words').textContent = about(scale);
+    write($('pattern-words'), about(scale), spoken(about(scale)));
 
-    const relative = relativeOf(scale);
+    const relative = key && relativeIn(scale, key);
     const same = $<HTMLButtonElement>('pattern-relative');
-    same.hidden = !relative || !key;
-    if (relative && key) same.textContent = `Same notes as ${noteAt(key, relative.degree)} ${nameInText(relative.scale)}`;
+    same.hidden = !relative;
+    if (relative) same.textContent = `Same notes as ${nameOf(relative.scale, relative.key)}`;
     const other = key && otherName(scale, key);
     const flip = $<HTMLButtonElement>('pattern-respell');
     flip.hidden = !other;
@@ -84,9 +108,9 @@ function start(kept: Preferences): void {
   picks.addEventListener('change', pick);
   foldAfterPress(picks, $<HTMLDetailsElement>('scale-fold'));
   $('pattern-relative').addEventListener('click', () => {
-    const relative = relativeOf(scale);
-    if (!relative || !key) return;
-    [scale, key] = [relative.scale, noteAt(key, relative.degree)];
+    const relative = key && relativeIn(scale, key);
+    if (!relative) return;
+    ({ scale, key } = relative);
     paint();
   });
   $('pattern-respell').addEventListener('click', () => {

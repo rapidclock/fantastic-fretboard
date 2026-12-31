@@ -1,0 +1,40 @@
+---
+/** What makes the symmetrical scales symmetrical, with their steps next to those of the major scale. */
+import Info from './Info.astro';
+import { scaleOf, unitOf } from '../lib/harmony/scales';
+import { semitonesOf } from '../lib/harmony/notes';
+
+const rows = ['major', 'whole-tone', 'half-whole-diminished', 'whole-half-diminished'].map((id) => {
+  const s = scaleOf(id);
+  const at = s.formula.map(semitonesOf);
+  const steps = at.map((from, i) => (at[i + 1] ?? 12) - from);
+  const unit = unitOf(s) ?? steps.length;
+  const repeats = Array.from({ length: steps.length / unit }, (_, i) => steps.slice(i * unit, (i + 1) * unit));
+  return { name: s.name, repeats, frets: 12 / repeats.length };
+});
+---
+<Info id="why-symmetrical" label="What symmetrical scales are" title="Why “symmetrical”?">
+  <p>Their steps repeat inside one octave. W is a whole step, H a half step.</p>
+  <div class="rows">
+    {rows.map(({ name, repeats, frets }) => (
+      <div>
+        <p><b>{name}</b> <span>{frets < 12 ? `repeats every ${frets} frets` : 'repeats only at the octave'}</span></p>
+        <div class="octave" aria-hidden="true">{repeats.map((steps) => <span style={`--w: ${frets}`}>{steps.map((s) => <i style={`--w: ${s}`}>{s === 2 ? 'W' : 'H'}</i>)}</span>)}</div>
+        <p class="sr-only">{repeats.map((steps) => steps.map((s) => (s === 2 ? 'whole' : 'half')).join(', ')).join('; ')}</p>
+      </div>
+    ))}
+  </div>
+  <p>Move the whole scale up by one repeat and you get the same notes, so any note where a repeat starts can be the root.</p>
+</Info>
+<style>
+  p { margin: 0; }
+  .rows { display: grid; gap: 9px; padding-block: 2px; }
+  .rows p { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 3px; }
+  .rows p span { color: var(--soft); }
+  b { font-weight: 650; }
+  .octave { display: flex; gap: 3px; }
+  .octave > span { flex: var(--w) 1 0; display: flex; border-radius: 5px; overflow: hidden; background: var(--ink); color: var(--raised); }
+  i { flex: var(--w) 1 0; font-style: normal; font-weight: 700; font-size: 0.8125rem; line-height: 24px; text-align: center; }
+  i + i { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--raised) 45%, transparent); }
+  @media (forced-colors: active) { .octave > span { border: 1px solid CanvasText; } }
+</style>
