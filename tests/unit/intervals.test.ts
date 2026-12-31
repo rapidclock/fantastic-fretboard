@@ -3,7 +3,8 @@ import { bracketsFrom, brief, inShape, tonesOf, upTo, type Tone } from '../../sr
 import { CHORD_TYPES, chordOn, over } from '../../src/lib/harmony/chords';
 import { betweenNotes, degreeOf, interval, isEveryday, noteAbove, soundsLike, tintAt, tintOf, turned, TWELVE, upFrom, withArticle, type Interval } from '../../src/lib/harmony/intervals';
 import { intervalFromHash, intervalHash, mapFromHash, mapHash, pairHash } from '../../src/lib/harmony/links';
-import { noteAt, pitchOf, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
+import { bestRoot, noteAt, pitchOf, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
+import { SCALES, scaleOf } from '../../src/lib/harmony/scales';
 import { shapesFor } from '../../src/lib/harmony/shapes';
 import { timesOf } from '../../src/lib/intervals/cards';
 import { IN_CHORD, LEVELS, levelOf, MEET, PRESETS, roughnessOf, TUNES } from '../../src/lib/intervals/facts';
@@ -11,6 +12,7 @@ import { drawShape, drawString, drawSwap, drawWider, fretsUp, pairsOf, SHAPE_FRE
 import { lowOf, pairFrom, pairOn, stringsFor, type Spot } from '../../src/lib/intervals/hear';
 import { measure } from '../../src/lib/intervals/measure';
 import { inTheory, nameCard, NAMES } from '../../src/lib/intervals/names';
+import { STEP_NAMES, stepsOf } from '../../src/lib/patterns/steps';
 import { midiAt } from '../../src/lib/theory';
 
 // Everything is worked out a second way here, from letters and half steps alone.
@@ -337,6 +339,54 @@ describe('the brackets of a chord', () => {
     expect(inShape(root, upTo(root, fifth), [3, 3, 2, 0, 1, 0].map((f, i) => (i === 3 ? null : f)))).toBeNull(); // only a G below the C
     const names = (n: Interval) => brief(n);
     expect([names(interval(3, 3)!), names(interval(5, 7)!), names(interval(9, 15)!), names(interval(5, 6)!), names(interval(8, 12)!)]).toEqual(['min 3rd', '5th', 'aug 9th', 'dim 5th', 'octave']);
+  });
+});
+
+describe('the steps of a scale', () => {
+  const letters = (id: string) => stepsOf(scaleOf(id).formula).map(({ is }) => STEP_NAMES[is.semis][0]).join(' ');
+  const names = (id: string) => stepsOf(scaleOf(id).formula).map(({ is }) => is.short).join(' ');
+
+  // written out by hand
+  it.each([
+    ['major', 'W W H W W W H', 'M2 M2 m2 M2 M2 M2 m2'],
+    ['minor', 'W H W W H W W', 'M2 m2 M2 M2 m2 M2 M2'],
+    ['locrian', 'H W W H W W W', 'm2 M2 M2 m2 M2 M2 M2'],
+    ['major-pentatonic', 'W W 1½ W 1½', 'M2 M2 m3 M2 m3'],
+    ['minor-pentatonic', '1½ W W 1½ W', 'm3 M2 M2 m3 M2'],
+    ['major-blues', 'W H H 1½ W 1½', 'M2 m2 A1 m3 M2 m3'],
+    ['minor-blues', '1½ W H H 1½ W', 'm3 M2 m2 A1 m3 M2'],
+    ['melodic-minor', 'W H W W W W H', 'M2 m2 M2 M2 M2 M2 m2'],
+    ['harmonic-minor', 'W H W W H 1½ H', 'M2 m2 M2 M2 m2 A2 m2'],
+    ['phrygian-dominant', 'H 1½ H W H W W', 'm2 A2 m2 M2 m2 M2 M2'],
+    ['harmonic-major', 'W W H W H 1½ H', 'M2 M2 m2 M2 m2 A2 m2'],
+    ['hungarian-minor', 'W H 1½ H H 1½ H', 'M2 m2 A2 m2 m2 A2 m2'],
+    ['double-harmonic-major', 'H 1½ H W H 1½ H', 'm2 A2 m2 M2 m2 A2 m2'],
+    ['whole-tone', 'W W W W W W', 'M2 M2 M2 M2 d3 M2'],
+    ['half-whole-diminished', 'H W H W H W H W', 'm2 M2 A1 M2 m2 M2 m2 M2'],
+    ['whole-half-diminished', 'W H W H W H W H', 'M2 m2 M2 m2 M2 A1 M2 m2'],
+  ])('are right for %s', (id, short, intervals) => {
+    expect(letters(id)).toBe(short);
+    expect(names(id)).toBe(intervals);
+  });
+
+  it('are named by the letters and the half steps, in every key', () => {
+    let count = 0;
+    for (const { id, formula } of SCALES) {
+      const steps = stepsOf(formula);
+      expect(steps.map(({ low }) => low)).toEqual(formula);
+      expect(steps.reduce((sum, { is }) => sum + is.semis, 0), id).toBe(12);
+      expect(steps[steps.length - 1].high).toBe('1');
+      for (let pitch = 0; pitch < 12; pitch++) {
+        const key = bestRoot(pitch, formula);
+        for (const { low, high, is } of steps) {
+          expect(is.short, `${id} from ${low} to ${high}`).toBe(shortName(stepOf(low), stepOf(high)));
+          expect(is.short, `${id} in ${key} from ${low} to ${high}`).toBe(shortName(noteOf(noteAt(key, low)), noteOf(noteAt(key, high))));
+          expect(STEP_NAMES[is.semis], `${id} from ${low} to ${high}`).toBeDefined();
+          count++;
+        }
+      }
+    }
+    expect(count).toBe(289 * 12);
   });
 });
 

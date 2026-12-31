@@ -1,0 +1,32 @@
+---
+/** Below the formula of a scale, a bracket from each note to the next that says how far apart they are. Filled by src/lib/patterns/steps.ts. */
+import '../styles/intervals.css';
+import '../styles/brackets.css';
+---
+<div id="pattern-steps" class="steps" role="group" aria-label="Steps from note to note"><div class="rail"></div></div>
+<style is:global>
+  .steps { position: relative; margin: 5px var(--reach, 0) 0; }
+  .steps .rail { position: relative; height: 38px; container-type: inline-size; }
+  .steps .bracket { --line: 36px; --leg: 18px; --aside: 6px; font-size: 1rem; }
+  /* neighbors leave a gap at the note they share */
+  .steps .bracket::before { inset-inline: var(--aside); }
+  .steps .bracket span { min-width: 32px; height: 26px; padding: 0 9px; border-radius: 13px; }
+  .steps .plain { --c: var(--strong-line); } .steps .plain:is(:hover, .lit) { --c: var(--ink); }
+  .steps .plain span { background: var(--page-2); color: var(--ink); }
+  .steps .wide::before { border-width: 4px; } .steps .wide:is(:hover, .lit)::before { border-width: 5.5px; } .steps .wide span { font-weight: 800; }
+
+  /* where the brackets are short, the names stand below them */
+  @container (max-width: 727px) {
+    .steps .bracket { --aside: 3px; font-size: 0.9375rem; }
+    .steps .bracket::before { bottom: auto; height: 9px; border-width: 2px; } .steps .bracket:is(:hover, .lit)::before { border-width: 3px; }
+    .steps .bracket span { top: 23px; min-width: 0; height: 22px; box-shadow: none; }
+    .steps .plain span { padding: 0 2px; background: none; font-size: 0.875rem; } .steps .plain.lit span { background: var(--page-2); }
+    .steps .wide::before { border-width: 3.5px; } .steps .wide:is(:hover, .lit)::before { border-width: 4.5px; }
+    .steps .wide span { box-shadow: inset 0 0 0 2px var(--c); }
+    .steps .lit span { outline-width: 2px; }
+  }
+  @container (max-width: 350px) { .steps .plain span { padding: 0 1px; font-size: 0.8125rem; } }
+
+  /* the two notes of a bracket on the neck */
+  .picking .nk-mark:not(.chosen, .is-on) { opacity: 0.22; }
+</style>

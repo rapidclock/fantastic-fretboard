@@ -3,6 +3,7 @@ import LockedPage from '../../layouts/LockedPage.astro';
 import KeyPicker from '../../components/KeyPicker.astro';
 import PatternView from '../../components/PatternView.astro';
 import PickList from '../../components/PickList.astro';
+import ScaleSteps from '../../components/ScaleSteps.astro';
 import WhySymmetrical from '../../components/WhySymmetrical.astro';
 import { pageOf, theory } from '../../data/pages';
 import { SCALE_GROUPS, SCALES } from '../../lib/harmony/scales';
@@ -21,7 +22,7 @@ const groups = SCALE_GROUPS.map(({ id, title }) => ({
   <div class="wrap panes">
     <PickList id="scale" legend="Scale" {groups} folding><WhySymmetrical slot="info" /></PickList>
     <div class="shown">
-      <PatternView what="scale" roots="switch" />
+      <PatternView what="scale" roots="switch" steady><ScaleSteps slot="steps" /></PatternView>
       <section class="chords" aria-labelledby="chords-title">
         <h2 id="chords-title">Chords in this scale</h2>
         <div class="with-shape">
