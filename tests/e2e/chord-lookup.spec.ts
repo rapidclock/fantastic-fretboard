@@ -31,9 +31,9 @@ async function pickBass(page: Page, note: string) {
 const brackets = (page: Page, view = 'chart') => page.locator(`#${view} .bracket .sr-only`).allTextContents().then((t) => t.sort());
 const bracket = (page: Page, words: string, view = 'chart') => page.locator(`#${view} .bracket`).filter({ hasText: words });
 const tone = (page: Page, name: string, view = 'chart') => page.locator(`#${view} .tone`).filter({ hasText: name });
-/** What is marked on the neck, or on the songbook drawing of a phone. */
 /** The two notes of an interval, as "string-fret", from the lowest string up. */
 const places = (page: Page, isMobile: boolean) => marked(page, isMobile).evaluateAll((all) => all.map((m) => `${(m as SVGElement).dataset.at}${m.matches('.nk-ghost, .nk-ghost-root, .cb-ghost') ? ' hollow' : ''}`).sort());
+/** What is marked on the neck, or on the songbook drawing of a phone. */
 const marked = (page: Page, isMobile: boolean) => page.locator(isMobile ? '#stepper .cb-dot.chosen' : '#chart-neck .nk-mark.chosen');
 const root = (page: Page, note: string) => page.locator('#roots').getByRole('radio', { name: note, exact: true }).click({ force: true });
 
@@ -145,6 +145,15 @@ test('plays all intervals of a note from the same place', async ({ page, isMobil
   await bracket(page, 'C up to G').click();
   await expectNotes(page, [60, 67]);
   expect(await places(page, isMobile)).toEqual(['2-10 hollow', '4-8']);
+
+  // the A of this one is above fret 15, so the neck gets longer
+  await page.evaluate(() => (location.hash = '#chord=C-maj13-Db'));
+  await expect(name(page)).toHaveText('Cmaj13/D♭');
+  await bracket(page, 'C up to A').click();
+  await expectNotes(page, [60, 81]);
+  expect(await places(page, isMobile)).toEqual(['2-10', '5-17 hollow']);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#chart-neck .nk-num').last()).toHaveText('15');
 });
 
 test('draws a note that is not in the shape, and nothing moves for it', async ({ page, isMobile }) => {

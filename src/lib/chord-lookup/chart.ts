@@ -35,6 +35,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
 
   /** The interval that was chosen, where it is heard. The shape may not have both of its notes there. */
   let pair: Pair | null = null;
+  let lastFret = SHAPE_FRETS;
   let shown: Shape;
   const wood = $<SVGSVGElement>('chart-neck');
   const neck = mountNeck(wood, { marks: [], lastFret: SHAPE_FRETS }, {
@@ -62,7 +63,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     const all: Mark[] = [];
     const voices = voicesOf(current, s.frets);
     for (let string = 5; string >= 0; string--)
-      for (let fret = 0; fret <= SHAPE_FRETS; fret++) {
+      for (let fret = 0; fret <= lastFret; fret++) {
         const played = s.frets[string] === fret;
         const isHeard = !!pair?.some(([s2, f2]) => s2 === string && f2 === fret);
         if (!played && !everywhere && !isHeard) continue;
@@ -84,12 +85,13 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
   function drawOnNeck(s: Shape) {
     const barres = barresOf(s).filter(([, fret]) => fret).map(([, fret, from, to]): [number, number, number] => [fret, from, to]);
     const isMute = (string: number) => s.frets[string] == null && !everywhere && !pair?.some((spot) => spot.join() === `${string},0`);
-    neck.show({ marks: marks(s), press: 'marks', lastFret: SHAPE_FRETS, barres, mutes: s.frets.flatMap((_, string) => (isMute(string) ? [string] : [])) });
+    neck.show({ marks: marks(s), press: 'marks', lastFret, barres, mutes: s.frets.flatMap((_, string) => (isMute(string) ? [string] : [])) });
   }
 
   /** Marks an interval. A note of it that isn't in the shape is drawn as well. */
   function paintPair(next: Pair | null, around: readonly Spot[]) {
     pair = next;
+    lastFret = Math.max(SHAPE_FRETS, ...around.map(([, fret]) => fret));
     drawOnNeck(shown);
     const more = next?.filter(([string, fret]) => shown.frets[string] !== fret).map(([string, fret]) => ({ string, fret, ...voiceAt(string, fret, true)! })) ?? [];
     const box = $('stepper').querySelector<SVGSVGElement>('.box')!;

@@ -340,6 +340,7 @@ describe('the brackets of a chord', () => {
     let count = 0;
     let own = 0;
     let shapes = 0;
+    let distant = 0;
     for (const type of CHORD_TYPES)
       for (let root = 0; root < 12; root++)
         for (let bass = 0; bass < 12; bass++) {
@@ -372,17 +373,19 @@ describe('the brackets of a chord', () => {
               });
               if (places.size > 1) expect.fail(`${says}: the intervals of ${a.note} start at ${[...places]}`);
             });
+            const [start] = pairs(0, tones.length > 1 && !tones[1].apart ? 1 : 0);
+            const far = tones.map((t, i) => (i && !t.apart ? pairs(0, i)[1] : start)).filter((spot) => !isIn(spot) || !isIn(start)).map((spot) => Math.abs(spot[1] - start[1]));
             if (!c.bass) {
               shapes++;
-              const [root0] = pairs(0, 1);
-              if (isIn(root0)) own++;
-              // near enough to see and to reach, also for the few that start at a root outside the shape
-              tones.forEach((_, i) => i && expect(Math.abs(pairs(0, i)[1][1] - root0[1]), says).toBeLessThanOrEqual(isIn(pairs(0, i)[1]) ? 15 : 6));
-            }
+              if (isIn(start)) own++;
+              // near enough to see, also for the few that start at a root outside the shape
+              expect(Math.max(0, ...far), says).toBeLessThanOrEqual(6);
+            } else if (Math.max(0, ...far) > 6) distant++;
           }
         }
     expect(count).toBeGreaterThan(600_000);
     expect(own / shapes).toBeGreaterThan(0.94);
+    expect(distant).toBeLessThan(700); // of 29,225 with another bass: mostly 11ths and 13ths, which are far above the root
   }, 60_000);
 
   it('choose the root from which most notes are in the shape', () => {
@@ -393,7 +396,10 @@ describe('the brackets of a chord', () => {
     // x32010: the low C. The E and G above the high one aren't all in the shape
     const c = chordOn(0, 'maj');
     expect([heard(c, [null, 3, 2, 0, 1, 0], '1', '3'), heard(c, [null, 3, 2, 0, 1, 0], '1', '5'), heard(c, [null, 3, 2, 0, 1, 0], '3', '5')]).toEqual(['1-3 2-2', '1-3 3-0', '2-2 3-0']);
-    // as many from both roots of an open G7: the lower one. Its F is a 7th above it on the D string, not the F that the shape has an octave higher
+    // as many from both roots of an open D: the lower one
+    const d = chordOn(2, 'maj');
+    expect(['3', '5'].map((to) => heard(d, [null, null, 0, 2, 3, 2], '1', to))).toEqual(['2-0 2-4', '2-0 3-2']);
+    // and of an open G7. Its F is a 7th above it on the D string, not the F that the shape has an octave higher
     const g7 = chordOn(7, '7');
     expect(['3', '5', '♭7'].map((to) => heard(g7, [3, 2, 0, 0, 0, 1], '1', to))).toEqual(['0-3 1-2', '0-3 2-0', '0-3 2-3']);
     expect(heard(g7, [3, 2, 0, 0, 0, 1], '♭7', '5')).toBe('2-0 2-3');

@@ -17,7 +17,7 @@ export interface BoxOptions {
   moveable?: boolean;
   /** Notes that aren't in the shape, drawn hollow. */
   more?: readonly { string: number; fret: number; degree: Degree; note: NoteName }[];
-  /** Other frets that must be in the drawing. It then shows more of the neck in the same space. */
+  /** Other frets to have in the drawing. It then shows more of the neck in the same space. */
   room?: readonly number[];
 }
 
@@ -27,6 +27,7 @@ const ROW = 27;
 const LEFT = 31;
 const TOP = 27;
 const RADIUS = 10.2;
+const MOST_ROWS = 8;
 const WIDTH = 2 * LEFT + 5 * GAP;
 
 export function drawBox({ frets, fingers, voices, labels, moveable = false, more = [], room = [] }: BoxOptions): string {
@@ -37,13 +38,17 @@ export function drawBox({ frets, fingers, voices, labels, moveable = false, more
     const first = moveable ? low : high <= 4 ? 1 : low;
     return { first, rows: Math.max(4, high - first + 1) };
   };
-  const { first, rows } = rowsFor([...frets, ...room]);
+  const own = rowsFor(frets);
+  const nutToo = !moveable && own.first === 1 ? [1] : [];
+  const all = rowsFor([...frets, ...room, ...nutToo]);
+  // so many rows would be too small to read: only what is drawn then
+  const { first, rows } = all.rows > MOST_ROWS ? rowsFor([...frets, ...more.map(({ fret }) => fret), ...nutToo]) : all;
   const x = (s: number) => LEFT + s * GAP;
   const y = (f: number) => TOP + (f - first + 0.5) * ROW;
   const bottom = TOP + rows * ROW;
   const nut = !moveable && first === 1;
   // more rows get smaller, so that the drawing keeps its height
-  const width = (WIDTH * (bottom + 3)) / (TOP + rowsFor(frets).rows * ROW + 3);
+  const width = (WIDTH * (bottom + 3)) / (TOP + own.rows * ROW + 3);
 
   let h = `<rect class="cb-wood" x="${LEFT - 5}" y="${TOP}" width="${5 * GAP + 10}" height="${rows * ROW}"/>`;
   for (let i = nut ? 1 : 0; i <= rows; i++) h += `<path class="cb-fret" d="M${LEFT - 5} ${TOP + i * ROW}h${5 * GAP + 10}"/>`;

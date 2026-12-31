@@ -64,7 +64,8 @@ const HIGHEST = OPEN_STRINGS[5] + LAST_FRET;
 const above = (open: number, from: NoteName): number => open + ((pitchOf(from) - open) % 12 + 12) % 12;
 /** The pitch that a root is played at: on the A string, up to its fret 11. */
 export const lowOf = (from: NoteName): number => above(LOW_A, from);
-const spotsOf = (midi: number): Spot[] => OPEN_STRINGS.map((open, s): Spot => [s, midi - open]).filter(([, fret]) => fret >= 0 && fret <= LAST_FRET);
+/** Every place of a pitch on the neck. */
+export const spotsOf = (midi: number, last = LAST_FRET): Spot[] => OPEN_STRINGS.map((open, s): Spot => [s, midi - open]).filter(([, fret]) => fret >= 0 && fret <= last);
 
 /** Two pitches on two different strings, so that both can ring, and as close together as they come. */
 export function pairOn(low: number, semis: number): Pair {
