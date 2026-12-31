@@ -15,6 +15,10 @@ export interface BoxOptions {
   labels: BoxLabels;
   /** For a pattern in no particular key: no nut and no fret number. Frets then only count from each other, and may be negative. */
   moveable?: boolean;
+  /** Notes that aren't in the shape, drawn hollow. */
+  more?: readonly { string: number; fret: number; degree: Degree; note: NoteName }[];
+  /** Other frets to have in the drawing. It then shows more of the neck in the same space. */
+  room?: readonly number[];
 }
 
 const GAP = 22;
@@ -23,18 +27,28 @@ const ROW = 27;
 const LEFT = 31;
 const TOP = 27;
 const RADIUS = 10.2;
+const MOST_ROWS = 8;
 const WIDTH = 2 * LEFT + 5 * GAP;
 
-export function drawBox({ frets, fingers, voices, labels, moveable = false }: BoxOptions): string {
-  const pressed = frets.filter((f): f is number => f != null && (moveable || f > 0));
-  const low = Math.min(...pressed, Infinity);
-  const high = Math.max(...pressed, 0);
-  const first = moveable ? low : high <= 4 ? 1 : low;
-  const rows = Math.max(4, high - first + 1);
+export function drawBox({ frets, fingers, voices, labels, moveable = false, more = [], room = [] }: BoxOptions): string {
+  const rowsFor = (all: readonly (number | null)[]) => {
+    const pressed = all.filter((f): f is number => f != null && (moveable || f > 0));
+    const low = Math.min(...pressed, Infinity);
+    const high = Math.max(...pressed, 0);
+    const first = moveable ? low : high <= 4 ? 1 : low;
+    return { first, rows: Math.max(4, high - first + 1) };
+  };
+  const own = rowsFor(frets);
+  const nutToo = !moveable && own.first === 1 ? [1] : [];
+  const all = rowsFor([...frets, ...room, ...nutToo]);
+  // so many rows would be too small to read: only what is drawn then
+  const { first, rows } = all.rows > MOST_ROWS ? rowsFor([...frets, ...more.map(({ fret }) => fret), ...nutToo]) : all;
   const x = (s: number) => LEFT + s * GAP;
   const y = (f: number) => TOP + (f - first + 0.5) * ROW;
   const bottom = TOP + rows * ROW;
   const nut = !moveable && first === 1;
+  // more rows get smaller, so that the drawing keeps its height
+  const width = (WIDTH * (bottom + 3)) / (TOP + own.rows * ROW + 3);
 
   let h = `<rect class="cb-wood" x="${LEFT - 5}" y="${TOP}" width="${5 * GAP + 10}" height="${rows * ROW}"/>`;
   for (let i = nut ? 1 : 0; i <= rows; i++) h += `<path class="cb-fret" d="M${LEFT - 5} ${TOP + i * ROW}h${5 * GAP + 10}"/>`;
@@ -45,21 +59,21 @@ export function drawBox({ frets, fingers, voices, labels, moveable = false }: Bo
   for (const [, fret, from, to] of barresOf({ frets, fingers }))
     if (moveable || fret) h += `<rect class="cb-barre" x="${x(from) - RADIUS}" y="${y(fret) - RADIUS}" width="${(to - from) * GAP + 2 * RADIUS}" height="${2 * RADIUS}" rx="${RADIUS}"/>`;
 
-  frets.forEach((f, s) => {
-    if (f == null) {
-      h += `<path class="cb-mute" d="M${x(s) - 4} ${TOP - 17}l8 8m0-8l-8 8"/>`;
-      return;
-    }
-    const voice = voices[s];
+  const dot = (s: number, f: number, voice: BoxOptions['voices'][number], text: string, kind = '') => {
     const open = !moveable && !f;
-    const text = labels === 'fingers' ? (open ? '' : String(fingers[s])) : labels === 'degrees' ? (voice?.degree ?? '') : (voice?.note ?? '');
     const cy = open ? TOP - 14.5 : y(f);
     const size = text.length > 2 ? 9.5 : text.length > 1 ? 11 : 13;
     const root = voice?.degree === '1';
     const r = open && !text ? 5.5 : RADIUS;
-    h += `<g class="cb-dot${root ? ' cb-root' : ''}${open ? ' cb-open' : ''}" data-at="${s}-${f}">${root ? rootBox(x(s), cy, r) : `<circle cx="${x(s)}" cy="${cy}" r="${r}"/>`}${text && `<text x="${x(s)}" y="${cy + size * 0.35}" font-size="${size}" text-anchor="middle">${text}</text>`}</g>`;
+    h += `<g class="cb-dot${root ? ' cb-root' : ''}${open ? ' cb-open' : ''}${kind}" data-at="${s}-${f}">${root ? rootBox(x(s), cy, r) : `<circle cx="${x(s)}" cy="${cy}" r="${r}"/>`}${text && `<text x="${x(s)}" y="${cy + size * 0.35}" font-size="${size}" text-anchor="middle">${text}</text>`}</g>`;
+  };
+  frets.forEach((f, s) => {
+    const voice = voices[s];
+    if (f != null) dot(s, f, voice, labels === 'fingers' ? (f || moveable ? String(fingers[s]) : '') : labels === 'degrees' ? (voice?.degree ?? '') : (voice?.note ?? ''));
+    else if (!more.some(({ string, fret }) => string === s && !fret)) h += `<path class="cb-mute" d="M${x(s) - 4} ${TOP - 17}l8 8m0-8l-8 8"/>`;
   });
-  return `<svg class="box" viewBox="0 0 ${WIDTH} ${bottom + 3}" aria-hidden="true">${h}</svg>`;
+  for (const { string, fret, degree, note } of more) dot(string, fret, { degree }, labels === 'degrees' ? degree : note, ' cb-ghost');
+  return `<svg class="box" viewBox="${(WIDTH - width) / 2} 0 ${width} ${bottom + 3}" aria-hidden="true">${h}</svg>`;
 }
 
 /** "Strings from low E: not played, fret 3, fret 2, open, fret 1, open." */
