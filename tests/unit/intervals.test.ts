@@ -373,7 +373,7 @@ describe('the brackets of a chord', () => {
               });
               if (places.size > 1) expect.fail(`${says}: the intervals of ${a.note} start at ${[...places]}`);
             });
-            const [start] = pairs(0, tones.length > 1 && !tones[1].apart ? 1 : 0);
+            const [start] = pairs(0, 1);
             const far = tones.map((t, i) => (i && !t.apart ? pairs(0, i)[1] : start)).filter((spot) => !isIn(spot) || !isIn(start)).map((spot) => Math.abs(spot[1] - start[1]));
             if (!c.bass) {
               shapes++;

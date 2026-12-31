@@ -68,7 +68,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
       {roots.map((names, pitch) => <label><input type="radio" name="bass" value={pitch} checked={pitch === 0} aria-label={names.map(spoken).join(' or ')} /><span>{names[0]}</span></label>)}
     </div>
     <div class="shown">
-      <div class="plank"><NeckBand id="chart-neck" label="The shape on the neck, open strings to fret 15" options={neck} /></div>
+      <div class="plank"><NeckBand id="chart-neck" label="The shape on the neck" options={neck} /></div>
       <div class="tools">
         <div id="stepper"></div>
         <div class="doing">

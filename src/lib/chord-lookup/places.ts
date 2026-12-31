@@ -63,7 +63,7 @@ export function placesOf(steps: readonly number[], root: number, frets: Frets): 
       if (!known[i]) taken.push(spot[0]);
       return spot;
     });
-    // the hand is at the root, or if that isn't in the shape, at all the other notes
+    // from a root in the shape only hollow notes can be far away, from a hollow root every note can
     const far = places.map((spot, i) => (known[i] && known[0] ? 0 : Math.abs(spot[1] - start[1])));
     const count = (which: (i: number) => boolean) => steps.filter((_, i) => which(i)).length;
     const grade = [
