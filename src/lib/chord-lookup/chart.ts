@@ -1,5 +1,5 @@
 /** The chord chart: pick a root, a kind of chord and maybe another bass, and step through the shapes that play it. */
-import { markPairs, mountBrackets, tonesOf } from './brackets';
+import { markPair, mountBrackets, tonesOf } from './brackets';
 import { $, choose, chosen, write } from './parts';
 import type { Preferences } from '../account/preferences';
 import { play, preload, wakeAudio } from '../audio';
@@ -11,7 +11,7 @@ import { alsoCalled } from '../harmony/identify';
 import { chordHash } from '../harmony/links';
 import { noteAt, pitchOf, spoken } from '../harmony/notes';
 import { barresOf, SHAPE_FRETS, shapesFor, voicesOf, type Shape } from '../harmony/shapes';
-import { drop } from '../intervals/hear';
+import { drop, type Pair, type Spot } from '../intervals/hear';
 import type { Mark } from '../neck';
 import { mountNeck } from '../neck-view';
 import { pitchClassAt, placeName } from '../theory';
@@ -33,8 +33,11 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
   const basses = $('bass');
   const list = $('shapes');
 
-  const pairs = markPairs($<SVGSVGElement>('chart-neck'), $('stepper'));
-  const neck = mountNeck($<SVGSVGElement>('chart-neck'), { marks: [], lastFret: SHAPE_FRETS }, {
+  /** The interval that was chosen, where it is heard. The shape may not have both of its notes there. */
+  let pair: Pair | null = null;
+  let shown: Shape;
+  const wood = $<SVGSVGElement>('chart-neck');
+  const neck = mountNeck(wood, { marks: [], lastFret: SHAPE_FRETS }, {
     onPress(s, f) {
       drop();
       wakeAudio();
@@ -42,9 +45,9 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
       neck.swing(s, f);
     },
     onReach: preload,
-    onDraw: pairs.paint,
+    onDraw: () => markPair(wood, pair),
   });
-  const brackets = mountBrackets($('chart-spelled'), { area: $('chart-spelled').parentElement!, text: $('chord-name').parentElement!, name: $('chord-name'), words: $('chord-says'), frets: () => card.shape.frets, onPair: pairs.set });
+  const brackets = mountBrackets($('chart-spelled'), { area: $('chart-spelled').parentElement!, text: $('chord-name').parentElement!, name: $('chord-name'), words: $('chord-says'), frets: () => shown.frets, onPair: paintPair });
   const card = mountChordCard($('stepper'), current, {
     kept,
     labels,
@@ -61,23 +64,43 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     for (let string = 5; string >= 0; string--)
       for (let fret = 0; fret <= SHAPE_FRETS; fret++) {
         const played = s.frets[string] === fret;
-        if (!played && !everywhere) continue;
-        const tone = degreeOf(current, pitchClassAt(string, fret));
-        const voice = played ? voices[string] : tone && { degree: tone, note: noteAt(current.root, tone) };
+        const isHeard = !!pair?.some(([s2, f2]) => s2 === string && f2 === fret);
+        if (!played && !everywhere && !isHeard) continue;
+        const voice = played ? voices[string] : voiceAt(string, fret, isHeard);
         if (!voice) continue;
         const { degree, note } = voice;
         const finger = played && labels === 'fingers' ? s.fingers[string] : null;
         const label = labels === 'degrees' ? degree : finger != null ? String(finger) : note;
-        all.push({ string, fret, kind: degree === '1' ? (played ? 'root' : 'ghost-root') : played ? 'tone' : 'ghost', label, spoken: [spoken(note), spoken(degree), finger != null && (finger ? `finger ${finger}` : '0, no finger'), placeName(string, fret)].filter(Boolean).join(', ') });
+        all.push({ string, fret, kind: degree === '1' ? (played ? 'root' : 'ghost-root') : played ? 'tone' : 'ghost', label, spoken: [spoken(note), spoken(degree), finger != null && (finger ? `finger ${finger}` : '0, no finger'), !played && 'not in this shape', placeName(string, fret)].filter(Boolean).join(', ') });
       }
     return all;
   }
 
+  /** A note of the chord, or its bass from outside. */
+  function voiceAt(string: number, fret: number, orBass: boolean) {
+    const degree = degreeOf(current, pitchClassAt(string, fret));
+    return degree ? { degree, note: noteAt(current.root, degree) } : orBass ? current.bass : null;
+  }
+  function drawOnNeck(s: Shape) {
+    const barres = barresOf(s).filter(([, fret]) => fret).map(([, fret, from, to]): [number, number, number] => [fret, from, to]);
+    const isMute = (string: number) => s.frets[string] == null && !everywhere && !pair?.some((spot) => spot.join() === `${string},0`);
+    neck.show({ marks: marks(s), press: 'marks', lastFret: SHAPE_FRETS, barres, mutes: s.frets.flatMap((_, string) => (isMute(string) ? [string] : [])) });
+  }
+
+  /** Marks an interval. A note of it that isn't in the shape is drawn as well. */
+  function paintPair(next: Pair | null, around: readonly Spot[]) {
+    pair = next;
+    drawOnNeck(shown);
+    const more = next?.filter(([string, fret]) => shown.frets[string] !== fret).map(([string, fret]) => ({ string, fret, ...voiceAt(string, fret, true)! })) ?? [];
+    const box = $('stepper').querySelector<SVGSVGElement>('.box')!;
+    box.outerHTML = drawBox({ ...shown, voices: voicesOf(current, shown.frets), labels, more, room: around.map(([, fret]) => fret) });
+    markPair($('stepper').querySelector<SVGSVGElement>('.box')!, next);
+  }
   /** What changes when another shape of the same chord is chosen. */
   function paintShape(s: Shape, index: number) {
+    shown = s;
     for (const b of list.querySelectorAll<HTMLElement>('.shape')) b.setAttribute('aria-pressed', String(Number(b.dataset.i) === index));
-    neck.show({ marks: marks(s), press: 'marks', lastFret: SHAPE_FRETS, barres: barresOf(s).filter(([, fret]) => fret).map(([, fret, from, to]) => [fret, from, to]), mutes: everywhere ? [] : s.frets.flatMap((f, string) => (f == null ? [string] : [])) });
-    brackets.show(tonesOf(current, s.missing));
+    brackets.show(tonesOf(current, s.missing)); // this draws the neck as well
     const star = $<HTMLButtonElement>('favorite');
     star.setAttribute('aria-pressed', String(favoriteOf(kept, current) === s.id));
     star.querySelector('span')!.textContent = favoriteLabel(kept, current, s);

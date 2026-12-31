@@ -265,10 +265,16 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
     .tone b { font-size: var(--t-3); } .tone.long b { font-size: calc(var(--t-3) * 0.8); line-height: calc(var(--t-3) * 1.1); }
   }
 
-  /* the two notes of a bracket on the neck */
+  /* the two notes of a bracket where they are heard. One that isn't in the shape is hollow and has a broken line */
   .nk-mark.chosen .nk-dot { stroke: var(--rim); stroke-width: 5; paint-order: stroke; } .picking .cb-dot.chosen :is(circle, rect) { stroke: var(--rim); stroke-width: 4; paint-order: stroke; } .picking :is(.nk-mark, .cb-dot):not(.chosen) { opacity: 0.45; }
+
+  .chosen:is(.nk-ghost, .nk-ghost-root) .nk-dot { fill-opacity: 0.92; stroke-opacity: 1; stroke-dasharray: 5 3.6; } .chosen.nk-ghost text { font-weight: 700; }
+  .cb-ghost :is(circle, rect) { fill: var(--dot-open); } .cb-ghost text { fill: var(--dot); } .cb-dot.cb-root.cb-ghost text { fill: var(--root-line); }
+  .cb-open.cb-ghost :is(circle, rect) { fill: none; } .cb-open.cb-ghost text { fill: var(--ink); }
+  .picking .cb-dot.cb-ghost.chosen :is(circle, rect) { stroke-dasharray: 3.4 2.6; stroke-width: 3; }
 
   @media (forced-colors: active) {
     .tone { border: 1px solid CanvasText; } .tone.root { border-width: 3px; } .tone.out { border-style: dashed; } .tone.chosen { outline-color: Highlight; }
+    .cb-dot.cb-ghost :is(circle, rect) { fill: Canvas; stroke: CanvasText; } .cb-dot.cb-ghost.cb-ghost text { fill: CanvasText; }
   }
 </style>

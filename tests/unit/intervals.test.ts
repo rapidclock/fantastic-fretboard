@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bracketsFrom, brief, inShape, tonesOf, upTo, type Tone } from '../../src/lib/chord-lookup/brackets';
-import { CHORD_TYPES, chordOn, over } from '../../src/lib/harmony/chords';
+import { bracketsFrom, brief, pairsIn, tonesOf, upTo } from '../../src/lib/chord-lookup/brackets';
+import { soundOf } from '../../src/lib/chord-lookup/places';
+import { chord, CHORD_TYPES, chordOn, over, symbolOf, type Chord } from '../../src/lib/harmony/chords';
 import { betweenNotes, degreeOf, interval, isEveryday, noteAbove, soundsLike, tintAt, tintOf, turned, TWELVE, upFrom, withArticle, type Interval } from '../../src/lib/harmony/intervals';
 import { intervalFromHash, intervalHash, mapFromHash, mapHash, pairHash } from '../../src/lib/harmony/links';
 import { bestRoot, noteAt, pitchOf, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
 import { SCALES, scaleOf } from '../../src/lib/harmony/scales';
-import { shapesFor } from '../../src/lib/harmony/shapes';
+import { shapesFor, type Frets } from '../../src/lib/harmony/shapes';
 import { timesOf } from '../../src/lib/intervals/cards';
 import { IN_CHORD, LEVELS, levelOf, MEET, PRESETS, roughnessOf, TUNES } from '../../src/lib/intervals/facts';
 import { drawShape, drawString, drawSwap, drawWider, fretsUp, pairsOf, SHAPE_FRET, skipsFor } from '../../src/lib/intervals/figures';
@@ -308,7 +309,6 @@ describe('the brackets of a chord', () => {
             expect(n.short.replace(/\d+/, ''), `${low.note} up to ${high.note}`).toBe(kind);
             expect(n.semis % 12).toBe((pitchOf(high.note) - pitchOf(low.note) + 12) % 12);
             if (!b.apart) expect(n.semis).toBe(semitonesOf(high.degree) - semitonesOf(low.degree));
-            expect(pitches(pairFrom(low.note, n.semis)).reduce((x, y) => y - x)).toBe(n.semis);
             count++;
           }));
         }
@@ -329,16 +329,104 @@ describe('the brackets of a chord', () => {
       }
   });
 
-  it('play the two notes of the shape, if it has them this far apart', () => {
+  /** Plays a bracket: the frets of its two notes, low one first. */
+  const heard = (c: Chord, frets: Frets, from: string, to: string) => {
+    const tones = tonesOf(c, []);
+    const at = (degree: string) => tones.findIndex((t) => t.degree === degree);
+    return pairsIn(tones, frets)(at(from), at(to)).map((spot) => spot.join('-')).join(' ');
+  };
+
+  it('start all intervals from one note at the same pitch, in every shape of every chord over every bass', () => {
+    let count = 0;
+    let own = 0;
+    let shapes = 0;
+    for (const type of CHORD_TYPES)
+      for (let root = 0; root < 12; root++)
+        for (let bass = 0; bass < 12; bass++) {
+          const c = over(chordOn(root, type.id), bass);
+          for (const { frets, missing } of shapesFor(c)) {
+            const tones = tonesOf(c, missing);
+            const pairs = pairsIn(tones, frets);
+            const says = `${symbolOf(c)} ${frets.map((f) => f ?? 'x').join(' ')}`;
+            const isIn = ([s, f]: Spot) => frets[s] === f;
+            const mine = new Map<number, string>();
+            tones.forEach((a, from) => {
+              const places = new Set<string>();
+              tones.forEach((b, to) => {
+                if (to === from) return;
+                const [low, high] = pairs(from, to);
+                const [bottom, top] = b.apart || (!a.apart && to < from) ? [b, a] : [a, b];
+                if (midiAt(...high) - midiAt(...low) !== upTo(bottom, top).semis || midiAt(...low) % 12 !== pitchOf(bottom.note) || low[1] < 0 || high[1] < 0) expect.fail(`${says}: ${bottom.note} up to ${top.note} is played at ${low} and ${high}`);
+                // a note of the shape is used where it is
+                for (const spot of [low, high]) if (!isIn(spot) && frets.some((f, s) => f != null && midiAt(s, f) === midiAt(...spot))) expect.fail(`${says}: the shape has the note of ${spot} elsewhere`);
+                places.add((bottom === a ? low : high).join('-'));
+                // both must ring, so they never sound on one string if there is another for one of them
+                const [one, two] = soundOf([low, high], bottom === a ? 0 : 1);
+                if (midiAt(...one) !== midiAt(...low) || midiAt(...two) !== midiAt(...high) || (one[0] === two[0] && midiAt(...high) >= midiAt(1, 0) && midiAt(...low) <= midiAt(4, 19))) expect.fail(`${says}: ${low} and ${high} sound at ${one} and ${two}`);
+                // beside the bass from outside, each note has one place whichever note the interval starts from
+                if (!a.apart && !b.apart) for (const [i, spot] of [[Math.min(from, to), low], [Math.max(from, to), high]] as const) {
+                  if ((mine.get(i) ?? spot.join('-')) !== spot.join('-')) expect.fail(`${says}: ${tones[i].note} is at ${mine.get(i)} and at ${spot}`);
+                  mine.set(i, spot.join('-'));
+                }
+                count++;
+              });
+              if (places.size > 1) expect.fail(`${says}: the intervals of ${a.note} start at ${[...places]}`);
+            });
+            if (!c.bass) {
+              shapes++;
+              const [root0] = pairs(0, 1);
+              if (isIn(root0)) own++;
+              // near enough to see and to reach, also for the few that start at a root outside the shape
+              tones.forEach((_, i) => i && expect(Math.abs(pairs(0, i)[1][1] - root0[1]), says).toBeLessThanOrEqual(isIn(pairs(0, i)[1]) ? 15 : 6));
+            }
+          }
+        }
+    expect(count).toBeGreaterThan(600_000);
+    expect(own / shapes).toBeGreaterThan(0.94);
+  }, 60_000);
+
+  it('choose the root from which most notes are in the shape', () => {
+    // from the A on the open A string only F is in the shape, but from the one on the G string both are
+    const aug = chord('B♭♭', 'aug');
+    expect(shapesFor(aug)[0].frets).toEqual([null, 0, 3, 2, 2, 1]);
+    expect([heard(aug, [null, 0, 3, 2, 2, 1], '1', '3'), heard(aug, [null, 0, 3, 2, 2, 1], '1', '♯5'), heard(aug, [null, 0, 3, 2, 2, 1], '3', '♯5')]).toEqual(['3-2 4-2', '3-2 5-1', '4-2 5-1']);
+    // x32010: the low C. The E and G above the high one aren't all in the shape
     const c = chordOn(0, 'maj');
-    const [root, third, fifth]: Tone[] = tonesOf(c, []);
-    const { frets } = shapesFor(c)[0]; // x32010
-    expect(inShape(root, upTo(root, third), frets)).toEqual([[1, 3], [2, 2]]);
-    expect(inShape(third, upTo(third, fifth), frets)).toEqual([[2, 2], [3, 0]]);
-    expect(inShape(root, upTo(root, fifth), frets)).toEqual([[1, 3], [3, 0]]);
-    expect(inShape(root, upTo(root, fifth), [3, 3, 2, 0, 1, 0].map((f, i) => (i === 3 ? null : f)))).toBeNull(); // only a G below the C
-    const names = (n: Interval) => brief(n);
-    expect([names(interval(3, 3)!), names(interval(5, 7)!), names(interval(9, 15)!), names(interval(5, 6)!), names(interval(8, 12)!)]).toEqual(['min 3rd', '5th', 'aug 9th', 'dim 5th', 'octave']);
+    expect([heard(c, [null, 3, 2, 0, 1, 0], '1', '3'), heard(c, [null, 3, 2, 0, 1, 0], '1', '5'), heard(c, [null, 3, 2, 0, 1, 0], '3', '5')]).toEqual(['1-3 2-2', '1-3 3-0', '2-2 3-0']);
+    // as many from both roots of an open G7: the lower one. Its F is a 7th above it on the D string, not the F that the shape has an octave higher
+    const g7 = chordOn(7, '7');
+    expect(['3', '5', '♭7'].map((to) => heard(g7, [3, 2, 0, 0, 0, 1], '1', to))).toEqual(['0-3 1-2', '0-3 2-0', '0-3 2-3']);
+    expect(heard(g7, [3, 2, 0, 0, 0, 1], '♭7', '5')).toBe('2-0 2-3');
+  });
+
+  it('go down an octave from a root that has no room above it', () => {
+    // C on the high E string, fret 8: the G above it would be 7 frets further up
+    const c = chordOn(0, 'maj');
+    expect([heard(c, [null, null, null, 9, 8, 8], '1', '3'), heard(c, [null, null, null, 9, 8, 8], '1', '5')]).toEqual(['2-10 3-9', '2-10 4-8']);
+  });
+
+  it('find a place for a note that nobody plays, and for a bass from outside the chord', () => {
+    // A minor 7 without its root, as the reverse lookup can find it
+    const am7 = chordOn(9, 'm7');
+    const pairs = pairsIn(tonesOf(am7, ['1']), [null, 3, 2, 0, null, null]);
+    expect([1, 2, 3].map((to) => midiAt(...pairs(0, to)[0]))).toEqual([45, 45, 45]);
+    expect([1, 2, 3].map((to) => pairs(0, to)[1].join('-'))).toEqual(['1-3', '2-2', '3-0']);
+    // D/E: the open E sounds below all of it, and D stays the same D
+    const de = over(chordOn(2, 'maj'), 4);
+    const frets = [0, 0, 0, 2, 3, 2];
+    expect(['3', '5', '2'].map((to) => heard(de, frets, '1', to))).toEqual(['2-0 2-4', '2-0 3-2', '0-0 2-0']);
+    expect(['1', '3', '5'].map((to) => heard(de, frets, '2', to))).toEqual(['0-0 2-0', '0-0 0-2', '0-0 1-0']);
+  });
+
+  it('sound on two strings, also when they are drawn on one', () => {
+    expect(soundOf([[2, 0], [2, 3]], 0)).toEqual([[2, 0], [1, 8]]);
+    expect(soundOf([[2, 7], [2, 10]], 1)).toEqual([[1, 12], [2, 10]]);
+    expect(soundOf([[2, 0], [3, 2]], 0)).toEqual([[2, 0], [3, 2]]);
+    expect(soundOf([[0, 0], [0, 4]], 0)).toEqual([[0, 0], [0, 4]]); // no other string goes that low
+  });
+
+  it('say the name in short', () => {
+    expect([interval(3, 3)!, interval(5, 7)!, interval(9, 15)!, interval(5, 6)!, interval(8, 12)!].map(brief)).toEqual(['min 3rd', '5th', 'aug 9th', 'dim 5th', 'octave']);
   });
 });
 

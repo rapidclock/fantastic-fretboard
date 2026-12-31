@@ -32,6 +32,8 @@ const brackets = (page: Page, view = 'chart') => page.locator(`#${view} .bracket
 const bracket = (page: Page, words: string, view = 'chart') => page.locator(`#${view} .bracket`).filter({ hasText: words });
 const tone = (page: Page, name: string, view = 'chart') => page.locator(`#${view} .tone`).filter({ hasText: name });
 /** What is marked on the neck, or on the songbook drawing of a phone. */
+/** The two notes of an interval, as "string-fret", from the lowest string up. */
+const places = (page: Page, isMobile: boolean) => marked(page, isMobile).evaluateAll((all) => all.map((m) => `${(m as SVGElement).dataset.at}${m.matches('.nk-ghost, .nk-ghost-root, .cb-ghost') ? ' hollow' : ''}`).sort());
 const marked = (page: Page, isMobile: boolean) => page.locator(isMobile ? '#stepper .cb-dot.chosen' : '#chart-neck .nk-mark.chosen');
 const root = (page: Page, note: string) => page.locator('#roots').getByRole('radio', { name: note, exact: true }).click({ force: true });
 
@@ -81,13 +83,13 @@ test('names the interval from one note to each of the others', async ({ page, is
   await bracket(page, 'G up to D').click();
   await expectNotes(page, [43, 50]);
   await expect(bracket(page, 'G up to D')).toHaveClass(/lit/);
-  await expect(marked(page, isMobile)).toHaveCount(3); // two Gs and a D
+  expect(await places(page, isMobile)).toEqual(['0-3', '2-0']);
   if (!isMobile) await expect(page.locator('#chart-neck .pair .tip')).toHaveCount(1);
-  // no D and F of this shape are a minor 3rd apart, so they are played elsewhere and nothing joins them
+  // the F of this shape is an octave too high, so the right one is drawn hollow. D stays the same D
   await bracket(page, 'D up to F').click();
   await expectNotes(page, [50, 53]);
-  await expect(marked(page, isMobile)).toHaveCount(2);
-  await expect(page.locator('#chart-neck .pair .tip')).toHaveCount(0);
+  expect(await places(page, isMobile)).toEqual(['2-0', '2-3 hollow']);
+  if (!isMobile) await expect(page.locator('#chart-neck .pair .tip')).toHaveCount(1);
 
   // three ways back to the root
   await button(page, 'Back to the root').click();
@@ -110,6 +112,57 @@ test('names the interval from one note to each of the others', async ({ page, is
   await pick(page, 'minor 7');
   await expect(page.locator('#chart .lit')).toHaveCount(0);
   expect(await brackets(page)).toEqual(['G up to B flat, minor 3rd, 3 half steps', 'G up to D, perfect 5th, 7 half steps', 'G up to F, minor 7th, 10 half steps']);
+});
+
+test('plays all intervals of a note from the same place', async ({ page, isMobile }) => {
+  await listen(page);
+  await open(page, '#chord=Bbb-aug');
+  // two of its notes are the root. Both intervals fit above the one on the G string
+  await bracket(page, 'up to D flat').click();
+  await expectNotes(page, [57, 61]);
+  expect(await places(page, isMobile)).toEqual(['3-2', '4-2']);
+  await bracket(page, 'up to F').click();
+  await expectNotes(page, [57, 65]);
+  expect(await places(page, isMobile)).toEqual(['3-2', '5-1']);
+  // from another note as well
+  await tone(page, '3, D flat').click();
+  await bracket(page, 'D flat up to F').click();
+  await expectNotes(page, [61, 65]);
+  expect(await places(page, isMobile)).toEqual(['4-2', '5-1']);
+  await bracket(page, 'up to D flat').click();
+  await expectNotes(page, [57, 61]);
+  await page.keyboard.press('Escape');
+  expect(await places(page, isMobile)).toEqual([]);
+
+  // a root on the highest string has no room above it: the same root an octave lower, drawn hollow
+  await page.evaluate(() => (location.hash = '#chord=C-m'));
+  await expect(name(page)).toHaveText('Cm');
+  await page.getByRole('button', { name: /not played, not played, not played, fret 8, fret 8, fret 8/ }).click();
+  await expectNotes(page, [63, 67, 72]);
+  await bracket(page, 'C up to E flat').click();
+  await expectNotes(page, [60, 63]);
+  expect(await places(page, isMobile)).toEqual(['2-10 hollow', '3-8']);
+  await bracket(page, 'C up to G').click();
+  await expectNotes(page, [60, 67]);
+  expect(await places(page, isMobile)).toEqual(['2-10 hollow', '4-8']);
+});
+
+test('draws a note that is not in the shape, and nothing moves for it', async ({ page, isMobile }) => {
+  await open(page, '#chord=C-9');
+  const size = () => page.locator(isMobile ? '#stepper .box' : '#chart-neck').evaluate((e) => [e.getBoundingClientRect(), document.querySelector('#strum')!.getBoundingClientRect()].map(({ x, y, width, height }) => [x, y + scrollY, width, height].map(Math.round).join()));
+  for (const [i, card] of (await cards(page).all()).entries()) {
+    if (i % 3) continue;
+    await card.evaluate((c) => (c as HTMLElement).click());
+    const before = await size();
+    for (const words of ['C up to E', 'C up to G', 'C up to B flat', 'C up to D']) {
+      await bracket(page, words).evaluate((b) => (b as HTMLElement).click());
+      expect(await places(page, isMobile), `shape ${i + 1}, ${words}`).toHaveLength(2);
+      expect(await size(), `shape ${i + 1}, ${words}`).toEqual(before);
+    }
+    await page.keyboard.press('Escape');
+    expect(await size(), `shape ${i + 1}`).toEqual(before);
+    await expect(page.locator('#chart-neck .nk-ghost, #chart-neck .nk-ghost-root, #stepper .cb-ghost')).toHaveCount(0);
+  }
 });
 
 test('names intervals of altered chords and from a bass outside the chord', async ({ page }) => {
@@ -184,7 +237,7 @@ test('says in a card what an interval is and how consonant it sounds', async ({ 
 
   if (isMobile) {
     // and marks them. The card stays until the next tap elsewhere
-    await expect(marked(page, true)).toHaveCount(4);
+    expect(await places(page, true)).toEqual(['0-3', '1-2']);
     await page.locator('#stepper .cc-place').tap();
     await expect(card(page)).toBeHidden();
     await expect(bracket(page, 'G up to B')).toHaveClass(/lit/);
@@ -598,8 +651,12 @@ test('names the notes that are put on the neck, likeliest first', async ({ page 
   // the brackets of these notes, marked on the neck where they were put
   expect(await brackets(page, 'reverse')).toEqual(['A up to C, minor 3rd, 3 half steps', 'A up to E, perfect 5th, 7 half steps', 'A up to G, minor 7th, 10 half steps']);
   await bracket(page, 'A up to E', 'reverse').click();
-  await expect(page.locator('#lookup-neck .nk-mark.chosen')).toHaveCount(3); // the open A, and E twice
+  const onNeck = () => page.locator('#lookup-neck .nk-mark.chosen').evaluateAll((all) => all.map((m) => `${(m as SVGElement).dataset.at}${m.matches('.nk-ghost') ? ' hollow' : ''}`));
+  await expect.poll(onNeck).toEqual(['1-0', '2-2']);
   await expect(page.locator('#lookup-neck .pair .tip')).toHaveCount(1);
+  await bracket(page, 'A up to C', 'reverse').click(); // nobody plays the C this near
+  await expect.poll(onNeck).toEqual(['1-0', '1-3 hollow']);
+  await expect(page).toHaveURL(/#notes=x-0-2-0-1-0$/);
   await page.keyboard.press('Escape');
   await expect(page.locator('#lookup-neck .chosen')).toHaveCount(0);
 

@@ -5,14 +5,15 @@
  * pressing a bracket plays its two notes. A card says more about each bracket.
  */
 import { $ } from './parts';
+import { placeNear, placesOf, soundOf } from './places';
 import type { Chord } from '../harmony/chords';
 import { halfSteps, interval, LETTERS, numberOf, soundsLike, tintAt, tintOf, withArticle, type Interval } from '../harmony/intervals';
 import { pitchOf, semitonesOf, spoken, type Degree, type NoteName } from '../harmony/notes';
 import type { Frets } from '../harmony/shapes';
 import { aboutCard, mountAbout, spokenFeel } from '../intervals/about';
-import { drop, hear, hush, pairFrom, type Pair } from '../intervals/hear';
+import { drop, hear, hush, type Pair, type Spot } from '../intervals/hear';
 import { arrowBetween, drawPair, outlineOf } from '../neck-pair';
-import { OPEN_STRINGS, pitchClassAt } from '../theory';
+import { midiAt } from '../theory';
 
 export interface Tone {
   degree: Degree;
@@ -46,11 +47,19 @@ export function upTo(low: Tone, high: Tone): Interval {
 /** "min 3rd" for a minor 3rd. */
 export const brief = (n: Interval): string => n.name.replace('major', 'maj').replace('minor', 'min').replace('perfect ', '').replace('augmented', 'aug').replace('diminished', 'dim');
 
-/** The two notes exactly this far apart in what is being played, or null. */
-export function inShape(low: Tone, n: Interval, frets: Frets): Pair | null {
-  const played = frets.flatMap((fret, string) => (fret == null ? [] : [{ string, fret, midi: OPEN_STRINGS[string] + fret }]));
-  for (const a of played) if (a.midi % 12 === pitchOf(low.note)) for (const b of played) if (b.midi - a.midi === n.semis) return [[a.string, a.fret], [b.string, b.fret]];
-  return null;
+/**
+ * Where the two notes of a bracket are heard, the low one first. `from` is the
+ * note whose intervals show. It stays at its place for all of them.
+ */
+export function pairsIn(tones: readonly Tone[], frets: Frets): (from: number, to: number) => Pair {
+  const places = placesOf(tones.map((t) => (t.apart ? -upTo(t, tones[0]).semis : semitonesOf(t.degree))), pitchOf(tones[0].note), frets);
+  const lowest = frets.flatMap((fret, string): Spot[] => (fret == null ? [] : [[string, fret]])).reduce((a, b) => (midiAt(...b) < midiAt(...a) ? b : a));
+  return (from, to) => {
+    // a bass from outside the chord is less than an octave below each of its notes, so it can't have one place for all of them
+    if (tones[from].apart) return [lowest, placeNear(midiAt(...lowest) + upTo(tones[from], tones[to]).semis, lowest, frets)];
+    if (tones[to].apart) return [placeNear(midiAt(...places[from]) - upTo(tones[to], tones[from]).semis, places[from], frets), places[from]];
+    return [places[Math.min(from, to)], places[Math.max(from, to)]];
+  };
 }
 
 interface Bracket {
@@ -103,8 +112,8 @@ export interface BracketSettings {
   words: HTMLElement;
   /** What is being played. */
   frets(): Frets;
-  /** Two notes were chosen, or none. The places are null if the shape doesn't have them this far apart. */
-  onPair(pair: readonly [Tone, Tone] | null, places: Pair | null): void;
+  /** Two notes were chosen, or none. The shape may not play them where they are heard. `around` has the places of all intervals from the same note. */
+  onPair(pair: Pair | null, around: readonly Spot[]): void;
 }
 export interface Brackets {
   /** Shows a chord. While it stays the same, so does what was chosen. No tones: there is no chord. */
@@ -117,6 +126,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
   let tones: readonly Tone[] = [];
   let from = 0;
   let pair: readonly [number, number] | null = null;
+  let placesFor: ReturnType<typeof pairsIn>;
   /** Whether the brackets that skip notes go above. */
   let hasRoof = false;
   const isPhone = () => innerWidth <= 760;
@@ -252,12 +262,10 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
   function choose(next: readonly [number, number] | null, sound: boolean): void {
     pair = next;
     draw();
-    if (!pair) return onPair(null, null);
-    const [low, high] = upward(...pair);
-    const n = upTo(low, high);
-    const places = inShape(low, n, frets());
-    onPair([low, high], places);
-    if (sound) hear(places ?? pairFrom(low.note, n.semis), 0.55);
+    if (!pair) return onPair(null, []);
+    const places = placesFor(from, pair[0] === from ? pair[1] : pair[0]);
+    onPair(places, tones.flatMap((_, i) => (i === from ? [] : placesFor(from, i))));
+    if (sound) hear(soundOf(places, tones[from].apart || (pair[0] === from && !tones[pair[1]].apart) ? 0 : 1), 0.55);
   }
   /** Shows the intervals of one note. It makes no sound until one of them is pressed. */
   function start(at: number): void {
@@ -300,6 +308,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     show(next) {
       const isSame = next.length === tones.length && next.every((t, i) => t.note === tones[i].note && t.degree === tones[i].degree && t.apart === tones[i].apart);
       tones = next;
+      if (tones.length) placesFor = pairsIn(tones, frets());
       if (!isSame) {
         [from, pair] = [0, null];
         about.forget();
@@ -316,27 +325,11 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
   };
 }
 
-/** Marks two notes of the chord on a neck, wherever they are, with an arrow between the two that sound, and in the songbook drawing that a phone shows instead. Call `paint` whenever the neck was drawn again. */
-export function markPairs(svg: SVGSVGElement, songbook?: HTMLElement): { set: BracketSettings['onPair']; paint(): void } {
-  let pair: readonly [Tone, Tone] | null = null;
-  let places: Pair | null = null;
-  function paint(): void {
-    const wanted = pair?.map((t) => pitchOf(t.note)) ?? [];
-    for (const drawing of [svg, songbook]) {
-      drawing?.classList.toggle('picking', !!pair);
-      for (const dot of drawing?.querySelectorAll<SVGElement>('[data-at]') ?? []) {
-        const [string, fret] = dot.dataset.at!.split('-').map(Number);
-        dot.classList.toggle('chosen', wanted.includes(pitchClassAt(string, fret)));
-      }
-    }
-    const [a, b] = places?.map((spot) => outlineOf(svg, spot)) ?? [];
-    drawPair(svg, a && b ? arrowBetween(a, b, 5) : '');
-  }
-  return {
-    set(nextPair, nextPlaces) {
-      [pair, places] = [nextPair, nextPlaces];
-      paint();
-    },
-    paint,
-  };
+/** Marks the two notes of an interval on a neck with an arrow between them, or only marks them in the songbook drawing that a phone shows instead. */
+export function markPair(drawing: SVGSVGElement, pair: Pair | null): void {
+  drawing.classList.toggle('picking', !!pair);
+  for (const dot of drawing.querySelectorAll<SVGElement>('[data-at]')) dot.classList.toggle('chosen', !!pair?.some((spot) => spot.join('-') === dot.dataset.at));
+  if (!drawing.querySelector('.nk-marks')) return;
+  const [a, b] = pair?.map((spot) => outlineOf(drawing, spot)) ?? [];
+  drawPair(drawing, a && b ? arrowBetween(a, b, 5) : '');
 }
