@@ -30,6 +30,7 @@ export const intervals: Course = {
   one: 'shape',
   steps: SHAPE_STEPS.map(({ ids }) => ids),
   titleOf: (id) => titleOf(shapeOf(id)),
+  between: '; ', // some titles have a comma of their own
 
   introduce(id, met) {
     const shape = shapeOf(id);
@@ -46,7 +47,7 @@ export const intervals: Course = {
   present: (id, place) => ({ ...both(shapeOf(id).semis, pairOf(place)), press: 'spots' }),
   moveTo: (id, spot) => placeNear(shapeOf(id), spot),
 
-  placeFor: (id, asked, [before], random) => placeFor(shapeOf(id), asked, before, random),
+  placeFor: (id, asked, [before]) => placeFor(shapeOf(id), asked, before),
   ask({ id, kind, place }, byHand) {
     const { semis, lower } = shapeOf(id);
     const [root, note] = pairOf(place);

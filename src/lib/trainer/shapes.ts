@@ -58,8 +58,8 @@ export const SHAPES: ReadonlyMap<ShapeId, Shape> = (() => {
 
 /**
  * The order to meet them in. All the higher notes come before the lower ones. In
- * each half, first everything that holds on most strings, then the same across
- * between G and B.
+ * each half, what looks the same on all other strings comes before the shapes
+ * that cross between G and B.
  */
 export const SHAPE_STEPS: readonly { name: string; ids: readonly ShapeId[]; lower?: boolean }[] = [
   { name: '5th, octave and 4th', ids: ['7/1', '12/2', '5/1'] },
@@ -99,15 +99,18 @@ const along = (frets: number) => (frets ? `${COUNT[Math.abs(frets)]} ${frets > 0
 export function whereWords({ over, lower, crosses, from }: Shape): { before: string; strings: string } {
   if (!over) return { before: 'on the', strings: 'same string' };
   const way = lower ? 'lower' : 'higher';
-  if (Math.abs(over) === 1) return crosses ? { before: 'from', strings: lower ? 'B to G' : 'G to B' } : { before: 'on the', strings: `next ${way} string` };
-  return crosses ? { before: 'from', strings: from.map((s) => STRING_NAMES[s]).join(' or ') } : { before: '', strings: `two strings ${way}` };
+  if (Math.abs(over) === 1) return crosses ? { before: 'from the', strings: lower ? 'B to the G string' : 'G to the B string' } : { before: 'on the', strings: `next ${way} string` };
+  return crosses ? { before: 'from the', strings: `${from.map((s) => STRING_NAMES[s]).join(' or ')} string` } : { before: '', strings: `two strings ${way}` };
 }
-/** "minor 3rd on the next higher string", "5 on the next lower string". */
+/** "minor 3rd on the next higher string", "the 5 on the next lower string". */
 export function titleOf(shape: Shape): string {
   const { semis, over, lower, crosses, frets } = shape;
   const { before, strings } = whereWords(shape);
-  const far = crosses && Math.abs(over) === 2 ? `two strings ${lower ? 'lower' : 'higher'}` : '';
-  return [lower ? degreeOf(semis) : nameOf(semis), far, before, strings].filter(Boolean).join(' ') + (lower && !over ? `, ${along(frets)}` : '');
+  const two = Math.abs(over) === 2;
+  // without the comma, "the 2 two strings lower" could be a count
+  const what = lower ? `the ${degreeOf(semis)}${two ? ',' : ''}` : nameOf(semis);
+  const far = crosses && two ? `two strings ${lower ? 'lower' : 'higher'}` : '';
+  return [what, far, before, strings].filter(Boolean).join(' ') + (lower && !over ? `, ${along(frets)}` : '');
 }
 /** "Perfect 5th, two frets up." A lower note isn't a 5th away from the root when it is its 5, so there it has no name, only the number. */
 export function shapeLine({ semis, over, lower, frets, crosses }: Shape): string {
@@ -167,10 +170,19 @@ export const placeAt = ({ over, frets }: Shape, root: Spot): Pair => [root, [roo
 export function rootFrets({ frets }: Shape): number[] {
   return Array.from({ length: 12 }, (_, f) => f).filter((f) => f + frets >= 0 && f + frets <= 11);
 }
-/** A new place each time: the next pair of strings, and a fret that the last root wasn't on. */
-export function placeFor(shape: Shape, asked: number, before: Spot | undefined, random: () => number): Pair {
-  const frets = rootFrets(shape).filter((f) => f !== before?.[1]);
-  return placeAt(shape, [shape.from[asked % shape.from.length], frets[Math.floor(random() * frets.length)]]);
+/**
+ * A new place each time that a shape is asked for. Its strings and frets take
+ * turns, so that it gets everywhere before a place comes again. Which kind of
+ * question it is can take turns too, and then every string comes up in both.
+ */
+export function placeFor(shape: Shape, asked: number, before?: Spot): Pair {
+  const { id, from } = shape;
+  const string = from[((asked >> 1) + (asked % 2) * (from.length >> 1)) % from.length];
+  const frets = rootFrets(shape);
+  // five frets further each time, or seven where five would only ever reach two of them; shapes that were new together start apart
+  const at = SHAPE_ORDER.indexOf(id) * 7 + asked * (frets.length % 5 ? 5 : 7);
+  const fret = frets[at % frets.length];
+  return placeAt(shape, [string, fret === before?.[1] ? frets[(at + 1) % frets.length] : fret]);
 }
 const nearest = (list: readonly number[], to: number): number => list.reduce((a, b) => (Math.abs(b - to) < Math.abs(a - to) ? b : a));
 /** Where a press moves it: the root goes as close to there as it can. */

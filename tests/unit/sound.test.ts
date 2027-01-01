@@ -2,7 +2,9 @@ import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pluckedString } from '../../src/lib/audio';
 import { frequencyOf, midiAt } from '../../src/lib/theory';
-import { NoteFollower, pitchOf, type Heard } from '../../src/lib/trainer/pitch';
+import { intervals } from '../../src/lib/trainer/intervals';
+import { IntervalFollower, NoteFollower, pitchOf, type Heard } from '../../src/lib/trainer/pitch';
+import { placeAt, rootFrets, SHAPES } from '../../src/lib/trainer/shapes';
 
 const RATE = 48000;
 const cents = (hz: number, target: number) => 1200 * Math.log2(hz / target);
@@ -138,5 +140,70 @@ describe('listening', () => {
       return [1, 0.8, 0.6, 0.9, 0.5].reduce((sum, a, h) => sum + a * Math.sin(2 * Math.PI * (h + 1) * turn), 0);
     });
     expect(listenTo(over(over(quiet(0.3), at(-26, voice), 0.3), silence(0.3), 0.6))).toEqual([]);
+  });
+
+  describe('for an interval', () => {
+    /** A question about a shape, somewhere on the neck. */
+    const ask = (id: string, turn = 0) => {
+      const shape = SHAPES.get(id)!;
+      const frets = rootFrets(shape);
+      return { id, kind: 'play' as const, place: placeAt(shape, [shape.from[turn % shape.from.length], frets[(turn * 5 + 1) % frets.length]]) };
+    };
+    /** What the page makes of it, a look every 60 ms: "root", "right", or the half steps from the root to a wrong note. */
+    function answersTo(question: ReturnType<typeof ask>, sound: Float32Array): (string | number)[] {
+      const root = midiAt(...question.place[0]);
+      const follower = new IntervalFollower(root);
+      const said: (string | number)[] = [];
+      for (let end = 2880; end <= sound.length && said.at(-1) !== 'right'; end += 2880) {
+        const memory = new Float32Array(16384);
+        memory.set(sound.subarray(Math.max(0, end - 16384), end), Math.max(0, 16384 - end));
+        follower.follow(memory, RATE, (heard) => {
+          const what = intervals.hear(question, heard);
+          if (what !== 'unsure') said.push(what === 'wrong' ? heard.midi - root : what);
+          return what !== 'unsure';
+        });
+      }
+      return said;
+    }
+    /** Two strings after a moment of silence. The first rings on, unless both notes are on the same one. */
+    const play = (first: readonly [number, number], second: readonly [number, number], after: number) => {
+      const one = at(-26, note(...first, first[0] === second[0] ? after : after + 0.7));
+      return over(quiet(0.5), over(one, at(-26, note(...second, 0.7)), after), 0.4);
+    };
+
+    it('hears every shape while the root rings on under its note', () => {
+      for (const [turn, id] of [...SHAPES.keys()].entries()) {
+        const question = ask(id, turn);
+        const said = answersTo(question, play(...question.place, 0.4));
+        expect(said.at(-1), `${id} at ${question.place.join(' and ')}: ${said}`).toBe('right');
+        expect(said.filter((what) => what !== 'root'), id).toEqual(['right']);
+      }
+    }, 60_000);
+
+    it('hears them without the root too', () => {
+      for (const [turn, id] of ['7/1', '12/2', '5/1', '4/0', '7/-1', '12/-2', '12/-2b'].entries()) {
+        const question = ask(id, turn);
+        expect(answersTo(question, over(quiet(0.5), at(-26, note(...question.place[1])), 0.4)), id).toEqual(['right']);
+      }
+    });
+
+    it('names a wrong note as seen from the root, and does not take it for the right one', () => {
+      for (const [id, wrong] of [['7/1', -1], ['7/1', 1], ['12/2', -1], ['12/2', 1], ['4/1', 1], ['12/-2', 2], ['7/-1', -2], ['10/2b', 2]] as const) {
+        const question = ask(id, 1);
+        const [root, [string, fret]] = question.place;
+        const said = answersTo(question, play(root, [string, fret + wrong], 0.4));
+        expect(said.filter((what) => what !== 'root'), `${id}, ${wrong} off`).toEqual([midiAt(string, fret + wrong) - midiAt(...root)]);
+      }
+    });
+
+    it('never takes the root for its octave, however often it is played', () => {
+      for (const id of ['12/2', '12/2b', '7/1'])
+        for (const turn of [0, 1, 2]) {
+          const question = ask(id, turn);
+          const [root] = question.place;
+          const said = answersTo(question, over(play(root, root, 0.5), at(-32, note(...root)), 1.5));
+          expect(new Set(said), `${id} from ${root}`).toEqual(new Set(['root']));
+        }
+    });
   });
 });

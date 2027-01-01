@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress } from './pretend';
+import { holdClock, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress } from './pretend';
 import { expectNotes, expectStarted, listen } from './sounds';
 
 const OPEN: Record<string, number> = { 'low E': 40, A: 45, D: 50, G: 55, B: 59, 'high E': 64 };
@@ -37,8 +37,6 @@ async function open(page: Page, state?: object): Promise<string> {
   await choose(page, 'Intervals');
   return uid;
 }
-/** Stops the page's clock, which goes on by itself until then. From now on only the test moves it. */
-const holdClock = (page: Page) => page.clock.pauseAt(new Date(`${TODAY}T11:00:00`));
 /** Reads the question as a person would and answers it. */
 async function answer(page: Page, right = true) {
   const question = (await ask(page).textContent())!;
@@ -55,12 +53,13 @@ async function answer(page: Page, right = true) {
 let problems: string[];
 test.beforeEach(async ({ page }) => {
   problems = [];
-  page.on('pageerror', (e) => problems.push(String(e)));
+  // on phones Firebase gets its login window ready with a script from Google, and gives up after five seconds, which soon pass when a test moves the clock
+  page.on('pageerror', (e) => String(e).includes('auth/network-request-failed') || problems.push(String(e)));
   await page.clock.install({ time: new Date(`${TODAY}T10:00:00`) });
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-test('opens with the notes, and keeps the two apart', async ({ page }) => {
+test('opens with the notes, and keeps the two apart', async ({ page, isMobile }) => {
   await openTrainer(page);
   await expect(page.getByRole('radio', { name: 'Notes', exact: true })).toBeChecked();
   await expect(ask(page)).toHaveText('New spot: E on the low E string');
@@ -76,18 +75,19 @@ test('opens with the notes, and keeps the two apart', async ({ page }) => {
   await expect(page.locator('#planks')).toBeVisible();
 
   // the kind of question and how many are new belong to one of them, the hand and the sound to both
+  await expect(page.locator('#modes')).toBeVisible({ visible: !isMobile }); // a phone has no room for it in the very first lesson
+  if (isMobile) await button(page, 'Stop').click();
   await choose(page, 'Find it');
   await page.getByLabel('New shapes a day').selectOption('6');
   await page.getByLabel('Neck drawn for').selectOption('l');
   await expect(page.locator('#pace')).toHaveText("At 6 new shapes a day, you'll have met all 66 in 11 practice days.");
-  const settings = async () => [await page.getByRole('radio', { name: 'Mixed' }).isChecked(), await page.locator('#per').inputValue(), await page.locator('#hand').inputValue()];
+  const settings = async () => [await page.locator('#modes input:checked').inputValue(), await page.locator('#per').inputValue(), await page.locator('#hand').inputValue()];
   await choose(page, 'Notes');
-  expect(await settings()).toEqual([true, '4', 'l']);
+  expect(await settings()).toEqual(['mix', '4', 'l']);
   await page.reload();
   await expect(ask(page)).toHaveText('New spot: E on the low E string');
   await choose(page, 'Intervals');
-  expect(await settings()).toEqual([false, '6', 'l']);
-  await expect(page.getByRole('radio', { name: 'Find it' })).toBeChecked();
+  expect(await settings()).toEqual(['find', '6', 'l']);
 });
 
 test('teaches the first two shapes, and brings them back tomorrow', async ({ page }) => {
@@ -177,7 +177,7 @@ test('waits for the recording of the root, or plays both without one', async ({ 
   await page.clock.resume();
   await page.reload();
   await choose(page, 'Intervals');
-  await page.clock.pauseAt(new Date(`${TODAY}T12:00:00`));
+  await holdClock(page);
   await five.click();
   await page.clock.runFor(1000); // still no recording
   await expectStarted(page, 1);
@@ -340,22 +340,30 @@ test('a backup holds both, and starting over erases only what is practiced', asy
   await expect(page.locator('#save-note')).toHaveText('Restored 1 spot from the backup.');
 });
 
-test('keeps the intervals when a version from before they came saves', async ({ page, context }) => {
+test('keeps the intervals when a tab from before they came goes on', async ({ page, context }) => {
   const uid = await open(page, progress({ '7/1': shape() }, { it: { '0-0': spot() } }));
   const shapes = async () => Object.keys((await saved(page)).iv?.it ?? {});
   const older = progress({}, { it: { '0-0': spot(), '0-5': spot() } });
-  delete (older as Partial<typeof older>).iv; // that version drops what it doesn't know
-  // in another tab
+  delete (older as Partial<typeof older>).iv; // that tab drops what it doesn't know
   const other = await context.newPage();
   await other.goto('tools/');
-  await other.evaluate((text) => localStorage.setItem(Object.keys(localStorage).find((k) => k.startsWith('fantastic-fretboard.trainer.'))!, text), JSON.stringify(older));
-  await expect.poll(shapes).toEqual(['7/1']);
-  expect(Object.keys((await saved(page)).it)).toEqual(['0-0', '0-5']);
-  // and on another device
+  const saveThere = (state: object) =>
+    other.evaluate((text) => localStorage.setItem(Object.keys(localStorage).find((k) => k.startsWith('fantastic-fretboard.trainer.'))!, text), JSON.stringify(state));
+  await saveThere(older);
+  await choose(page, 'Notes');
+  await expect(page.locator('#count-met')).toHaveText('2'); // it shows what the other one saved
+  await choose(page, 'Intervals');
+  await expect(page.locator('#count-met')).toHaveText('1');
+  expect(await shapes()).toEqual(['7/1']);
+  // while it is the only tab, it also saves to the account
   await page.goto('about:blank'); // it may still be saving
+  await saveThere({ ...older, it: { ...older.it, '0-7': spot() } });
   await setOnlineProgress(uid, older);
   await page.goto('tools/fretboard-trainer/');
   await expect.poll(async () => Object.keys((await onlineProgress(uid)).iv?.it ?? {})).toEqual(['7/1']);
+  expect(Object.keys((await onlineProgress(uid)).it).sort()).toEqual(['0-0', '0-5', '0-7']);
+  await choose(page, 'Intervals');
+  await expect(page.locator('#count-met')).toHaveText('1');
 });
 
 test('the settings count both', async ({ page }) => {

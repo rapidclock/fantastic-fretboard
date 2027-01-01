@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Engine, freshState, LOCKED, NOTES, realWorld, type Saved, type Spot, type World } from '../../src/lib/trainer/engine';
 import { INTERVALS, SHAPE_ORDER } from '../../src/lib/trainer/shapes';
-import { countMet, inWords, isPracticed, isSame, isUntouched, mergeBackup, mergeDevices, parseState, toText } from '../../src/lib/trainer/storage';
+import { countMet, forget, inWords, isPracticed, isSame, isUntouched, load, mergeBackup, mergeDevices, parseState, placeFor, placesOf, save, toText } from '../../src/lib/trainer/storage';
 
 const spot = (u: number, more: Partial<Spot> = {}): Spot => ({ lv: 1, n: 1, k: 1, rt: 900, born: '2026-01-04', d: '2026-01-04', need: 0, miss: 0, due: '2026-01-05', u, ...more });
 /** Notes and intervals with these records. */
@@ -110,6 +110,13 @@ describe('the saved text', () => {
     for (const iv of [null, 1, 'x', []]) expect(parseState(JSON.stringify({ v: 1, it: {}, iv }))!.iv).toEqual(freshState().iv);
   });
 
+  it('never holds more extra lessons than there are things to learn', () => {
+    const x = (n: number) => ({ d: '2026-01-04', n });
+    const read = (spots: number, shapes: number) => parseState(JSON.stringify({ v: 1, it: {}, x: x(spots), iv: { it: {}, x: x(shapes) } }))!;
+    expect([read(72, 66).x, read(72, 66).iv.x]).toEqual([x(72), x(66)]);
+    expect([read(73, 67).x, read(73, 67).iv.x]).toEqual([null, null]);
+  });
+
   it("repairs impossible dates in the learner's own copy, for intervals too", () => {
     const day = (plus: number) => realWorld.day(plus);
     const text = toText(state({}, { '7/1': spot(9, { lv: 3, n: 8, k: 7, born: day(-9), d: day(40), due: day(47) }) }));
@@ -122,6 +129,49 @@ describe('the saved text', () => {
     const set = { per: 10, mode: 'name', u: 1e15 } as const;
     const s = state(Object.fromEntries(NOTES.order.map((id) => [id, most])), Object.fromEntries(SHAPE_ORDER.map((id) => [id, most])), { rs: 1e15, set: { ...set, snd: 'acoustic', hand: 'r' }, x: { d: '2026-01-04', n: 72 } }, { rs: 1e15, set, x: { d: '2026-01-04', n: 66 } });
     expect(toText(s).length).toBeLessThan(18_000); // of 30,000
+  });
+});
+
+describe('the copy in the browser', () => {
+  const place = placeFor('someone');
+  let store: Map<string, string>;
+  beforeEach(() => {
+    store = new Map();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+    vi.useFakeTimers({ now: Date.UTC(2026, 0, 5) });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  const both = state({ '0-0': spot(5) }, { '7/1': spot(7) }, { set: { ...freshState().set, hand: 'l', u: 3 } }, { set: { per: 6, mode: 'find', u: 4 } });
+
+  it('comes back whole, and goes without a trace', () => {
+    expect(load(place)).toEqual(freshState());
+    expect(save(place, both)).toBe(true);
+    expect(load(place)).toEqual(both);
+    expect([...store.keys()].sort()).toEqual([...placesOf(place)].sort());
+    expect(load(placeFor('someone else'))).toEqual(freshState());
+    forget(place);
+    expect(store.size).toBe(0);
+  });
+
+  it('keeps the intervals when a tab from before they came saves, or erases what it knows', () => {
+    save(place, both);
+    const [notes] = placesOf(place);
+    // that tab reads only the notes, in the form that it knows, and saves only those
+    const { iv, ...known } = JSON.parse(store.get(notes)!);
+    expect(iv).toBeUndefined();
+    store.set(notes, JSON.stringify({ ...known, it: { ...known.it, '0-5': spot(9) } }));
+    expect(load(place)).toEqual({ ...both, it: { '0-0': spot(5), '0-5': spot(9) } });
+    store.delete(notes);
+    expect(load(place).iv).toEqual(both.iv);
+  });
+
+  it('says when the browser keeps nothing', () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('full'); }, removeItem: () => {} });
+    expect(save(place, both)).toBe(false);
+    expect(load(place)).toEqual(freshState());
   });
 });
 

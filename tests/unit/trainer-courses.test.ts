@@ -154,7 +154,7 @@ describe('something new', () => {
     };
     expect(say('7/1', [])).toEqual(['New shape: 5 on the next higher string', 'Perfect 5th, two frets up.', 'Root and 5 together are a power chord.', 'Tap another fret to move it.']);
     expect(say('4/1', ['7/1', '12/2', '5/1'])).toEqual(['New shape: 3 on the next higher string', 'Major 3rd, one fret back.', 'One fret below the 4.']);
-    expect(say('9/2b', ['7/1', '12/2'])).toEqual(['New shape: 6 from D or G', 'Major 6th, two strings higher, same fret.', 'G and B are tuned one fret closer than the other strings, so everything moves up one fret.']);
+    expect(say('9/2b', ['7/1', '12/2'])).toEqual(['New shape: 6 from the D or G string', 'Major 6th, two strings higher, same fret.', 'G and B are tuned one fret closer than the other strings, so everything moves up one fret.']);
     // why a lower note has this number is said with the very first one
     const higher = intervals.order.slice(0, 33);
     expect(say('7/-1', [...higher])).toEqual(['New shape: 5 on the next lower string', 'Lower than the root, same fret.', 'The 5 you know, an octave lower.', 'A power chord with the 5 at the bottom.']);
@@ -191,11 +191,29 @@ describe('the map of intervals', () => {
     });
     expect(found.sort()).toEqual([...SHAPES.keys()].sort());
   });
+
+  it('has captions that say what is on each plank', () => {
+    for (const { name, lower, crosses, root, strings } of PLANKS) {
+      expect(name).toMatch(lower ? /^Lower\b/ : /^Higher\b/);
+      const [, from, to, moved] = /, from (\w) to (\w): one fret (up|back)$/.exec(name) ?? [];
+      if (!crosses) {
+        expect(name).toMatch(/^\w+ than the root$/);
+        continue;
+      }
+      expect([from, to]).toEqual([STRINGS[root[0]], STRINGS[root[0] + (lower ? -1 : 1)]]);
+      // how far its notes are from where they would be with five half steps between all strings
+      for (let string = strings[0]; string <= strings[1]; string++) {
+        if (string === root[0]) continue;
+        const usual = midi(root) + 5 * (string - root[0]);
+        expect(usual - midi([string, root[1]]), name).toBe(moved === 'up' ? 1 : -1);
+      }
+    }
+  });
 });
 
 describe('questions about notes', () => {
-  const ask = (id: string, kind: Kind) => notes.ask({ id, kind, place: notes.placeFor(id, 0, [], Math.random) }, 'By hand.');
-  const at = (id: string, kind: Kind): Question => ({ id, kind, place: notes.placeFor(id, 0, [], Math.random) });
+  const ask = (id: string, kind: Kind) => notes.ask({ id, kind, place: notes.placeFor(id, 0, []) }, 'By hand.');
+  const at = (id: string, kind: Kind): Question => ({ id, kind, place: notes.placeFor(id, 0, []) });
 
   it('say what they always said', () => {
     expect([line(ask('0-0', 'name').ask), ask('0-0', 'name').sub, ask('0-0', 'name').aside]).toEqual(['Name this note on the low E string', 'Pick its name below.', 'Played open.']);

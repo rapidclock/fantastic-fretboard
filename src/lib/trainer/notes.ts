@@ -22,6 +22,7 @@ export const notes: Course = {
   one: 'spot',
   steps: STEPS,
   titleOf: (id) => `${nameAt(parse(id))} on the ${STRING_NAMES[parse(id)[0]]} string`,
+  between: ', ',
 
   introduce(id) {
     const [s, f] = parse(id);

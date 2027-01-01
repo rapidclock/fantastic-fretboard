@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { openTrainer, practiceFrom, saved } from './pretend';
+import { holdClock, openTrainer, practiceFrom, saved } from './pretend';
 
 const OPEN: Record<string, number> = { 'low E': 4, A: 9, D: 2, G: 7, B: 11, 'high E': 4 };
 const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -200,7 +200,8 @@ test.describe('with a microphone', () => {
     tracks: MediaStreamTrack[];
     /** Answers the browser's question. */
     decide: () => void;
-    sound: (hz: number) => void;
+    /** A note, and maybe another one that rings on under it. */
+    sound: (hz: number, under?: number) => void;
     lasted: () => number;
     /** For each note the page played, whether a microphone was on. */
     played: boolean[];
@@ -246,18 +247,25 @@ test.describe('with a microphone', () => {
             if (answer === 'refuse') return no(new DOMException('no', 'NotAllowedError'));
             if (busy) return (busy = false), no(new DOMException('in use', 'NotReadableError'));
             const context = new AudioContext();
-            const tone = context.createOscillator();
             const out = context.createMediaStreamDestination();
-            const volume = context.createGain();
-            tone.type = 'sawtooth';
-            volume.gain.value = 1e-5; // a real one is never quite silent
-            connect.call(tone, volume);
-            connect.call(volume, out);
+            const string = (quiet: number) => {
+              const tone = context.createOscillator();
+              const volume = context.createGain();
+              tone.type = 'sawtooth';
+              volume.gain.value = quiet;
+              connect.call(tone, volume);
+              connect.call(volume, out);
+              tone.start();
+              return (hz: number) => {
+                tone.frequency.value = hz || 440;
+                volume.gain.value = hz ? 0.02 : quiet;
+              };
+            };
+            const [one, other] = [string(1e-5), string(0)]; // a real microphone is never quite silent
             connect.call(context.createMediaStreamSource(room.stream), out);
-            tone.start();
-            w.sound = (hz) => {
-              tone.frequency.value = hz || 440;
-              volume.gain.value = hz ? 0.02 : 1e-5;
+            w.sound = (hz, under = 0) => {
+              one(hz);
+              other(under);
               const since = context.currentTime;
               w.lasted = () => context.currentTime - since;
             };
@@ -531,7 +539,7 @@ test.describe('with a microphone', () => {
       const today = Object.fromEntries(['3/0', '4/0'].map((id) => [id, shape('2027-01-04', '2027-01-09')])); // the two new ones
       const it = { ...today, ...Object.fromEntries(ids.map((id) => [id, shape('2026-12-20', '2027-01-04')])) };
       await practiceFrom(page, uid, { v: 1, rs: 0, it: {}, set: { per: 4, snd, hand: 'r', mode: 'mix', u: 1 }, x: null, iv: { rs: 0, it, set: { per: 2, mode: 'play', u: 1 }, x: null } });
-      await page.clock.pauseAt(new Date('2027-01-04T11:00:00'));
+      await holdClock(page);
       await page.getByRole('radio', { name: 'Intervals', exact: true }).check({ force: true });
       await page.getByRole('button', { name: 'Start today' }).click();
       await use(page).click();
@@ -561,6 +569,29 @@ test.describe('with a microphone', () => {
         await page.clock.runFor(1600);
       }
       await expect(page.locator('#ask')).toHaveText('Done for today');
+    });
+
+    test('hears the other note while the root still rings', async ({ page }) => {
+      await round(page, ['7/1']);
+      await decide(page);
+      await expect(listening(page)).toBeVisible();
+      const [string, fret] = (await page.locator('#board .nk-mark').getAttribute('data-at'))!.split('-').map(Number);
+      const hz = (semis: number) => 440 * 2 ** (([40, 45, 50, 55, 59, 64][string] + fret + semis - 69) / 12);
+      const sound = (note: number, under: number) => page.evaluate(([a, b]) => (window as unknown as Pretend).sound(a, b), [note, under]);
+      const wait = async () => {
+        await expect.poll(() => pretend(page, (w) => w.lasted())).toBeGreaterThan(0.5); // by the sound's own clock
+        await page.clock.runFor(600);
+      };
+      await sound(0, 0);
+      await wait();
+      await sound(0, hz(0));
+      await says(page, /^That is the root\. Now the 5\.$/);
+      await sound(hz(5), hz(0));
+      await says(page, /^That was the 4\. Try again\.$/);
+      await sound(0, hz(0));
+      await wait();
+      await sound(hz(7), hz(0));
+      await says(page, /^Right, perfect 5th in/);
     });
 
     test('is off for both notes of a shape on the map, and for the notes of the other side', async ({ page, isMobile }) => {

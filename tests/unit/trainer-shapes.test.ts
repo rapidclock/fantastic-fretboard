@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { degreeOf, hook, moveLine, nameOf, placeFor, placeNear, rootFrets, SHAPE_ORDER, SHAPE_STEPS, shapeLine, SHAPES, titleOf, tour, whyLine, type Shape } from '../../src/lib/trainer/shapes';
+import { Engine, freshState } from '../../src/lib/trainer/engine';
+import { degreeOf, hook, INTERVALS, moveLine, nameOf, placeFor, placeNear, rootFrets, SHAPE_ORDER, SHAPE_STEPS, shapeLine, SHAPES, titleOf, tour, whyLine, type Shape } from '../../src/lib/trainer/shapes';
 
 // Everything is worked out a second way here, from the open strings and a table of intervals written by hand.
 const OPEN: Record<string, number> = { 'low E': 40, A: 45, D: 50, G: 55, B: 59, 'high E': 64 };
@@ -68,8 +69,12 @@ describe('the words', () => {
       const strings = Math.abs(s.over);
       const far = strings === 2 && s.crosses;
       // a note a 4th below the root is its 5, so below the root only the number is true
-      const where = [`on the same string${s.lower ? `, ${FRETS[s.frets]}` : ''}`, s.crosses ? `from ${across}` : `on the next ${way} string`, `two strings ${way}${far ? ` from ${s.from.map((a) => NAMES[a]).join(' or ')}` : ''}`];
-      expect(titleOf(s)).toBe(`${s.lower ? degree : name} ${where[strings]}`);
+      const where = [
+        `on the same string${s.lower ? `, ${FRETS[s.frets]}` : ''}`,
+        s.crosses ? `from the ${across.replace('to', 'to the')} string` : `on the next ${way} string`,
+        `two strings ${way}${far ? ` from the ${s.from.map((a) => NAMES[a]).join(' or ')} string` : ''}`,
+      ];
+      expect(titleOf(s)).toBe(`${s.lower ? `the ${degree}${strings === 2 ? ',' : ''}` : name} ${where[strings]}`);
       const first = s.lower ? (far ? 'Two strings lower' : 'Lower than the root') : name[0].toUpperCase() + name.slice(1) + (far ? ', two strings higher' : '');
       expect(shapeLine(s)).toBe(`${first}, ${FRETS[s.frets]}.`);
       expect(moveLine(s)).toBe(`${['Same string', s.crosses ? across : `Next ${way} string`, `Two strings ${way}`][strings]}, ${FRETS[s.frets]}.`);
@@ -152,22 +157,44 @@ describe('their places', () => {
     expect(places).toBe(1772);
   });
 
-  it('change with every question: the string in turn, and never the same fret twice in a row', () => {
-    let dice = 1;
-    const random = () => (dice = (dice * 48271) % 2147483647) / 2147483647;
+  it('change with every question, and get everywhere before one comes again', () => {
     for (const s of all) {
-      let before: readonly [number, number] | undefined;
+      const frets = rootFrets(s);
+      let before: string | undefined;
       const seen = new Set<number>();
-      for (let asked = 0; asked < 200; asked++) {
-        const [root, note] = placeFor(s, asked, before, random);
-        expect(root[0]).toBe(s.from[asked % s.from.length]);
-        expect(root[1]).not.toBe(before?.[1]);
-        expect(rootFrets(s)).toContain(root[1]);
+      for (let asked = 0; asked < 120; asked++) {
+        const [root, note] = placeFor(s, asked);
+        expect(s.from).toContain(root[0]);
+        expect(frets).toContain(root[1]);
         expect(note).toEqual([root[0] + s.over, root[1] + s.frets]);
+        expect(String(root), `${s.id}, question ${asked + 1}`).not.toBe(before);
+        before = String(root);
         seen.add(root[1]);
-        before = root;
+        if (asked === frets.length - 1) expect(seen.size, s.id).toBe(frets.length);
       }
-      expect([...seen].sort((x, y) => x - y)).toEqual(rootFrets(s)); // it gets everywhere
+    }
+  });
+
+  it('are never on the fret of the question before', () => {
+    for (const s of all)
+      for (let asked = 0; asked < 60; asked++)
+        for (let fret = 0; fret < 12; fret++) {
+          const [root] = placeFor(s, asked, [3, fret]);
+          expect(root[1]).not.toBe(fret);
+          expect(rootFrets(s)).toContain(root[1]);
+        }
+  });
+
+  it('use every string for both kinds of question in turn', () => {
+    for (const s of all) {
+      const strings: Record<string, number[]> = { name: [], find: [] };
+      const engine = new Engine({ ...freshState().iv, set: { per: 2, mode: 'mix', u: 1 } }, undefined, INTERVALS);
+      engine.meet(s.id, true);
+      for (let asked = 0; asked < 2 * s.from.length; asked++) {
+        engine.state.it[s.id].n = asked;
+        strings[engine.kindFor(s.id)].push(placeFor(s, asked)[0][0]);
+      }
+      for (const kind of ['name', 'find']) expect(strings[kind].sort(), `${s.id}, ${kind}`).toEqual(s.from);
     }
   });
 

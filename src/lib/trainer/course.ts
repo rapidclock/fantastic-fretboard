@@ -66,6 +66,8 @@ export interface Course extends Syllabus {
   steps: readonly (readonly SpotId[])[];
   /** "F on the A string" */
   titleOf(id: SpotId): string;
+  /** What stands between two titles in a list. */
+  between: string;
 
   /** What to say about a new one, and some ideas that help to remember it. */
   introduce(id: SpotId, met: readonly SpotId[]): Words & { tips: string[] };
@@ -77,7 +79,7 @@ export interface Course extends Syllabus {
   moveTo(id: SpotId, spot: Spot): Place | null;
 
   /** Where to ask for it. `asked` is how often that was done, and `before` where the last one was. */
-  placeFor(id: SpotId, asked: number, before: Place, random: () => number): Place;
+  placeFor(id: SpotId, asked: number, before: Place): Place;
   /** `byHand` is what to do while no microphone listens. */
   ask(question: Question, byHand: string): Words & { board: Board };
   choices(met: readonly SpotId[]): Choice[];

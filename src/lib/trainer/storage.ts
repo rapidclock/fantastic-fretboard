@@ -6,6 +6,12 @@ import { INTERVALS } from './shapes';
 const BEFORE_ACCOUNTS = 'fantastic-fretboard.trainer';
 /** Each account has its own copy, so that people who share a computer don't mix theirs. */
 export const placeFor = (uid: string): string => `${BEFORE_ACCOUNTS}.${uid}`;
+/**
+ * Where the browser keeps the notes, and where the intervals. They are apart
+ * because a tab that has been open since before the intervals came saves only
+ * what it knows, and would erase them.
+ */
+export const placesOf = (place: string): [notes: string, intervals: string] => [place, place.replace('.trainer', '.intervals')];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(v));
@@ -110,7 +116,8 @@ export function parseState(text: string | null, own = false): Saved | null {
 
 export function load(place: string): Saved {
   try {
-    return parseState(localStorage.getItem(place), true) ?? freshState();
+    const [notes, intervals] = placesOf(place).map((at) => parseState(localStorage.getItem(at), true) ?? freshState());
+    return { ...notes, iv: intervals.iv };
   } catch {
     return freshState();
   }
@@ -118,8 +125,10 @@ export function load(place: string): Saved {
 
 /** False when the browser refuses, as in some private windows. */
 export function save(place: string, s: Saved): boolean {
+  const [notes, intervals] = placesOf(place);
   try {
-    localStorage.setItem(place, toText(s));
+    localStorage.setItem(intervals, toText({ ...freshState(), iv: s.iv }));
+    localStorage.setItem(notes, JSON.stringify({ ...s, iv: undefined }));
     return true;
   } catch {
     return false;
@@ -129,7 +138,7 @@ export function save(place: string, s: Saved): boolean {
 export function forget(place: string): void {
   rememberMicrophone(place, false);
   try {
-    localStorage.removeItem(place);
+    for (const at of placesOf(place)) localStorage.removeItem(at);
   } catch {}
 }
 

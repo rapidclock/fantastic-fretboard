@@ -17,11 +17,11 @@ export interface Plank {
   lower: boolean;
   crosses: boolean;
 }
-/** What is higher than the root and what is lower, each on most strings and across between G and B. */
+/** What is higher than the root and what is lower, and both again across between G and B. */
 export const PLANKS: readonly Plank[] = [
-  { name: 'Higher than the root, on most strings', root: [0, HOME], strings: [0, 2], lower: false, crosses: false },
+  { name: 'Higher than the root', root: [0, HOME], strings: [0, 2], lower: false, crosses: false },
   { name: 'Higher, from G to B: one fret up', root: [3, HOME], strings: [3, 5], lower: false, crosses: true },
-  { name: 'Lower than the root, on most strings', root: [2, HOME], strings: [0, 2], lower: true, crosses: false },
+  { name: 'Lower than the root', root: [2, HOME], strings: [0, 2], lower: true, crosses: false },
   { name: 'Lower, from B to G: one fret back', root: [4, HOME], strings: [2, 4], lower: true, crosses: true },
 ];
 const shapesOn = ({ lower, crosses }: Plank): Shape[] => [...SHAPES.values()].filter((shape) => shape.lower === lower && shape.crosses === crosses);

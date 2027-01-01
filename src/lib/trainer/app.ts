@@ -10,7 +10,7 @@ import { intervals } from './intervals';
 import { mapOfNotes, notes } from './notes';
 import { listen, type Heard, type Listener } from './pitch';
 import { drawPlank, marksOn, PLANKS } from './planks';
-import { inWords, isSame, load, mergeBackup, mergeDevices, parseState, rememberMicrophone, save, wantsMicrophone } from './storage';
+import { inWords, isSame, load, mergeBackup, mergeDevices, parseState, placesOf, rememberMicrophone, save, wantsMicrophone } from './storage';
 import type { SyncResult } from './sync';
 import { isSounding, play, preload, silence, wakeAudio, whenAudible, type Voice } from '../audio';
 import { voiceFor, type Spot } from '../intervals/hear';
@@ -18,6 +18,7 @@ import { drawNeck, geometry, type NeckOptions } from '../neck';
 import { arrowBetween, drawPair, outlineOf } from '../neck-pair';
 import { swing } from '../pluck-motion';
 import { isShort, isTall } from '../screen';
+import { midiAt } from '../theory';
 
 type View = 'start' | 'intro' | 'question' | 'right' | 'miss' | 'self' | 'length' | 'end' | 'done';
 
@@ -129,7 +130,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   function sizeFor(svg: SVGSVGElement): Partial<NeckOptions> {
     const width = Math.round(svg.getBoundingClientRect().width) || 1100;
     const forBoard = svg === boardSvg;
-    if (!isTall()) return { width, across: forBoard && isShort() ? Math.max(120, room - 28) : undefined };
+    // on its side, a phone gets a neck that is hard to read only where everything then fits
+    if (!isTall()) return { width, across: forBoard && isShort() ? (room - 28 < 104 ? 120 : room - 28) : undefined };
     const length = forBoard ? Math.max(board.press === 'frets' ? 300 : 250, Math.min(600, room)) : 560;
     // on a short screen, even the frets out so that the last ones can still be tapped
     const taper = [12, 18, 30, 60].find((t) => {
@@ -337,6 +339,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const { classList } = document.documentElement;
     const before = classList.contains('practicing');
     const practicing = classList.toggle('practicing', active && started && view !== 'length');
+    classList.toggle('opening', view === 'intro' && !started); // phones have no room yet for the kinds of question
     const n = engine.answersLeft();
     const { run } = engine;
     $('left').textContent = run
@@ -461,7 +464,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       visit(0);
     } else {
       kind = engine.kindFor(current);
-      where = course.placeFor(current, engine.state.it[current].n, where, Math.random);
+      where = course.placeFor(current, engine.state.it[current].n, where);
       ready([where]);
       const { ask, sub: line, aside, board } = course.ask(asked(), earWanted ? '' : BY_HAND);
       askAbout(ask);
@@ -524,7 +527,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const missed = run.miss.map(course.titleOf);
     ask(`${run.ok} of ${run.done} right`);
     sub(n ? `${n} ${course.one}${n === 1 ? ' needs' : 's need'} another right answer today.` : missed.length ? `You got back every ${course.one} you missed.` : 'Nothing missed.');
-    tip(missed.length ? `To look over: ${missed.slice(0, 3).join(', ')}${missed.length > 3 ? `, and ${missed.length - 3} more` : ''}.` : '');
+    tip(missed.length ? `To look over: ${missed.slice(0, 3).join(course.between)}${missed.length > 3 ? `${course.between}and ${missed.length - 3} more` : ''}.` : '');
     started = false;
     rest(true);
     buttons();
@@ -634,14 +637,16 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       if (!context) throw new Error('no audio');
       silence(); // or it would hear the page's own guitar
       soundSession('play-and-record');
-      const listener = await listen(context, heard, () => {
-        // the browser or the device turned the microphone off
+      const turnedOff = () => {
+        // by the browser or the device
         if (mine !== earRequest) return;
         wantEar(false);
         hush();
         sub('The microphone was turned off.');
         buttons();
-      });
+      };
+      const [first, then] = where;
+      const listener = await listen(context, heard, turnedOff, then && midiAt(...first)); // a root may ring on under its interval
       // the browser's question can stay open for a while: the learner may have stopped or moved on since
       if (mine !== earRequest) return listener.stop();
       asking = false;
@@ -995,12 +1000,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     else status();
   }
   addEventListener('storage', (e) => {
-    if (e.key !== place || !e.newValue) return;
-    // merged, because a tab from before there were intervals leaves them out of what it saves
-    const theirs = load(place);
-    const merged = mergeDevices(all, theirs);
-    if (!isSame(merged, theirs)) save(place, merged);
-    takeOver(merged);
+    if (!e.key || !e.newValue || !placesOf(place).includes(e.key)) return;
+    takeOver(load(place));
     onChange(); // the other tab may be closed before it saves
   });
 
