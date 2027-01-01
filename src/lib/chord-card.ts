@@ -5,7 +5,7 @@
  */
 import type { Preferences } from './account/preferences';
 import { preload, preloadAll, strum, wakeAudio } from './audio';
-import { drawBox, spokenBox, spokenPattern, type BoxLabels } from './chord-box';
+import { drawBox, spokenBox, spokenPattern, type BoxLabels, type BoxOptions } from './chord-box';
 import { over, symbolOf, type Chord } from './harmony/chords';
 import { favoriteIndex, favoritePattern } from './harmony/favorites';
 import { noteAt, pitchOf } from './harmony/notes';
@@ -51,7 +51,8 @@ export interface ChordCard {
   /** Goes to a shape by its place in the list. The first follows the last. */
   go(index: number): void;
   labels(labels: BoxLabels): void;
-  play(): void;
+  /** Resolves once its notes are on their way. */
+  play(): Promise<void>;
   readonly shapes: readonly Shape[];
   readonly index: number;
   readonly shape: Shape;
@@ -59,6 +60,11 @@ export interface ChordCard {
 interface Settings {
   kept: Preferences;
   labels?: BoxLabels;
+  /** The shapes to step through, if not all that the chord has. */
+  shapesOf?(c: Chord): readonly Shape[];
+  /** What to say about a shape, if not where it is and how many there are. */
+  wordsFor?(shape: Shape, index: number): readonly [place: string, more: string] | undefined;
+  draw?(options: BoxOptions): string;
   /** After every change of chord or shape. */
   onShow?(shape: Shape, index: number): void;
   onPlay?(shape: Shape): void;
@@ -71,9 +77,9 @@ const arrow = (way: 'previous' | 'next') =>
 const patternsFor = ({ type }: Chord): Shape[] =>
   moveableShapes(type).map(({ degrees, ...s }) => ({ ...s, bass: '1', missing: type.formula.filter((d) => !degrees.includes(d)) }));
 
-export function mountChordCard(host: HTMLElement, c: Chord, { kept, labels = 'fingers', onShow, onPlay }: Settings): ChordCard {
+export function mountChordCard(host: HTMLElement, c: Chord, { kept, labels = 'fingers', shapesOf = shapesFor, wordsFor, draw = drawBox, onShow, onPlay }: Settings): ChordCard {
   let pattern = false;
-  let shapes = shapesFor(c);
+  let shapes = shapesOf(c);
   let index = favoriteIndex(kept, c, shapes);
   host.classList.add('chord-card');
   host.innerHTML = `${arrow('previous')}<button type="button" class="cc-box"></button>${arrow('next')}<p class="cc-place" aria-live="polite"><span></span> <span class="cc-count"></span></p>`;
@@ -84,18 +90,20 @@ export function mountChordCard(host: HTMLElement, c: Chord, { kept, labels = 'fi
     const s = shapes[index];
     // without a key there are no notes to name, and no frets to count
     const voices = pattern ? voicesOfPattern(s) : voicesOf(c, s.frets);
-    box.innerHTML = `<span class="sr-only">Play this shape. ${pattern ? spokenPattern(s.frets) : spokenBox(s.frets)}</span>${drawBox({ ...s, voices, labels: pattern && labels === 'notes' ? 'degrees' : labels, moveable: pattern, steady: true })}`;
-    place.textContent = [`${s.group === 'open' ? 'Open chord' : groupOf(s)}${pattern ? '' : `, ${fretsOf(s).replaceAll(' ', '\u00a0')}`}`, s.bass === '1' || c.bass ? '' : slashOf(c, s), without(s.missing)].filter(Boolean).join(', ');
-    count.textContent = `${index + 1} of ${shapes.length}`;
+    box.innerHTML = `<span class="sr-only">Play this shape. ${pattern ? spokenPattern(s.frets) : spokenBox(s.frets)}</span>${draw({ ...s, voices, labels: pattern && labels === 'notes' ? 'degrees' : labels, moveable: pattern, steady: true })}`;
+    const own = wordsFor?.(s, index);
+    place.textContent = own?.[0] ?? [`${s.group === 'open' ? 'Open chord' : groupOf(s)}${pattern ? '' : `, ${fretsOf(s).replaceAll(' ', '\u00a0')}`}`, s.bass === '1' || c.bass ? '' : slashOf(c, s), without(s.missing)].filter(Boolean).join(', ');
+    count.textContent = own?.[1] ?? `${index + 1} of ${shapes.length}`;
     for (const b of host.querySelectorAll<HTMLButtonElement>('.cc-step')) b.disabled = shapes.length < 2;
     sounding().forEach((f, string) => f != null && preload(string, f));
     onShow?.(s, index);
   }
   const sounding = () => (pattern ? heard(shapes[index].frets) : shapes[index].frets);
   const voicesOfPattern = (s: Shape) => moveableShapes(c.type).find((m) => m.id === s.id)!.degrees.map((degree) => (degree ? { degree } : null));
-  function hear() {
-    strumFrets(sounding());
+  function hear(): Promise<void> {
+    const onTheWay = strumFrets(sounding());
     onPlay?.(shapes[index]);
+    return onTheWay;
   }
   function go(to: number) {
     index = (to + shapes.length) % shapes.length;
@@ -112,7 +120,7 @@ export function mountChordCard(host: HTMLElement, c: Chord, { kept, labels = 'fi
     show(next, at, asPattern = false) {
       c = next;
       pattern = asPattern;
-      shapes = pattern ? patternsFor(c) : shapesFor(c);
+      shapes = pattern ? patternsFor(c) : shapesOf(c);
       index = at ?? (pattern ? favoritePattern(kept, c.type, shapes) : favoriteIndex(kept, c, shapes));
       paint();
     },

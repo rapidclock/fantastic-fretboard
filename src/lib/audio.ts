@@ -289,13 +289,13 @@ export function silence(): void {
   quietFrom = Math.min(quietFrom, now + 0.15);
 }
 
-function generate(string: number, fret: number, voice: 'clean' | 'crunch', wait = 0): void {
+function generate(string: number, fret: number, voice: 'clean' | 'crunch', wait = 0, level = 1): void {
   if (!context) return;
   const samples = pluckedString(frequencyOf(midiAt(string, fret)), context.sampleRate);
   const buffer = context.createBuffer(1, samples.length, context.sampleRate);
   buffer.copyToChannel(samples, 0);
   if (voice === 'crunch') start(string, buffer, 0.16, { shape: 'crunch', release: SHORT, wait });
-  else start(string, buffer, 0.45, { release: SHORT, wait });
+  else start(string, buffer, 0.45 * level, { release: SHORT, wait });
 }
 
 /**
@@ -337,9 +337,10 @@ export async function play(string: number, fret: number, voice: Voice = 'acousti
 
 /**
  * Plays several strings as one chord, lowest first, `gap` seconds apart. Other
- * strings stop ringing. Resolves once the notes are on their way.
+ * strings stop ringing. A note with a `level` under 1 is softer than usual, and
+ * louder above. Resolves once the notes are on their way.
  */
-export async function strum(spots: readonly { string: number; fret: number }[], gap = 0.032): Promise<void> {
+export async function strum(spots: readonly { string: number; fret: number; level?: number }[], gap = 0.032): Promise<void> {
   if (!context) return;
   run();
   silence();
@@ -351,10 +352,10 @@ export async function strum(spots: readonly { string: number; fret: number }[], 
   if (starting) await starting;
   // never some of each: generated strings stop sooner, and the chord would change while it rings
   const recorded = got.every((buffer) => buffer !== null);
-  spots.forEach(({ string, fret }, i) => {
+  spots.forEach(({ string, fret, level = 1 }, i) => {
     if (latest.get(string) !== mine) return;
-    if (recorded) start(string, got[i]!, 0.7, { rate: speed(fret), wait: i * gap });
-    else generate(string, fret, 'clean', i * gap);
+    if (recorded) start(string, got[i]!, 0.7 * level, { rate: speed(fret), wait: i * gap });
+    else generate(string, fret, 'clean', i * gap, level);
   });
   void preloadAll();
 }

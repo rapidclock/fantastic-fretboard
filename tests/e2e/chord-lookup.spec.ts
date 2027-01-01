@@ -135,9 +135,9 @@ test('plays all intervals of a note from the same place', async ({ page, isMobil
   expect(await places(page, isMobile)).toEqual([]);
 
   // a root on the highest string has no room above it: the same root an octave lower, drawn hollow
-  await page.evaluate(() => (location.hash = '#chord=C-m'));
+  await page.evaluate(() => (location.hash = '#inversions=C-m'));
   await expect(name(page)).toHaveText('Cm');
-  await page.getByRole('button', { name: /not played, not played, not played, fret 8, fret 8, fret 8/ }).click();
+  await page.getByRole('button', { name: /^C minor over E flat.*not played, not played, not played, fret 8, fret 8, fret 8/ }).click();
   await expectNotes(page, [63, 67, 72]);
   await bracket(page, 'C up to E flat').click();
   await expectNotes(page, [60, 63]);
@@ -560,7 +560,7 @@ test('puts any note in the bass, from the chord or not', async ({ page }) => {
   await open(page, '#chord=D-maj');
   await pickBass(page, 'F♯');
   await expect(name(page)).toHaveText('D/F♯');
-  await expect(page.locator('#chord-words')).toHaveText('D major over F♯, first inversion');
+  await expect(page.locator('#chord-words')).toHaveText('D major over F♯, 1st inversion');
   expect(await formula(page)).toBe('1 D, 3 F♯, 5 A'); // each note once, with the bass marked in its place
   await expect(page.locator('#formula .bass')).toHaveAccessibleName('3, F sharp, in the bass');
   await expect(place(page)).toContainText('Open chord, frets 2 to 3');
@@ -690,7 +690,7 @@ test('draws every shape in the middle of its box, with nothing on top of it', as
     const [box, neck, drawing, star] = [card.getBoundingClientRect(), at('.cb-wood')!, at('.box')!, at('.star')];
     return { uneven: Math.abs(neck.left - box.left - (box.right - neck.right)), star: star && star.top - drawing.bottom };
   }));
-  expect(boxes.length).toBeGreaterThan(10);
+  expect(boxes).toHaveLength(6);
   for (const { uneven } of boxes) expect(uneven).toBeLessThan(1);
   expect(boxes[0].star).toBeGreaterThan(0);
 });

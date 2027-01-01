@@ -80,7 +80,7 @@ export function openGate(page: LockedPage): void {
     $('gate').hidden = true;
     $('inside').hidden = false;
     setInside(open() ?? {});
-    if (hadFocus) document.querySelector<HTMLElement>('#inside h1')?.focus({ preventScroll: true });
+    if (hadFocus) document.querySelector<HTMLElement>('#inside > :not([hidden]) h1')?.focus({ preventScroll: true });
   }
 
   /* ---------- buttons ---------- */
