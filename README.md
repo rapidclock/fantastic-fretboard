@@ -44,6 +44,8 @@ npm run dev        # http://localhost:4321/fantastic-fretboard/
 
 Someone may be on the site while a new version goes online. So every page carries its own styles, and `scripts/keep-old-files.mjs` keeps the files of earlier versions online for a week after they were replaced, for pages that are still open. `_astro/files.json` lists them.
 
+Every page starts with a Content-Security-Policy, which `scripts/policy.mjs` writes into it after the build. The browser then runs only the site's own scripts and Google's sign-in, and they can fetch only from the site, Google's sign-in and Firebase. Something new from another address has to be let in there first. `npm run dev` runs without it, the browser tests with it.
+
 ## Accounts
 
 The locked pages use [Firebase](https://firebase.google.com) on its free Spark plan, project `fantastic-fretboard`. Keep it on Spark: without a card attached, going over a daily limit pauses saving until the next day instead of costing money.
@@ -53,13 +55,14 @@ Setting up a new project takes these steps, once, in the [Firebase console](http
 1. **Authentication > Sign-in method:** enable Google, and nothing else.
 2. **Authentication > Settings > Authorized domains:** add the domain the site is served from.
 3. **Firestore:** create the database in production mode, then publish [`firestore.rules`](firestore.rules).
-4. **Project settings > Your apps:** add a web app and copy its settings into `src/lib/account/firebase.ts`.
+4. **Project settings > Your apps:** add a web app, copy its settings into `src/lib/account/firebase.ts` and its `authDomain` into `scripts/policy.mjs`.
 
 Day to day:
 
 - **What is stored:** `approved/{email}` is the list of people who may use the locked pages. `progress/{account id}` holds each person's Trainer progress, in the format of the backup file. `preferences/{account id}` holds their choices on the other pages, such as a preferred shape for each kind of chord, and what they saved in the metronome.
 - **Who can read it:** [`firestore.rules`](firestore.rules) decides, on Google's side. Changing that file here does nothing by itself. Paste it into the [Rules page](https://console.firebase.google.com/project/fantastic-fretboard/firestore/rules) and press **Publish**.
 - **To approve someone:** in the [`approved` collection](https://console.firebase.google.com/project/fantastic-fretboard/firestore/data), add a document whose ID is their Google account's email address, all in small letters. Delete it to shut them out. The addresses belong only there, never in this repository.
+- **To keep strangers out altogether:** [Authentication > Settings > User actions](https://console.firebase.google.com/project/fantastic-fretboard/authentication/settings) has a box for creating accounts. While it is off, only people who have signed in before can sign in, so nobody else can use up the day's free reads. Turn it on while someone new signs in for the first time.
 - **The settings in `src/lib/account/firebase.ts`** are [meant to be public](https://firebase.google.com/docs/projects/api-keys). They name the project and give no access.
 - **If you change what is stored,** change the [privacy page](src/pages/privacy.astro) too.
 
@@ -98,7 +101,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `firestore.rules` | Who may read and write what |
 | `src/styles/global.css` | Colors for both themes, type scale, shared styles |
 | `public/icon.svg` | The site's icon. After changing it, change the 16-pixel drawing in `scripts/build-icons.mjs` to match, run that script, and give the icon files new names, or browsers may keep showing the old ones |
-| `scripts/` | Rebuild the guitar clips, the counts of chords and decades, the woodblock and claves, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card. `keep-old-files.mjs` and `newer-online.mjs` belong to publishing (see above) |
+| `scripts/` | Rebuild the guitar clips, the counts of chords and decades, the woodblock and claves, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card. `policy.mjs`, `keep-old-files.mjs` and `newer-online.mjs` belong to publishing (see above) |
 
 To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/pages/tools/`, or in `src/pages/theory/` for the Theory section. For a locked one, set `locked: true`, use `LockedPage` instead of `Base`, and have the page's script call `openGate()`. The build stops if a page uses `LockedPage` without being marked as locked.
 

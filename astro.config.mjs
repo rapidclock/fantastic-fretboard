@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import policy from './scripts/policy.mjs';
 import { sections } from './src/data/pages.ts';
 
 // locked pages and the settings stay out of search engines
@@ -32,7 +33,8 @@ export default defineConfig({
   site: 'https://rapidclock.github.io',
   base: '/fantastic-fretboard',
   trailingSlash: 'always',
-  integrations: [sitemap({ filter: (page) => !closed.some((path) => page.endsWith(path)) })],
+  // the policy comes last, because it holds checksums of what is in the pages
+  integrations: [sitemap({ filter: (page) => !closed.some((path) => page.endsWith(path)) }), policy()],
   // in the page itself: as a separate file they can be missing for a moment while a new version is published
   build: { inlineStylesheets: 'always' },
   // Safari before 17.5 doesn't know light-dark(), and drew every neck as a black box: this writes each such color in a way that it knows, too

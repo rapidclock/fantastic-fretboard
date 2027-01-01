@@ -90,6 +90,8 @@ export function signInProblem(e: unknown): string {
       return 'Google wants a fresh sign-in first. Log out, log in again, then delete your account.';
     case 'auth/user-disabled':
       return 'This account has been turned off.';
+    case 'auth/admin-restricted-operation': // the owner has turned sign-up off in the Firebase console
+      return 'This site isn’t open to new people right now. If you were invited, tell the person who invited you.';
     case 'auth/unauthorized-domain':
     case 'auth/operation-not-allowed':
       return "Google sign-in isn’t set up correctly on this site. That is a problem with the site, not with your account.";

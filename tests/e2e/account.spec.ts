@@ -17,11 +17,8 @@ test('signed out, the trainer is closed and the fretboard is open', async ({ pag
   await expect(page.locator('#say strong')).not.toBeEmpty();
 });
 
-test("signs in through Google's window", async ({ page }) => {
-  const email = newEmail();
-  await approve(email);
-  await page.goto(TRAINER);
-  const google = await googleWindow(page, () => button(page, 'Sign in with Google').click());
+/** In the pretend Google window. */
+async function pickAccount(google: Page, email: string): Promise<void> {
   await expect(async () => {
     // this pretend page can be pressed before it is ready
     await google.getByRole('button', { name: /add new account/i }).click();
@@ -29,10 +26,27 @@ test("signs in through Google's window", async ({ page }) => {
   }).toPass();
   await google.locator('#email-input').fill(email);
   await google.locator('#sign-in').click();
+}
+
+test("signs in through Google's window", async ({ page }) => {
+  const email = newEmail();
+  await approve(email);
+  await page.goto(TRAINER);
+  const google = await googleWindow(page, () => button(page, 'Sign in with Google').click());
+  await pickAccount(google, email);
   await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('trainer-title');
   await page.reload(); // stays signed in
   await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
+});
+
+test('someone new hears that the site takes nobody new, once sign-up is turned off', async ({ page }) => {
+  // what Firebase answers then: the pretend one doesn't have that switch
+  await page.route('**/accounts:signInWithIdp?**', (route) => route.fulfill({ status: 400, json: { error: { code: 400, message: 'ADMIN_ONLY_OPERATION', errors: [{ message: 'ADMIN_ONLY_OPERATION', reason: 'invalid', domain: 'global' }] } } }));
+  await page.goto(TRAINER);
+  await pickAccount(await googleWindow(page, () => button(page, 'Sign in with Google').click()), newEmail());
+  await expect(page.locator('#gate-note')).toHaveText('This site isn’t open to new people right now. If you were invited, tell the person who invited you.');
+  await expect(inside(page)).toHaveCount(0);
 });
 
 test('says nothing when the window is closed, and what to do when it is blocked', async ({ page }) => {
