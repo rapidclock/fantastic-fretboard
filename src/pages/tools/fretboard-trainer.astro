@@ -216,7 +216,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
   .resting .mid { min-height: 0; }
   .resting #low { padding-top: 0; }
   .foot { display: flex; align-items: center; gap: 10px 20px; padding-top: 12px; min-height: 60px; }
-  #actions { display: flex; gap: 10px; }
+  #actions { display: flex; flex-wrap: wrap; gap: 10px; }
   :global(#actions .btn) { white-space: nowrap; }
 
   section { padding-block: clamp(56px, 7vw, 104px); }
