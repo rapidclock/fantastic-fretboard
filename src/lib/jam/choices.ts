@@ -46,13 +46,14 @@ function lengthNow({ written: jam }: Session): string {
 function keyCard(jam: Session): string {
   const { s, key } = jam;
   const minor = s.jam.mode === 'minor';
+  const now = pitchOf(key.tonic);
   const all = KEYS.map(({ home }) => {
-    const { tonic } = keyOf(s.jam, home);
-    return radio('key', home, `<b>${tonic}${minor ? 'm' : ''}</b>`, home === s.home, `${spoken(tonic)} ${s.jam.mode}`);
+    const { tonic } = home === now ? key : keyOf(s.jam, home);
+    return radio('key', home, `<b>${tonic}${minor ? 'm' : ''}</b>`, home === now, `${spoken(tonic)} ${s.jam.mode}`);
   });
   const homes = jam.homes().map((k) => [`${pitchOf(k.tonic)} ${k.mode}`, keyName(k)] as const);
   // the site's progressions say themselves which chord is home
-  return group('Key', `<div>${all.join('')}</div>`, 'keys') + (s.jam.from || jam.isEmpty ? '' : group('Home chord', modes('home', homes, `${pitchOf(key.tonic)} ${key.mode}`)));
+  return group('Key', `<div>${all.join('')}</div>`, 'keys') + (s.jam.from || jam.isEmpty ? '' : group('Home chord', modes('home', homes, `${now} ${key.mode}`)));
 }
 function bandCard({ s }: Session): string {
   const styles = stylesIn(s.time).map(({ id, name }) => radio('style', id, name, id === s.style));
@@ -108,7 +109,7 @@ export class Choices {
       s.around = value as Around;
       return page.refresh();
     }
-    if (name === 'key') s.home = Number(value);
+    if (name === 'key') jam.setKey(Number(value));
     else if (name === 'home') jam.setHome(jam.homes().find((k) => `${pitchOf(k.tonic)} ${k.mode}` === value)!);
     else if (name === 'style') {
       s.style = value as Style;

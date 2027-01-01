@@ -1,10 +1,11 @@
 /** A jam: chords as steps of a key, so that it can move to any key, laid out beat by beat. */
 import type { Progression } from '../../data/progressions';
-import { chordType, over, type Chord } from '../harmony/chords';
+import { chordType, over, type Chord, type ChordType } from '../harmony/chords';
 import { chordAt, keyNotes, keysOn, type Key, type Mode } from '../harmony/keys';
-import { bassBelow, degreeBetween, noteAt, pitchOf, type Degree, type NoteName } from '../harmony/notes';
+import { noteAt, pitchOf, semitonesOf, type Degree, type NoteName } from '../harmony/notes';
 import { isMinorStep } from '../harmony/palette';
 import { romanOf, scaleNotes } from '../harmony/scales';
+import { isOdd, spelledIn } from '../harmony/suggest';
 import { barsOf } from '../progressions/related';
 
 export interface Slot {
@@ -68,9 +69,13 @@ export const jamOf = (p: Progression): Jam => ({
   bars: barsOf(p).map((bar) => shared(bar.map(({ degree, quality, bass }) => ({ degree, type: quality, ...(bass ? { bass } : {}) })), 4)),
 });
 
+/* The key, and how its chords are counted */
+
 const cost = (name: string): number => (name.length === 1 ? 0 : /𝄪|♭♭/u.test(name) ? 9 : /^(C♭|F♭|E♯|B♯)$/.test(name) ? 2 : 1);
-/** The key on this note, under the name that makes its chords easiest to read. Nobody says A♯ minor, whatever it has. */
-export function keyOf({ mode, bars }: Pick<Jam, 'mode' | 'bars'>, home: number): Key {
+/** Nobody says A♯ minor, whatever chords it has. */
+const namesOn = (pitch: number, mode: Mode): Key[] => keysOn(pitch, mode).filter(({ tonic }) => tonic !== 'A♯');
+/** The key on this pitch, under the name that makes these chords easiest to read. */
+export function keyOf({ mode, bars }: Pick<Jam, 'mode' | 'bars'>, pitch: number): Key {
   const degrees = slotsOf(bars).flatMap(({ degree, bass }) => (bass ? [degree, bass] : [degree]));
   const total = ({ tonic }: Key) =>
     degrees.reduce((sum, degree) => {
@@ -80,18 +85,50 @@ export function keyOf({ mode, bars }: Pick<Jam, 'mode' | 'bars'>, home: number):
         return sum + 20;
       }
     }, 0);
-  return keysOn(home, mode).filter(({ tonic }) => tonic !== 'A♯').reduce((a, b) => (total(b) < total(a) ? b : a));
+  return namesOn(pitch, mode).reduce((a, b) => (total(b) < total(a) ? b : a));
 }
+/** The same key, called like these chords are written: C♯ major for "C♯ F♯ G♯", although it is mostly D♭ major. */
+export function keyFor({ tonic, mode }: Key, chords: readonly Chord[]): Key {
+  const kept = (key: Key) => chords.filter((c) => chordOf(key, slotOf(key, c)).root === c.root).length;
+  return namesOn(pitchOf(tonic), mode).reduce((a, b) => (kept(b) > kept(a) ? b : a));
+}
+
+/** Diminished chords lead a half step up: ♯i°7 to ii. */
+const leadsUp = ({ formula }: ChordType) => formula.includes('♭3') && formula.includes('♭5');
+/** A name that only a key with this note would give it, or notes with double signs, which dim7 chords just have. */
+const isHard = ({ root, notes, type }: Chord) => isOdd(root) || (!leadsUp(type) && notes.some((n) => /𝄪|♭♭/u.test(n)));
+/** The chord on this step, spelled in the key. One from outside that would be hard to read has the name that the Harmonizer gives it: F, and not E♯, in C♯ minor. */
 export function chordOf(key: Key, { degree, type, bass }: Slot): Chord {
-  const c = chordAt(key, degree, type);
-  return bass ? over(c, pitchOf(noteAt(key.tonic, bass))) : c;
+  const usual = chordAt(key, degree, type);
+  const c = isHard(usual) && !keyNotes(key).includes(usual.root) ? spelledIn(key, usual) : usual;
+  return bass ? over(c, (pitchOf(key.tonic) + semitonesOf(bass)) % 12) : c;
 }
-/** How a note is counted from the home note: as it is written, or as usual if nobody would count it like that: the A♯ of someone who types "A♭ A♯" would need two signs, and the A♭ of "A♭ Am" would be a ♭1. */
-function degreeIn({ tonic }: Key, note: NoteName): Degree {
-  const written = degreeBetween(tonic, note);
-  return /^(♯?1|[♭♯]?[2-7])$/u.test(written) ? written : bassBelow(tonic, pitchOf(note)).degree;
+/** How a note is counted from the home note, for each half step between them. Of two ways the first is the usual one. */
+const WAYS: readonly (readonly Degree[])[] = [['1'], ['♭2', '♯1'], ['2'], ['♭3', '♯2'], ['3', '♭4'], ['4'], ['♯4', '♭5'], ['5'], ['♭6', '♯5'], ['6'], ['♭7', '♯6'], ['7']];
+/** The ways that make sense for a chord. Besides the usual one these are C♯m and D♯dim7 in C major, and D♭7 in A minor, which falls to C. */
+function waysOf(type: ChordType, away: number): readonly Degree[] {
+  const isMinor = type.formula.includes('♭3');
+  const isDominant = !isMinor && type.formula.includes('♭7');
+  const both = away === 6 || (away === 4 ? isDominant : leadsUp(type) || (away === 1 && isMinor));
+  return both ? WAYS[away] : WAYS[away].slice(0, 1);
 }
-export const slotOf = (key: Key, c: Chord): Slot => ({ degree: degreeIn(key, c.root), type: c.type.id, ...(c.bass ? { bass: degreeIn(key, c.bass.note) } : {}) });
+const isNamed = (tonic: NoteName, degree: Degree, note: NoteName): boolean => {
+  try {
+    return noteAt(tonic, degree) === note;
+  } catch {
+    return false; // it would need three signs
+  }
+};
+/** As it is written, if it can be counted like that. */
+function degreeOf({ tonic }: Key, note: NoteName, ways: (away: number) => readonly Degree[], otherwise = note): Degree {
+  const all = ways((pitchOf(note) - pitchOf(tonic) + 12) % 12);
+  return [note, otherwise].flatMap((name) => all.find((degree) => isNamed(tonic, degree, name)) ?? [])[0] ?? all[0];
+}
+export const slotOf = (key: Key, c: Chord): Slot => ({
+  degree: degreeOf(key, c.root, (away) => waysOf(c.type, away), spelledIn(key, c).root),
+  type: c.type.id,
+  ...(c.bass ? { bass: degreeOf(key, c.bass.note, (away) => WAYS[away]) } : {}),
+});
 export const romanFor = (key: Key, { degree, type, bass }: Slot): string => romanOf(degree, chordType(type), isMinorStep(key.mode, degree)) + (bass ? `/${bass}` : '');
 
 /** Where a chord stands to the key: home, one of its own chords, or from outside. The blues has no outside. */

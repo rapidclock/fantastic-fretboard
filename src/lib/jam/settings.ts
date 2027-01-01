@@ -48,7 +48,7 @@ function jamFrom(text: string, saved: SavedJams): Tune | null {
 }
 
 export function readSettings(kept: Pick<Preferences, 'get'>, saved: SavedJams): Settings {
-  const first: Tune = { jam: jamOf(byId('I-V-vi-IV') ?? PROGRESSIONS[0]), home: 7, time: '4/4', bpm: 80, style: 'rock' };
+  const first: Tune = { jam: jamOf(byId('I-V-vi-IV') ?? PROGRESSIONS[0]), home: 'G', time: '4/4', bpm: 80, style: 'rock' };
   const now = jamFrom(kept.get('jam.now', ''), saved) ?? first;
   const written = jamFrom(kept.get('jam.written', ''), saved)?.jam;
   const silent = kept.get('jam.silent', '').split(' ');

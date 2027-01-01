@@ -9,6 +9,7 @@ import { Preferences } from '../account/preferences';
 import { setLevel } from '../audio';
 import { strumFrets } from '../chord-card';
 import type { Chord } from '../harmony/chords';
+import { pitchOf, type NoteName } from '../harmony/notes';
 import { isTall } from '../screen';
 import { askedFor } from './asked';
 import { Band } from './band';
@@ -31,7 +32,7 @@ import { Session, type Side, type Spot } from './session';
 import { keepSettings, readSettings, type Settings } from './settings';
 import { songFor } from './song';
 import { Tempo } from './tempo';
-import type { Tune } from './text';
+import { keyIn, type Tune } from './text';
 import { Transport } from './transport';
 import { nameFor, shapesForLoop } from './voices';
 
@@ -146,8 +147,7 @@ export class JamPage {
   }
   /** Only its name, and if it is saved. */
   refreshNames(): void {
-    const { jam, home } = this.coming?.tune ?? this.s;
-    this.list.showName(jam, home);
+    this.list.showName(this.coming?.tune ?? this.s);
     this.saving.show();
     this.keepSoon();
   }
@@ -202,7 +202,7 @@ export class JamPage {
   /* Another jam */
 
   /** While the band plays, it comes in at the next bar, once its sounds are there. */
-  take(jam: Jam, home: number, how: Partial<Tune> = {}): void {
+  take(jam: Jam, home: NoteName, how: Partial<Tune> = {}): void {
     const { tune, written } = this.jam.tuneFor(jam, home, how);
     this.coming = null;
     if (!this.band.playing || this.transport.counting || this.jam.editing) {
@@ -210,18 +210,19 @@ export class JamPage {
       this.jam.open(tune, written);
       return this.changed({ over: true });
     }
-    const key = keyOf(tune.jam, home);
+    const key = keyIn(tune);
     const song = songFor(tilesOf(key, tune.jam), barsIn(tune.jam), tune.style, key);
     this.coming = { tune, written, plan: { song, bpm: tune.bpm, form: this.jam.newForm() } };
     this.root.classList.add('is-waiting');
-    this.list.showName(tune.jam, home);
+    this.list.showName(tune);
     void this.band.change();
   }
   /** An empty one, to put chords into. */
   takeNew(): void {
     const { jam, s, band, transport } = this;
     if (band.playing) transport.stop();
-    jam.open({ ...s, jam: { mode: jam.key.mode, per: jam.time.beats, bars: [] } });
+    const empty: Jam = { mode: jam.key.mode, per: jam.time.beats, bars: [] };
+    jam.open({ ...s, jam: empty, home: keyOf(empty, pitchOf(s.home)).tonic });
     this.editor.open(true);
     this.chart.plus?.focus({ preventScroll: true });
   }

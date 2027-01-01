@@ -6,15 +6,15 @@
 import type { Chord } from '../harmony/chords';
 import { guessKeys } from '../harmony/guess-key';
 import type { Key } from '../harmony/keys';
-import { pitchOf } from '../harmony/notes';
+import { pitchOf, type NoteName } from '../harmony/notes';
 import type { Shape } from '../harmony/shapes';
-import { MOST_BARS, barsIn, chordOf, fill, keyOf, piecesOf, sameSlot, slotOf, tilesOf, type Bar, type Jam, type Slot, type Tile } from './jam';
+import { MOST_BARS, barsIn, chordOf, fill, keyFor, keyOf, piecesOf, sameSlot, slotOf, tilesOf, type Bar, type Jam, type Slot, type Tile } from './jam';
 import { canLast, evenLength, evenedOut, fitted, folded, movedTo, pull, stretch, toldApart, unfolded } from './lengths';
 import { carry, type Goal, type Load } from './move';
 import type { Settings } from './settings';
 import { songFor, type Song } from './song';
 import { likeIn, type Style } from './styles';
-import type { Tune } from './text';
+import { keyIn, type Tune } from './text';
 import { timeOf, type Signature, type Time } from './times';
 import { shapesForLoop } from './voices';
 
@@ -47,13 +47,13 @@ export interface Edge {
   end: number;
   move(to: number): { bars: Bar[]; start: number; end: number; full?: boolean };
 }
-/** One step back. */
-interface Step {
-  jam: Jam;
+/** One step back, with everything that can be changed in Edit. */
+interface Step extends Pick<Settings, 'jam' | 'written' | 'home' | 'each' | 'time' | 'style' | 'bpm'> {
   folds: number;
-  home: number;
   chosen: Spot;
   way?: Way;
+  /** The chords went into other boxes. */
+  divided: boolean;
 }
 const STEPS = 60;
 
@@ -91,7 +91,7 @@ export class Session {
   /** Works out everything that follows from the chords and the settings. */
   work(): void {
     const { s } = this;
-    this.key = keyOf(s.jam, s.home);
+    this.key = keyIn(s);
     s.jam.bars = toldApart(s.jam.bars);
     this.tiles = tilesOf(this.key, s.jam);
     const loop = this.chords;
@@ -175,8 +175,8 @@ export class Session {
   }
   /** What is on the page from now on. */
   open({ jam, home, time, bpm, style }: Tune, written?: Jam, form = this.newForm()): void {
-    Object.assign(this.s, { jam, home, time, bpm, style, written });
-    this.folds = 1;
+    Object.assign(this.s, { home, time, bpm, style, written });
+    this.put(jam);
     this.at = this.bar = 0;
     this.queued = null;
     this.steps = [];
@@ -208,36 +208,37 @@ export class Session {
   }
   setTime(id: Time): void {
     const { s } = this;
+    if (this.editing) this.remember({ divided: true });
     this.had.set(s.time, s.style);
     s.time = id;
     s.style = this.had.get(id) ?? likeIn(s.style, id);
     if (!s.paced) s.bpm = this.time.bpm;
     // a bar of 3/4 has less room for chords. Back in 4/4 they are as they were.
     const jam = s.written ?? this.written;
-    this.divide(fitted(jam, this.time.beats));
+    this.divide(() => this.put(fitted(jam, this.time.beats)));
     s.written = jam.per === s.jam.per ? undefined : jam;
   }
   /** Every chord lasts this many bars. If they differ, all of them last so many times longer than written. */
   setLength(bars: number): void {
     const { s } = this;
-    if (this.editing) this.remember();
+    if (this.editing) this.remember({ divided: true });
     const jam = this.written;
     if (evenLength(jam) === null) {
       const times = Math.max(1, bars);
-      this.divide({ ...jam, times });
+      this.divide(() => this.put({ ...jam, times }));
       if (s.written) s.written = { ...s.written, times };
     } else {
-      this.divide(evenedOut(jam, bars));
+      this.divide(() => this.put(evenedOut(jam, bars)));
       s.each = bars;
       s.written = undefined;
     }
   }
-  /** The same chords in other boxes: the one on the neck stays there, and the chosen one stays chosen. */
-  private divide(jam: Jam): void {
+  /** `put` puts the same chords into other boxes: the one on the neck stays there, and the chosen one stays chosen. */
+  private divide(put: () => void): void {
     const nth = (i: number) => this.tiles.slice(0, i + 1).filter((_, k) => this.starts(k)).length;
     const i = this.tileAt(this.chosen);
     const [now, then] = [nth(this.at), nth(i)];
-    this.put(jam);
+    put();
     this.form = this.newForm();
     this.queued = null;
     this.work();
@@ -247,20 +248,26 @@ export class Session {
     this.chosen = i < 0 || !t ? { bar: this.s.jam.bars.length, from: 0 } : { bar: t.bar, from: t.from };
   }
 
+  setKey(pitch: number): void {
+    if (this.editing) this.remember();
+    this.s.home = keyOf(this.s.jam, pitch).tonic;
+  }
   /** Chords that someone put together can be at home in more than one key. These are the likeliest, always in the same order. */
   homes(): Key[] {
-    const same = (k: Key) => k.mode === this.key.mode && pitchOf(k.tonic) === pitchOf(this.key.tonic);
-    const first = guessKeys(this.chords).slice(0, 3);
-    return first.some(same) ? first : [...first.slice(0, 2), this.key];
+    const { key, chords } = this;
+    const same = (k: Key) => k.mode === key.mode && pitchOf(k.tonic) === pitchOf(key.tonic);
+    const first = guessKeys(chords).slice(0, 3).map((k) => (same(k) ? key : keyFor(k, chords)));
+    return first.includes(key) ? first : [...first.slice(0, 2), key];
   }
   /** The same chords, heard from another home chord. */
   setHome(key: Key): void {
     const { s } = this;
+    if (this.editing) this.remember();
     const bars = s.jam.bars.map((bar) => piecesOf(bar).flatMap(({ slot, len }) => fill(slot && slotOf(key, chordOf(this.key, slot)), len)));
     s.jam = { ...s.jam, mode: key.mode, bars };
     delete s.jam.blues;
     s.written = undefined;
-    s.home = pitchOf(key.tonic);
+    s.home = key.tonic;
   }
   /**
    * How another progression is played from here: in the time signature that is on, each
@@ -268,7 +275,7 @@ export class Session {
    * a time signature of its own it comes as it is written, such as one of their own, which
    * also brings back the tempo and the band that it was saved with.
    */
-  tuneFor(jam: Jam, home: number, how: Partial<Omit<Tune, 'jam' | 'home'>> = {}): { tune: Tune; written?: Jam } {
+  tuneFor(jam: Jam, home: NoteName, how: Partial<Omit<Tune, 'jam' | 'home'>> = {}): { tune: Tune; written?: Jam } {
     const { time = this.s.time, bpm = this.s.bpm, style } = how;
     const { each, styled, style: now } = this.s;
     const { beats } = timeOf(time);
@@ -283,15 +290,16 @@ export class Session {
 
   /** Before a change. A progression from the list is their own from now on, and the one in the list stays as it is. */
   private begin(way?: Way): void {
-    this.remember(way);
+    this.remember({ way });
     const { jam } = this.s;
     delete jam.from;
     if (!jam.own) delete jam.name;
     jam.edited = true;
     this.s.written = undefined;
   }
-  private remember(way?: Way): void {
-    this.steps.push({ jam: structuredClone(this.s.jam), folds: this.folds, home: this.s.home, chosen: this.chosen, way });
+  private remember({ way, divided = false }: { way?: Way; divided?: boolean } = {}): void {
+    const { jam, written, home, each, time, style, bpm } = this.s;
+    this.steps.push({ jam: structuredClone(jam), written, home, each, time, style, bpm, folds: this.folds, chosen: this.chosen, way, divided });
     if (this.steps.length > STEPS) this.steps.shift();
   }
   /** Other bars in place of these. The band goes on in the bar that it is in. */
@@ -301,15 +309,26 @@ export class Session {
     if (this.queued !== null) this.queued = to(this.queued);
     this.s.jam.bars = bars;
   }
-  undo(): void {
+  /** One step back. True if the chords are in other boxes now. */
+  undo(): boolean {
     const last = this.steps.pop();
-    if (!last) return;
-    const jam = fitted(last.jam, this.time.beats);
-    this.setBars(jam.bars, last.way);
-    this.s.jam = jam;
-    this.s.home = last.home;
-    this.folds = last.folds;
-    this.chosen = last.chosen;
+    if (!last) return false;
+    const { s } = this;
+    const { jam, written, home, each, time, style, bpm, folds, chosen, way, divided } = last;
+    // the time signature brought its band and its tempo
+    if (time !== s.time) Object.assign(s, { time, style, bpm: s.paced ? s.bpm : bpm });
+    Object.assign(s, { written, home, each });
+    const back = () => {
+      s.jam = jam;
+      this.folds = folds;
+    };
+    if (divided) this.divide(back);
+    else {
+      this.setBars(jam.bars, way);
+      back();
+    }
+    this.chosen = chosen;
+    return divided;
   }
   /**
    * The boxes that are chosen. A press on a chord takes it with every box it lasts. A

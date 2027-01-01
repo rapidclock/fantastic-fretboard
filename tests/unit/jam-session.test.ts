@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { PROGRESSIONS } from '../../src/data/progressions';
 import { fitting, mergeChoices, writeChoices, type Choice } from '../../src/lib/account/preferences';
 import { symbolOf } from '../../src/lib/harmony/chords';
+import { keyName } from '../../src/lib/harmony/keys';
+import { pitchOf } from '../../src/lib/harmony/notes';
 import { jamOf, keyOf, sameBars, tilesOf, type Jam } from '../../src/lib/jam/jam';
 import { seeded } from '../../src/lib/jam/parts';
 import { SavedJams } from '../../src/lib/jam/saved';
 import { Session } from '../../src/lib/jam/session';
 import { keepSettings, readSettings, type Settings } from '../../src/lib/jam/settings';
 import { STYLES, styleOf } from '../../src/lib/jam/styles';
-import { tuneFrom, type Tune } from '../../src/lib/jam/text';
+import { keyIn, tuneFrom, type Tune } from '../../src/lib/jam/text';
 import { TIMES, timeOf, type Time } from '../../src/lib/jam/times';
 
 type Kept = Parameters<typeof writeChoices>[0];
@@ -40,7 +42,7 @@ function device(from: Kept = {}) {
   };
 }
 const byId = (id: string) => PROGRESSIONS.find((p) => p.id === id)!;
-const take = (jam: Session, one: Jam, home = 7, how: Partial<Tune> = {}) => {
+const take = (jam: Session, one: Jam, home = 'G', how: Partial<Tune> = {}) => {
   const { tune, written } = jam.tuneFor(one, home, how);
   jam.open(tune, written);
 };
@@ -87,7 +89,7 @@ describe('a jam on the page', () => {
     expect(chart(jam)).toBe('G8 D8 Em8 C8');
     take(jam, jamOf(byId('I-vi-IV-V')));
     expect(chart(jam)).toBe('G8 Em8 C8 D8');
-    take(jam, jamOf(byId('I-vi-IV-V')), 7, { time: '4/4', bpm: 90 });
+    take(jam, jamOf(byId('I-vi-IV-V')), 'G', { time: '4/4', bpm: 90 });
     expect(chart(jam)).toBe('G Em C D');
   });
   it('brings a blues its band, unless someone picked one', () => {
@@ -143,18 +145,22 @@ describe('changing the chords', () => {
     for (let n = 0; n < 60; n++) {
       const { s, jam, undo } = editing();
       const seen: string[] = [];
-      const now = () => JSON.stringify([s.jam.bars, s.jam.mode, s.home, s.jam.name]);
+      const now = () => JSON.stringify([s.jam.bars, s.jam.mode, s.home, s.jam.name, s.time, s.style, s.bpm, s.each, s.written?.bars]);
       for (let step = 0; step < 12; step++) {
         seen.push(now());
         const spot = jam.tiles[upTo(jam.tiles.length + 1)];
         jam.chosen = spot ? { bar: spot.bar, from: spot.from } : { bar: s.jam.bars.length, from: 0 };
-        const what = upTo(5);
+        const what = upTo(9);
         const edge = jam.edgeAt(jam.handled('end'), 'end');
         if (what < 2) jam.replace([G, D, null][upTo(3)]);
         else if (what === 2 && edge) {
           const made = edge.move(edge.end + upTo(7) - 3);
           jam.settle(made.bars, made.start, undefined, jam.spotOf(made.start));
         } else if (what === 3 && s.jam.bars.length > 1 && spot) jam.remove();
+        else if (what === 4) jam.setKey(upTo(12));
+        else if (what === 5 && jam.chords.length) jam.setHome(jam.homes()[upTo(2)] ?? jam.key);
+        else if (what === 6) jam.setTime(TIMES[(TIMES.findIndex(({ id }) => id === s.time) + 1 + upTo(3)) % 4].id);
+        else if (what === 7) jam.setLength([1, 2][upTo(2)]);
         else jam.replace({ degree: '4', type: 'maj7' });
         jam.work();
         if (!s.jam.bars.length) break;
@@ -165,6 +171,73 @@ describe('changing the chords', () => {
       }
       expect(seen).toEqual([]);
     }
+  });
+  it('doesn’t bring back what was undone when the time signature changes', () => {
+    const { jam, undo } = editing();
+    const put = (bar: number, slot: typeof G | null) => {
+      jam.chosen = { bar, from: 0 };
+      if (slot) jam.replace(slot);
+      else jam.remove();
+      jam.work();
+    };
+    // without the D, in 6/8, back to where it was there, and back in 4/4
+    put(1, null);
+    jam.setTime('6/8');
+    undo();
+    undo();
+    expect([jam.s.time, chart(jam)]).toEqual(['4/4', 'G D Em C']);
+    jam.setTime('3/4');
+    put(0, D);
+    undo();
+    jam.setTime('4/4');
+    expect(chart(jam)).toBe('G D Em C');
+  });
+  it('takes the time signature, the length and the key back with their own steps', () => {
+    const { s, jam, undo } = editing();
+    jam.setTime('12/8');
+    expect([s.time, s.style, s.bpm]).toEqual(['12/8', 'ballad12', 60]);
+    jam.setLength(2);
+    jam.setKey(9);
+    jam.work();
+    expect([chart(jam), s.each]).toEqual(['A A E E F♯m F♯m D D', 2]);
+    undo();
+    expect(chart(jam)).toBe('G G D D Em Em C C');
+    undo();
+    expect([chart(jam), s.each]).toEqual(['G D Em C', 0]);
+    undo();
+    expect([s.time, s.style, s.bpm, chart(jam), jam.canUndo]).toEqual(['4/4', 'rock', 80, 'G D Em C', false]);
+  });
+  it('goes on with another jam that is opened meanwhile, whatever its boxes stand for', () => {
+    const { s, jam } = device().open();
+    jam.setLength(2);
+    jam.edit(true);
+    // from the list, each chord for two bars again, and a bar of its own for each box
+    take(jam, jamOf(byId('I-vi-IV-V')));
+    expect([chart(jam), s.jam.times]).toEqual(['G G Em Em C C D D', 1]);
+    jam.chosen = { bar: 2, from: 0 };
+    const edge = jam.edgeAt(jam.handled('end'), 'end')!;
+    expect([symbolOf(edge.chord), edge.start, edge.end]).toEqual(['Em', 8, 16]);
+    const made = edge.move(17);
+    jam.settle(made.bars, made.start, undefined, { bar: 2, from: 0 });
+    jam.work();
+    expect(jam.tiles.reduce((sum, t) => sum + (t.chord && symbolOf(t.chord) === 'Em' ? t.beats : 0), 0)).toBe(9);
+    expect(['G', 'Em', 'C', 'D'].every((name) => jam.chords.some((c) => symbolOf(c) === name))).toBe(true);
+    jam.edit(false);
+    expect(jam.tiles.length).toBeGreaterThan(4);
+  });
+  it('calls the key as it was called before, whatever comes in', () => {
+    const { s, jam } = device().open();
+    take(jam, jamOf(byId('I-V-vi-IV')), 'D♭');
+    jam.edit(true);
+    jam.chosen = { bar: 4, from: 0 };
+    jam.replace({ degree: '♭3', type: 'maj' });
+    jam.work();
+    expect([s.home, chart(jam)]).toEqual(['D♭', 'D♭ A♭ B♭m G♭ E']);
+    // in another key it has the name that is easiest to read
+    jam.setKey(2);
+    jam.setKey(1);
+    jam.work();
+    expect(chart(jam)).toBe('C♯ G♯ A♯m F♯ E');
   });
   it('tells the band where its bar is now', () => {
     const { jam, moves } = editing();
@@ -198,6 +271,33 @@ describe('changing the chords', () => {
     }
     expect(s.jam.blues).toBe(undefined);
   });
+  it('keeps the names of the chords with another home, and counts them as people do', () => {
+    const { jam } = device().open();
+    const problems: string[] = [];
+    for (const p of PROGRESSIONS)
+      for (let home = 0; home < 12; home++) {
+        const one = jamOf(p);
+        take(jam, one, keyOf(one, home).tonic);
+        const sound = () => jam.tiles.map(({ chord }) => chord && `${chord.notes.map(pitchOf)} ${chord.type.id}`).join(' ');
+        const [names, before] = [chart(jam), sound()];
+        for (const key of jam.homes()) {
+          jam.setHome(key);
+          jam.work();
+          if (sound() !== before) problems.push(`${p.id} ${home} ${keyName(key)}: ${names} sounds like ${chart(jam)}`);
+          for (const { slot } of jam.tiles) if (!/^(1|♯1|♭2|2|♯2|♭3|3|4|♯4|♭5|5|♯5|♭6|6|♭7|7)$/.test(slot!.degree)) problems.push(`${p.id} ${home} ${keyName(key)}: ${slot!.degree}`);
+        }
+        jam.setHome(jam.homes()[0]);
+        jam.work();
+        if (/𝄪|♭♭/u.test(chart(jam).replace(/\S*dim\S*/g, ''))) problems.push(chart(jam));
+      }
+    expect(problems).toEqual([]);
+    // F♯ C♯ D♯m B with C♯ as home isn't D♭ major
+    take(jam, jamOf(byId('I-V-vi-IV')), 'F♯');
+    const [cSharp] = jam.homes().filter(({ tonic, mode }) => pitchOf(tonic) === 1 && mode === 'major');
+    jam.setHome(cSharp);
+    jam.work();
+    expect([keyName(jam.key), chart(jam), jam.tiles.map((t) => t.slot!.degree).join(' ')]).toEqual(['C♯ major', 'F♯ C♯ D♯m B', '4 1 2 ♭7']);
+  });
   it('ends with the most bars that there can be', () => {
     const { s, jam } = editing();
     while (!jam.isFull) {
@@ -213,13 +313,13 @@ describe('what is kept for the next visit', () => {
     const one = device();
     const { s, jam } = one.open();
     one.keep(s, jam);
-    expect(one.choices()).toEqual({ 'jam.now': ['p:I-V-vi-IV 7 4/4 80 rock 1 1.5.6m.4', expect.any(Number)] });
+    expect(one.choices()).toEqual({ 'jam.now': ['p:I-V-vi-IV G 4/4 80 rock 1 1.5.6m.4', expect.any(Number)] });
   });
   it('comes back, whatever they have set', () => {
     for (const [i, p] of PROGRESSIONS.entries()) {
       const one = device();
       const { s, jam } = one.open();
-      take(jam, jamOf(p), i % 12);
+      take(jam, jamOf(p), keyOf(jamOf(p), i % 12).tonic);
       jam.setTime(TIMES[i % 4].id);
       const style = STYLES.filter((x) => x.time === s.time)[i % 2].id;
       Object.assign(s, { style, bpm: 50 + i, on: { drums: !(i % 2), bass: !(i % 3), guitar: !(i % 5) }, role: i % 2 ? 'rhythm' : 'lead', lead: { tall: 'high', wide: 'middle' }, rhythm: 'middle', leadSays: 'degrees', rhythmSays: 'notes', around: 'pentatonic', styled: true, paced: true });
@@ -236,14 +336,14 @@ describe('what is kept for the next visit', () => {
     }
   });
   it('is the usual again where it can’t be read', () => {
-    for (const now of ['', 'nonsense', 'p:gone 7 4/4 80 rock 1 1.5', 's:gone 7 4/4 80 rock 1 1.5', '- 7 4/4 80 rock 1 1:3']) {
+    for (const now of ['', 'nonsense', 'p:gone G 4/4 80 rock 1 1.5', 's:gone G 4/4 80 rock 1 1.5', '- G 4/4 80 rock 1 1:3']) {
       const { s } = device({ 'jam.now': [now, 1], 'jam.role': ['drummer', 1], 'jam.each': [3, 1], 'jam.around': [5, 1] }).open();
       expect([s.role, s.each, s.around]).toEqual(['lead', 0, 'scale']);
       expect(s.jam.bars.length).toBeGreaterThan(0);
       expect(s.jam.from === undefined || byId(s.jam.from)).toBeTruthy();
     }
     // one of their own that is gone goes on as chords that aren't saved
-    expect(device({ 'jam.now': ['s:gone 7 4/4 80 rock 1 1.5', 1] }).open().s.jam).toMatchObject({ edited: true });
+    expect(device({ 'jam.now': ['s:gone G 4/4 80 rock 1 1.5', 1] }).open().s.jam).toMatchObject({ edited: true });
   });
   it('knows a saved jam again, and if it has changed since', () => {
     const one = device();
@@ -261,15 +361,15 @@ describe('what is kept for the next visit', () => {
 });
 
 describe('saved jams', () => {
-  const tune = (chords: string, more: Partial<Tune> = {}): Tune => ({ ...tuneFrom(`7 4/4 80 rock 1 ${chords}`)!, ...more });
+  const tune = (chords: string, more: Partial<Tune> = {}): Tune => ({ ...tuneFrom(`G 4/4 80 rock 1 ${chords}`)!, ...more });
   it('come back as they were saved, the last one first', () => {
     const { saved } = device();
     saved.save(tune('1.5'), 'First');
-    saved.save(tune('1:6.4:2', { style: 'jazz', bpm: 140, home: 3 }), 'Second: one & “two”');
+    saved.save(tune('1:6.4:2', { style: 'jazz', bpm: 140, home: 'E♭' }), 'Second: one & “two”');
     const [second, first] = saved.all();
     expect([first.name, second.name]).toEqual(['First', 'Second: one & “two”']);
-    expect([second.style, second.bpm, second.home, second.jam.bars.length]).toEqual(['jazz', 140, 3, 2]);
-    expect(tilesOf(keyOf(second.jam, 3), second.jam).map((t) => `${symbolOf(t.chord!)}${t.beats}`)).toEqual(['E♭4', 'E♭2', 'A♭2']);
+    expect([second.style, second.bpm, second.home, second.jam.bars.length]).toEqual(['jazz', 140, 'E♭', 2]);
+    expect(tilesOf(keyIn(second), second.jam).map((t) => `${symbolOf(t.chord!)}${t.beats}`)).toEqual(['E♭4', 'E♭2', 'A♭2']);
   });
   it('can be saved again in their place, renamed and deleted', () => {
     const one = device();
@@ -303,7 +403,7 @@ describe('saved jams', () => {
     expect(mac.names()).toEqual(['On the phone']);
   });
   it('leave room for everything else in an account', () => {
-    const one = device({ 'jam.written': ['p:I-V-vi-IV 7 4/4 80 rock 1 1.5.6m.4', 1], ...Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`shape.maj.0/${i}`, ['maj/7:3.3.2.0.1.0', i + 2]])) } as Kept);
+    const one = device({ 'jam.written': ['p:I-V-vi-IV G 4/4 80 rock 1 1.5.6m.4', 1], ...Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`shape.maj.0/${i}`, ['maj/7:3.3.2.0.1.0', i + 2]])) } as Kept);
     let count = 0;
     while (one.saved.save(tune('1.5.6m.4'), `Jam number ${count + 1}`)) count++;
     expect(count).toBeGreaterThanOrEqual(35);

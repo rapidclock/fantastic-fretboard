@@ -41,6 +41,7 @@ function sameBase(a: Chord, b: Chord): boolean {
 
 /** Roots that are only easy to read in a key that has them. */
 const ODD = /^([CF]♭|[EB]♯|.𝄪)$/u;
+export const isOdd = (root: NoteName): boolean => ODD.test(root);
 /** Whether this kind of chord has no double signs on a root. */
 function isPlain(root: NoteName, { type }: Chord): boolean {
   try {
@@ -58,7 +59,7 @@ export function spelledIn(key: Key, c: Chord): Chord {
   // a major chord is spelled like the dominant 7 that it could be: A♯ in G♯ minor, where A♯7 leads to D♯
   const near = there.find(({ o }) => o.type.id === c.type.id) ?? there.find(({ o }) => kindOf(o) === kindOf(c)) ?? (kindOf(c) ? there.find(({ e, o }) => e.group === 'leads' && sameBase(o, c)) : undefined);
   // the key may have the note under this name for another kind of chord: D♯dim7 in A minor, but E♭ major
-  const other = there.find(({ o }) => (!ODD.test(o.root) || keyNotes(key).includes(o.root)) && isPlain(o.root, c));
+  const other = there.find(({ o }) => (!isOdd(o.root) || keyNotes(key).includes(o.root)) && isPlain(o.root, c));
   // without a third it is named like the major chord on that note, or like its dominant 7: G5 in E major, although F𝄪dim7 is there too
   const likeMajor = () => {
     const names = (c.type.formula.includes('♭7') ? ['7', 'maj'] : ['maj', '7']).map((type) => spelledIn(key, chordOn(pitchOf(c.root), type)).root);

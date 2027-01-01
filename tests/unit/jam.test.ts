@@ -8,12 +8,12 @@ import { jamHash } from '../../src/lib/harmony/links';
 import { pitchOf } from '../../src/lib/harmony/notes';
 import { spelledIn } from '../../src/lib/harmony/suggest';
 import { askedFor } from '../../src/lib/jam/asked';
-import { MOST_BARS, aroundOf, chordOf, jamOf, keyOf, piecesOf, sameBars, sameSlot, shared, slotOf, tilesOf, titleOf, toneOf, type Bar, type Jam, type Slot } from '../../src/lib/jam/jam';
+import { MOST_BARS, aroundOf, chordOf, jamOf, keyOf, piecesOf, romanFor, sameBars, sameSlot, shared, slotOf, slotsOf, tilesOf, titleOf, toneOf, type Bar, type Jam, type Slot } from '../../src/lib/jam/jam';
 import { canLast, evenLength, evenedOut, fitted, folded, movedTo, pull, stretch, toldApart, unfolded } from '../../src/lib/jam/lengths';
 import { carry, goalAt, nextGoal, preview, type Goal, type Load } from '../../src/lib/jam/move';
 import { seeded } from '../../src/lib/jam/parts';
 import { STYLES } from '../../src/lib/jam/styles';
-import { TEMPO, tuneFrom, tuneText, type Tune } from '../../src/lib/jam/text';
+import { TEMPO, keyIn, tuneFrom, tuneText, type Tune } from '../../src/lib/jam/text';
 import { TIMES, lasting } from '../../src/lib/jam/times';
 import { isTooLong, readChord, readLine } from '../../src/lib/jam/typed';
 import { nameFor, shapesForLoop, type Place } from '../../src/lib/jam/voices';
@@ -293,19 +293,20 @@ describe('a chord that someone carries', () => {
 });
 
 describe('a jam as text', () => {
-  const tune = (one: Jam, more: Partial<Tune> = {}): Tune => ({ jam: one, home: 7, time: '4/4', bpm: 80, style: 'rock', ...more });
+  const tune = (one: Jam, more: Partial<Tune> = {}): Tune => ({ jam: one, home: 'G', time: '4/4', bpm: 80, style: 'rock', ...more });
   it('looks like this', () => {
     const { from: _, name: __, ...one } = jamOf(byId('I-V-vi-IV'));
-    expect(tuneText(tune({ ...one, name: 'Slow evening' }))).toBe('7 4/4 80 rock 1 1.5.6m.4 Slow evening');
-    expect(tuneText(tune(jam('AAAA AAB- ----', { mode: 'minor' })))).toBe('7m 4/4 80 rock 1 1:6.4:1.0:5');
-    expect(tuneText(tune({ mode: 'major', per: 4, bars: [] }))).toBe('7 4/4 80 rock 1 -');
+    expect(tuneText(tune({ ...one, name: 'Slow evening' }))).toBe('G 4/4 80 rock 1 1.5.6m.4 Slow evening');
+    expect(tuneText(tune(jam('AAAA AAB- ----', { mode: 'minor' })))).toBe('Gm 4/4 80 rock 1 1:6.4:1.0:5');
+    expect(tuneText(tune({ mode: 'minor', blues: true, per: 4, bars: [] }, { home: 'E♭' }))).toBe('Ebm+ 4/4 80 rock 1 -');
   });
   it('comes back as it was, every progression in every time signature', () => {
     for (const [i, p] of PROGRESSIONS.entries()) {
       for (const { id: time, beats } of TIMES) {
         const { from: _, name, ...one } = jamOf(p);
         const style = STYLES.find((x) => x.time === time)!.id;
-        const before = tune({ ...fitted(one, beats), name, ...(i % 3 ? {} : { times: 2 }) }, { home: i % 12, time, style, bpm: 40 + i });
+        const names = keysOn(i % 12, p.mode);
+        const before = tune({ ...fitted(one, beats), name, ...(i % 3 ? {} : { times: 2 }) }, { home: names[i % names.length].tonic, time, style, bpm: 40 + i });
         const after = tuneFrom(tuneText(before))!;
         expect({ ...after, jam: { ...after.jam, blues: after.jam.blues } }, p.id).toEqual({ ...before, jam: { ...before.jam, blues: before.jam.blues } });
       }
@@ -326,9 +327,9 @@ describe('a jam as text', () => {
     }
   });
   it('is nothing at all when something has happened to it', () => {
-    const good = '7 4/4 80 rock 1 1.5.6m.4 Slow evening';
+    const good = 'G 4/4 80 rock 1 1.5.6m.4 Slow evening';
     expect(tuneFrom(good)).not.toBe(null);
-    for (const bad of ['', 'x', '12 4/4 80 rock 1 1.5', '7 5/4 80 rock 1 1.5', '7 4/4 80 polka 1 1.5', '7 4/4 80 rock 3 1.5', '7 4/4 80 rock 1 1.8', '7 4/4 80 rock 1 1xyz', '7 4/4 80 rock 1 1:3', '7 4/4 80 rock 1 1:0.5:4', '7 4/4 80 rock 1 1:1e9', '7 4/4 80 rock 1 1:4:4', '7 4/4 80 rock 1 1..5', `7 4/4 80 rock 1 1:${4 * 4 * MOST_BARS + 4}`]) expect(tuneFrom(bad), bad).toBe(null);
+    for (const bad of ['', 'x', 'H 4/4 80 rock 1 1.5', '7 4/4 80 rock 1 1.5', 'Fb 4/4 80 rock 1 1.5', 'Dbm 4/4 80 rock 1 1.5', 'G 5/4 80 rock 1 1.5', 'G 4/4 80 polka 1 1.5', 'G 4/4 80 rock 3 1.5', 'G 4/4 80 rock 1 1.8', 'G 4/4 80 rock 1 1xyz', 'G 4/4 80 rock 1 1:3', 'G 4/4 80 rock 1 1:0.5:4', 'G 4/4 80 rock 1 1:1e9', 'G 4/4 80 rock 1 1:4:4', 'G 4/4 80 rock 1 1..5', `G 4/4 80 rock 1 1:${4 * 4 * MOST_BARS + 4}`]) expect(tuneFrom(bad), bad).toBe(null);
     const { upTo } = dice(5);
     for (let n = 0; n < 4000; n++) {
       const at = upTo(good.length);
@@ -337,16 +338,21 @@ describe('a jam as text', () => {
     }
   });
   it('keeps to the tempos and bands that there are', () => {
-    expect(tuneFrom('7 4/4 999 rock 1 1')?.bpm).toBe(TEMPO.most);
-    expect(tuneFrom('7 4/4 10 rock 1 1')?.bpm).toBe(TEMPO.least);
-    expect(tuneFrom('7 3/4 80 rock 1 1')?.style).toBe('rock3');
+    expect(tuneFrom('G 4/4 999 rock 1 1')?.bpm).toBe(TEMPO.most);
+    expect(tuneFrom('G 4/4 10 rock 1 1')?.bpm).toBe(TEMPO.least);
+    expect(tuneFrom('G 3/4 80 rock 1 1')?.style).toBe('rock3');
   });
 });
 
 describe('chords that someone types', () => {
   const typed = (line: string) => {
     const r = readLine(line);
-    return r && `${keyName(keyOf(r.jam, r.home))}: ${named(r.jam, r.home)}`;
+    return r && `${keyName(keyIn(r))}: ${tilesOf(keyIn(r), r.jam).map(({ chord }) => symbolOf(chord!)).join(' ')}`;
+  };
+  /** The same as steps of the key. */
+  const counted = (line: string) => {
+    const { jam: one, home } = readLine(line)!;
+    return slotsOf(one.bars).map((slot) => romanFor({ tonic: home, mode: one.mode }, slot)).join(' ');
   };
   it('are a bar each, in the key that they sound like', () => {
     expect(typed('Am F C G')).toBe('A minor: Am F C G');
@@ -358,8 +364,70 @@ describe('chords that someone types', () => {
   });
   it('share a bar with a dash between them', () => {
     expect(readLine('C-G Am F')!.jam.bars.map((bar) => piecesOf(bar).map((p) => p.len))).toEqual([[2, 2], [4], [4]]);
-    expect(readLine('C-G-Am-F')!.jam.bars.map((bar) => piecesOf(bar).map((p) => p.len))).toEqual([[1, 1, 1, 1]]);
+    expect(readLine('C-G-Am-F F')!.jam.bars.map((bar) => piecesOf(bar).map((p) => p.len))).toEqual([[1, 1, 1, 1], [4]]);
     expect(typed('C-D-E-F-G A')).toBe(null); // five in a bar of four
+  });
+  it('have a bar each where a dash or an arrow is only between them', () => {
+    for (const line of ['Am-F-C-G', 'Am – F – C – G', 'Am—F—C—G', 'Am → F → C → G', 'Am→F→C→G', 'Am > F > C > G', 'Am -> F -> C -> G', '| Am | F | C | G |', 'Am,F,C,G', 'am\nf\nc\ng'])
+      expect([typed(line), readLine(line)!.jam.bars.length], line).toEqual(['A minor: Am F C G', 4]);
+    expect(typed('C-D-E-F-G')).toBe('C major: C D E F G');
+  });
+  it('keep the names that someone gives them, in a key of the same spelling', () => {
+    for (const [line, key, numerals] of [
+      ['Ebm Cb Gb Db', 'E♭ minor', 'i ♭VI ♭III ♭VII'],
+      ['D#m B F# C#', 'D♯ minor', 'i ♭VI ♭III ♭VII'],
+      ['Abm Fb Cb Gb', 'A♭ minor', 'i ♭VI ♭III ♭VII'],
+      ['C# F# G#', 'C♯ major', 'I IV V'],
+      ['Db Gb Ab', 'D♭ major', 'I IV V'],
+      ['F# B C#', 'F♯ major', 'I IV V'],
+      ['Gb Cb Db', 'G♭ major', 'I IV V'],
+      ['Db Ab Bbm Gb E', 'D♭ major', 'I V vi IV ♭III'],
+      ['C C#dim7 Dm7 D#dim7 Em', 'C major', 'I ♯i°7 ii7 ♯ii°7 iii'],
+      ['C Em7 Ebdim7 Dm7', 'C major', 'I iii7 ♭iii°7 ii7'],
+      ['C C#m Dm', 'C major', 'I ♯i ii'],
+      ['Am F#7 Bm7b5 E7', 'A minor', 'i VI7 iiø7 V7'],
+      ['Am Db7 C', 'A minor', 'i ♭IV7 ♭III'],
+      ['Am Am/G# Am/G Am/F#', 'A minor', 'i i/7 i/♭7 i/6'],
+    ]) {
+      const all = line.replace(/#/g, '♯').replace(/([A-G7])b/g, '$1♭');
+      expect([typed(line), counted(line)], line).toEqual([`${key}: ${all}`, numerals]);
+    }
+  });
+  it('have the usual names if their key has no such notes', () => {
+    for (const [line, here, numerals] of [
+      ['A# D# F', 'B♭ major: B♭ E♭ F', 'I IV V'],
+      ['D# A# Cm G#', 'E♭ major: E♭ B♭ Cm A♭', 'I V vi IV'],
+      ['G# C# D#', 'A♭ major: A♭ D♭ E♭', 'I IV V'],
+      ['A#m F# C# G#', 'B♭ minor: B♭m G♭ D♭ A♭', 'i ♭VI ♭III ♭VII'],
+      ['C G# A#', 'C major: C A♭ B♭', 'I ♭VI ♭VII'],
+    ]) expect([typed(line), counted(line)], line).toEqual([here, numerals]);
+  });
+  it('sound as they were typed, however they are spelled', () => {
+    const { upTo } = dice(21);
+    const names = ['C', 'C♯', 'D♭', 'D', 'D♯', 'E♭', 'E', 'F♭', 'E♯', 'F', 'F♯', 'G♭', 'G', 'G♯', 'A♭', 'A', 'A♯', 'B♭', 'B', 'C♭', 'B♯'];
+    const kinds = ['', 'm', '7', 'm7', 'maj7', 'dim', 'dim7', 'm7♭5', 'aug', 'sus4', '5', '6', 'm6', '9'];
+    for (let n = 0; n < 6000; n++) {
+      const words = Array.from({ length: 2 + upTo(5) }, () => names[upTo(names.length)] + kinds[upTo(2) && upTo(kinds.length)] + (upTo(6) ? '' : `/${names[upTo(names.length)]}`));
+      const sound = (c: Chord) => [pitchOf(c.root), c.type.id, c.bass && pitchOf(c.bass.note)];
+      const asked = words.map((word) => readChord(word));
+      if (asked.includes(null)) continue;
+      const { jam: one, home } = readLine(words.join(' '))!;
+      const key = { tonic: home, mode: one.mode };
+      const here = one.bars.map(([slot]) => chordOf(key, slot!));
+      expect(here.map(sound), words.join(' ')).toEqual(asked.map((c) => sound(c!)));
+      for (const numeral of one.bars.map(([slot]) => romanFor(key, slot!))) expect(numeral, words.join(' ')).toMatch(/^(♯(i|ii|iv|IV|v|vi)|♭(II|ii|III|iii|IV|V|v|VI|vi|VII|vii)|[IViv]+)(?![IViv])/u);
+      // nobody has to read a double sign, except in front of a diminished chord that the key has on its raised 7
+      for (const c of here) if (!/^dim|m7b5/.test(c.type.id)) expect(c.root, words.join(' ')).not.toMatch(/𝄪|♭♭/u);
+    }
+  });
+  it('can be written like the list of progressions understands them', () => {
+    for (const line of ['c/e am f g', 'am7/g f', 'C69 G7', 'C69/D G7', 'CMaj7 F', 'CΔ7 F', 'CΔ F', 'C△7 F', 'C7+ F', 'Cmi7 F', 'CMIN7 F', 'C-7b5 F7', 'Cm7-5 F7', 'Cmaj7+5 F', 'C7(#5) F', 'C(add9) F', 'Cmadd9 F', 'C(sus4) C', 'C7(sus4) C', 'Cm(maj7) F', 'CmΔ7 F', 'Cminmaj7 F', 'Cm69 F', 'C6(add9) F', 'Co7 Dm', 'Cº7 Dm', 'Cma7 F', 'A- F C G', 'A-7 D7'])
+      expect(readLine(line), line).not.toBe(null);
+    const kind = (word: string) => readChord(word)?.type.id;
+    expect(['CMaj7', 'CMA7', 'CΔ', 'C△7', 'CM7'].map(kind)).toEqual(Array(5).fill('maj7'));
+    expect(['Cmin7', 'CMI7', 'C-7', 'C−7'].map(kind)).toEqual(Array(4).fill('m7'));
+    expect(['C7+', 'C+7', 'C7#5', 'C7(#5)', 'Caug7', 'C7+5'].map(kind)).toEqual(Array(6).fill('7s5'));
+    expect(['CM', 'Cm', 'C-', 'Co', 'C°', 'Cø', 'C+', 'C69', 'Cm69', 'CmΔ', 'CΔ9', 'C7+9', 'C7-9'].map(kind)).toEqual(['maj', 'm', 'm', 'dim', 'dim', 'm7b5', 'aug', '69', 'm69', 'mmaj7', 'maj9', '7s9', '7b9']);
   });
   it('can be of every kind that the site knows, in every way to write them', () => {
     for (const type of CHORD_TYPES) {
@@ -391,7 +459,7 @@ describe('what an address asks for', () => {
       for (let home = 0; home < 12; home++) {
         const tonic = homeName(p, home);
         const asked = askedFor(jamHash(p.id, tonic, 96))!;
-        expect([asked.home, asked.bpm, keyOf(asked.jam, asked.home).tonic], p.id).toEqual([home, 96, tonic]);
+        expect([asked.home, asked.bpm], p.id).toEqual([tonic, 96]);
         expect(asked.jam).toEqual(jamOf(p));
       }
     }
@@ -405,13 +473,14 @@ describe('what an address asks for', () => {
       const key = keys[upTo(keys.length)];
       const chords = Array.from({ length: 1 + upTo(8) }, () => spelledIn(key, chordOn(upTo(12), CHORD_TYPES[upTo(CHORD_TYPES.length)])));
       const { jam: one, home, bpm } = askedFor(chordsHash({ chords, key }))!;
-      const here = tilesOf(keyOf(one, home), one);
-      expect([home, one.mode, bpm]).toEqual([pitchOf(key.tonic), key.mode, undefined]);
+      const here = tilesOf({ tonic: home, mode: one.mode }, one);
+      expect([home, one.mode, bpm]).toEqual([key.tonic, key.mode, undefined]);
       const sound = (c: Chord) => `${pitchOf(c.root)} ${c.type.id}`;
       expect(here.map((t) => `${sound(t.chord!)} ${t.beats}`), chordsHash({ chords, key })).toEqual(chords.map((c) => `${sound(c)} 4`));
     }
     const [first] = guessKeys([chordOn(9, 'm'), chordOn(5, 'maj')]);
-    expect(askedFor('#chords=A-m.F-maj')?.home).toBe(pitchOf(first.tonic));
+    expect(askedFor('#chords=A-m.F-maj')?.home).toBe(first.tonic);
+    expect(askedFor('#chords=Eb-m.Cb-maj')?.home).toBe('E♭');
   });
   it('is nothing if it is about something else', () => {
     for (const hash of ['', '#', '#main', '#progression=nope&key=G&bpm=100', '#progression=I-V-vi-IV', '#progression=I-V-vi-IV&key=H&bpm=100', '#chords=', '#chords=X-m', '#key=C-major']) expect(askedFor(hash), hash).toBe(null);

@@ -16,11 +16,11 @@ export class Editor {
     this.does(this.remove, (jam) => jam.remove());
     this.does(this.undo, (jam) => jam.undo());
   }
-  private does(button: HTMLElement, change: (jam: Session) => void): void {
+  /** `change` gives back true if the chords are in other boxes after it. */
+  private does(button: HTMLElement, change: (jam: Session) => boolean | void): void {
     button.addEventListener('click', () => {
       if (button.getAttribute('aria-disabled') === 'true') return;
-      change(this.page.jam);
-      this.page.changed();
+      this.page.changed({ over: !!change(this.page.jam) });
       this.page.chart.reveal();
     });
   }

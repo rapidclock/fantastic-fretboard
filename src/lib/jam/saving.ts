@@ -1,4 +1,5 @@
 /** Saving. What someone saves is always one of their own, and the site's progressions stay as they are. */
+import { pitchOf } from '../harmony/notes';
 import { escape } from '../progressions/strip';
 import { $ } from './dom';
 import { sameBars, type Jam } from './jam';
@@ -49,7 +50,7 @@ export class Saving {
   show(): void {
     const { s, jam } = this.page;
     const one = this.ownOf(s.jam);
-    const isSaved = !!one && !this.hasOtherChords(one) && one.home === s.home && one.bpm === s.bpm && one.style === s.style;
+    const isSaved = !!one && !this.hasOtherChords(one) && pitchOf(one.home) === pitchOf(s.home) && one.bpm === s.bpm && one.style === s.style;
     this.button.hidden = jam.editing || !s.jam.bars.length;
     this.button.disabled = isSaved;
     this.button.textContent = isSaved ? 'Saved' : 'Save';

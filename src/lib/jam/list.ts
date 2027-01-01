@@ -2,9 +2,11 @@
 import { byId } from '../progressions/related';
 import { isTall } from '../screen';
 import { $, radio } from './dom';
-import { jamOf, keyOf, titleOf, type Jam } from './jam';
+import { pitchOf } from '../harmony/notes';
+import { jamOf, keyOf, titleOf } from './jam';
 import { TABS, listHtml, type Look, type Tab } from './library';
 import type { JamPage } from './page';
+import { keyIn, type Tune } from './text';
 import { readLine } from './typed';
 
 const CROSS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9l-9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -47,9 +49,9 @@ export class List {
   }
 
   /** The name of what is on the page, or comes next, and if it is one of their own. */
-  showName(jam: Jam, home: number): void {
-    $('title').textContent = titleOf(jam, keyOf(jam, home));
-    $('kind').textContent = this.page.saving.ownOf(jam) ? 'Custom' : 'Progression';
+  showName(tune: Pick<Tune, 'jam' | 'home'>): void {
+    $('title').textContent = titleOf(tune.jam, keyIn(tune));
+    $('kind').textContent = this.page.saving.ownOf(tune.jam) ? 'Custom' : 'Progression';
   }
 
   private open(): void {
@@ -71,7 +73,7 @@ export class List {
   private draw(toTop = true): void {
     const { jam, home } = this.page.s;
     const found = $('found');
-    found.innerHTML = listHtml(this.look, this.page.saved.all(), home, jam.own ?? jam.from);
+    found.innerHTML = listHtml(this.look, this.page.saved.all(), pitchOf(home), jam.own ?? jam.from);
     if (toTop) found.scrollTop = 0;
   }
 
@@ -80,7 +82,10 @@ export class List {
     const { from, home, own, rename, delete: bin, gone, stop, typed } = button.dataset;
     if (button.id === 'shut') page.cards.close(true);
     else if (button.id === 'new') page.saving.leave(() => page.takeNew());
-    else if (from) page.saving.leave(() => page.take(jamOf(byId(from)!), Number(home)));
+    else if (from) {
+      const jam = jamOf(byId(from)!);
+      page.saving.leave(() => page.take(jam, keyOf(jam, Number(home)).tonic));
+    }
     else if (rename || bin) this.ask((rename ?? bin)!, rename ? 'rename' : 'delete');
     else if (gone) this.drop(gone);
     else if (stop !== undefined) this.undo();

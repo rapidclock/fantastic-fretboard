@@ -2,14 +2,14 @@
 import { stateOf } from '../harmonizer/state';
 import { guessKeys } from '../harmony/guess-key';
 import { jamFromHash } from '../harmony/links';
-import { pitchOf } from '../harmony/notes';
+import { pitchOf, type NoteName } from '../harmony/notes';
 import { byId } from '../progressions/related';
-import { fill, jamOf, slotOf, type Jam } from './jam';
+import { fill, jamOf, keyFor, keyOf, slotOf, type Jam } from './jam';
 import { TEMPO } from './text';
 
 export interface Asked {
   jam: Jam;
-  home: number;
+  home: NoteName;
   /** The tempo that it had there. */
   bpm?: number;
 }
@@ -19,10 +19,12 @@ export function askedFor(hash: string): Asked | null {
   const one = jamFromHash(hash);
   if (one) {
     const progression = byId(one.progression);
-    return progression ? { jam: jamOf(progression), home: pitchOf(one.home), bpm: Math.min(TEMPO.most, Math.max(TEMPO.least, one.bpm)) } : null;
+    if (!progression) return null;
+    const jam = jamOf(progression);
+    return { jam, home: keyOf(jam, pitchOf(one.home)).tonic, bpm: Math.min(TEMPO.most, Math.max(TEMPO.least, one.bpm)) };
   }
   const { chords = [], key = null } = stateOf(hash)?.picked ?? {};
   if (!chords.length) return null;
-  const at = key ?? guessKeys(chords)[0];
-  return { jam: { mode: at.mode, per: 4, bars: chords.map((c) => fill(slotOf(at, c), 4)) }, home: pitchOf(at.tonic) };
+  const at = key ?? keyFor(guessKeys(chords)[0], chords);
+  return { jam: { mode: at.mode, per: 4, bars: chords.map((c) => fill(slotOf(at, c), 4)) }, home: at.tonic };
 }
