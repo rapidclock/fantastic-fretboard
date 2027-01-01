@@ -8,7 +8,10 @@ import type { Preferences } from '../account/preferences';
 import { fromText } from './pattern';
 
 const EACH = 'metronome.saved.';
-/** Until January 2027 all of them were one list. Those that haven't changed since are still in it. */
+/**
+ * Until January 2027 all of them were one list. Those that haven't changed since are still in it. It is never written
+ * again: a page from before that is still open somewhere may just have saved something there.
+ */
 const LIST = 'metronome.saved';
 /** An account holds 9,000 characters for all pages together, so saved ones may take up this much. */
 const MOST = 3000;
@@ -34,19 +37,19 @@ export class SavedRhythms {
   /** One with this name makes way for it. False if there is no room. */
   add(name: string, text: string): boolean {
     if (JSON.stringify([[name, text], ...this.all().filter(([other]) => other !== name)]).length > MOST) return false;
-    this.put(name, text);
+    this.kept.set(EACH + name, text);
     return true;
   }
   drop(name: string): void {
-    this.put(name, '');
+    // an empty one may make room for others one day, but not what hides one in the list
+    this.kept.set(EACH + name, this.list().some(([other]) => other === name) ? '-' : '');
   }
 
   private older(): Saved {
     const own = new Set(this.kept.under(EACH).map(([name]) => name));
-    return readSaved(this.kept.get(LIST, '[]')).filter(([name]) => !own.has(name));
+    return this.list().filter(([name]) => !own.has(name));
   }
-  private put(name: string, text: string): void {
-    this.kept.set(EACH + name, text);
-    if (this.kept.get(LIST, '[]') !== '[]') this.kept.set(LIST, JSON.stringify(this.older()));
+  private list(): Saved {
+    return readSaved(this.kept.get(LIST, '[]'));
   }
 }

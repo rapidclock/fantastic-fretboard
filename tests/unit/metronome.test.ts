@@ -356,6 +356,7 @@ describe('time signatures', () => {
     expect([counted(2, 8), counted(3, 8), counted(4, 8), counted(3, 16), counted(1, 8)]).toEqual(['eighth note', 'eighth note', 'eighth note', 'sixteenth note', 'eighth note']);
     expect(countedNotes(meterOf(3, 8))).toEqual([1, 3]);
     expect(p.withMeter(state({ bpm: 120 }), meterOf(3, 8))).toMatchObject({ bpm: 120, counted: 1 });
+    for (const [top, bottom] of [[2, 8], [3, 8], [4, 8], [3, 16]] as [number, Bottom][]) expect(beatsOf(meterOf(top, bottom))).toEqual(beatsOf(meterOf(top, 4)));
     expect(beatsOf(meterOf(5, 4)).map((b) => b.weight)).toEqual([0, 1, 1, 1, 1]);
     expect(beatsOf(meterOf(5, 4, [3, 2])).map((b) => b.weight)).toEqual([0, 2, 2, 1, 2]);
   });
@@ -419,6 +420,31 @@ describe('patterns', () => {
     }
   });
 
+  it('takes each eighth of a short bar for a beat, whatever figure goes over them', () => {
+    const of = (top: number, bottom: Bottom = 8) => Object.fromEntries(p.figuresFor(meterOf(top, bottom)).map((f) => [f.name, p.gridOf(meterOf(top, bottom), f).map((steps) => steps.join('')).join(' ')]));
+    expect(of(3)).toEqual({ Eighths: '1 2 2', Sixteenths: '14 24 24', 'Dotted quarters': '1 0 0', 'Long, short': '1 0 2', Siciliana: '10 04 20' });
+    expect(of(2)).toEqual({ Eighths: '1 2', Sixteenths: '14 24', Quarters: '1 0' });
+    expect(of(4)).toEqual({ Eighths: '1 2 2 2', Sixteenths: '14 24 24 24', Quarters: '1 0 2 0' });
+    expect(of(3, 16)).toEqual({ Sixteenths: '1 2 2', '32nds': '14 24 24', 'Dotted eighths': '1 0 0', 'Long, short': '1 0 2', Dotted: '10 04 20' });
+    expect(of(1)).toEqual({ Eighths: '1', Sixteenths: '14' });
+  });
+
+  it('reads the short bars of the time when their beats were groups', () => {
+    const now = (text: string) => p.toText(p.fromText(text)!);
+    expect(now('120 click 3/8 3 3 e1 144 50 3 wood')).toBe('120 click 3/8 3 3 e1 1.2.2 50 3 wood');
+    expect(now('90 click 3/8 3 1 siciliana 100440 50 3 wood')).toBe('90 click 3/8 3 1 siciliana 10.04.20 50 3 wood');
+    expect(now('90 click 4/8 2+2 2 e2 1444.2444 60 3 beep')).toBe('90 click 4/8 2+2 2 e2 14.24.24.24 60 3 beep');
+    expect(now('90 click 3/16 3 1 beat 100 50 3 wood')).toBe('90 click 3/16 3 1 beat 1.0.0 50 3 wood');
+    expect(now('90 click 1/8 1 1 beat 1 50 3 wood')).toBe('90 click 1/8 1 1 e1 1 50 3 wood');
+    for (const text of ['120 click 3/8 3 3 e1 144 50 3 wood', '90 click 4/8 2+2 2 beat 10.20 50 3 wood', '90 click 3/8 3 1 lilt 104 50 3 wood']) expect(p.isEdited(p.fromText(text)!)).toBe(false);
+    // one that was changed stays changed
+    expect(now('90 click 3/8 3 1 e1 104 50 3 wood')).toBe('90 click 3/8 3 1 e1 1.0.2 50 3 wood');
+    expect(p.isEdited(p.fromText('90 click 3/8 3 1 e1 104 50 3 wood')!)).toBe(true);
+    // three against the two quarters of 4/8, as fast as they were
+    expect(now('90 poly 4/8 2+2 2 - 1.1 50 3 wood')).toBe('90 poly 2/4 2 1 - 1.1 50 3 wood');
+    expect(now('180 poly 4/8 2+2 1 - 1.1 50 3 wood')).toBe('90 poly 2/4 2 1 - 1.1 50 3 wood');
+  });
+
   it('swings the second of two, and nothing else', () => {
     const places = (steps: number, units: number, swing: number) => Array.from({ length: steps }, (_, i) => +p.placeOf(i, steps, units, swing).toFixed(4));
     expect(places(2, 1, 50)).toEqual([0, 0.5]);
@@ -442,14 +468,14 @@ describe('patterns', () => {
 
   it('keeps two rhythms at once in another time signature, or goes back to clicks', () => {
     const three = p.withPolyrhythm(state(), 3, 2);
-    for (const meter of [meterOf(3, 4), meterOf(4, 4), meterOf(2, 2), meterOf(6, 8), meterOf(9, 4), meterOf(16, 4), meterOf(7, 8), meterOf(1, 4), meterOf(3, 8)]) {
+    for (const meter of [meterOf(3, 4), meterOf(4, 4), meterOf(2, 2), meterOf(6, 8), meterOf(9, 4), meterOf(16, 4), meterOf(7, 8), meterOf(1, 4), meterOf(1, 8), meterOf(3, 8)]) {
       const s = p.withMeter(three, meter);
       expect(p.fromText(p.toText(s)), `${meter.top}/${meter.bottom}`).toEqual(s);
       expect(s.grid).toHaveLength(beatsOf(meter).length);
       if (s.kind === 'poly') expect(s.across).not.toBe(s.grid.length);
-      else expect([[16, 4], [7, 8], [1, 4], [3, 8]]).toContainEqual([meter.top, meter.bottom]);
+      else expect([[16, 4], [7, 8], [1, 4], [1, 8]]).toContainEqual([meter.top, meter.bottom]);
     }
-    expect(p.withMeter(three, meterOf(3, 4)).across).toBe(4);
+    expect([meterOf(3, 4), meterOf(3, 8)].map((m) => p.withMeter(three, m).across)).toEqual([4, 4]);
   });
 
   it('lasts as long as before when its beats are grouped in another way', () => {

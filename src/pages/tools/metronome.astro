@@ -283,7 +283,8 @@ const steps = [-1, 1, -5, 5];
   #metronome .drill { padding-block: 5px 9px; border-bottom: 1px solid var(--line); }
   #metronome .drill .toggle { display: flex; justify-content: space-between; min-height: 40px; font-size: var(--t-0); font-weight: 700; }
   #metronome .sounding { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; font-weight: 700; } #metronome .sounding :is(label, #sound-is) { min-height: 40px; display: grid; align-items: center; } #metronome .sounding select { margin-block: -4px; } #metronome #sound-is { font-weight: 500; }
-  @media (hover: none) { #metronome .keyed:has(:checked) { display: none; } } #metronome.no-keys kbd { display: none; }
+  /* without a mouse there is seldom a keyboard: the switch comes when a key is used */
+  @media (hover: none) { #metronome:not(.by-keys) .keyed:has(:checked) { display: none; } } #metronome.no-keys kbd { display: none; }
   #metronome .keyed .about { flex: 1; margin-inline: 10px; font-weight: 500; white-space: nowrap; }
   #metronome .about { color: var(--soft); font-size: var(--t-s); line-height: 1.35; }
   #metronome .how { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 0 4px; white-space: nowrap; }
@@ -324,9 +325,10 @@ const steps = [-1, 1, -5, 5];
       #metronome #panel-pattern .over { margin: 0; } #metronome #swinging { margin: 0; } #metronome #patterns { order: 1; flex: 1 0 100%; }
     }
   }
-  @media (max-width: 64em) { #metronome #tabs { grid-template-columns: 0.36fr 1fr 0.6fr 0.54fr 0.4fr; } }
+  /* each has room for its longest word, and the pattern's name takes the rest */
+  @media (max-width: 64em) { #metronome #tabs { grid-template-columns: minmax(47px, 0.3fr) minmax(0, 1fr) minmax(87px, 0.55fr) minmax(92px, 0.5fr) minmax(48px, 0.35fr); } #metronome #tabs button { padding-inline: 3px; } }
   @media (max-width: 56.25em) { #metronome .desk { grid-template-columns: 300px minmax(0, 1fr); column-gap: 24px; --dial: clamp(200px, 100svh - 520px, 256px); } #metronome .step { width: 50px; height: 50px; } #metronome kbd { display: none; }
-    #metronome #tabs { grid-template-columns: 0.35fr 1.28fr 0.58fr 0.5fr 0.42fr; gap: 2px; } #metronome #options-is span { display: none; } #metronome #tabs button { padding-inline: 1px; } #metronome #tabs b { font-size: 0.875rem; letter-spacing: -0.02em; } #metronome #tabs b.is-on { padding-inline: 2px; }
+    #metronome #tabs { grid-template-columns: minmax(38px, 0.35fr) minmax(0, 1.28fr) minmax(64px, 0.58fr) minmax(67px, 0.5fr) minmax(43px, 0.42fr); gap: 2px; } #metronome #options-is span { display: none; } #metronome #tabs button { padding-inline: 1px; } #metronome #tabs b { font-size: 0.875rem; letter-spacing: -0.02em; } #metronome #tabs b.is-on { padding-inline: 2px; }
     #metronome .how { gap: 4px 6px; font-size: var(--t-s); } #metronome .how span { letter-spacing: -0.01em; } #metronome .how input[type='number'] { width: 48px; } #metronome #timer-bars { width: 56px; } #metronome :is(#climb-add, #climb-every) { width: 40px; }
   }
   @media (max-height: 46em) {
@@ -355,7 +357,7 @@ const steps = [-1, 1, -5, 5];
     #metronome .desk { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; flex: 1; gap: 8px; --dial: clamp(196px, min(100svh - 440px - var(--lift), 100vw - 2 * var(--gutter) - 70px), 330px); }
     #metronome:not(:has([data-rows='1'])) .desk { --dial: clamp(196px, min(100svh - 566px - var(--lift), 100vw - 2 * var(--gutter) - 70px), 330px); }
     #metronome #tabs #tab-tempo { display: grid; } #metronome :is(#tabs, #panel-tempo, .go-bar), #metronome .panel:not(#panel-tempo) { grid-area: auto; } #metronome #panel-tempo { align-self: start; }
-    #metronome #tabs { grid-template-columns: 0.5fr 0.38fr 0.74fr 0.68fr 0.6fr 0.47fr; }
+    #metronome #tabs { grid-template-columns: 0.5fr 0.38fr 0.74fr 0.68fr minmax(60px, 0.6fr) 0.47fr; }
     #metronome .step { width: 54px; height: 54px; }
     #metronome .go-bar { position: sticky; z-index: 4; bottom: 0; margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter) max(10px, var(--lift)); background: var(--page); border-top: 1px solid var(--line); }
     #metronome .go-bar .btn { min-height: 62px; }
@@ -385,11 +387,12 @@ const steps = [-1, 1, -5, 5];
     #metronome #climb-start { display: none; } #metronome .climb-set { gap: 4px 6px; } #metronome :is(.climb-set .how, .climb-go) { display: contents; } #metronome #climb-is { text-align: right; font-size: var(--t-s); }
     #metronome .go-bar .btn { font-size: clamp(1.1875rem, 6.2vw, var(--t-7)); white-space: nowrap; } #metronome #start { flex: 2; gap: 8px; padding-inline: 6px; }
     @media (min-width: 35em) and (max-height: 31.25em) { #metronome .go-bar .btn { font-size: clamp(1.0625rem, 5.2vh, 1.375rem); } #metronome #start { gap: 5px; } #metronome #start svg { width: 18px; } }
-    @media (min-width: 35em) and (max-width: 40em) { #metronome #tabs button { padding-inline: 0; font-size: 0.75rem; } #metronome #tabs b { font-size: 0.8125rem; } #metronome #tabs b.is-on { padding-inline: 2px; } }
+    @media (min-width: 35em) and (max-width: 42em) and (max-height: 31.25em) { #metronome #tabs { grid-template-columns: minmax(33px, 0.35fr) minmax(0, 1.28fr) minmax(57px, 0.58fr) minmax(59px, 0.5fr) minmax(38px, 0.42fr); } #metronome #tabs button { padding-inline: 0; font-size: 0.75rem; } #metronome #tabs b { font-size: 0.8125rem; } #metronome #tabs b.is-on { padding-inline: 2px; } }
   }
   @media (max-width: 22em) { #metronome #tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; } }
   @media (max-width: 26em) { #metronome #tabs button { padding-inline: 0; } #metronome #tabs b { font-size: 0.8125rem; } }
   @media (max-width: 22.5em) { #metronome #kinds span { padding-inline: 2px; font-size: 0.9375rem; } #metronome .step { width: 46px; height: 46px; } #metronome #tabs button { font-size: 0.75rem; } }
+  @media (max-width: 22em) and (max-height: 41em) { #metronome .step { height: 40px; } #metronome .step[data-by$='5'] { top: 44px; } }
   @media (prefers-reduced-motion: reduce) { .mt-beat { transition: none; } }
   @media (forced-colors: active) {
     #metronome :is(.sign, .figure, .names button, .load)[aria-pressed='true'], #metronome #counted input:checked + span, #metronome #tabs [aria-selected='true'] { outline: 3px solid Highlight; }

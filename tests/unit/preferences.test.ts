@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fitting, mergeChoices, readChoices, writeChoices, type Choice } from '../../src/lib/account/preferences';
 import { toText, usual } from '../../src/lib/metronome/pattern';
-import { readSaved, SavedRhythms } from '../../src/lib/metronome/saved';
+import { SavedRhythms } from '../../src/lib/metronome/saved';
 
 describe('preferences', () => {
   it('come back as they were saved', () => {
@@ -78,7 +78,18 @@ describe('saved rhythms', () => {
     b.saved.add('Old', text(99));
     b.meet(a);
     expect(Object.fromEntries(a.saved.all())).toEqual({ Old: text(99), Oldest: text(74) });
-    expect(readSaved(String(a.choices()['metronome.saved'][0])).length).toBeLessThan(3);
+  });
+  it('lose nothing that a page from before saves in the list meanwhile', () => {
+    const list = (...names: string[]) => JSON.stringify(names.map((name, i) => [name, text(70 + i)]));
+    const [mac, phone] = [device({ 'metronome.saved': [list('A', 'B'), ++now] }), device()];
+    phone.take({ 'metronome.saved': [list('X', 'A', 'B'), ++now] });
+    mac.saved.drop('A');
+    mac.saved.add('B', text(99));
+    mac.meet(phone);
+    expect(mac.names()).toEqual(['B', 'X']);
+    // and what is deleted stays so, however many others are deleted after it
+    for (let i = 0; i < 300; i++) mac.saved.drop(`Gone ${i}`);
+    expect(device(fitting(mac.choices())).names()).toEqual(['B', 'X']);
   });
   it('say so when there is no room, and lose no saved one to the marks of deleted ones', () => {
     const a = device();

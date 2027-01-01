@@ -268,7 +268,12 @@ function start(kept: Preferences): Inside {
   // someone who leaves right after a change still finds it next time. Before Preferences hears of it, which then saves it online
   const keepAll = () => {
     if (keeping) keep();
+    if (gone === null) return;
+    // it is deleted now, so that nothing may offer to bring it back
+    const had = $('saved').contains(document.activeElement);
     dropGone();
+    paintSaved();
+    if (had) $('save').focus({ preventScroll: true });
   };
   addEventListener('visibilitychange', () => document.hidden && keepAll(), true);
   addEventListener('pagehide', keepAll, true);
@@ -327,6 +332,11 @@ function start(kept: Preferences): Inside {
       const as = pattern.tempoIn(state, Number(input.value));
       input.disabled = !input.checked && (climbing || as < TEMPO.least || as > TEMPO.most); // a climb has its numbers in this note
     }
+    for (const way of $<HTMLSelectElement>('groups').options) {
+      const { counted } = pattern.withMeter(state, meterOf(state.meter.top, state.meter.bottom, way.value.split('+').map(Number)));
+      const as = pattern.tempoIn(state, counted);
+      way.disabled = counted !== state.counted && (climbing || as < TEMPO.least || as > TEMPO.most);
+    }
     // not really disabled, or one that is held or has the focus would lose it there
     for (const b of steps) b.setAttribute('aria-disabled', String(bpm === (Number(b.dataset.by) < 0 ? TEMPO.least : TEMPO.most)));
   }
@@ -345,6 +355,9 @@ function start(kept: Preferences): Inside {
       .join('');
     // Speed up counts the same one, and says so where there is a choice
     $('climb-note').innerHTML = notes.length > 1 ? `${drawCounted(counted, meter.bottom)}<span class="sr-only">${spokenNote(counted, meter.bottom)}s</span>` : '';
+    const ways = groupings(meter.top, meter.bottom);
+    $('grouping').hidden = ways.length < 2 || kind !== 'click';
+    $('groups').innerHTML = ways.map((way) => `<option${way.join() === meter.groups.join() ? ' selected' : ''} value="${way.join('+')}">${way.length === 1 ? 'No groups' : way.join(' + ')}</option>`).join('');
     paintTempo();
     // time signature
     const sign = `${meter.top}/${meter.bottom}`;
@@ -361,9 +374,6 @@ function start(kept: Preferences): Inside {
     if (!common) openOther(true);
     $<HTMLSelectElement>('sign-top').value = String(meter.top);
     $<HTMLSelectElement>('sign-bottom').value = String(meter.bottom);
-    const ways = groupings(meter.top, meter.bottom);
-    $('grouping').hidden = ways.length < 2 || kind !== 'click';
-    $('groups').innerHTML = ways.map((way) => `<option${way.join() === meter.groups.join() ? ' selected' : ''} value="${way.join('+')}">${way.length === 1 ? 'No groups' : way.join(' + ')}</option>`).join('');
     // pattern
     $<HTMLInputElement>(`kind-${kind}`).checked = true;
     for (const list of document.querySelectorAll<HTMLElement>('[data-panel]')) list.hidden = list.dataset.panel !== kind;
@@ -475,7 +485,8 @@ function start(kept: Preferences): Inside {
   };
   /** One that is being deleted. Its place offers to bring it back until something else happens in the list, so that nothing moves under a finger. */
   let gone: string | null = null;
-  let goneAt = 0;
+  /** When the list last changed by a press. */
+  let changedAt = -Infinity;
   function dropGone() {
     if (gone !== null) rhythms.drop(gone);
     gone = null;
@@ -505,8 +516,13 @@ function start(kept: Preferences): Inside {
     );
     list.hidden = !saved.length;
     $('saved-is').textContent = String(saved.length - Number(saved.some(([name]) => name === gone)) || 'None');
+    paintName();
   }
   const nameField = $<HTMLInputElement>('name');
+  function paintName() {
+    const typed = nameField.value.trim();
+    $('save-name').textContent = typed !== gone && rhythms.all().some(([name]) => name === typed) ? 'Replace' : 'Save';
+  }
   $('save').addEventListener('click', () => {
     dropGone();
     paintSaved();
@@ -524,7 +540,7 @@ function start(kept: Preferences): Inside {
   };
   nameField.addEventListener('input', () => {
     $('full').hidden = true;
-    $('save-name').textContent = rhythms.all().some(([name]) => name === nameField.value.trim()) ? 'Replace' : 'Save';
+    paintName();
   });
   $('naming').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -543,6 +559,7 @@ function start(kept: Preferences): Inside {
   $('saved').addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button');
     if (!b) return;
+    if (e.timeStamp - changedAt < 500) return; // the second half of a double click, on what took the place of the first
     const { name } = b.closest('li')!.dataset;
     if (b.classList.contains('load')) {
       const text = rhythms.all().find(([other]) => other === name)?.[1];
@@ -551,12 +568,11 @@ function start(kept: Preferences): Inside {
       return text ? set(fromText(text)!) : paintSaved();
     }
     const isBack = name === gone;
-    if (isBack && e.timeStamp - goneAt < 500) return; // the second half of a double click
+    changedAt = e.timeStamp;
     if (isBack) gone = null;
     else {
       dropGone();
       gone = name!;
-      goneAt = e.timeStamp;
       $('full').hidden = true;
     }
     paintSaved();
@@ -594,7 +610,7 @@ function start(kept: Preferences): Inside {
   });
   big.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') big.blur();
-    if (e.key === ' ') {
+    if (e.key === ' ' && isOn('keys')) {
       e.preventDefault();
       big.blur();
       toggle();
@@ -812,6 +828,7 @@ function start(kept: Preferences): Inside {
       }
       e.preventDefault();
       e.stopPropagation();
+      $('metronome').classList.add('by-keys');
       if (e.key.startsWith('Arrow')) return setTempo(state.bpm + (e.key === 'ArrowUp' ? 1 : -1));
       if (e.repeat) return;
       if (e.key === ' ') toggle();
