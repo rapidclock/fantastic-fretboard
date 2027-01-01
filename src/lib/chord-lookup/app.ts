@@ -2,6 +2,7 @@
 import { mountChart } from './chart';
 import { $, choose, chosen } from './parts';
 import { mountReverse } from './reverse';
+import { keepInAddress } from '../address';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
 import { chordFromHash, notesFromHash } from '../harmony/links';
@@ -14,7 +15,7 @@ function start(kept: Preferences): void {
   let mode: Mode = 'chart';
   let ready = false;
   /** The address follows what is on the page, so that it can be shared, bookmarked and reloaded. */
-  const remember = () => ready && history.replaceState(null, '', mode === 'chart' ? chart.hash() : reverse.hash());
+  const remember = () => ready && keepInAddress(() => (mode === 'chart' ? chart.hash() : reverse.hash()));
   const chart = mountChart(kept, remember);
   const reverse = mountReverse(kept, remember, (c) => {
     chart.open(c);

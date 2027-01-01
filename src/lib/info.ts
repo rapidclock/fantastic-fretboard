@@ -3,6 +3,8 @@
  * keyboard. It lies above everything else, because the list beside the page
  * cuts off what is wider than itself.
  */
+import { scrollGently } from './screen';
+
 const EDGE = 12;
 /** How long the card stays once a mouse leaves it, on a way that cuts a corner. */
 const GRACE = 250;
@@ -47,7 +49,7 @@ export function mountInfo(info: HTMLElement): void {
     if (!isOpen) return;
     const hidden = card.getBoundingClientRect().bottom + EDGE - innerHeight;
     const by = Math.min(hidden, button.getBoundingClientRect().top - EDGE);
-    if (by > 0) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    scrollGently(Math.max(0, by));
   }
 
   const isMouse = (e: PointerEvent) => e.pointerType === 'mouse';

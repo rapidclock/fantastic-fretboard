@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bracketsFrom, brief, pairsIn, tonesOf, upTo } from '../../src/lib/chord-lookup/brackets';
 import { soundOf } from '../../src/lib/chord-lookup/places';
 import { chord, CHORD_TYPES, chordOn, over, symbolOf, type Chord } from '../../src/lib/harmony/chords';
-import { betweenNotes, degreeOf, interval, isEveryday, noteAbove, soundsLike, tintAt, tintOf, turned, TWELVE, upFrom, withArticle, type Interval } from '../../src/lib/harmony/intervals';
+import { betweenNotes, degreeOf, interval, isEveryday, noteAbove, soundsLike, tintAt, tintOf, turned, TWELVE, upFrom, withArticle } from '../../src/lib/harmony/intervals';
 import { intervalFromHash, intervalHash, mapFromHash, mapHash, pairHash } from '../../src/lib/harmony/links';
 import { bestRoot, noteAt, pitchOf, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
 import { SCALES, scaleOf } from '../../src/lib/harmony/scales';
@@ -110,7 +110,7 @@ describe('names', () => {
 
 describe('examples', () => {
   it('are the intervals they stand for', () => {
-    const steps = 'm2 3 4, m2 7 1, A1 ♭3 3, M2 1 2, m3 1 ♭3, A2 ♭6 7, M3 1 3, d4 7 ♭3, A4 4 7, A4 1 ♯4, d5 1 ♭5, d5 3 ♭7, P5 1 5, m6 3 1, m6 1 ♭6, A5 1 ♯5, M6 1 6, d7 1 ♭♭7, m7 1 ♭7, A6 ♭6 ♯4, M7 1 7, m9 1 ♭9, M9 1 9, A9 1 ♯9, P11 1 11, A11 1 ♯11, M13 1 13';
+    const steps = 'm2 3 4, m2 7 1, A1 ♭3 3, M2 1 2, m3 1 ♭3, A2 ♭6 7, M3 1 3, d4 7 ♭3, A4 4 7, A4 1 ♯4, d5 1 ♭5, d5 3 ♭7, P5 1 5, m6 3 1, m6 1 ♭6, A5 1 ♯5, M6 1 6, d7 1 ♭♭7, m7 1 ♭7, A6 ♭6 ♯4, M7 1 7, m9 1 ♭9, M9 1 9, A9 1 ♯9, P11 1 11, A11 1 ♯11, m13 1 ♭13, M13 1 13';
     for (const line of steps.split(', ')) {
       const [short, from, to] = line.split(' ');
       expect(shortName(stepOf(from), stepOf(to)), line).toBe(short);

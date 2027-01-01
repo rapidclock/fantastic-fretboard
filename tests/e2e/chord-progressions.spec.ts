@@ -87,6 +87,27 @@ test('Back and Forward keep a key that was chosen by hand', async ({ page }) => 
   await expect(cells(page)).toHaveText(['vi', 'IV', 'V']);
 });
 
+test('a key that was chosen by hand stays through several steps back, and after a reload', async ({ page }) => {
+  const { uid } = await open(page, '#vi-IV-V');
+  await expect(cells(page)).toHaveText(['vi', 'IV', 'V']);
+  const other = sectionOf(page, 'Try instead').getByRole('link').first();
+  await other.click();
+  await key(page, 'G');
+  await expect.poll(() => onlineChoices(uid)).toMatchObject({ 'progressions.key': 7 });
+  await other.click();
+  await page.goBack();
+  await expect(keyNow(page)).toHaveValue('7');
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['Em', 'C', 'D']);
+  await expect(keyNow(page)).toHaveValue('7');
+  await page.goForward();
+  await page.reload();
+  await expect(keyNow(page)).toHaveValue('7');
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['Em', 'C', 'D']);
+  expect(await onlineChoices(uid)).toMatchObject({ 'progressions.key': 7 });
+});
+
 test('an address that names no progression does no harm', async ({ page, isMobile }) => {
   await open(page, '#%');
   await expect(page.locator('.list li').first()).toBeVisible();
@@ -164,7 +185,13 @@ test('filters by sound, genre and part of the song', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Part of the song' }).selectOption('Chorus');
   const rows = page.locator('.list li');
   expect(await rows.count()).toBeGreaterThan(1);
-  for (const one of await rows.all()) await expect(one.locator('.badge')).toContainText(['Chorus', 'Metal']);
+  await expect(rows.first().locator('.badge')).toContainText(['Chorus', 'Metal']); // the ones that are known for it come first
+  await page.locator('.sounds').getByRole('radio', { name: 'All' }).click({ force: true });
+  await page.getByRole('combobox', { name: 'Part of the song' }).selectOption('');
+  await page.getByRole('combobox', { name: 'Genre' }).selectOption('Rock');
+  await search(page).fill('eagles hotel california'); // one song is enough
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator('.songs')).toHaveText('Hotel California');
 });
 
 test('no choice in a filter leaves the list empty', async ({ page }) => {
@@ -196,7 +223,9 @@ test('plays the loop and shows where it is', async ({ page }) => {
   await page.getByRole('slider', { name: 'Tempo' }).fill('200');
   await expect(page.locator('.tempo output')).toHaveText('200 bpm');
   await button(page, 'Play').click();
-  await expect(button(page, 'Stop')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Stop')).not.toHaveAttribute('aria-pressed'); // the word says it
+  await expect(button(page, 'Stop').locator('.stop')).toBeVisible();
+  await expect(button(page, 'Stop').locator('.play')).toBeHidden();
   const lit = page.locator('.big .is-on > b');
   await expect(lit).toHaveText('A');
   await expect(page.locator('.shapes .is-on a > :first-child')).toHaveText('A');
@@ -221,7 +250,75 @@ test('plays the loop and shows where it is', async ({ page }) => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await expect(button(page, 'Play')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'Play').locator('.play')).toBeVisible();
+  await expect(lit).toHaveCount(0);
+});
+
+test('every chord of a line inside one chord has a shape, and sounds', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { start } = AudioBufferSourceNode.prototype;
+    Object.assign(window, { started: 0 });
+    AudioBufferSourceNode.prototype.start = function (...when) { (window as unknown as { started: number }).started++; start.apply(this, when); };
+  });
+  const started = () => page.evaluate(() => (window as unknown as { started: number }).started);
+  await open(page, '#I-Imaj7-I7-IV');
+  await key(page, 'C');
+  await expect(page.locator('.shapes a > :first-child')).toHaveText(['C', 'Cmaj7', 'C7', 'F']);
+  for (const [i, name] of ['C', 'Cmaj7', 'C7', 'F'].entries()) {
+    const before = await started();
+    await page.locator('.big .cell').nth(i).click();
+    await expect.poll(started).toBeGreaterThan(before);
+    await expect(page.locator('.shapes .is-on a > :first-child')).toHaveText(name);
+  }
+});
+
+test('says which chords come from outside the key, and draws them with another edge', async ({ page }) => {
+  await open(page, '#I-II-IV-I');
+  await key(page, 'G');
+  await expect(button(page, 'A major, from outside the key')).toBeVisible();
+  await expect(button(page, 'C major')).toBeVisible();
+  const edge = (name: string) => button(page, name).evaluate((el) => getComputedStyle(el, '::before').borderTopStyle);
+  expect([await edge('A major, from outside the key'), await edge('C major')]).toEqual(['dashed', 'none']);
+});
+
+test('on a computer, Back leads to what was there before, and to its key', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'there, Back leads to the list');
+  await open(page);
+  await expect(cells(page)).toHaveText(['I', 'V', 'vi', 'IV']); // the first of the list
+  await row(page, 'I-IV-V').click();
+  await expect(cells(page)).toHaveText(['I', 'IV', 'V']);
+  await page.goBack();
+  await expect(page).toHaveURL(/chord-progressions\/$/);
+  await expect(cells(page)).toHaveText(['I', 'V', 'vi', 'IV']);
+  await expect(row(page, 'I-V-vi-IV')).toHaveAttribute('aria-current', 'true');
+
+  // typed chords are in a key of their own
+  await search(page).fill('Em C G D');
+  await page.locator('.list a').first().click();
+  await expect(cells(page)).toHaveText(['Em', 'C', 'G', 'D']);
+  await expect(keyNow(page)).toHaveValue('7');
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['I', 'V', 'vi', 'IV']);
+  await expect(keyNow(page)).toHaveValue('-1');
+  await page.goForward();
+  await expect(cells(page)).toHaveText(['Em', 'C', 'G', 'D']);
+  await key(page, 'A'); // chosen by hand, so Back keeps it
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['A', 'E', 'F♯m', 'D']);
+});
+
+test('on a computer, Enter in the list leads to the progression, and Shift and Tab back to its row', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone shows one at a time');
+  await open(page);
+  await row(page, 'I-IV-V').focus();
+  await page.keyboard.press('Enter');
+  await expect(cells(page)).toHaveText(['I', 'IV', 'V']);
+  await expect(page.locator('.detail h2')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(row(page, 'I-IV-V')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.big .cell').first()).toBeFocused();
 });
 
 test('keeps the tempo', async ({ page }) => {

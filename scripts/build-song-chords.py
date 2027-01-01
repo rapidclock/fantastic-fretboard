@@ -1,22 +1,23 @@
 """
 Counts which chords songs use, for the Harmonizer. Writes src/data/song-chords.ts.
 
-  python3 scripts/build-song-chords.py ROCK_CORPUS BILLBOARD
+  python3 scripts/build-song-chords.py ROCK_CORPUS ROCK_LIST BILLBOARD
 
 ROCK_CORPUS is the unpacked "rs200_harmony" folder of the Rolling Stone corpus,
 version 2.1, by Trevor de Clercq and David Temperley (CC BY 4.0):
 https://rockcorpus.midside.com. Of its two analyses of each song, this takes de
-Clercq's. BILLBOARD is the unpacked "McGill-Billboard" folder of the McGill
+Clercq's. ROCK_LIST is the list of its songs and artists, "overview/rs200.txt" on
+the same site. BILLBOARD is the unpacked "McGill-Billboard" folder of the McGill
 Billboard annotations by Burgoyne, Wild and Fujinaga, "salami_chords" (CC0):
 https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/
 
 Each song becomes one word. Every letter is a kind of chord that it uses,
 counted from the home note of its main key: the root in semitones times four,
 plus 0 for major, 1 for dominant 7, 2 for minor, 3 for diminished. Chords
-without a third say nothing about their kind, so they are left out. A Billboard
-song with the title of one in the Rolling Stone corpus is taken to be the same.
+without a third say nothing about their kind, so they are left out. A song that
+is in both collections is counted once, from the Rolling Stone corpus.
 """
-import collections, glob, os, re, sys
+import collections, difflib, glob, os, re, sys
 
 LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv'
 MAJOR, DOMINANT, MINOR, DIMINISHED = range(4)
@@ -36,13 +37,13 @@ def from_roman(sym):
         return None
     sign, numeral, rest = m.groups()
     root = STEPS[numeral.upper()] + {'': 0, '#': 1, 'b': -1}[sign]
-    if rest.startswith('5') or 's' in rest:
-        return None  # a power chord or a suspended one
+    if rest.startswith('5') or 's' in rest or (numeral == 'V' and not sign and rest == '11'):
+        return None  # a power chord or a suspended one. V11 stands for a IV triad over the 5
     if rest[:1] in ('o', 'h', 'x'):
         kind = DIMINISHED
     elif numeral.islower():
         kind = MINOR
-    elif 'd' in rest or (numeral == 'V' and not sign and re.match(r'7|65|43|42|9|11|13', rest)):
+    elif 'd' in rest or (numeral == 'V' and not sign and re.match(r'7|65|43|42|9|13', rest)):
         kind = DOMINANT
     else:
         kind = MAJOR
@@ -54,36 +55,36 @@ def from_roman(sym):
     return root % 12, kind
 
 
-def rock(folder):
-    """Title and [(home note, chord)] for each song, with its rules written out."""
+def rock(folder, names):
+    """Title, artist and [(home note, chord)] for each song, with its rules written out."""
+    listed = dict((row[0], row[2:4]) for row in (line.split('\t') for line in open(names, encoding='latin-1')) if len(row) > 3)
     for path in sorted(glob.glob(os.path.join(folder, '*_tdc.har'))):
-        rules, title = {}, os.path.basename(path)[:-8].replace('_', ' ')
+        rules = {}
         for line in open(path, errors='replace'):
-            head = re.match(r'%\s*(.+)', line)
-            if head and not rules:
-                title = head.group(1).strip()
             line = line.split('%')[0].strip()
             if ':' in line:
                 name, body = line.split(':', 1)
                 rules[name.strip()] = body.split()
-        out, home = [], [None]
+        out = []
 
-        def write_out(name, depth=0):
+        def write_out(name, home=None, depth=0):
+            """A new home note holds until the end of the rule that it stands in."""
             for word in rules.get(name, []) if depth < 12 else []:
                 key = re.fullmatch(r'\[([A-G][#b]?)\]', word)
                 if key:
-                    home[0] = pitch(key.group(1))
+                    home = pitch(key.group(1))
                 elif word.startswith('$'):
                     part, _, times = word[1:].partition('*')
                     for _ in range(int(times) if times.isdigit() else 1):
-                        write_out(part, depth + 1)
+                        write_out(part, home, depth + 1)
                 else:
                     chord = from_roman(word)
                     if chord:
-                        out.append((home[0], chord))
+                        out.append((home, chord))
 
         write_out('S')
-        yield title, '', out
+        # the list writes four of the file names a little differently
+        yield *listed[difflib.get_close_matches(os.path.basename(path)[:-8], listed, 1)[0]], out
 
 
 def billboard(folder):
@@ -116,14 +117,19 @@ def billboard(folder):
         yield title, artist, out
 
 
+def plain(name):
+    """A name to compare: without what stands in brackets, "The" or "A" in front, signs and spaces."""
+    return re.sub(r'^(the|an?) |[^a-z0-9]', '', re.sub(r'\(.*?\)', '', name.lower().replace('&', 'and')).strip())
+
+
 songs = {'major': [], 'minor': []}
-seen = set()
-for source in (rock(sys.argv[1]), billboard(sys.argv[2])):
+seen = collections.defaultdict(list)
+for source in (rock(*sys.argv[1:3]), billboard(sys.argv[3])):
     for title, artist, chords in source:
-        plain, by = (re.sub(r'[^a-z0-9]', '', name.lower().replace('&', 'and')) for name in (title, artist))
-        if not chords or (plain, '') in seen or (plain, by) in seen:
+        by = plain(artist)
+        if not chords or any(by[:5] in other or other[:5] in by for other in seen[plain(title)]):
             continue
-        seen.add((plain, by))
+        seen[plain(title)].append(by)
         main = collections.Counter(home for home, _ in chords).most_common(1)[0][0]
         used = collections.Counter(chord for home, chord in chords if home == main)
         major, minor = used[0, MAJOR] + used[0, DOMINANT], used[0, MINOR]

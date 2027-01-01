@@ -7,7 +7,7 @@
 import { OPEN_STRINGS, pitchClassAt, type PitchClass } from '../theory';
 import { noteAt, pitchOf, semitonesOf, type Degree, type NoteName } from './notes';
 import { chordType, degreeOf, type Chord, type ChordType } from './chords';
-import { slashShapes } from './slash';
+import { fingering, slashShapes } from './slash';
 
 /** One entry for each string, low E first. A fret of null is a string that isn't played. */
 export type Frets = readonly (number | null)[];
@@ -25,6 +25,8 @@ export interface Shape {
   bass: Degree;
   /** Degrees of the formula that this shape leaves out. */
   missing: Degree[];
+  /** Over another bass: how hard or unusual it is. Lower is better. */
+  cost?: number;
 }
 
 /** The last fret any shape reaches. */
@@ -62,7 +64,7 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
   maj7: {
     E: ['0 x 1 1 0 x / 1 x 3 4 2 x', '0 2 1 1 0 0 / 1 4 2 3 1 1'],
     A: ['x 0 2 1 2 0 / x 1 3 2 4 1'],
-    D: ['x x 0 2 2 2 / x x 1 2 3 4'],
+    D: ['x x 0 2 2 2 / x x 1 3 3 3'],
   },
   maj9: {
     E: ['0 -1 1 -1 0 x / 2 1 4 1 3 x'],
@@ -127,6 +129,11 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     A: ['x 0 -2 -3 0 x / x 3 2 1 4 x', 'x 0 2 4 1 0 / x 1 3 4 2 1'],
     D: ['x x 0 -2 -2 0 / x x 3 1 1 4'],
   },
+  madd11: {
+    E: ['0 0 2 0 0 0 / 1 1 3 1 1 1'],
+    A: ['x 0 0 2 1 0 / x 1 1 3 2 1'],
+    D: ['x x 0 0 -2 1 / x x 2 3 1 4'],
+  },
   mmaj7: {
     E: ['0 2 1 0 0 0 / 1 3 2 1 1 1'],
     A: ['x 0 2 1 1 0 / x 1 4 2 3 1'],
@@ -148,7 +155,7 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     D: ['x x 0 -1 1 0 / x x 2 1 4 3'],
   },
   11: {
-    E: ['0 x 0 -1 -2 -2 / 3 x 4 2 1 1', '0 0 0 1 0 2 / 1 1 1 2 1 4'],
+    E: ['0 x 0 -1 -2 -2 / 3 x 4 2 1 1', '0 0 0 1 0 2 / 1 1 1 2 1 3'],
     A: ['x 0 0 0 0 0 / x 1 1 1 1 1', 'x 0 0 0 2 0 / x 1 1 1 3 1'],
     D: ['x x 0 0 1 0 / x x 1 1 2 1'],
   },
@@ -167,7 +174,7 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
     D: ['x x 0 3 1 2 / x x 1 4 2 3'],
   },
   '7b9': {
-    E: ['0 -1 0 -2 x x / 3 2 4 1 x x', '0 2 0 1 0 1 / 1 3 1 2 1 4'],
+    E: ['0 -1 0 -2 x x / 3 2 4 1 x x', '0 2 0 1 0 1 / 1 4 1 2 1 3'],
     A: ['x 0 -1 0 -1 0 / x 2 1 3 1 4'],
     D: ['x x 0 -1 1 -1 / x x 2 1 3 1'],
   },
@@ -178,7 +185,7 @@ const MOVEABLE: Record<string, Partial<Record<RootString, string[]>>> = {
   },
   '7s11': {
     E: ['0 1 0 1 0 0 / 1 2 1 3 1 1'],
-    A: ['x 0 1 0 2 0 / x 1 2 1 4 1'],
+    A: ['x 0 1 0 2 0 / x 1 2 1 3 1'],
     D: ['x x 0 1 1 2 / x x 1 2 3 4'],
   },
   '9s5': {
@@ -289,19 +296,19 @@ const OPEN: Record<string, string[]> = {
   'G 6': ['3 2 0 0 0 0 / 2 1 0 0 0 0'],
   'E 6': ['0 2 2 1 2 0 / 0 2 3 1 4 0'],
   'C maj7': ['x 3 2 0 0 0 / x 3 2 0 0 0'],
-  'G maj7': ['3 2 0 0 0 2 / 3 1 0 0 0 2'],
+  'G maj7': ['3 2 0 0 0 2 / 3 2 0 0 0 1'],
   'F maj7': ['x x 3 2 1 0 / x x 3 2 1 0'],
   'C maj9': ['x 3 0 0 0 0 / x 3 0 0 0 0'],
   'G maj9': ['3 x 0 2 0 2 / 3 x 0 1 0 2'],
   'C add9': ['x 3 2 0 3 0 / x 2 1 0 3 0', 'x 3 2 0 3 3 / x 2 1 0 3 4'],
   'G add9': ['3 2 0 2 0 3 / 3 1 0 2 0 4', '3 x 0 2 0 3 / 2 x 0 1 0 3'],
   'E add9': ['0 2 2 1 0 2 / 0 2 3 1 0 4', '0 2 4 1 0 0 / 0 2 4 1 0 0'],
-  'E madd9': ['0 2 2 0 0 2 / 0 1 2 0 0 3', '0 2 4 0 0 0 / 0 1 3 0 0 0'],
+  'E madd9': ['0 2 2 0 0 2 / 0 2 3 0 0 4', '0 2 4 0 0 0 / 0 1 3 0 0 0'],
   'C add11': ['x 3 3 0 1 0 / x 3 4 0 1 0'],
   'G add11': ['3 2 0 0 1 3 / 3 2 0 0 1 4'],
   'A 7': ['x 0 2 2 2 3 / x 0 1 1 1 2'],
   'A m6': ['x 0 2 2 1 2 / x 0 2 3 1 4'],
-  'E m7': ['0 2 2 0 3 0 / 0 1 2 0 3 0'],
+  'E m7': ['0 2 2 0 3 0 / 0 2 3 0 4 0'],
   'B m7': ['x 2 0 2 0 2 / x 1 0 2 0 3'],
   'E 7': ['0 2 2 1 3 0 / 0 2 3 1 4 0'],
   'C 7': ['x 3 2 3 1 0 / x 3 2 4 1 0'],
@@ -319,40 +326,29 @@ const OPEN: Record<string, string[]> = {
 
 const ROOT_STRING: Record<RootString, number> = { E: 0, A: 1, D: 2 };
 
-/** Puts a moveable shape at a fret. When its lowest fret is the nut, the first finger isn't needed any more. */
+/** Fingers that books agree on for two moveable shapes at the nut, where the easiest ones would be others. */
+const AT_NUT = ['x x 0 2 3 3 / x x 0 1 3 4', 'x x 0 2 1 3 / x x 0 2 1 4'];
+
+/** A shape as the hand feels it: where it is on the neck makes no difference, unless a string rings open. */
+function grip(frets: Frets): string {
+  const low = Math.min(...frets.filter((f) => f != null));
+  return frets.map((f) => (f == null ? 'x' : low > 0 ? f - low + 1 : f)).join(' ');
+}
+const written = new Map<string, Fingers>();
+for (const p of [...AT_NUT, ...Object.values(OPEN).flat()].map(pattern)) written.set(grip(p.frets), p.fingers);
+for (const p of Object.values(MOVEABLE).flatMap((m) => Object.values(m).flat()).map(pattern)) {
+  const key = grip(p.frets.map((f) => (f == null ? null : f + SHAPE_FRETS)));
+  if (!written.has(key)) written.set(key, p.fingers);
+}
+/** The same frets get the same fingers under every name: the ones written above, or else the easiest ones. Null if no hand can hold them. */
+export const fingersOf = (frets: Frets): Fingers | null => written.get(grip(frets)) ?? fingering(frets)?.fingers ?? null;
+
+/** Puts a moveable shape at a fret. At the nut open strings take over from the index finger, so the fingers are others. */
 function place({ frets, fingers }: Pattern, at: number): Pattern | null {
   const moved = frets.map((f) => (f == null ? null : f + at));
   const lowest = Math.min(...moved.filter((f) => f != null));
   if (lowest < 0) return null;
-  if (lowest > 0) return { frets: moved, fingers };
-  const held = fingers.filter((_, s) => moved[s]);
-  // one finger across several strings is the index finger, as in an open A6
-  if (held.length > 2 && new Set(held).size === 1) return { frets: moved, fingers: moved.map((f) => (f == null ? null : f && 1)) };
-  const spare = fingers.every((g, s) => g !== 1 || moved[s] === 0);
-  return { frets: moved, fingers: fingers.map((g, s) => (g == null ? null : moved[s] === 0 ? 0 : spare ? g - 1 : g)) };
-}
-
-/** Fingers for a small shape of up to four notes: one each, in the order of the frets, near the fret below them. */
-function fingerSmall(frets: Frets): Fingers {
-  const pressed = frets.flatMap((f, s) => (f ? [{ f, s }] : [])).sort((a, b) => a.f - b.f || a.s - b.s);
-  const fingers: (number | null)[] = frets.map((f) => (f == null ? null : 0));
-  if (!pressed.length) return fingers;
-  const low = pressed[0].f;
-  // three or more notes on the lowest fret are held down with one finger, if nothing between them has to ring open. So are the two of a small power chord
-  const level = pressed.filter((p) => p.f === low);
-  const enough = frets.filter((f) => f != null).length === 2 ? 2 : 3;
-  const across = frets.slice(level[0].s, level[level.length - 1].s + 1);
-  if (level.length >= enough && across.every((f) => f != null && f >= low)) {
-    for (const p of level) fingers[p.s] = 1;
-    pressed.splice(0, level.length);
-  }
-  let used = level.length >= enough && !pressed.includes(level[0]) ? 1 : 0;
-  pressed.forEach((p, i) => {
-    const room = 4 - (pressed.length - 1 - i);
-    used = Math.min(room, Math.max(used + 1, 1 + p.f - low));
-    fingers[p.s] = used;
-  });
-  return fingers;
+  return { frets: moved, fingers: lowest ? fingers : fingersOf(moved)! };
 }
 
 /** Kinds of chord whose notes fit on three neighboring strings, and those that spread over four. */
@@ -414,7 +410,7 @@ export function shapesFor(c: Chord): Shape[] {
     const { bass, ...plain } = c;
     const own = shapesFor(plain);
     const kind = `${c.type.like ?? c.type.id}/${(pitchOf(bass.note) - pitchOf(c.root) + 12) % 12}`;
-    const shapes = slashShapes(c, pitchOf(bass.note), own.filter((s) => s.group !== 'inversion').map((s) => s.frets)).map(({ group, frets, fingers }) => describe(c, `${kind}:${frets.map((f) => f ?? 'x').join('.')}`, group, { frets, fingers }));
+    const shapes: Shape[] = slashShapes(c, pitchOf(bass.note), own.filter((s) => s.group !== 'inversion').map((s) => s.frets)).map(({ group, frets, cost }) => ({ ...describe(c, `${kind}:${frets.map((f) => f ?? 'x').join('.')}`, group, { frets, fingers: fingersOf(frets)! }), cost }));
     // the small shapes on neighboring strings that have this bass
     if (shapes.length) shapes.push(...own.filter((s) => s.group === 'inversion' && s.bass === bass.degree && !shapes.some((o) => s.frets.every((f, i) => f == null || f === o.frets[i]))));
     cache.set(key, shapes);
@@ -443,8 +439,9 @@ export function shapesFor(c: Chord): Shape[] {
   // a moveable shape that has reached the nut is an open chord
   for (const s of shapes) if (s.frets.includes(0)) s.group = 'open';
   for (const { frets, set, turn } of inversions(root, c.type)) {
-    const p = { frets, fingers: fingerSmall(frets) };
-    if (isReachable(p)) add(`${kind}:i${set}${turn}`, 'inversion', p);
+    const fingers = fingersOf(frets);
+    // with four notes at most, no finger but the index has to hold down two strings
+    if (fingers && isReachable({ frets, fingers }) && fingers.every((g, i) => !g || g === 1 || fingers.indexOf(g) === i)) add(`${kind}:i${set}${turn}`, 'inversion', { frets, fingers });
   }
   const order: ShapeGroup[] = ['open', 'E', 'A', 'D', 'inversion'];
   shapes.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));

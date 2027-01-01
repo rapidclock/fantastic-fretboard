@@ -16,6 +16,7 @@ describe('naming the notes on the neck', () => {
     ['x x 0 1 0 1', 'Ddim7'], ['x 3 5 4 4 3', 'Cm(maj7)'], ['x 3 2 3 3 3', 'C9'], ['3 x 3 4 5 x', 'G13'],
     ['3 0 2 2 1 0', 'Am/G C6/G'], ['x 1 2 0 1 0', 'C/B♭'], ['3 x 3 4 4 6', 'G7♯5♯9'], ['x 7 6 7 8 8', 'E7♯5♯9'], ['x 7 6 7 6 8', 'E7♯5♭9'], ['x 3 2 3 3 4', 'C9♯5'], ['x 3 2 3 3 2', 'C9♯11'], ['3 x 3 4 5 4', 'G13♭9'], ['x 3 2 3 2 2', 'C7♭5♭9'],
     ['3 x 3 5 5 5', 'Fmaj7/G G13sus4'], ['x 3 3 0 1 0', 'Cadd11'], ['3 2 0 0 1 3', 'Gadd11'], ['3 5 3 x x x', 'G7'], ['x 3 5 4 x x', 'Cmaj7'],
+    ['x 0 0 2 1 0', 'Am(add11)'], ['0 0 2 0 0 0', 'Em(add11)'], ['x 5 5 7 6 5', 'Dm(add11)'], ['x 3 2 2 3 3', 'C6/9'], ['x 3 2 2 3 x', 'C6/9'],
   ])('%s is %s', (frets, expected) => {
     const list = expected.split(' ');
     expect(names(frets).slice(0, list.length)).toEqual(list);
