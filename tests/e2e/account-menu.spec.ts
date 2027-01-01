@@ -34,10 +34,13 @@ async function logIn(page: Page, email: string, more = {}) {
 test('open pages fetch nothing from Google until the menu is opened', async ({ page }) => {
   const elsewhere: string[] = [];
   page.on('request', (r) => new URL(r.url()).hostname !== 'localhost' && elsewhere.push(r.url()));
+  const drawings: string[] = [];
+  page.on('request', (r) => /google/i.test(r.url()) && drawings.push(r.url()));
   await page.goto(OPEN);
   await expect(logInButton(page)).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(elsewhere).toEqual([]);
+  expect(drawings).toEqual([]);
   expect(await page.evaluate(() => 'signInAs' in window)).toBe(false);
   await accountButton(page).click();
   await expect(button(page, 'Sign in with Google')).toBeVisible();
@@ -84,7 +87,7 @@ test('without a connection, the menu says so, and it works once the page is load
   await page.route('**/_astro/*.js', (r) => r.abort());
   await accountButton(page).click();
   await button(page, 'Sign in with Google').click();
-  await expect(page.locator('#account-say')).toContainText("That didn't load.");
+  await expect(page.locator('#account-say')).toContainText("That didn’t load.");
   await expect(button(page, 'Sign in with Google')).not.toHaveAttribute('aria-busy');
   await page.unroute('**/_astro/*.js');
   await logIn(page, newEmail());
@@ -92,7 +95,7 @@ test('without a connection, the menu says so, and it works once the page is load
   await page.waitForLoadState('networkidle');
   await page.route('**/_astro/*.js', (r) => r.abort());
   await logOut(page);
-  await expect(page.locator('#account-say')).toContainText("You're still logged in.");
+  await expect(page.locator('#account-say')).toContainText("You’re still logged in.");
   await expect(button(page, 'Log out')).toBeVisible();
   await page.unroute('**/_astro/*.js');
   await page.reload();
@@ -103,7 +106,7 @@ test('without a connection, the menu says so, and it works once the page is load
 test('open pages fetch only the picture for someone who is logged in', async ({ page }) => {
   await pictures(page);
   await logIn(page, newEmail(), { picture: PICTURE });
-  await expect(page.getByText("This account isn't approved yet.")).toBeVisible();
+  await expect(page.getByText("This account isn’t approved yet.")).toBeVisible();
   await page.goto('privacy/');
   await page.waitForLoadState('networkidle'); // the last page may still have been loading Google's part
   const elsewhere = new Set<string>();
@@ -150,6 +153,17 @@ test('shows the picture and the name from Google on every page at once', async (
   await expect(page.locator('#account-menu .who')).toContainText(email);
 });
 
+test('a long address breaks where it is easy to read, and fits a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const email = `a-player-with-a-long-name.${newEmail()}`;
+  await logIn(page, email, { name: 'Sam Rivera' });
+  const line = page.locator('#account-menu [data-account="email"]');
+  await expect(line).toHaveText(email);
+  expect(await line.evaluate((e) => [...e.querySelectorAll('wbr')].map((b) => [b.previousSibling!.textContent!.at(-1), b.nextSibling!.textContent![0]]))).toContainEqual(['@', 'e']);
+  expect(await page.locator('#account-menu .panel').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
 test('shows the first letter when there is no picture or it does not load', async ({ page }) => {
   await pictures(page, false);
   const email = newEmail();
@@ -166,7 +180,7 @@ test('shows the first letter when there is no picture or it does not load', asyn
 test('someone who is not approved is told so, and can still open the settings and log out', async ({ page }) => {
   const email = newEmail();
   await logIn(page, email);
-  await expect(page.getByText("This account isn't approved yet.")).toBeVisible();
+  await expect(page.getByText("This account isn’t approved yet.")).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-inside');
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('main').getByText(email)).toBeVisible();
@@ -237,6 +251,10 @@ test('an account is only deleted after the exact words, and the safe way out is 
   await button(page, 'Save a backup first').click();
   const file = await (await download).path();
   await expect(box).toContainText('Saving it as');
+  await page.keyboard.press('Escape');
+  await button(page, 'Delete account').click();
+  await expect(box).toContainText('A file with your trainer progress, which you can restore later.');
+  await expect(box).not.toContainText('Saving it as');
 
   await button(page, 'Continue').click();
   await expect(box).toHaveAccessibleName('Last step');
@@ -300,6 +318,24 @@ test('someone taken off the list can take a backup of what this browser still ha
   await expect(page.getByRole('dialog')).toContainText('on 2 spots');
 });
 
+test('deletes everything in one step, or nothing', async ({ page }) => {
+  const { uid } = await openTrainer(page);
+  await practiceFrom(page, uid, progress);
+  await startDeleting(page);
+  const commits = /:8080\/.*:commit/;
+  const asked: string[] = [];
+  await page.route(commits, (r) => (asked.push(r.request().postData() ?? ''), r.abort()));
+  await button(page, 'Delete forever').click();
+  await expect(page.locator('#delete-say')).toHaveText('That didn’t work. Check your connection, then try again.');
+  expect(asked[0]).toContain(`/progress/${uid}`);
+  expect(asked[0]).toContain(`/preferences/${uid}`);
+  expect(Object.keys((await onlineProgress(uid)).it)).toHaveLength(2);
+  await page.unroute(commits);
+  await page.route(/:8080\//, (r) => r.fulfill({ status: 429, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify({ error: { code: 429, message: 'Quota exceeded.', status: 'RESOURCE_EXHAUSTED' } }) }));
+  await button(page, 'Delete forever').click();
+  await expect(page.locator('#delete-say')).toContainText('It starts fresh at midnight Pacific time.');
+});
+
 test('says so when only the sign-in is left, and a second try finishes it', async ({ page }) => {
   const { uid } = await openTrainer(page);
   await practiceFrom(page, uid, progress);
@@ -351,7 +387,7 @@ for (const colorScheme of ['light', 'dark'] as const)
     await expect(button(page, 'Sign in with Google')).toBeVisible();
     await check('logged out');
     await signInAs(page, email, { name: 'Maximiliana '.repeat(5).trim(), picture: PICTURE });
-    await expect(page.getByText("This account isn't approved yet.")).toBeVisible();
+    await expect(page.getByText("This account isn’t approved yet.")).toBeVisible();
     await check('logged in');
     await page.goto('settings/');
     await button(page, 'Delete account').waitFor();

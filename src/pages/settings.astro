@@ -7,9 +7,9 @@ import GoogleButton from '../components/GoogleButton.astro';
 <Base title="Settings | Fantastic Fretboard" description="Your account on Fantastic Fretboard." noindex>
   <div class="wrap page">
     <h1 tabindex="-1">Settings</h1>
-    <div class="closed" data-state="checking"><p>One moment.</p></div>
-    <div class="closed" data-state="out" hidden><p>Log in to see your settings.</p><GoogleButton class="enter" /></div>
     <p id="settings-say" role="status"></p>
+    <div class="closed needs-script" data-state="checking"><p>One moment.</p></div>
+    <div class="closed needs-script" data-state="out" hidden><p>Log in to see your settings.</p><GoogleButton class="enter" /></div>
     <div data-state="in" hidden>
       <section aria-labelledby="account-title">
         <h2 id="account-title">Account</h2>
@@ -18,13 +18,13 @@ import GoogleButton from '../components/GoogleButton.astro';
       <section aria-labelledby="delete-title">
         <h2 id="delete-title">Delete account</h2>
         <div>
-          <p>Erases your progress, preferences and <span class="together">sign-in</span> details. This can't be undone.</p>
+          <p>Erases your progress, preferences and <span class="together">sign-in</span> details. This can’t be undone.</p>
           <button class="btn" id="delete-start" type="button">Delete account</button>
         </div>
       </section>
     </div>
   </div>
-  <noscript><style is:inline>.closed { display: none !important; }</style><p class="wrap">This page needs JavaScript. Turn it on in your browser and reload.</p></noscript>
+  <noscript><p class="wrap">This page needs JavaScript. Turn it on in your browser and reload.</p></noscript>
 
   <dialog id="delete-box" aria-labelledby="delete-ask">
     <form method="dialog">
@@ -46,6 +46,10 @@ import GoogleButton from '../components/GoogleButton.astro';
       <div class="ends"><button class="btn stay">Keep my account</button><button class="btn danger" id="delete-now" type="button" disabled>Delete forever</button></div>
     </form>
   </dialog>
+
+  <script>
+    import '../lib/account/settings';
+  </script>
 </Base>
 <style>
   .page { padding-top: clamp(18px, 3vw, 44px); }
@@ -79,6 +83,3 @@ import GoogleButton from '../components/GoogleButton.astro';
   @media (max-width: 760px) { section { grid-template-columns: 1fr; } }
   @media (max-width: 480px) { #delete-keep { grid-template-columns: 1fr; } .ends .btn { flex: 1 1 100%; } }
 </style>
-<script>
-  import '../lib/account/settings';
-</script>

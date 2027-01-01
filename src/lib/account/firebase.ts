@@ -5,8 +5,12 @@
  * side, not here.
  */
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, deleteUser, getAuth, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopup, reload, signInWithCredential, signInWithPopup, signOut } from 'firebase/auth';
-import { connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, runTransaction, serverTimestamp } from 'firebase/firestore/lite';
+import {
+  browserLocalPersistence, browserPopupRedirectResolver, browserSessionPersistence, connectAuthEmulator, deleteUser, getAuth, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged,
+  reauthenticateWithPopup, reload, signInWithCredential, signInWithPopup, signOut,
+} from 'firebase/auth';
+import { connectFirestoreEmulator, doc, getDoc, getFirestore, runTransaction, serverTimestamp, writeBatch } from 'firebase/firestore/lite';
+import { readNote } from './note';
 
 /** True only in the build that the browser tests use, which talks to a pretend Firebase on the same computer. */
 const PRETEND = !!import.meta.env.PUBLIC_EMULATORS;
@@ -24,7 +28,13 @@ const app = initializeApp(
         appId: '1:322052160320:web:64dbf6afa5d6407ac398a5',
       },
 );
-const auth = getAuth(app);
+/**
+ * In Safari and on phones, Firebase fetches what Google's window needs before it looks who is signed in. Someone whom a
+ * locked page expects to come straight in doesn't need the window, and would wait for it each time. For everyone else it
+ * has to be there before the press, or the browser blocks the window.
+ */
+export const isWindowReady = !(globalThis.document?.getElementById('gate') && readNote()?.approved);
+const auth = isWindowReady ? getAuth(app) : initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] });
 const db = getFirestore(app);
 
 if (PRETEND) {
@@ -56,12 +66,13 @@ const google = (hint?: string) => {
 };
 
 /** Opens Google's window. Has to be called straight from a press, or browsers block it. */
-export const signIn = async (): Promise<void> => void (await signInWithPopup(auth, google()));
+export const signIn = async (): Promise<void> => void (await signInWithPopup(auth, google(), browserPopupRedirectResolver));
 export const leave = (): Promise<void> => signOut(auth);
 
 /** A Firebase error's short code, such as "permission-denied" or "auth/popup-blocked". */
 export const codeOf = (e: unknown): string => (e as { code?: string } | null)?.code ?? '';
 
+export const USED_UP = 'The site has used up its free daily allowance. It starts fresh at midnight Pacific time.';
 /** What to tell someone whose sign-in failed. Empty when they closed the window themselves. */
 export function signInProblem(e: unknown): string {
   switch (codeOf(e)) {
@@ -70,9 +81,9 @@ export function signInProblem(e: unknown): string {
     case 'auth/user-cancelled':
       return '';
     case 'auth/popup-blocked':
-      return "Your browser blocked Google's sign-in window. Allow pop-ups for this site, then try again.";
+      return "Your browser blocked Google’s sign-in window. Allow pop-ups for this site, then try again.";
     case 'auth/network-request-failed':
-      return "Google couldn't be reached. Check your connection, then try again.";
+      return "Google couldn’t be reached. Check your connection, then try again.";
     case 'auth/user-mismatch':
       return 'That was a different Google account. Choose the one you are signed in with here.';
     case 'auth/requires-recent-login':
@@ -81,9 +92,11 @@ export function signInProblem(e: unknown): string {
       return 'This account has been turned off.';
     case 'auth/unauthorized-domain':
     case 'auth/operation-not-allowed':
-      return "Google sign-in isn't set up correctly on this site. That is a problem with the site, not with your account.";
+      return "Google sign-in isn’t set up correctly on this site. That is a problem with the site, not with your account.";
+    case 'resource-exhausted':
+      return USED_UP;
     default:
-      return "That didn't work. Try again in a moment.";
+      return "That didn’t work. Check your connection, then try again.";
   }
 }
 
@@ -114,8 +127,12 @@ export const readStored = async (what: Stored, { uid }: Account): Promise<string
  * Reads something of someone's and replaces it in one step, so that two
  * devices saving at once can't undo each other. `change` gets what is online,
  * or null, and returns what should be there, or null to leave it alone.
+ * `look` is for when there is most likely nothing to change: it looks first,
+ * because a transaction takes one more trip to Google even then.
  */
-export async function updateStored(what: Stored, { uid }: Account, change: (online: string | null) => string | null): Promise<void> {
+export async function updateStored(what: Stored, account: Account, change: (online: string | null) => string | null, look = false): Promise<void> {
+  if (look && change(await readStored(what, account)) == null) return;
+  const { uid } = account;
   const place = doc(db, what, uid);
   const field = STORED[what];
   await runTransaction(db, async (t) => {
@@ -127,23 +144,21 @@ export async function updateStored(what: Stored, { uid }: Account, change: (onli
   });
 }
 
-/**
- * Firebase deletes an account only within a few minutes of signing in, so this
- * asks for the sign-in again when it was longer ago. May open Google's window.
- */
+/** Firebase deletes an account only within a few minutes of signing in. When that was longer ago, Google's window asks again. */
+export const hasToConfirm = (): boolean => Date.now() - (Date.parse(auth.currentUser?.metadata.lastSignInTime ?? '') || 0) > 3 * 60_000;
 export async function confirmAccount(): Promise<void> {
   const user = auth.currentUser;
-  const signedIn = Date.parse(user?.metadata.lastSignInTime ?? '') || 0;
-  if (user && Date.now() - signedIn > 3 * 60_000) await reauthenticateWithPopup(user, google(user.email ?? undefined));
+  if (user && hasToConfirm()) await reauthenticateWithPopup(user, google(user.email ?? undefined), browserPopupRedirectResolver);
 }
-/** Deletes everything the database keeps for someone. */
+/** Deletes everything the database keeps for someone, or nothing when that fails. */
 export async function deleteStored({ uid }: Account): Promise<void> {
-  await deleteDoc(doc(db, 'progress', uid));
+  const remove = (...all: Stored[]) => all.reduce((batch, what) => batch.delete(doc(db, what, uid)), writeBatch(db)).commit();
   try {
-    await deleteDoc(doc(db, 'preferences', uid));
+    await remove('progress', 'preferences');
   } catch (e) {
     // refused only while the published rules don't know about preferences yet, and then there are none
     if (codeOf(e) !== 'permission-denied') throw e;
+    await remove('progress');
   }
 }
 export async function deleteAccount(): Promise<void> {

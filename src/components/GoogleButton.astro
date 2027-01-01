@@ -5,7 +5,7 @@ import light from '../assets/google-sign-in-light.svg?url';
 interface Props { class?: string }
 const { class: more } = Astro.props;
 ---
-<button class:list={['google', more]} type="button" aria-label="Sign in with Google"><img class="by-day" src={light} alt="" width="216" height="48" /><img class="by-night" src={dark} alt="" width="216" height="48" /></button>
+<button class:list={['google', more]} type="button" aria-label="Sign in with Google"><img class="by-day" src={light} alt="" width="216" height="48" loading="lazy" /><img class="by-night" src={dark} alt="" width="216" height="48" loading="lazy" /></button>
 <style>
   .google { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 5px; line-height: 0; }
   .google:hover { box-shadow: 0 1px 5px #0000004d; }
