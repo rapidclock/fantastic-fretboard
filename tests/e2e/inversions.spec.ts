@@ -481,6 +481,28 @@ test('the tabs fit on a phone with larger letters', async ({ page, isMobile }) =
   }
 });
 
+test('the bass keeps the color of its interval and has its name below it, in the same height', async ({ page, isMobile }) => {
+  await open(page, '#chord=C-7s11');
+  if (isMobile) await page.setViewportSize({ width: 320, height: 800 });
+  const look = () => page.locator('#formula .tone').evaluateAll((all) => all.map((e) => [getComputedStyle(e).backgroundColor, e.getBoundingClientRect().height]));
+  const before = await look();
+  // a full color, a softer shade, and the narrowest note
+  for (const [bass, at] of [['G', 2], ['Bb', 3], ['Fs', 4]] as const) {
+    await page.evaluate((h) => (location.hash = h), `#chord=C-7s11-${bass}`);
+    const label = page.locator('#formula .tone').nth(at).getByText('BASS', { exact: true });
+    await expect(label).toBeVisible();
+    await expect(page.locator('#formula').getByText('BASS', { exact: true })).toHaveCount(1);
+    expect(await look()).toEqual(before);
+    const [room, over] = await label.evaluate((e) => {
+      const words = document.createRange();
+      words.selectNodeContents(e);
+      return [e.getBoundingClientRect().width - words.getBoundingClientRect().width, e.previousElementSibling!.getBoundingClientRect().bottom - e.getBoundingClientRect().top];
+    });
+    expect(room).toBeGreaterThan(0);
+    expect(over).toBeLessThanOrEqual(0);
+  }
+});
+
 test('the lowest note can be read in high contrast', async ({ page, isMobile }) => {
   test.skip(isMobile);
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });

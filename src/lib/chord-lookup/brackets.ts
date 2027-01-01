@@ -92,8 +92,8 @@ export function bracketsFrom(from: number, tones: readonly Tone[], hasRoof: bool
 /* Heights in pixels. They are the same for every chord, so that nothing moves from one to the next. */
 /** From the top of the page's switch down to the notes, where the brackets above them have room beside the page's title. */
 const ROOF = 100;
-const NOTES = 69;
-const NOTES_PHONE = 62;
+const NOTES = 76;
+const NOTES_PHONE = 69;
 /** Below the notes: one line of brackets, or all of them. */
 const LINE = 33;
 const BELOW = 123;
@@ -336,7 +336,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
       notes.innerHTML = tones.map((t) => {
         const kind = t.bass ? 'bass' : t.missing ? 'out' : t.degree === '1' ? 'root' : '';
         const more = t.bass ? ', in the bass' : t.missing ? ', not played' : '';
-        return `<button type="button" class="tone ${tintAt(t.degree)} ${kind}${t.degree.length > 2 ? ' long' : ''}" title="Show its intervals"><small class="sr-only">${spoken(t.degree)}, ${spoken(t.note)}${more}</small><b aria-hidden="true">${t.degree}</b><span aria-hidden="true">${t.note}</span></button>`;
+        return `<button type="button" class="tone ${tintAt(t.degree)} ${kind}${t.degree.length > 2 ? ' long' : ''}" title="Show its intervals"><small class="sr-only">${spoken(t.degree)}, ${spoken(t.note)}${more}</small><b aria-hidden="true">${t.degree}</b><span aria-hidden="true">${t.note}</span>${t.bass ? '<i aria-hidden="true">BASS</i>' : ''}</button>`;
       }).join('');
       // another shape of the same chord keeps the two notes, without playing them
       choose(pair, false);
