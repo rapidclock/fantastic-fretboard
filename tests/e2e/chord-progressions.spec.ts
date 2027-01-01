@@ -418,6 +418,7 @@ test('on a phone, a progression opens by itself and goes back to the same place 
 
 for (const colorScheme of ['light', 'dark'] as const)
   test(`is accessible and fits in ${colorScheme}`, async ({ page }) => {
+    test.slow(); // six looks at a long page
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await open(page, '', `${'long'.repeat(12)}-${newEmail()}`);
     for (const [view, name] of [['', 'Generic'], ['#IV-iv-I', 'Generic'], ['#descending-bass', 'C sharp or D flat'], ['#bVI-bIII-bVII-IV-I', 'D sharp or E flat'], ['#I-III7-vi-I7-IV-V', 'F sharp or G flat'], ['#12-bar', 'G']]) {

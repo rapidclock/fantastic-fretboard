@@ -518,6 +518,7 @@ test('Notes and Degrees can be changed while it plays', async ({ page }) => {
 
 test('on a phone, the notes that play are in view until someone scrolls', async ({ page, isMobile }) => {
   test.skip(!isMobile);
+  test.slow(); // it listens to three patterns
   await listen(page);
   await openLocked(page, 'theory/scales/');
   for (const [path, height] of [['theory/scales/', 659], ['theory/scales/#scale=E-major', 553], ['theory/arpeggios/#arpeggio=C-maj7', 553]] as const) {

@@ -513,6 +513,7 @@ test('the lowest note can be read in high contrast', async ({ page, isMobile }) 
 
 for (const colorScheme of ['light', 'dark'] as const)
   test(`is accessible and fits in ${colorScheme}`, async ({ page }) => {
+    test.slow();
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await open(page, '#inversions=C-maj', `${'long'.repeat(12)}-${newEmail()}`);
     for (const view of ['#inversions=C-maj-G', '#inversions=Cs-m7b5', '#inversions=Ab-maj-Bb', '#inversions=F-maj13-E', '#inversions=Cs-mmaj9-G', '#inversions=A-5-E']) {

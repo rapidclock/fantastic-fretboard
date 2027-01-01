@@ -720,6 +720,7 @@ test('gives each idea in a hint a line of its own', async ({ page }) => {
 
 test('fits every question on a phone without scrolling', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phones only');
+  test.slow(); // 24 questions
   await page.addInitScript(() => (navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream));
   for (const [width, height] of [[390, 664], [375, 553], [320, 568], [568, 320], [667, 331], [740, 360]]) {
     await page.setViewportSize({ width, height });
