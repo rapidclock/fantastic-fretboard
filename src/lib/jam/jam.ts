@@ -2,7 +2,7 @@
 import type { Progression } from '../../data/progressions';
 import { chordType, over, type Chord } from '../harmony/chords';
 import { chordAt, keyNotes, keysOn, type Key, type Mode } from '../harmony/keys';
-import { degreeBetween, noteAt, pitchOf, type Degree, type NoteName } from '../harmony/notes';
+import { bassBelow, degreeBetween, noteAt, pitchOf, type Degree, type NoteName } from '../harmony/notes';
 import { isMinorStep } from '../harmony/palette';
 import { romanOf, scaleNotes } from '../harmony/scales';
 import { barsOf } from '../progressions/related';
@@ -86,7 +86,12 @@ export function chordOf(key: Key, { degree, type, bass }: Slot): Chord {
   const c = chordAt(key, degree, type);
   return bass ? over(c, pitchOf(noteAt(key.tonic, bass))) : c;
 }
-export const slotOf = (key: Key, c: Chord): Slot => ({ degree: degreeBetween(key.tonic, c.root), type: c.type.id, ...(c.bass ? { bass: degreeBetween(key.tonic, c.bass.note) } : {}) });
+/** How a note is counted from the home note: as it is written, or as usual if nobody would count it like that: the A♯ of someone who types "A♭ A♯" would need two signs, and the A♭ of "A♭ Am" would be a ♭1. */
+function degreeIn({ tonic }: Key, note: NoteName): Degree {
+  const written = degreeBetween(tonic, note);
+  return /^(♯?1|[♭♯]?[2-7])$/u.test(written) ? written : bassBelow(tonic, pitchOf(note)).degree;
+}
+export const slotOf = (key: Key, c: Chord): Slot => ({ degree: degreeIn(key, c.root), type: c.type.id, ...(c.bass ? { bass: degreeIn(key, c.bass.note) } : {}) });
 export const romanFor = (key: Key, { degree, type, bass }: Slot): string => romanOf(degree, chordType(type), isMinorStep(key.mode, degree)) + (bass ? `/${bass}` : '');
 
 /** Where a chord stands to the key: home, one of its own chords, or from outside. The blues has no outside. */

@@ -18,6 +18,7 @@ const move = (a: number, b: number) => Math.max(0, Math.abs(a - b) - 1);
 /** With the right note in the bass and all the others, if there are such shapes. */
 function choices(c: Chord): Shape[] {
   const all = shapesFor(c);
+  if (!all.length && c.bass) return choices({ ...c, bass: undefined }); // no hand can reach it, and the band has a bass
   const right = all.filter((s) => (c.bass ? s.bass === c.bass.degree && (s.frets[0] != null || s.frets[1] != null) : s.bass === '1' && s.group !== 'inversion'));
   const whole = right.filter((s) => !s.missing.length);
   return whole.length ? whole : right.length ? right : all;
