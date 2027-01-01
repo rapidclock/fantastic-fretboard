@@ -26,7 +26,7 @@ const FADE = { bass: 0.045, guitar: 0.05, short: 0.03, hush: 0.03, string: 0.015
 const GONE = 8;
 
 interface Voice {
-  /** What it is played on. The next note on the same string ends it. */
+  /** The string that it is played on. The next note there ends it. */
   on: string;
   out: number;
   clip: Clip;
@@ -88,7 +88,8 @@ export class Sampler {
   }
   /** Drum sticks before the music, played on the rim. They are heard even with the drums off. */
   count(at: number, weight: 'bar' | 'beat' | 'inside'): void {
-    this.begin(`drums rim-${weight === 'inside' ? 0 : 1}-${weight === 'bar' ? 0 : 1}`, 'count', { at: Math.round(at), gain: { bar: 2.6, beat: 2, inside: 1.5 }[weight] });
+    const [hit, gain] = { bar: ['1-0', 2.6] as const, beat: ['1-1', 2] as const, inside: ['0-0', 1.5] as const }[weight];
+    this.begin(`drums rim-${hit}`, 'count', { at: Math.round(at), gain });
   }
   /** Bass and guitar stop. */
   rest(at: number): void {
@@ -101,13 +102,11 @@ export class Sampler {
   }
 
   private hit(lane: Lane, vel: number, level: number, at: number): void {
-    const { layers, takes } = HITS[lane];
-    const layer = Math.min(layers - 1, Math.floor(vel * layers * 1.02));
+    const takes = HITS[lane];
+    const place = Math.min(vel * 1.02, 0.999) * takes.length;
+    const layer = Math.floor(place);
     // within a layer a softer hit is only a little softer: the recording of the next layer does the rest
-    const inside = (vel * layers) % 1;
-    // the foot closes the hi-hat
-    const stop = lane === 'hat' || lane === 'foot' ? ['open'] : [];
-    this.begin(`drums ${lane}-${layer}-${this.take(lane + layer, takes[layer])}`, 'drums', { on: lane, at, gain: level * DRUM[lane] * (0.82 + 0.24 * inside), stop, fade: FADE.plucked });
+    this.begin(`drums ${lane}-${layer}-${this.take(lane + layer, takes[layer])}`, 'drums', { at, gain: level * DRUM[lane] * (0.82 + 0.24 * (place - layer)) });
   }
   private bass(midi: number, which: keyof typeof BASSES, gain: number, at: number, until: number): void {
     const [low, high] = BASSES[which];

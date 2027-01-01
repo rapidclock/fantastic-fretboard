@@ -1,12 +1,12 @@
 /** The neck, and what someone plays on it: lead or rhythm, and where. */
 import { play, wakeAudio } from '../audio';
+import type { Position } from '../progressions/voicings';
 import { isTall } from '../screen';
 import { $ } from './dom';
 import type { JamPage } from './page';
 import { fretsFor, saidOf, sceneFor } from './scene';
 import type { LeadPlace, Role } from './settings';
 import { Stage } from './stage';
-import type { Place } from './voices';
 
 export class NeckPart {
   private readonly neck = $('neck') as unknown as SVGSVGElement;
@@ -23,8 +23,8 @@ export class NeckPart {
       const { s } = page;
       page.arrive();
       if (name === 'role') s.role = value as Role;
-      else if (s.role === 'rhythm') s.rhythm = value as Place;
-      else if (isTall()) s.lead.tall = value as Place;
+      else if (s.role === 'rhythm') s.rhythm = value as Position;
+      else if (isTall()) s.lead.tall = value as Position;
       else s.lead.wide = value as LeadPlace;
       page.refresh();
     });

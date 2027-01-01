@@ -37,9 +37,11 @@ export class Sounds {
   /** What is ready and hasn't been taken yet. */
   private ready: [name: string, clip: Clip][] = [];
 
-  /** Everything that a song can ask for. Fails without a connection, and can be tried again. */
+  /** Everything that a song can ask for. Fails if some of it didn't come, and can be tried again. */
   async load(song: Song): Promise<void> {
-    await Promise.all(INSTRUMENTS[song.style].flatMap((instrument) => (instrument === 'nylon' ? spotsIn(song).map(({ string, fret }) => this.nylon(string, Math.min(fret, 12))) : this.instrument(instrument))));
+    const all = INSTRUMENTS[song.style].flatMap((instrument) => (instrument === 'nylon' ? spotsIn(song).map(({ string, fret }) => this.nylon(string, Math.min(fret, 12))) : this.instrument(instrument)));
+    const failed = (await Promise.allSettled(all)).find((one) => one.status === 'rejected');
+    if (failed) throw failed.reason;
   }
   /** The files of all instruments, for when someone picks another style. */
   fetchAll(): void {

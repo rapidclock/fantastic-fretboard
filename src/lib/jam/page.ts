@@ -71,7 +71,7 @@ export class JamPage {
     this.saved = new SavedJams(kept);
     this.s = readSettings(kept, this.saved);
     this.jam = new Session(this.s, (to) => this.band.moved(to));
-    this.band = new Band(() => this.now, (silent) => this.transport.ended(silent));
+    this.band = new Band(() => this.now, (silent) => this.transport.ended(silent), (some) => this.transport.lacks(some));
     this.band.seat(this.s.on);
     setLevel(LEVEL);
     this.cards = new Cards(this);

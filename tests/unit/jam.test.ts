@@ -16,7 +16,7 @@ import { STYLES } from '../../src/lib/jam/styles';
 import { TEMPO, keyIn, tuneFrom, tuneText, type Tune } from '../../src/lib/jam/text';
 import { TIMES, lasting } from '../../src/lib/jam/times';
 import { isTooLong, readChord, readLine } from '../../src/lib/jam/typed';
-import { nameFor, shapesForLoop, type Place } from '../../src/lib/jam/voices';
+import { nameFor, shapesForLoop } from '../../src/lib/jam/voices';
 import { homeName, wholeIn } from '../../src/lib/progressions/keys';
 import { barsOf } from '../../src/lib/progressions/related';
 import { midiAt } from '../../src/lib/theory';
@@ -91,7 +91,7 @@ describe('the chords of a jam', () => {
       for (let home = 0; home < 12; home += 1) {
         const one = jamOf(p);
         const loop = tilesOf(keyOf(one, home), one).map((t) => t.chord!);
-        const place = (['low', 'middle', 'high'] as Place[])[home % 3];
+        const place = (['low', 'middle', 'high'] as const)[home % 3];
         const shapes = shapesForLoop(loop, place);
         for (const c of loop) {
           const { frets } = shapes.get(nameFor(c))!;

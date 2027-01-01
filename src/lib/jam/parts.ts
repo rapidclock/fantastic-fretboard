@@ -3,7 +3,7 @@ import type { Chord } from '../harmony/chords';
 import { semitonesOf } from '../harmony/notes';
 import type { Member } from './styles';
 
-export type Lane = 'kick' | 'snare' | 'rim' | 'hat' | 'foot' | 'open' | 'ride' | 'crash';
+export type Lane = 'kick' | 'snare' | 'rim' | 'hat' | 'foot' | 'ride' | 'crash';
 export interface Note {
   who: Member;
   /** Beats from the start of the bar. */

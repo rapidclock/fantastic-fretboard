@@ -276,9 +276,10 @@ export class Session {
    * also brings back the tempo and the band that it was saved with.
    */
   tuneFor(jam: Jam, home: NoteName, how: Partial<Omit<Tune, 'jam' | 'home'>> = {}): { tune: Tune; written?: Jam } {
-    const { time = this.s.time, bpm = this.s.bpm, style } = how;
-    const { each, styled, style: now } = this.s;
-    const { beats } = timeOf(time);
+    const { time = this.s.time, style } = how;
+    const { each, styled, paced, style: now } = this.s;
+    const { beats, bpm: slow } = timeOf(time);
+    const bpm = how.bpm ?? (paced || time === this.s.time ? this.s.bpm : slow);
     const made = fitted(jam, beats);
     const even = !how.time && each && evenLength(made) !== null && canLast(made, each) ? evenedOut(made, each) : null;
     // a blues brings its band, unless they picked one themselves

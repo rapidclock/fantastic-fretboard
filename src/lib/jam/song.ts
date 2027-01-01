@@ -36,7 +36,7 @@ export function songFor(list: readonly Tile[], bars: number, style: Style, key: 
     if (!chord) return;
     const before = list[i - 1]?.chord;
     if (!before || nameFor(before) !== nameFor(chord)) began = Math.ceil(at / time.beats);
-    const grip = gripFor(style, held(shapes.get(nameFor(chord))!));
+    const grip = gripFor(style, chord, held(shapes.get(nameFor(chord))!));
     const fits = fitting(key, chord);
     const end = at + beats;
     for (let from = at; from < end; ) {

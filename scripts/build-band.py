@@ -5,7 +5,7 @@ Needs numpy, scipy and ffmpeg. The folder of sources must hold four folders:
 
 drums      Virtuosity Drums by Versilian Studios and Karoryfer Lecolds, played by
            Austin McMahon, CC0 (https://versilian-studios.com/virtuosity-drums/).
-           The .flac files, such as "oh_hh_closed_vl2_rr1.flac": microphone and take.
+           The .flac files, such as "oh_hh_closed_vl3_rr1.flac": microphone and take.
 electric   "Bass Guitar YR" by FreePats, CC0 (https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html).
            The .flac files of samples/finger.
 guitar     "Electric Guitar FSBS (clean)" by FreePats, CC0
@@ -34,21 +34,20 @@ RATE = 44100
 CYMBALS = {'oh': 1.0, 'mid': 0.45}
 KICK = {'kickmic': 0.62, 'oh': 0.9, 'mid': 0.7}
 SNARE = {'snaremic': 0.55, 'oh': 0.8, 'mid': 0.35}
-# lane, microphones, seconds, how it is treated, and the takes from soft to hard
+# lane, microphones, seconds, how it is treated, and the takes from soft to hard. No band plays some of them so softly
 HITS = [
     ('kick', KICK, 0.5, lambda x: shelf(bell(bell(low_cut(x, 32), 68, 3, 1.0), 320, -5, 0.9), 2200, 7),
      [[f'kick_snon_vl{v}_rr{r}' for r in (1, 2, 3)] for v in (3, 4)]),
     ('snare', SNARE, 0.55, lambda x: shelf(bell(low_cut(x, 90), 210, 2, 1.1), 5000, 3),
-     [[f'snare_center_vl{v}' for v in takes] for takes in ((10, 14), (22, 24, 26), (30, 32, 34))]),
+     [[f'snare_center_vl{v}' for v in takes] for takes in ((), (22, 24, 26), (30, 32, 34))]),
     ('rim', SNARE, 0.4, lambda x: shelf(low_cut(x, 140), 3000, 3),
-     [[f'snare_crossstick_vl{v}' for v in takes] for takes in ((8, 10), (12, 14))]),
+     [[f'snare_crossstick_vl{v}' for v in takes] for takes in ((10,), (12, 14))]),
     ('hat', CYMBALS, 0.3, lambda x: shelf(low_cut(x, 320), 7000, 2),
-     [[f'hh_closed_vl{v}_rr{r}' for r in (1, 2, 3, 4)] for v in (2, 3, 4)]),
+     [[], *([f'hh_closed_vl{v}_rr{r}' for r in (1, 2, 3, 4)] for v in (3, 4))]),
     ('foot', CYMBALS, 0.35, lambda x: low_cut(x, 380),
-     [[f'hh_pedal_vl{v}_rr{r}' for r in (1, 2, 3)] for v in (2, 3)]),
-    ('open', CYMBALS, 0.7, lambda x: low_cut(x, 320), [[f'hh_half_vl3_rr{r}' for r in (1, 2)]]),
+     [[], [f'hh_pedal_vl3_rr{r}' for r in (1, 2, 3)]]),
     ('ride', CYMBALS, 1.7, lambda x: low_cut(x, 280),
-     [[f'ride_ride_vl{v}_rr{r}' for r in takes] for v, takes in ((1, (1, 2, 3, 4)), (2, (1, 2, 3, 4)), (3, (1, 2, 3)))]),
+     [[], *([f'ride_ride_vl{v}_rr{r}' for r in takes] for v, takes in ((2, (1, 2, 3, 4)), (3, (1, 2, 3))))]),
     ('crash', CYMBALS, 2.6, lambda x: low_cut(x, 200), [[f'crash_crash_vl3_rr{r}' for r in (1, 2)]]),
 ]
 # The lowest octave of the electric bass, as MIDI numbers

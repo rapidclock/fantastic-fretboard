@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROGRESSIONS } from '../../src/data/progressions';
-import { fitting, mergeChoices, writeChoices, type Choice } from '../../src/lib/account/preferences';
+import { fitting, hasRoom, mergeChoices, writeChoices, type Choice } from '../../src/lib/account/preferences';
 import { symbolOf } from '../../src/lib/harmony/chords';
 import { keyName } from '../../src/lib/harmony/keys';
 import { pitchOf } from '../../src/lib/harmony/notes';
@@ -14,7 +14,8 @@ import { keyIn, tuneFrom, type Tune } from '../../src/lib/jam/text';
 import { TIMES, timeOf, type Time } from '../../src/lib/jam/times';
 
 type Kept = Parameters<typeof writeChoices>[0];
-let clock = 0;
+// a time like the real ones, because they take room, too
+let clock = 1_800_000_000_000;
 /** What one device holds, as `Preferences` keeps it. */
 function device(from: Kept = {}) {
   let choices: Kept = { ...from };
@@ -24,6 +25,7 @@ function device(from: Kept = {}) {
       return value !== undefined && typeof value === typeof otherwise && (!allowed || allowed.includes(value)) ? value : otherwise;
     },
     set: (key: string, value: Choice) => void (choices = { ...choices, [key]: [value, ++clock] }),
+    hasRoom: (key: string, value: Choice) => hasRoom(choices, key, value),
     under: (prefix: string): [string, Choice][] => Object.entries(choices).filter(([key]) => key.startsWith(prefix)).sort(([, [, a]], [, [, b]]) => b - a).map(([key, [value]]) => [key.slice(prefix.length), value]),
   };
   const saved = new SavedJams(kept);
@@ -91,6 +93,18 @@ describe('a jam on the page', () => {
     expect(chart(jam)).toBe('G8 Em8 C8 D8');
     take(jam, jamOf(byId('I-vi-IV-V')), 'G', { time: '4/4', bpm: 90 });
     expect(chart(jam)).toBe('G Em C D');
+  });
+  it('has the usual tempo of a time signature that comes with the chords, unless someone set one', () => {
+    const { s, jam } = device().open();
+    jam.setTime('6/8');
+    take(jam, jamOf(byId('I-vi-IV-V')));
+    expect([s.time, s.bpm]).toEqual(['6/8', 60]);
+    take(jam, jamOf(byId('I-vi-IV-V')), 'G', { time: '4/4' });
+    expect([s.time, s.bpm]).toEqual(['4/4', 80]);
+    jam.setTime('6/8');
+    Object.assign(s, { bpm: 66, paced: true });
+    take(jam, jamOf(byId('I-vi-IV-V')), 'G', { time: '4/4' });
+    expect(s.bpm).toBe(66);
   });
   it('brings a blues its band, unless someone picked one', () => {
     const { s, jam } = device().open();
@@ -403,12 +417,19 @@ describe('saved jams', () => {
     expect(mac.names()).toEqual(['On the phone']);
   });
   it('leave room for everything else in an account', () => {
-    const one = device({ 'jam.written': ['p:I-V-vi-IV G 4/4 80 rock 1 1.5.6m.4', 1], ...Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`shape.maj.0/${i}`, ['maj/7:3.3.2.0.1.0', i + 2]])) } as Kept);
+    const now = Date.now();
+    const many = <T>(length: number, make: (i: number) => T) => Array.from({ length }, (_, i) => make(i));
+    const one = device({
+      'jam.written': ['p:I-V-vi-IV G 4/4 80 rock 1 1.5.6m.4', now], ...Object.fromEntries(many(300, (i) => [`shape.maj.0/${i}`, ['maj/7:3.3.2.0.1.0', now + i]])),
+      // as much as the small choices of all pages can take, and a good many rhythms
+      ...Object.fromEntries(many(30, (i) => [`some.choice-${i}`, ['the longest', now]])), ...Object.fromEntries(many(30, (i) => [`metronome.saved.Rhythm ${i}`, ['x'.repeat(45), now]])),
+    } as Kept);
     let count = 0;
-    while (one.saved.save(tune('1.5.6m.4'), `Jam number ${count + 1}`)) count++;
+    while (one.saved.save(tune('1.5.6m.4'), `Jam ${count + 1}`)) count++;
     expect(count).toBeGreaterThanOrEqual(35);
     const kept = fitting(one.choices());
     expect(writeChoices(kept).length).toBeLessThanOrEqual(9000);
+    expect(Object.keys(kept).filter((key) => /^(some|metronome)/.test(key))).toHaveLength(60);
     const other = device(kept);
     expect(other.names()).toHaveLength(count);
     // the next one fits once another is gone
@@ -417,6 +438,12 @@ describe('saved jams', () => {
     // favorite shapes and the marks of deleted ones make room, and no jam does
     for (let n = 0; n < 200; n++) other.saved.drop(other.saved.save(tune('1.5'), 'Gone')!);
     expect(device(fitting(other.choices())).names()).toHaveLength(count);
+  });
+  it('are about fifty with four chords each', () => {
+    const { saved } = device();
+    let count = 0;
+    while (saved.save(tune('1.5.6m.4'), `Slow evening ${count + 1}`)) count++;
+    expect(Math.round(count / 5) * 5).toBe(50);
   });
   it('are as long as they need to be', () => {
     const { saved } = device();

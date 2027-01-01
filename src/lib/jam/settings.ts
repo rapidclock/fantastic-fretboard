@@ -2,15 +2,15 @@
 import { PROGRESSIONS } from '../../data/progressions';
 import type { Preferences } from '../account/preferences';
 import { byId } from '../progressions/related';
+import type { Position } from '../progressions/voicings';
 import { jamOf, type Around, type Jam } from './jam';
 import type { SavedJams } from './saved';
 import { MEMBERS, type Member } from './styles';
 import { tuneFrom, tuneText, type Tune } from './text';
 import { TIMES, type Time } from './times';
-import type { Place } from './voices';
 
 export type Role = 'lead' | 'rhythm';
-export type LeadPlace = Place | 'whole';
+export type LeadPlace = Position | 'whole';
 export type LeadSays = 'notes' | 'degrees';
 export type RhythmSays = 'fingers' | LeadSays;
 export interface Settings extends Tune {
@@ -21,8 +21,8 @@ export interface Settings extends Tune {
   written?: Jam;
   role: Role;
   /** Where on the neck. A phone held upright has no room for all of it, so it has a place of its own. */
-  lead: { tall: Place; wide: LeadPlace };
-  rhythm: Place;
+  lead: { tall: Position; wide: LeadPlace };
+  rhythm: Position;
   leadSays: LeadSays;
   rhythmSays: RhythmSays;
   around: Around;
@@ -32,7 +32,7 @@ export interface Settings extends Tune {
   paced: boolean;
 }
 
-const PLACES: readonly Place[] = ['low', 'middle', 'high'];
+const PLACES: readonly Position[] = ['low', 'middle', 'high'];
 const LENGTHS = [0, 0.25, 0.5, 1, 2, 4];
 
 /** Where a jam comes from: "p:I-V-vi-IV" is one of the site's progressions and "s:k3f9" a saved one. A star says that its chords have been changed since. */
@@ -58,8 +58,8 @@ export function readSettings(kept: Pick<Preferences, 'get'>, saved: SavedJams): 
     each: kept.get('jam.each', 0, LENGTHS),
     ...(written ? { written } : {}),
     role: kept.get<Role>('jam.role', 'lead', ['lead', 'rhythm']),
-    lead: { tall: kept.get<Place>('jam.lead.phone', 'low', PLACES), wide: kept.get<LeadPlace>('jam.lead', 'whole', [...PLACES, 'whole']) },
-    rhythm: kept.get<Place>('jam.rhythm', 'low', PLACES),
+    lead: { tall: kept.get<Position>('jam.lead.phone', 'low', PLACES), wide: kept.get<LeadPlace>('jam.lead', 'whole', [...PLACES, 'whole']) },
+    rhythm: kept.get<Position>('jam.rhythm', 'low', PLACES),
     leadSays: kept.get<LeadSays>('jam.lead-says', 'notes', ['notes', 'degrees']),
     rhythmSays: kept.get<RhythmSays>('jam.rhythm-says', 'fingers', ['fingers', 'notes', 'degrees']),
     around: kept.get<Around>('jam.around', 'scale', ['scale', 'pentatonic', 'none']),

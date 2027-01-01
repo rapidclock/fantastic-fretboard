@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PROGRESSIONS } from '../../src/data/progressions';
-import { chord, symbolOf, type Chord } from '../../src/lib/harmony/chords';
-import { pitchOf } from '../../src/lib/harmony/notes';
+import { CHORD_TYPES, chord, over, symbolOf, type Chord } from '../../src/lib/harmony/chords';
+import { pitchOf, semitonesOf } from '../../src/lib/harmony/notes';
 import { newHand, walk } from '../../src/lib/jam/bass';
 import { Clock, ROUND, type Beat, type Plan } from '../../src/lib/jam/clock';
-import { GROOVES } from '../../src/lib/jam/drums';
-import { BASSES, HITS, INSTRUMENTS, RECORDED } from '../../src/lib/jam/instruments';
+import { INSTRUMENTS } from '../../src/lib/jam/instruments';
 import { aroundOf, barsIn, jamOf, keyOf, tilesOf, type Jam, type Slot } from '../../src/lib/jam/jam';
 import { fitted } from '../../src/lib/jam/lengths';
 import { seeded, type BarToPlay, type Lane, type Note } from '../../src/lib/jam/parts';
@@ -31,7 +30,7 @@ function rounds(song: Song, style: Style, each: (notes: Note[], bar: BarToPlay, 
     each(play(style, bar, hand), bar, b % song.bars.length);
   }
 }
-const isIn = (c: Chord) => new Set([...c.notes, ...(c.bass ? [c.bass.note] : [])].map(pitchOf));
+const pitchesOf = (c: Chord) => new Set([...c.notes, ...(c.bass ? [c.bass.note] : [])].map(pitchOf));
 const rootOf = (c: Chord) => pitchOf(c.bass?.note ?? c.root);
 const fifthOf = (c: Chord) => c.notes.filter((_, i) => /5$/.test(c.type.formula[i])).map(pitchOf);
 
@@ -56,7 +55,7 @@ function faults(name: string, jam: Jam, home: number, style: Style): string[] {
       if (!(n.len! > 0.1) || n.at + n.len! > part.at + part.beats + 0.01) say(`${n.who} on ${n.at} rings for ${n.len} beats, and ${symbolOf(c)} ends after ${part.beats}`);
       const pitch = n.midi! % 12;
       if (n.who === 'guitar') {
-        if (!isIn(c).has(pitch)) say(`the guitar's ${n.midi} isn't in ${symbolOf(c)}`);
+        if (!pitchesOf(c).has(pitch)) say(`the guitar's ${n.midi} isn't in ${symbolOf(c)}`);
         if (n.midi !== midiAt(n.string!, n.fret!) || n.fret! > 15) say(`string ${n.string}, fret ${n.fret} isn't ${n.midi}`);
         continue;
       }
@@ -64,7 +63,7 @@ function faults(name: string, jam: Jam, home: number, style: Style): string[] {
       // a walking line steps into the next root, and the blues has its 6
       const more = style === 'soul' || style === 'country' ? aroundOf(key, jam, c, 'scale').map(pitchOf) : null;
       const isFree = (walks && !!part.then) || style === 'blues' || style === 'slow' || c.type.id === '5';
-      if (!isIn(c).has(pitch) && !(more ? more.includes(pitch) : isFree)) say(`the bass's ${n.midi} on ${n.at} isn't in ${symbolOf(c)}`);
+      if (!pitchesOf(c).has(pitch) && !(more ? more.includes(pitch) : isFree)) say(`the bass's ${n.midi} on ${n.at} isn't in ${symbolOf(c)}`);
     }
     for (const part of parts) {
       const first = notes.find((n) => n.who === 'bass' && Math.abs(n.at - part.at) < 1e-6);
@@ -79,10 +78,9 @@ function faults(name: string, jam: Jam, home: number, style: Style): string[] {
 
 describe('what the band plays', () => {
   it.each(STYLES.map((x) => x.id))('%s: is right for every progression of the site in every key', (style) => {
-    const wrong = PROGRESSIONS.flatMap((p, i) => {
+    const wrong = PROGRESSIONS.flatMap((p) => {
       const jam = inTimeOf(style, jamOf(p));
-      // every key for each of them comes around in the 13 styles
-      return [0, 4, 8].flatMap((by) => faults(p.id, jam, (i + by + STYLES.findIndex((x) => x.id === style)) % 12, style));
+      return Array.from({ length: 12 }, (_, home) => faults(p.id, jam, home, style)).flat();
     });
     expect(wrong).toEqual([]);
   });
@@ -164,21 +162,61 @@ describe('what the band plays', () => {
       expect(guitar.filter((n) => n.at === 1).length).toBeGreaterThan(2);
     }
   });
+  it('has everything in the guitar that tells a chord from others', () => {
+    const roots = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+    const key = { tonic: 'C', mode: 'major' } as const;
+    const wrong: string[] = [];
+    for (const [s, { id: style, time }] of STYLES.entries()) {
+      const { beats } = timeOf(time);
+      CHORD_TYPES.forEach((type, t) => roots.forEach((root, r) => {
+        const plain = chord(root, type);
+        for (const low of [0, ...type.formula.map(semitonesOf)]) {
+          const c = over(plain, (pitchOf(root) + low) % 12);
+          // the time it lasts comes around with the roots
+          const len = 1 + ((r + t + s) % beats);
+          const tile = { slot: { degree: '1' as const, type: type.id }, chord: c, bar: 0, from: 0, len, at: 0, beats: len };
+          const song = songFor([tile, ...(len < beats ? [{ slot: null, chord: null, bar: 0, from: len, len: beats - len, at: len, beats: beats - len }] : [])], 1, style, key);
+          const heard = new Set(play(style, { parts: song.bars[0], count: 0, fill: false, crash: false }, newHand()).flatMap((n) => (n.who === 'guitar' ? n.midi! % 12 : [])));
+          // three notes of a ballad have room for the 3 and the 7, and nothing else
+          const isShort = len === 1 && style.startsWith('ballad');
+          const needed = type.formula.filter((d) => d !== '1' && !type.optional.includes(d) && (!isShort || /^[♭♯]*[23467]$/.test(d)));
+          for (const d of needed) if (!heard.has((pitchOf(root) + semitonesOf(d)) % 12)) wrong.push(`${style}: no ${d} in ${len} beats of ${symbolOf(c)}`);
+        }
+      }));
+    }
+    expect(wrong).toEqual([]);
+  });
   it('walks with a half step into every next root', () => {
     for (let n = 0; n < 2000; n++) {
       const random = seeded(n + 1);
       const pick = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)];
       const [now, next] = [0, 1].map(() => chord(pick(['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']), pick(['maj7', 'm7', '7', 'm7b5', 'dim7', '6'])));
       const from = 28 + ((pitchOf(now.root) - 28 + 120) % 12);
-      for (const beats of [3, 4]) {
-        const line = walk(now, beats, next, from, random);
-        expect(line).toHaveLength(beats);
+      const fits = new Set([...now.notes.map(pitchOf), 0, 2, 4, 5, 7, 9, 11]);
+      for (const beats of [2, 3, 4]) {
+        const line = walk(now, beats, next, from, fits, random);
+        const name = `${symbolOf(now)} ${symbolOf(next)}: ${line}`;
+        expect(line, name).toHaveLength(beats);
         expect(line[0]).toBe(from);
+        expect(line.every((m) => m >= 28 && m <= 48), name).toBe(true);
+        expect(line.slice(0, -1).every((m) => fits.has(m % 12)), name).toBe(true);
         const gap = Math.abs(((line[beats - 1] - pitchOf(next.root) + 126) % 12) - 6);
-        expect(gap, `${symbolOf(now)} ${symbolOf(next)}: ${line}`).toBe(1);
-        expect(line.every((m) => m >= 28 && m <= 48)).toBe(true);
+        // from the lowest F there is no other half step into the lowest E
+        if (beats === 2 && line[0] === 29 && next.root === 'E') expect(pitchesOf(now).has(line[1] % 12), name).toBe(true);
+        else expect(gap, name).toBe(1);
       }
     }
+  });
+  it('never leaps to a note that is hard to sing where the country bass walks', () => {
+    const leaps = new Set<number>();
+    for (const [i, p] of PROGRESSIONS.entries()) {
+      rounds(songOf(inTimeOf('country', jamOf(p)), i % 12, 'country'), 'country', (notes, { parts }) => {
+        const [one, three, four] = notes.filter((n) => n.who === 'bass');
+        if (parts.length === 1 && four?.at === 3) leaps.add(Math.abs(three.midi! - one.midi!));
+      });
+    }
+    expect(leaps.size).toBeGreaterThan(3);
+    expect(leaps).not.toContain(6);
   });
   it('adds a fill where a round ends and a crash where the next one begins', () => {
     const bar = (fill: boolean, crash: boolean) => play('rock', { parts: [], count: 1, fill, crash }, newHand());
@@ -326,21 +364,37 @@ describe('the clock of the band', () => {
   });
 });
 
+const FOLDER = 'src/audio/band';
+const files = (who: string) => readdirSync(`${FOLDER}/${who}`).map((f) => f.slice(0, -4)).sort();
+
 describe('the recordings of the band', () => {
-  const FOLDER = 'src/audio/band';
-  const files = (who: string) => readdirSync(`${FOLDER}/${who}`).map((f) => f.slice(0, -4)).sort();
   // Measured on 2027-01-01: every note is in tune to half a hundredth of a half step where it is heard, in the middle of its overtones.
   // After making new ones with scripts/build-band.py, measure their pitch and loudness before changing the checksums.
   it('are the ones that were measured', () => {
     const now = Object.fromEntries(readdirSync(FOLDER).map((who) => [who, Object.fromEntries(files(who).map((f) => [f, createHash('sha256').update(readFileSync(`${FOLDER}/${who}/${f}.mp3`)).digest('hex').slice(0, 16)]))]));
     expect(now).toEqual(measured);
   });
-  it('are all there, and none is left over', () => {
-    const upTo = (n: number) => Array.from({ length: n }, (_, i) => i);
-    expect(files('drums')).toEqual(Object.entries(HITS).flatMap(([lane, { layers, takes }]) => upTo(layers).flatMap((layer) => upTo(takes[layer]).map((take) => `${lane}-${layer}-${take}`))).sort());
-    for (const [who, [low, high]] of Object.entries(BASSES)) expect(files(who)).toEqual(upTo(high - low + 1).map((i) => `${low + i}`).sort());
-    expect(files('guitar')).toEqual(RECORDED.flatMap((midi) => ['0', '1', ...(midi === 67 ? [] : ['s'])].map((take) => `${midi}-${take}`)).sort());
-    for (const rows of Object.values(GROOVES).flat()) for (const lane of Object.keys(rows)) expect(Object.keys(HITS)).toContain(lane);
+  it('are those that the bands ask for, and no others', () => {
+    const asked = new Set<string>();
+    const sampler = new Sampler(48_000);
+    Object.assign(sampler, { clips: { get: (name: string) => void asked.add(name) } });
+    const all = new Set<string>();
+    const power: Jam = { mode: 'major', per: 4, bars: [Array(4).fill({ degree: '1', type: '5' })] };
+    const jams = [...PROGRESSIONS.map(jamOf), ...Array<Jam>(12).fill(power)];
+    for (const { id: style } of STYLES) {
+      asked.clear();
+      for (const [i, one] of jams.entries()) rounds(songOf(inTimeOf(style, one), i % 12, style), style, (notes) => notes.forEach((n) => sampler.note(n, style, 0, 1)));
+      // the others don't come with this band
+      expect(new Set([...asked].map((name) => name.split(' ')[0])), style).toEqual(new Set(INSTRUMENTS[style]));
+      for (const name of asked) all.add(name);
+    }
+    asked.clear();
+    for (let n = 0; n < 20; n++) for (const weight of ['bar', 'beat', 'inside'] as const) sampler.count(0, weight);
+    for (const name of asked) all.add(name);
+    const [nylon, own] = [true, false].map((isNylon) => [...all].filter((name) => name.startsWith('nylon') === isNylon).sort());
+    expect(own).toEqual(readdirSync(FOLDER).flatMap((who) => files(who).map((f) => `${who} ${f}`)).sort());
+    // the rest of the site has the first twelve frets
+    expect(nylon.every((name) => /^nylon [0-5]-(\d|1[0-2])$/.test(name))).toBe(true);
   });
 });
 
@@ -404,11 +458,24 @@ describe('the instruments', () => {
     sampler.note({ who: 'guitar', at: 0, midi: 47, string: 1, fret: 2, vel: 1, len: 8 }, 'rock', 0, RATE);
     expect(Math.abs(first(hear('guitar', 1.5)) - 2 ** (1 / 12))).toBeLessThan(0.0045);
   });
-  it('know every recording that a style can ask for', () => {
-    for (const { id } of STYLES) expect(INSTRUMENTS[id][0]).toBe('drums');
+  it('play a hard hit harder than a soft one, however chance has it', () => {
+    const levels = (vel: number) => {
+      const { sampler, hear } = desk(files('drums').map((name) => `drums ${name}`));
+      const half = 0.256; // whole blocks of 128
+      return Array.from({ length: 200 }, (_, i) => {
+        sampler.note({ who: 'drums', lane: 'snare', at: 0, vel }, 'rock', (2 * i * half + 0.02) * RATE, RATE);
+        const level = hear('drums', half).at(-1)!;
+        sampler.hush((2 * i + 1) * half * RATE);
+        hear('drums', half);
+        return level;
+      });
+    };
+    const [soft, usual, hard] = [0.5, 0.75, 0.95].map(levels);
+    for (const all of [soft, usual, hard]) expect(Math.min(...all) / Math.max(...all)).toBeGreaterThan(0.85);
+    expect(Math.min(...hard)).toBeGreaterThan(Math.max(...usual));
   });
   it('can count in before the music, even with the drums off', () => {
-    const { sampler, hear } = desk(['drums rim-1-0', 'drums rim-1-1', 'drums rim-0-1']);
+    const { sampler, hear } = desk(['drums rim-1-0', 'drums rim-1-1', 'drums rim-0-0']);
     sampler.count(0.1 * RATE, 'bar');
     const sound = hear('count', 0.5);
     expect(first(sound)).toBeCloseTo(0.1, 4);

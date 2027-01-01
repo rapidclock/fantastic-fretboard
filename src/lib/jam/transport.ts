@@ -19,6 +19,8 @@ export class Transport {
   private readonly start = $<HTMLButtonElement>('start');
   private readonly word = $('start-word');
   private readonly trouble = $('trouble');
+  /** The band plays without some of its sounds, and the page has said so. */
+  private lacking = false;
 
   constructor(private readonly page: JamPage) {
     this.start.addEventListener('click', () => this.toggle());
@@ -41,6 +43,7 @@ export class Transport {
     const { page } = this;
     const { jam, band } = page;
     this.trouble.hidden = true;
+    this.lacking = false;
     // while the chords are being changed it begins with the first one
     jam.at = jam.editing ? 0 : jam.boxIn(jam.barOf(jam.at));
     jam.bar = jam.barOf(jam.at);
@@ -83,6 +86,13 @@ export class Transport {
   ended(silent: boolean): void {
     this.stop();
     if (silent) this.complain('The sound didn’t start. Load the page again.');
+  }
+  /** Some sounds didn't come while it plays, or now they have. */
+  lacks(some: boolean): void {
+    if (some === this.lacking) return;
+    this.lacking = some;
+    if (some) this.complain('Some sounds didn’t load. Check your connection.');
+    else this.trouble.hidden = true;
   }
   private complain(why: string): void {
     this.trouble.textContent = why;

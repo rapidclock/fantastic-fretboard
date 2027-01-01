@@ -1,17 +1,13 @@
 {
   "drums": {
-    "crash-0-0": "cb67a7357645fdf4", "crash-0-1": "29a13ae2ccd5298b", "foot-0-0": "02deb68b86d11c01", "foot-0-1": "119caddb8e68764c",
-    "foot-0-2": "c1fbb3d43a3f9c48", "foot-1-0": "48d3b9c79b6e8fac", "foot-1-1": "54b4f35b9f159518", "foot-1-2": "75359912c03e53a5",
-    "hat-0-0": "13277d2303b689c8", "hat-0-1": "92ce1e22b0d07dda", "hat-0-2": "82eda0a92fefff8a", "hat-0-3": "d9ad075f268edf3d",
-    "hat-1-0": "2061c41718332597", "hat-1-1": "506911acb8bbc0d4", "hat-1-2": "cff17f317266753c", "hat-1-3": "168de2fd6036e02b",
-    "hat-2-0": "7eadc7d28bd37387", "hat-2-1": "c39c7de4930cc983", "hat-2-2": "69504894225d3e4f", "hat-2-3": "ba340ac6d6d9d583",
-    "kick-0-0": "1413e6600649da0a", "kick-0-1": "4d710fb08c43fb42", "kick-0-2": "91d78b562ca7bb60", "kick-1-0": "7321eccd5e70ce58",
-    "kick-1-1": "94c345c597214ce2", "kick-1-2": "7696c9518673c154", "open-0-0": "36ee2e6c45f92f44", "open-0-1": "f20551ca7bd9ebb1",
-    "ride-0-0": "99656c0acb75d965", "ride-0-1": "dbf47c84f37ed255", "ride-0-2": "e685382a414e0848", "ride-0-3": "d22631897a4cd43f",
-    "ride-1-0": "72c7426534320c73", "ride-1-1": "95c2b0c371c38734", "ride-1-2": "7ddb5118ba019bdb", "ride-1-3": "128c0ac3c11bef74",
-    "ride-2-0": "54cac815088d9171", "ride-2-1": "b56fd2801b16cbd5", "ride-2-2": "bcaeb63442030d01", "rim-0-0": "e65cb9f6d3179360",
-    "rim-0-1": "1ff6ae5eb8a54e1f", "rim-1-0": "c884fbc7a8146dd1", "rim-1-1": "cbf4b4cd77d4deec", "snare-0-0": "f7546c0f41b735c3",
-    "snare-0-1": "15b93ae040cadaf4", "snare-1-0": "dd5842ecc06b1769", "snare-1-1": "da9a17a0efde8bfa", "snare-1-2": "5bd97f29ca192819",
+    "crash-0-0": "cb67a7357645fdf4", "crash-0-1": "29a13ae2ccd5298b", "foot-1-0": "48d3b9c79b6e8fac", "foot-1-1": "54b4f35b9f159518",
+    "foot-1-2": "75359912c03e53a5", "hat-1-0": "2061c41718332597", "hat-1-1": "506911acb8bbc0d4", "hat-1-2": "cff17f317266753c",
+    "hat-1-3": "168de2fd6036e02b", "hat-2-0": "7eadc7d28bd37387", "hat-2-1": "c39c7de4930cc983", "hat-2-2": "69504894225d3e4f",
+    "hat-2-3": "ba340ac6d6d9d583", "kick-0-0": "1413e6600649da0a", "kick-0-1": "4d710fb08c43fb42", "kick-0-2": "91d78b562ca7bb60",
+    "kick-1-0": "7321eccd5e70ce58", "kick-1-1": "94c345c597214ce2", "kick-1-2": "7696c9518673c154", "ride-1-0": "72c7426534320c73",
+    "ride-1-1": "95c2b0c371c38734", "ride-1-2": "7ddb5118ba019bdb", "ride-1-3": "128c0ac3c11bef74", "ride-2-0": "54cac815088d9171",
+    "ride-2-1": "b56fd2801b16cbd5", "ride-2-2": "bcaeb63442030d01", "rim-0-0": "1ff6ae5eb8a54e1f", "rim-1-0": "c884fbc7a8146dd1",
+    "rim-1-1": "cbf4b4cd77d4deec", "snare-1-0": "dd5842ecc06b1769", "snare-1-1": "da9a17a0efde8bfa", "snare-1-2": "5bd97f29ca192819",
     "snare-2-0": "881d25ffbd827370", "snare-2-1": "5c9a5828aaf82cda", "snare-2-2": "91d871b739ca833f"
   },
   "electric": {

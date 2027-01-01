@@ -12,6 +12,8 @@ import workletUrl from './worklet.ts?worker&url';
 
 /** How long the last notes and the room need to die away, in milliseconds. */
 const TAIL = 1200;
+/** When it tries again to get sounds that are missing while it plays, in milliseconds. */
+const AGAIN = 4000;
 
 export interface Heard {
   /** The bar, by the number that it has now. Below 0 while counting in. */
@@ -46,16 +48,19 @@ export class Band extends WorkletPlayer<Order, News> {
   private wishes = 0;
 
   /** `now` says what to play, and the bar to begin with. The band asks for it once the sounds are there, because it may have changed by then. */
-  constructor(private readonly now: () => [plan: Plan, bar: number], /** It stopped by itself. True if nothing was ever heard. */ ended: (silent: boolean) => void) {
+  constructor(
+    private readonly now: () => [plan: Plan, bar: number],
+    /** It stopped by itself. True if nothing was ever heard. */ ended: (silent: boolean) => void,
+    /** After a change: whether it plays without some of the sounds. */ private readonly lacks: (some: boolean) => void,
+  ) {
     super({ url: workletUrl, name: 'jam', outputs: { numberOfOutputs: OUTPUTS.length, outputChannelCount: OUTPUTS.map((name) => CHANNELS[name]) } }, ended);
   }
 
-  /** Brings the recordings that are needed now. Fails without a connection. */
+  /** Brings the recordings that are needed now. Fails if some of them didn't come. */
   async load(): Promise<void> {
     for (let song: Song | undefined; song !== this.now()[0].song; ) {
       [{ song }] = this.now();
-      await this.sounds.load(song);
-      this.supply();
+      await this.sounds.load(song).finally(() => this.supply());
     }
   }
   /** Brings what the other styles need, too. */
@@ -90,8 +95,11 @@ export class Band extends WorkletPlayer<Order, News> {
     this.again ||= again;
     // what was to come in before doesn't
     if (this.now()[0].form !== this.plan.form) this.order({ do: 'follow', plan: null, moves: this.lastMove });
-    await this.load().catch(() => {}); // what didn't come stays silent
+    const isWhole = await this.load().then(() => true, () => false);
     if (mine !== this.changes || !this.plan) return;
+    // what didn't come stays silent for now
+    this.lacks(!isWhole);
+    if (!isWhole) setTimeout(() => mine === this.changes && void this.change(), AGAIN);
     const [plan, bar] = this.now();
     const isOther = plan.form !== this.plan.form && !this.again;
     const to = !isOther && this.told < this.lastMove ? this.plan.song.bars.map((_, i) => this.nowAt(i, this.told)) : undefined;

@@ -47,7 +47,7 @@ function between(c: Chord, fits: ReadonlySet<number>): number | null {
   const { fifth } = steps(c);
   return own ?? (has('♭3') ? [10, 9] : [9, 10]).find((step) => step > fifth + 1 && fits.has((pitchOf(c.root) + step) % 12)) ?? null;
 }
-/** The two notes of the key right before the next root, if it is a fourth or more away. */
+/** The two notes of the key right before the next root, if it is a fourth or more away and the first of them isn't hard to sing. */
 function walkTo(from: number, to: number, fits: ReadonlySet<number>): number[] | null {
   if (Math.abs(to - from) < 5) return null;
   const side = Math.sign(from - to);
@@ -57,15 +57,15 @@ function walkTo(from: number, to: number, fits: ReadonlySet<number>): number[] |
     if (next === undefined) return null;
     line.unshift(next);
   }
-  return line.slice(0, 2);
+  return Math.abs(line[0] - from) === 6 ? null : line.slice(0, 2);
 }
 
 /**
  * A walking bass, a quarter note for each beat: the root, one or two notes of
- * the chord or its scale, and a half step into the next root. Before a rest
+ * the chord or the key, and a half step into the next root. Before a rest
  * there is nowhere to lead to, so there it stays with the chord.
  */
-export function walk(c: Chord, beats: number, next: Chord | null, from: number, random: () => number): number[] {
+export function walk(c: Chord, beats: number, next: Chord | null, from: number, fits: ReadonlySet<number>, random: () => number): number[] {
   const root = pitchOf(c.root);
   const { third, fifth } = steps(c);
   if (!next) {
@@ -75,12 +75,18 @@ export function walk(c: Chord, beats: number, next: Chord | null, from: number, 
   }
   const target = near(bassOf(next), from + (bassOf(next) === bassOf(c) ? (from < 35 ? 7 : -7) : 0), 45);
   const into = [target - 1, target + 1].filter((m) => m >= LOWEST && m <= 48);
-  if (beats < 3) return [from, ...into.sort((a, b) => Math.abs(a - from) - Math.abs(b - from)).filter((m) => m !== from).slice(0, beats - 1)];
+  const nearest = (to: number, all: readonly number[]) => all.filter((m) => m !== from).sort((a, b) => Math.abs(a - to) - Math.abs(b - to)).slice(0, beats - 1);
+  if (beats < 3) {
+    const steps = nearest(from, into);
+    // from the low F there is no other half step into the lowest E
+    return [from, ...(steps.length ? steps : nearest(target, [third, fifth].map((step) => near(root + step, target, 48))))];
+  }
 
   // how little each note is wanted: the 3 and the 5 most, the others of the chord a bit less
   const tones = new Map<number, number>([[0, 0.1], [third, 0], [fifth, 0], ...c.type.formula.map((d) => [semitonesOf(d) % 12, 0.25] as [number, number])]);
-  // the step between root and third, when the third is an ordinary one
-  if (third === 4 || (third === 3 && !c.type.formula.includes('♭5'))) tones.set(2, 0.7);
+  // the key's step between root and third
+  const step = [2, 1].find((s) => s < third && fits.has((root + s) % 12));
+  if (step && !tones.has(step)) tones.set(step, 0.7);
   const spots: [midi: number, unwanted: number][] = [];
   for (let m = LOWEST; m <= 48; m++) {
     const unwanted = tones.get((m - root + 120) % 12);
@@ -202,7 +208,7 @@ export function bass(style: Style, { parts, count }: BarToPlay, hand: BassHand):
     const line: Line = { ...part, end, low: lowest(bassOf(part.chord)), add: (on, midi, len, vel) => notes.push({ who: 'bass', at: on, midi, len: Math.min(len, end - on), vel }) };
     if (style === 'soul') soul(line, count);
     else if (walks) {
-      const walked = walk(part.chord, part.beats, part.then, near(bassOf(part.chord), at, 45), seeded(count * 97 + i * 13 + 5));
+      const walked = walk(part.chord, part.beats, part.then, near(bassOf(part.chord), at, 45), part.fits, seeded(count * 97 + i * 13 + 5));
       walked.forEach((midi, b) => line.add(part.at + b, midi, 0.94, (style === 'jazz' ? (part.at + b) % 2 : part.at + b === 0) ? 0.88 : 0.8));
       at = walked[walked.length - 1];
     } else PLAYERS[style]!(line);

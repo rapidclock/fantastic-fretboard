@@ -10,11 +10,35 @@
  * Slow blues: short chords on the strings on top, on 2 and 4:
  * https://happybluesman.com/why-blues-rhythm-guitar-sounds-flat-how-fix-it/
  */
-import type { Chord } from '../harmony/chords';
+import type { Chord, ChordType } from '../harmony/chords';
+import { pitchOf, semitonesOf, type Degree } from '../harmony/notes';
 import { steps, type BarToPlay, type Held, type Note, type Part } from './parts';
 import type { Style } from './styles';
 
 type Grip = readonly Held[];
+
+/** What nobody leaves out of this chord. The bass has the root. */
+const tells = (type: ChordType, degree: Degree): boolean => degree !== '1' && !type.optional.includes(degree);
+/** How much a note tells about the chord: the most its 3 and its 7, or what stands for them. */
+function weight({ root, type }: Chord, midi: number): number {
+  const degree = type.formula.find((d) => (pitchOf(root) + semitonesOf(d)) % 12 === midi % 12);
+  return !degree || !tells(type, degree) ? 0 : /^[♭♯]*[23467]$/u.test(degree) ? 3 : 2;
+}
+/** As many of these strings as a pattern has room for: those that tell the most, and of two that tell the same the one on this side. */
+function telling(chord: Chord, strings: Grip, room: number, side: 'low' | 'high', heard: Grip = []): Grip {
+  if (strings.length <= room) return strings;
+  const sum = (all: Iterable<number>) => [...all].reduce((a, b) => a + b, 0);
+  const worth = (some: Grip) => {
+    const notes = new Map([...heard, ...some].map(({ midi }) => [midi % 12, weight(chord, midi)]));
+    return sum(notes.values()) + (sum(some.map((n) => n.string)) / 100) * (side === 'high' ? 1 : -1);
+  };
+  // without each of them in turn, until they fit
+  return strings.map((one) => telling(chord, strings.filter((n) => n !== one), room, side, heard)).reduce((a, b) => (worth(b) > worth(a) ? b : a));
+}
+/** What the fingers play above the lowest string, which the thumb has. */
+const above = ({ chord, grip }: Part, room: number): Grip => telling(chord, grip.slice(1), room, 'high', grip.slice(0, 1));
+/** Three fingers, and one more for a chord that has so much to tell. */
+const fingers = ({ type }: Chord): number => Math.max(3, type.formula.filter((d) => tells(type, d)).length);
 
 /** The strings of a chord one right after the other. An upstroke begins with the highest and gets softer. */
 function strum(grip: Grip, at: number, len: number, vel: number, { up = false, gap = 0.006, most = 6 } = {}): Note[] {
@@ -57,9 +81,10 @@ const backbeat = (len: number, gap: number): Player => ({ at, beats, grip }) => 
 const country: Player = (part) => {
   const { at, beats, chord, grip } = part;
   if (beats === 1) return hands(part).down(0, 0.9, 0.8);
+  const top = above(part, 4);
   return upTo(beats).map((i) => at + i).flatMap((b) =>
     b % 2
-      ? strum(b === at ? grip : grip.slice(1).slice(-4), b, 0.5, 0.74, { gap: 0.005 })
+      ? strum(b === at ? grip : top, b, 0.5, 0.74, { gap: 0.005 })
       : strum([b && !at ? other(chord, grip) : grip[0]], b, 0.95, 0.86));
 };
 const jazz: Player = ({ at, beats, grip }) => upTo(beats).flatMap((b) => strum(grip, at + b, 0.5, (at + b) % 2 ? 0.8 : 0.6, { gap: 0.004 }));
@@ -78,23 +103,28 @@ const rock6: Player = (part) => {
   const { down, up } = hands(part);
   return upTo(part.beats).flatMap((b) => [...down(b, 2 / 3, b + part.at ? 0.82 : 0.95), ...up(b + 0.5, 1 / 6, 0.5), ...down(b + 2 / 3, 1 / 3, 0.66, 5)]);
 };
-/** One string after another: the lowest, then up and down the three on top. */
-const ballad: Player = ({ at, beats, grip }) => {
-  const top = grip.slice(-3);
-  const order = [grip[0], top[0], top[1], top[2], top[1], top[0]];
+/** One string after another: the lowest, then up and down the ones above it. In one beat there is time for two of them. */
+const ballad: Player = (part) => {
+  const { at, beats, chord, grip } = part;
+  const top = above(part, beats > 1 ? fingers(chord) : 2);
+  const turn = Math.max(1, top.length * 2 - 2);
+  const order = [grip[0], ...upTo(5).map((i) => top[Math.min(i % turn, turn - (i % turn))])];
   return upTo(beats * 3).flatMap((i) => strum([order[i % 6]], at + i / 3, beats - i / 3, i % 6 === 0 ? 0.85 : i % 3 ? 0.62 : 0.72));
 };
 /** The thumb has the lowest string, the fingers the ones on top. */
 const waltz: Player = (part) => {
   const { at, beats, grip } = part;
   if (beats < 2) return hands(part).down(0, 0.95, 0.72);
-  return [...strum([grip[0]], at, beats, 0.85), ...upTo(beats - 1).flatMap((i) => strum(grip.slice(1).slice(-4), at + 1 + i, 0.8, i ? 0.6 : 0.66, { gap: 0.007 }))];
+  const top = above(part, 4);
+  return [...strum([grip[0]], at, beats, 0.85), ...upTo(beats - 1).flatMap((i) => strum(top, at + 1 + i, 0.8, i ? 0.6 : 0.66, { gap: 0.007 }))];
 };
 /** The same hand. Here each time is a beat of the bar and not of the chord. */
-const bossa: Player = ({ at, beats, grip }) => {
+const bossa: Player = (part) => {
+  const { at, beats, chord, grip } = part;
   const end = at + beats;
+  const held = above(part, fingers(chord));
   const low = (b: number, len: number) => strum([grip[0]], b, Math.min(len, end - b), 0.7);
-  const top = (b: number, len: number, vel: number) => strum(grip.slice(1).slice(-3), b, Math.min(len, end - b), vel, { gap: 0.0015 });
+  const top = (b: number, len: number, vel: number) => strum(held, b, Math.min(len, end - b), vel, { gap: 0.0015 });
   if (beats === 2 && at % 2 === 0) return [...low(at, 1.8), ...top(at, 0.9, 0.7), ...top(at + 1, 0.9, 0.6)];
   const after = (b: number) => b >= at + 1 && b < end;
   return [...low(at, at % 2 ? 0.94 : 1.9), ...top(at, 0.9, 0.72), ...(after(1) ? top(1, 1.3, 0.62) : []), ...(after(2) ? low(2, 1.9) : []), ...(after(2.5) ? top(2.5, 1.3, 0.7) : [])];
@@ -107,9 +137,9 @@ const PLAYERS: Record<Style, Player> = {
 
 export const guitar = (style: Style, { parts }: BarToPlay): Note[] => parts.flatMap(PLAYERS[style]);
 
-/** What the band's guitar holds of a shape: all of it, or the four strings that suit the style. */
-export function gripFor(style: Style, held: Grip): Grip {
-  if (style === 'jazz' || style === 'jazz3') return held.slice(0, 4);
-  if (style === 'blues' || style === 'slow' || style === 'soul') return held.slice(-4);
+/** What the band's guitar holds of a shape: all of it, or four strings on the side that suits the style. */
+export function gripFor(style: Style, chord: Chord, held: Grip): Grip {
+  if (style === 'jazz' || style === 'jazz3') return telling(chord, held, 4, 'low');
+  if (style === 'blues' || style === 'slow' || style === 'soul') return telling(chord, held, 4, 'high');
   return held;
 }

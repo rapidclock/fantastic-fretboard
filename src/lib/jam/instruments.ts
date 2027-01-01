@@ -13,16 +13,18 @@ export const INSTRUMENTS: Record<Style, readonly Instrument[]> = {
   jazz: SOFT, jazz3: SOFT, bossa: SOFT, waltz: SOFT,
 };
 
-/** Each drum was hit softly and hard, which sounds different, and every time a little different again. */
-export const HITS: Record<Lane, { /** From soft to hard. */ layers: number; /** Recordings of each layer. */ takes: readonly number[] }> = {
-  kick: { layers: 2, takes: [3, 3] },
-  snare: { layers: 3, takes: [2, 3, 3] },
-  rim: { layers: 2, takes: [2, 2] },
-  hat: { layers: 3, takes: [4, 4, 4] },
-  foot: { layers: 2, takes: [3, 3] },
-  open: { layers: 1, takes: [2] },
-  ride: { layers: 3, takes: [4, 4, 3] },
-  crash: { layers: 1, takes: [2] },
+/**
+ * Each drum was hit softly and hard, which sounds different, and every time a little different again: so many
+ * recordings there are of each layer, from soft to hard. None where no band plays so softly.
+ */
+export const HITS: Record<Lane, readonly number[]> = {
+  kick: [3, 3],
+  snare: [0, 3, 3],
+  rim: [1, 2],
+  hat: [0, 4, 4],
+  foot: [0, 3],
+  ride: [0, 4, 3],
+  crash: [2],
 };
 /** The notes of the electric guitar that were recorded. The others are the nearest of them, played faster or slower. */
 export const RECORDED = [40, 41, 45, 48, 50, 52, 55, 59, 61, 64, 67];
@@ -30,7 +32,7 @@ export const RECORDED = [40, 41, 45, 48, 50, 52, 55, 59, 61, 64, 67];
 export const BASSES = { electric: [28, 39], upright: [28, 47] } as const;
 
 /** How loud each drum is next to the others. The recordings already have their natural balance. */
-export const DRUM: Record<Lane, number> = { kick: 1.05, snare: 0.9, rim: 1.9, hat: 1.35, foot: 2.6, open: 1, ride: 1.5, crash: 0.5 };
+export const DRUM: Record<Lane, number> = { kick: 1.05, snare: 0.9, rim: 1.9, hat: 1.35, foot: 2.6, ride: 1.5, crash: 0.5 };
 /** How loud everybody is. Measured, so that all the bands are about as loud as each other. */
 export const LEVELS: Record<Style, Record<Member, number>> = {
   rock: { drums: 1, bass: 0.48, guitar: 0.38 },

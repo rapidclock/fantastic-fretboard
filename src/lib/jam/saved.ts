@@ -8,8 +8,10 @@ import type { Preferences } from '../account/preferences';
 import { tuneFrom, tuneText, type Tune } from './text';
 
 const EACH = 'jam.saved.';
-/** An account holds 9,000 characters for all pages together, so saved ones may take up this much: about 35 with four chords each. */
-const MOST = 3500;
+/** An account holds 9,000 characters for all pages together, so saved ones may take up this much: about 50 with four chords each. */
+const MOST = 4000;
+/** What they take there, with the time of each. */
+const sizeOf = (texts: [id: string, text: string][]): number => JSON.stringify(Object.fromEntries(texts.map(([id, text]) => [EACH + id, [text, Date.now()]]))).length;
 
 export interface SavedJam extends Tune {
   id: string;
@@ -17,7 +19,7 @@ export interface SavedJam extends Tune {
 }
 
 export class SavedJams {
-  constructor(private readonly kept: Pick<Preferences, 'set' | 'under'>) {}
+  constructor(private readonly kept: Pick<Preferences, 'set' | 'under' | 'hasRoom'>) {}
 
   /** The one that was made last comes first. */
   all(): SavedJam[] {
@@ -32,7 +34,7 @@ export class SavedJams {
   /** In the place of the one with this id, or as a new one. Gives back the id, or null if there is no room. */
   save(tune: Tune, name: string, id = this.freeId()): string | null {
     const text = tuneText({ ...tune, jam: { ...tune.jam, name } });
-    if (JSON.stringify([[id, text], ...this.texts().filter(([other]) => other !== id)]).length > MOST) return null;
+    if (sizeOf([...this.texts(), [id, text]]) > MOST || !this.kept.hasRoom(EACH + id, text)) return null;
     this.kept.set(EACH + id, text);
     return id;
   }

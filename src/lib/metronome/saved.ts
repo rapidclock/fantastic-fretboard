@@ -27,7 +27,7 @@ export function readSaved(text: string): Saved {
 }
 
 export class SavedRhythms {
-  constructor(private readonly kept: Pick<Preferences, 'get' | 'set' | 'under'>) {}
+  constructor(private readonly kept: Pick<Preferences, 'get' | 'set' | 'under' | 'hasRoom'>) {}
 
   /** The newest first. */
   all(): Saved {
@@ -36,7 +36,7 @@ export class SavedRhythms {
   }
   /** One with this name makes way for it. False if there is no room. */
   add(name: string, text: string): boolean {
-    if (JSON.stringify([[name, text], ...this.all().filter(([other]) => other !== name)]).length > MOST) return false;
+    if (JSON.stringify([[name, text], ...this.all().filter(([other]) => other !== name)]).length > MOST || !this.kept.hasRoom(EACH + name, text)) return false;
     this.kept.set(EACH + name, text);
     return true;
   }
