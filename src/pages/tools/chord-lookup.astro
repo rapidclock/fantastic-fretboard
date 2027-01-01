@@ -127,7 +127,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
   h1 { font-size: var(--t-7); }
   h1:focus { outline: none; }
-  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  fieldset:not(.modes) { border: 0; margin: 0; padding: 0; min-width: 0; }
 
   /* picking a chord */
   .chart { display: grid; grid-template: auto auto 1fr / 340px minmax(0, 1fr); gap: 0 clamp(28px, 3.4vw, 60px); align-items: start; padding-top: clamp(14px, 1.6vw, 24px); }

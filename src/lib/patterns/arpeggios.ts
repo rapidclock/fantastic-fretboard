@@ -1,5 +1,6 @@
 /** Arpeggios: pick one, with or without a key, and see it from a root on each of the three lowest strings. */
 import { ARPEGGIOS } from './arpeggio-kinds';
+import { mountHeading } from './heading';
 import { foldAfterPress, mountPatternView } from './view';
 import { $, choose, chosen, write } from '../chord-lookup/parts';
 import { openGate } from '../account/gate';
@@ -16,6 +17,7 @@ function start(kept: Preferences): void {
   const keys = $('keys');
   const picks = $('arpeggio-picks');
   const view = mountPatternView({ kept, arpeggio: true, fast: 0.26 });
+  const fitHeading = mountHeading($('pattern-name'), $('pattern-words').parentElement!);
 
   function paint() {
     const is = key ? chord(key, type) : null;
@@ -31,6 +33,7 @@ function start(kept: Preferences): void {
     flip.hidden = !other;
     if (other) flip.textContent = `Write it as ${symbolOf(other)}`;
     $<HTMLAnchorElement>('arpeggio-chord').href = patternLink('chart', key, type.id);
+    fitHeading();
 
     view.show({ formula: type.formula, key });
     history.replaceState(null, '', patternHash('arpeggio', key, type.id));

@@ -161,12 +161,12 @@ select {
 select:hover { border-color: var(--ink); }
 @media (forced-colors: active) { select { appearance: auto; background-image: none; padding-right: 14px; } }
 
-/* A few choices side by side: a fieldset of labels, each with a radio button and a span */
+/* A few choices side by side: a fieldset of labels, each with a radio button and a span. As high as a button. */
 .modes { display: inline-grid; grid-auto-flow: column; grid-auto-columns: auto; border: 0; margin: 0; padding: 4px; min-width: 0; background: var(--page-2); border-radius: 9px; }
 .modes label { position: relative; cursor: pointer; }
 /* Safari draws a radio button or a checkbox at its own size unless it has a width and a height. A press beside it would only reach it through the label. */
 .modes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
-.modes span { display: grid; place-items: center; min-height: 42px; padding: 6px 16px; border-radius: 6px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+.modes span { display: grid; place-items: center; min-height: 40px; padding: 5px 16px; border-radius: 6px; font-weight: 600; color: var(--soft); white-space: nowrap; }
 .modes input:hover + span { color: var(--ink); }
 .modes input:checked + span { background: var(--ink); color: var(--page); }
 .modes input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; }
@@ -237,7 +237,7 @@ rect.nk-press { fill: transparent; }
 .nk-mark[role='button']:not(.is-on, :focus-visible):hover .nk-dot { stroke: var(--accent-line); stroke-width: 4; }
 .nk-root[role='button']:not(.is-on, :focus-visible):hover .nk-dot { stroke: var(--dot); stroke-width: 5; }
 .nk-mark:focus, rect.nk-press:focus { outline: none; }
-.nk-mark:focus-visible .nk-dot { stroke: var(--accent-line); stroke-width: 5; paint-order: stroke; }
+.nk-mark:focus-visible .nk-dot { stroke: var(--accent-line); stroke-opacity: 1; stroke-width: 5; paint-order: stroke; }
 .nk-mark.is-on:focus-visible .nk-dot { stroke: var(--ink); }
 .nk-mark.nk-root:focus-visible .nk-dot { stroke: var(--ink); stroke-width: 10; }
 rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; }

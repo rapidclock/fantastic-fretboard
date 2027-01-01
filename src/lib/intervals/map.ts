@@ -87,7 +87,7 @@ function start(kept: Preferences): void {
   function placeOf(string: number, fret: number): string {
     if (key) return placeName(string, fret);
     const away = fret - HOME;
-    return `${STRING_NAMES[string]} string, ${away ? `${Math.abs(away)} ${Math.abs(away) > 1 ? 'frets' : 'fret'} ${away < 0 ? 'lower' : 'higher'}` : 'at the root'}`;
+    return `${STRING_NAMES[string]} string, ${away ? `${Math.abs(away)} ${Math.abs(away) > 1 ? 'frets' : 'fret'} ${away < 0 ? 'lower' : 'higher'}` : "on the root's fret"}`;
   }
   /** Frets get narrower up the neck as on a guitar, but not narrower than the tritone with two notes. */
   function taperFor(width: number, across: number): number {

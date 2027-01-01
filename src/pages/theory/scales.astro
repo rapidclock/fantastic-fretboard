@@ -32,7 +32,7 @@ const groups = SCALE_GROUPS.map(({ id, title }) => ({
             <dl id="chord-notes" aria-label="Its notes"></dl>
             <p id="chord-plain"></p>
             <div id="chord-card"></div>
-            <p class="more"><a id="chord-arpeggio" href="">Arpeggio</a> <a id="chord-all" href="">All its shapes</a></p>
+            <p class="more"><a id="chord-arpeggio" href="">Arpeggio</a> <a id="chord-all" href="">All shapes</a></p>
           </div>
         </div>
       </section>
@@ -57,9 +57,9 @@ const groups = SCALE_GROUPS.map(({ id, title }) => ({
   .with-shape { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 20px clamp(20px, 2.4vw, 40px); align-items: start; }
   #chord-lists { display: grid; gap: 18px; container-type: inline-size; }
   #chord-lists :global(h3) { font: 600 var(--t-0) / 1.3 var(--text); margin-bottom: 8px; }
-  #chord-lists :global(ul) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; list-style: none; margin: 0; padding: 0; }
+  #chord-lists :global(ul) { --columns: 7; --most: var(--t-3); display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 5px; list-style: none; margin: 0; padding: 0; }
   #chord-lists :global(button) { display: grid; justify-items: center; align-content: center; gap: 3px; width: 100%; height: 100%; min-height: 92px; padding: 8px 2px; border: 0; border-radius: 7px; background: var(--page-2); color: inherit; font: inherit; line-height: 1.2; }
-  #chord-lists :global(.repeats) { grid-template-columns: repeat(var(--repeats), minmax(0, 1fr)); } @container (max-width: 560px) { #chord-lists :global(.repeats) { grid-template-columns: repeat(var(--narrow), minmax(0, 1fr)); } }
+  #chord-lists :global(.repeats) { --columns: var(--repeats); } @container (max-width: 560px) { #chord-lists :global(.repeats) { --columns: var(--narrow); } }
   @container (max-width: 345px) { #chord-lists :global(.repeats small) { font-size: 0.8125rem; word-spacing: 0; } }
   #chord-lists :global(li:has(:focus-visible)) { z-index: 1; }
   #chord-lists :global(button) { cursor: pointer; touch-action: manipulation; }
@@ -68,7 +68,8 @@ const groups = SCALE_GROUPS.map(({ id, title }) => ({
   #chord-lists :global(.step), #chord-lists :global(small) { font-size: 0.875rem; color: var(--soft); white-space: nowrap; } #chord-lists :global(small), #chord-plain :global(b) { word-spacing: 0.22em; }
   #chord-lists :global(.step) { font-weight: 650; }
   #chord-lists :global(button[aria-pressed='true'] :is(.step, small)) { color: inherit; }
-  #chord-lists :global(b) { font: 800 clamp(0.9375rem, 2.9cqw, var(--t-3)) / 1.15 var(--display); font-stretch: 88%; overflow-wrap: anywhere; text-align: center; }
+  /* a long name gets smaller letters: a name is about half as many letters wide as it has, and one more */
+  #chord-lists :global(b) { font: 800 clamp(0.75rem, (100cqi / var(--columns) - 10px) / (0.5 * var(--long) + 1), var(--most)) / 1.15 var(--display); font-stretch: 88%; white-space: nowrap; }
   @media (forced-colors: active) { #chord-lists :global(button) { border: 1px solid CanvasText; } #chord-lists :global(button[aria-pressed='true']) { outline: 3px solid Highlight; } }
 
   #chord-detail { padding: 16px 16px 14px; border-radius: 12px; background: var(--raised); }
@@ -84,21 +85,23 @@ const groups = SCALE_GROUPS.map(({ id, title }) => ({
   #chord-card :global(.cc-place) { font-size: var(--t-s); line-height: 1.35; min-height: 2.7em; }
   .more { display: flex; justify-content: center; gap: 18px; font-weight: 600; max-width: none; } .more a { padding-block: 8px; white-space: nowrap; }
 
-  @media (max-width: 1320px) { .with-shape { grid-template-columns: minmax(0, 1fr) 236px; } #chord-card :global(.cc-step) { width: 34px; } #chord-lists :global(ul) { grid-template-columns: repeat(4, minmax(0, 1fr)); } #chord-lists :global(b) { font-size: var(--t-0); } }
+  @media (max-width: 1320px) { .with-shape { grid-template-columns: minmax(0, 1fr) 236px; } #chord-card :global(.cc-step) { width: 34px; } #chord-lists :global(ul) { --columns: 4; --most: var(--t-0); } }
   @media (max-width: 980px) { .panes { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
   @media (max-width: 640px) {
     .bar { padding-bottom: 12px; }
     .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .with-shape { grid-template-columns: minmax(0, 1fr); }
     #chord-lists :global(button) { min-height: 74px; }
-    /* the shape stays at the bottom of the screen while the chords are pressed */
-    #chord-lists :global(button) { scroll-margin-bottom: calc(270px + var(--lift)); }
-    #chord-detail { position: sticky; bottom: 0; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 0 12px; margin-inline: -8px; padding: 10px 14px max(8px, var(--lift)); box-shadow: 0 -8px 24px -8px #0005; }
+    /* the shape stays at the bottom of the screen while the chords are pressed, unless it would leave no room for them */
+    @media (min-height: 480px) { #chord-lists :global(button) { scroll-margin-bottom: calc(270px + var(--lift)); } #chord-detail { position: sticky; bottom: 0; } }
+    #chord-detail { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 0 12px; margin-inline: -8px; padding: 10px 14px max(8px, var(--lift)); box-shadow: 0 -8px 24px -8px #0005; }
     #chord-title { text-align: left; font-size: var(--t-3); }
     #chord-notes { margin: 0; justify-content: end; } #chord-notes :global(div) { flex-basis: 44px; padding: 2px 4px 3px; }
     #chord-plain { text-align: right; } #chord-notes:not(:empty) + #chord-plain { grid-column: 1 / -1; }
+    /* a pattern with a remark has a long name too: one below the other */
+    #chord-title:has(~ #chord-plain :global(br)), #chord-notes:empty + #chord-plain:has(:global(br)) { grid-column: 1 / -1; text-align: center; } #chord-notes:empty + #chord-plain:has(:global(br)) :global(br) { display: none; } #chord-notes:empty + #chord-plain:has(:global(br)) :global(b) { margin-right: 0.6em; }
     #chord-card, .more { grid-column: 1 / -1; } #chord-card { margin-top: 8px; }
     #chord-card :global(.cc-box) { max-width: 142px; } #chord-card :global(.cc-place) { min-height: 0; }
   }
-  @media (max-width: 380px) { #chord-lists :global(ul) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 380px) { #chord-lists :global(ul) { --columns: 3; } }
 </style>

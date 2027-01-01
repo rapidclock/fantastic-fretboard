@@ -8,6 +8,7 @@ import { basicChords, blueNoteOf, changesOf, chordIn, nameInText, relativeOf, sc
 import { isMoved, moveableShapes, shapesFor } from '../../src/lib/harmony/shapes';
 import { ARPEGGIOS } from '../../src/lib/patterns/arpeggio-kinds';
 import { CHART, CHART_IDS } from '../../src/lib/patterns/chart-kinds';
+import { canWrite, relativeIn } from '../../src/lib/patterns/scales';
 
 const OPEN = [40, 45, 50, 55, 59, 64];
 const arpeggios = ARPEGGIOS.map(chordType);
@@ -208,6 +209,23 @@ describe('scales next to each other', () => {
       'double-harmonic-major': 'hungarian-minor on 4', 'lydian-s2-s6': 'hungarian-minor on 3', ultraphrygian: 'hungarian-minor on ♭2',
       'whole-tone': null, 'half-whole-diminished': 'whole-half-diminished on ♭2', 'whole-half-diminished': 'half-whole-diminished on 2',
     });
+  });
+
+  it('says "same notes" only of scales that write them the same', () => {
+    let same = 0;
+    for (const s of SCALES)
+      for (const pitch of Array(12).keys())
+        for (const key of rootNames(pitch).filter((name) => canWrite(s, name))) {
+          const relative = relativeIn(s, key);
+          if (!relative) continue;
+          const [mine, other] = [scaleNotes(key, s), scaleNotes(relative.key, relative.scale)].map((notes) => [...notes].sort());
+          expect(other.map(pitchOf).sort(), `${key} ${s.id}`).toEqual(mine.map(pitchOf).sort());
+          if (relative.same) {
+            expect(other, `${key} ${s.id}`).toEqual(mine);
+            same++;
+          } else expect(unitOf(s) || noteAt(key, relativeOf(s)!.degree).length > 2, `${key} ${s.id}`).toBeTruthy();
+        }
+    expect(same).toBeGreaterThan(500);
   });
 
   it('says truly how each scale differs from another', () => {
