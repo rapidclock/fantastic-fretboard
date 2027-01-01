@@ -24,10 +24,13 @@ const titleOf = (key: Key, group: Group): string =>
     seventh: 'With a 7th',
     color: 'More color',
     blues: 'Blues',
-    leads: 'Dominants that lead to them',
+    leads: 'Dominants that lead to the main chords',
     borrowed: key.mode === 'major' ? `Borrowed from ${keyName(parallelOf(key))}` : `Borrowed from other scales on ${key.tonic}`,
     further: 'Further out',
   })[group];
+
+/** A long name may break in two where a tile is very narrow: "Am" and "(add9)", "Fmaj7" and "♯11". */
+const breakable = (symbol: string) => symbol.replace(/(?<=..)\(|(?<=maj7)[♭♯]/, '<wbr>$&');
 
 /** The color of a chord on both Theory pages: home, or its kind. */
 export const toneOf = (c: Chord, degree: string): string => {
@@ -36,12 +39,11 @@ export const toneOf = (c: Chord, degree: string): string => {
   return kind === 'minor' ? 'minor' : kind === 'diminished' ? 'dim' : 'major';
 };
 
-const percent = (n: number) => (n < 1 ? 'fewer than 1' : String(Math.round(n)));
-export const inSongs = (share: number, key: Key): string => `in ${percent(share)} of 100 songs in a ${key.mode} key`;
-/** How usual a chord is, where the songs were counted by exactly this kind of chord. */
+/** How usual a chord is, where the songs were counted by exactly this kind of chord. Their keys differ, so the home note stands for all of them. */
 function usual(key: Key, e: Entry, c: Chord): string {
   if (!['maj', 'm', 'dim', '7'].includes(e.type) || (e.group === 'main' && e.degree === '1')) return '';
-  return `${symbolOf(c)} is ${inSongs(songsWith(key).share(c), key)}.`;
+  const share = songsWith(key).share(c);
+  return `Moved to ${key.tonic}, ${share < 1 ? 'fewer than 1' : Math.round(share)} of 100 songs in a ${key.mode} key ${Math.round(share) > 1 ? 'have' : 'has'} it.`;
 }
 export const tell = (key: Key, e: Entry): Told => {
   const c = entryChord(key, e);
@@ -56,7 +58,7 @@ export function drawPalette(key: Key): { html: string; entries: Entry[] } {
     const to = e.target && targetOf(key, e);
     const i = entries.push(e) - 1;
     const above = to ? `to ${symbolOf(to)}` : e.group === 'color' ? '' : e.roman;
-    return `<button type="button" class="tile${e.group === 'main' ? ` is-${toneOf(c, e.degree)}` : ''}" style="--long:${[...symbolOf(c)].length}" data-i="${i}" tabindex="-1" aria-pressed="false">${forBoth(`${spokenChord(c)}, ${to ? `to ${spokenChord(to)}` : spoken(e.roman)}`, `${above && `<i>${above}</i>`}<b>${symbolOf(c).replace('(', '<wbr>(')}</b>`)}</button>`;
+    return `<button type="button" class="tile${e.group === 'main' ? ` is-${toneOf(c, e.degree)}` : ''}" style="--long:${[...symbolOf(c)].length}" data-i="${i}" tabindex="-1" aria-pressed="false">${forBoth(`${spokenChord(c)}, ${to ? `to ${spokenChord(to)}` : spoken(e.roman)}`, `${above && `<i>${above}</i>`}<b>${breakable(symbolOf(c))}</b>`)}</button>`;
   };
   const html = ORDER[key.mode]
     .map((group) => {

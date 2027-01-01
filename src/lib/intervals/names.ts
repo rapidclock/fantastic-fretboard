@@ -40,7 +40,7 @@ export function nameCard(n: Interval, from: NoteName, to: string): string {
   // the usual ones, and the rare ones as far as this name goes
   const ladder = all.slice(Math.min(2, here), Math.max(usual.length + 2, here + 1)).map((quality) => ({ quality, semis: n.semis + all.indexOf(quality) - here })).filter(({ semis }) => semis >= 0);
 
-  const smaller = n.number > 8 ? interval(n.number - 7, n.semis - 12) : null;
+  const smaller = n.semis > 12 || n.number > 8 ? interval(n.number - 7, n.semis - 12) : null;
   const meet = MEET[n.short] ?? (/ly /.test(n.quality) ? 'Almost never.' : smaller ? `An octave wider than the ${smaller.name}.` : `${upTo(from, n, to)}. Rare.`);
   return `<article class="name iv-name ${tint}${kind === 'Everyday name' ? '' : ' second'}">
     <header><b class="chip iv ${tint}">${n.short}</b><div><h3>${n.name}</h3><p>${kind}</p></div><dl><div><dt>Degree</dt><dd>${degreeOf(n)}</dd></div><div><dt>From ${from}</dt><dd>${to}</dd></div></dl></header>

@@ -62,7 +62,7 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
 </div>
 <style>
   .pattern { min-width: 0; }
-  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  fieldset:not(.modes) { border: 0; margin: 0; padding: 0; min-width: 0; }
   .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; }
   h2 { font-size: clamp(2.25rem, 3.8vw, 3.5rem); line-height: 1; }
   .head p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; max-width: none; color: var(--soft); font-size: var(--t-3); line-height: 1.35; }
@@ -79,8 +79,8 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   @media (max-width: 1240px) { .steady .head { grid-template-columns: fit-content(48%) minmax(0, 1fr); column-gap: 18px; } }
 
   .formula { margin-top: 16px; } .steady .formula { margin-inline: var(--reach); }
-  .formula :global(.strip) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); height: 58px; border-radius: 7px; background: var(--page-2); overflow: hidden; }
-  .formula :global(.has-notes) { height: 74px; } .formula :global(.octave) { grid-template-columns: repeat(13, minmax(0, 1fr)); }
+  .formula :global(.strip) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); height: 74px; border-radius: 7px; background: var(--page-2); overflow: hidden; }
+  .formula :global(.octave) { grid-template-columns: repeat(13, minmax(0, 1fr)); }
   .formula :global(.strip > span) { display: grid; place-content: center; justify-items: center; border-left: 1px solid var(--line); line-height: 1.1; }
   .formula :global(.strip > :first-child) { border-left: 0; }
   .formula :global(b) { font: 800 var(--t-7) / 1.1 var(--display); }
@@ -90,24 +90,25 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   .formula :global(.fs-root) { background: var(--root); color: var(--on-root); }
   .formula :global(.strip > .fs-again) { border-left-color: transparent; border-radius: 0 7px 7px 0; background: var(--page); color: var(--root-line); box-shadow: inset 0 0 0 3px var(--root); }
   .formula :global(.fs-blue) { background: var(--blue-note); color: var(--on-blue-note); }
-  .formula :global(.fs-left b) { font-weight: 550; font-size: var(--t-3); color: var(--soft); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  .formula :global(.fs-left b) { font-weight: 550; font-size: var(--t-3); color: var(--soft); background: linear-gradient(to top right, transparent calc(50% - 0.8px), currentColor calc(50% - 0.7px) calc(50% + 0.7px), transparent calc(50% + 0.8px)) center / 100% 82% no-repeat; } /* a level line would lie on the bar of a 4 */
+
 
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
-  #pattern-play { min-width: 112px; }
-  #pattern-play path { fill: currentColor; }
-  #pattern-play:not(.is-playing) .stop, #pattern-play.is-playing .play { display: none; }
-  .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 22px; margin-left: auto; } .end:not(:has(> :not([hidden]))) { display: none; }
+  .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 22px; margin-left: auto; }
   .root-on { display: flex; align-items: center; gap: 8px; } .root-on > span { font-weight: 600; color: var(--soft); white-space: nowrap; } .root-on .modes label { min-width: 38px; }
+  /* without a key its place stays free, so that the first key moves nothing */
+  @media (min-width: 761px) { .tools #pattern-labels[hidden] { display: inline-grid !important; visibility: hidden; } }
   .tools b { font-weight: inherit; } .tools i { font-style: normal; }
   .plank { margin-top: 14px; }
 
-  .roots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(12px, 1.6vw, 24px); margin-top: 12px; }
+  .roots { container-type: inline-size; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(12px, 1.6vw, 24px); margin-top: 12px; }
   .roots label { position: relative; min-width: 0; }
   .roots svg :global(.nk-root .nk-dot) { stroke-width: 2; }
   .roots input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
   .card { display: block; padding: 8px; margin: -2px; border-radius: 10px; }
-  .where { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 0 2px 6px; line-height: 1.3; } .where b { font-weight: 600; }
-  .where i { font-style: normal; color: var(--soft); font-size: var(--t-s); }
+  /* each on a line of its own, so that the three necks start at the same height */
+  .where { display: grid; padding: 0 2px 6px; line-height: 1.3; } .where b { font-size: min(var(--t-0), (100cqi / 3 - 44px) / 11.4); font-weight: 600; white-space: nowrap; }
+  .where i { font-style: normal; color: var(--soft); font-size: var(--t-s); } .where i:empty { display: none; }
   .card svg { border-radius: 4px; overflow: hidden; }
   input:hover + .card { background: var(--page-2); }
   input:checked + .card { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent-line); }
@@ -118,10 +119,12 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   @media (max-width: 1360px) { .tools { gap: 10px; } .tools .modes :global(span) { padding-inline: 10px; } }
   @media (max-width: 1130px) { .tools b i { display: none; } .tools .modes :global(span) { padding-inline: 7px; } #pattern-play { min-width: 100px; } }
   /* with the root on it too */
-  @media (max-width: 1520px) { .with-root { gap: 10px; } .with-root .modes :global(span) { padding-inline: 10px; } }
-  @media (max-width: 1365px) { .with-root b i { display: none; } }
-  @media (max-width: 1280px) { .with-root .modes :global(span) { padding-inline: 7px; } .with-root #pattern-play { min-width: 105px; } .with-root .end { column-gap: 16px; } }
-  @media (max-width: 1280px) { .where { display: grid; } .where i:empty { display: none; } }
+  @media (max-width: 1560px) { .with-root { gap: 10px; } .with-root .modes :global(span) { padding-inline: 10px; } }
+  @media (max-width: 1412px) { .with-root b i { display: none; } }
+  @media (max-width: 1315px) { .with-root .modes :global(span) { padding-inline: 7px; } .with-root #pattern-play { min-width: 105px; } .with-root .end { column-gap: 16px; } }
+  @media (max-width: 1246px) { .with-root .modes :global(span) { padding-inline: 5px; } }
+  /* and where there is no room for it, on a line below */
+  @media (min-width: 761px) and (max-width: 899px), (min-width: 981px) and (max-width: 1204px) { .with-root .end { flex: 1 0 100%; justify-content: space-between; } .with-root .modes :global(span) { padding-inline: 12px; } }
   @media (max-width: 760px) {
     .steady .head { grid-template: 2.5rem auto / minmax(0, 1fr); align-items: start; min-height: 5.625rem; }
     .steady h2 { line-height: 2.5rem; } .steady .head p { padding: 0; font-size: 1rem; line-height: 1.5rem; }
@@ -132,11 +135,11 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   @media (max-width: 520px) { .steady .head { min-height: 6.75rem; } .steady .head p { font-size: 0.9375rem; line-height: 1.375rem; } }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     .pattern { display: grid; }
-    h2 { font-size: 2rem; } .head p { font-size: var(--t-0); } .link, .head :global(a) { padding-block: 8px; }
+    h2 { font-size: 2rem; } .head p { font-size: var(--t-0); } .link, .head :global(a) { padding-block: 8px; } .steady .head :global(a) { padding-top: 0; }
     .roots { order: 1; margin-top: 14px; gap: 0 6px; }
     .roots svg :global(text) { display: none; }
     .card { padding: 6px; margin: 0; }
-    .where { font-size: var(--t-s); } .where i { font-size: 0.8125rem; }
+    .where b { font-size: var(--t-s); } .where i { font-size: 0.8125rem; }
     .where b span { display: none; } .where b { display: block; } .where b::first-letter { text-transform: uppercase; }
     .tools { order: 2; margin-top: 12px; gap: 8px; }
     .tools .modes { flex: 1 0 100%; grid-auto-columns: 1fr; margin: 0; } .tools .modes :global(span) { padding-inline: 2px; }
@@ -144,7 +147,7 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
     .end { display: contents; } .root-on { flex: 1 0 100%; } .root-on .modes { flex: 1; }
     .plank { order: 3; }
     .formula { margin-top: 12px; }
-    .formula :global(.strip) { height: 50px; } .formula :global(.has-notes) { height: 60px; } .formula :global(.strip > .fs-again) { box-shadow: inset 0 0 0 2px var(--root); }
+    .formula :global(.strip) { height: 60px; } .formula :global(.strip > .fs-again) { box-shadow: inset 0 0 0 2px var(--root); }
     .formula :global(.octave .fs-long b) { font-size: 0.9375rem; font-stretch: 68%; }
     .formula :global(b) { font-size: 1.0625rem; font-stretch: 84%; } .formula :global(i) { font-size: 0.875rem; } .formula :global(.fs-left b) { font-size: 0.875rem; }
   }

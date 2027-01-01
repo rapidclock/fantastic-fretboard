@@ -23,6 +23,7 @@ async function pick(page: Page, list: 'scale' | 'arpeggio', name: string) {
   }
   await item.locator('input').click({ force: true });
 }
+const twoFrames = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 const title = (page: Page) => page.locator('#pattern-name [aria-hidden]');
 const words = (page: Page) => page.locator('#pattern-words [aria-hidden]');
 const formula = (page: Page) => page.locator('#pattern-formula .sr-only');
@@ -217,6 +218,17 @@ test('explains on a card what symmetrical scales are', async ({ page, isMobile }
   await expect(card.locator('.octave').nth(2).locator('i')).toHaveText(['H', 'W', 'H', 'W', 'H', 'W', 'H', 'W']);
 });
 
+test('names the scale with the same notes as this one writes them', async ({ page }) => {
+  await openLocked(page, 'theory/scales/#scale=Ab-minor');
+  await button(page, 'Same notes as C♭ major').click();
+  await expect(title(page)).toHaveText('C♭ major');
+  await expect(formula(page)).toHaveText('Formula: 1 is C flat, 2 is D flat, 3 is E flat, 4 is F flat, 5 is G flat, 6 is A flat, 7 is B flat');
+  await button(page, 'Same notes as A♭ minor').click();
+  await expect(title(page)).toHaveText('A♭ minor');
+  await page.evaluate(() => (location.hash = '#scale=Db-super-locrian')); // E♭♭ melodic minor would be hard to read
+  await expect(page.locator('#pattern-relative')).toHaveText('Sounds like D melodic minor');
+});
+
 test('puts the chords of a symmetrical scale in columns that repeat', async ({ page }) => {
   await openLocked(page, 'theory/scales/#scale=C-half-whole-diminished');
   await expect(words(page)).toHaveText('Also dominant diminished, half steps and whole steps in turn');
@@ -224,7 +236,7 @@ test('puts the chords of a symmetrical scale in columns that repeat', async ({ p
   const lefts = await page.locator('#chord-lists section').first().locator('li').evaluateAll((all) => all.map((li) => Math.round(li.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(4);
   lefts.forEach((left, i) => expect(left).toBe(lefts[i % 4]));
-  await button(page, 'Same notes as C♯ whole-half diminished').click();
+  await button(page, 'Sounds like C♯ whole-half diminished').click();
   await expect(title(page)).toHaveText('C♯ whole-half diminished');
   await page.evaluate(() => (location.hash = '#scale=B-whole-tone'));
   await expect(page.locator('#pattern-relative')).toBeHidden();
@@ -452,11 +464,11 @@ test('keeps the screen on while it plays, and stops when the page is hidden', as
   await expect.poll(held).toBe(0);
 });
 
-// a scale has the root on that line too, and needs more room in a key than without one
+// a scale has the root on that line too, where there is room for it in a key
 for (const { what, path, last, widths } of [
   { what: 'an arpeggio', path: 'arpeggios/#arpeggio=C-maj7', last: '#pattern-labels', widths: [761, 900, 980, 981, 1000, 1024, 1130, 1131, 1280, 1360, 1361, 1440] },
-  { what: 'a scale in a key', path: 'scales/#scale=C-major', last: '#pattern-roots', widths: [900, 980, 1200, 1280, 1281, 1365, 1366, 1440, 1520, 1521] },
-  { what: 'a scale', path: 'scales/#scale=major', last: '#pattern-roots', widths: [761, 980, 1024, 1130, 1200] },
+  { what: 'a scale in a key', path: 'scales/#scale=C-major', last: '#pattern-roots', widths: [900, 980, 1205, 1246, 1247, 1315, 1316, 1412, 1413, 1440, 1560, 1561] },
+  { what: 'a scale', path: 'scales/#scale=major', last: '#pattern-roots', widths: [900, 980, 1205, 1290] },
 ])
   test(`keeps the controls of ${what} on one line on wide screens`, async ({ page, isMobile }) => {
     test.skip(isMobile);
@@ -467,6 +479,76 @@ for (const { what, path, last, widths } of [
       expect(Math.abs(play!.y - end!.y), `at ${width}`).toBeLessThan(20);
     }
   });
+
+test('the first key moves nothing, on Scales or Arpeggios', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the switch between notes and degrees has a line of its own there');
+  for (const path of ['theory/scales/', 'theory/arpeggios/']) {
+    await openLocked(page, path);
+    const tops = () => page.evaluate(() => ['pattern-formula', 'pattern-play', 'pattern-neck'].map((id) => Math.round(document.getElementById(id)!.getBoundingClientRect().top)).join());
+    for (const width of [800, 940, 1024, 1194, 1290, 1680]) {
+      await page.setViewportSize({ width, height: 900 });
+      await key(page, 'Generic');
+      await twoFrames(page);
+      const before = await tops();
+      for (const name of ['C', 'F sharp or G flat']) {
+        await key(page, name);
+        await twoFrames(page);
+        expect(await tops(), `${path} at ${width}`).toBe(before);
+      }
+    }
+  }
+});
+
+test('Notes and Degrees can be changed while it plays', async ({ page }) => {
+  await listen(page);
+  await openLocked(page, 'theory/scales/#scale=A-minor-pentatonic');
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await choice(page, '#pattern-sides', 'Higher frets');
+  await button(page, 'Play').click();
+  await expectStarted(page, 1);
+  await page.clock.runFor(600);
+  await choice(page, '#pattern-labels', 'Degrees');
+  await expect(button(page, 'Stop')).toBeVisible();
+  await expect(page.locator('#pattern-neck .is-on text')).toHaveText('1'); // the note that sounds stays lit
+  await page.clock.runFor(700);
+  await expectStarted(page, 2);
+  await expect(page.locator('#pattern-neck .is-on text')).toHaveText('♭3');
+});
+
+test('on a phone, the notes that play are in view until someone scrolls', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await listen(page);
+  for (const [path, height] of [['theory/scales/', 659], ['theory/scales/#scale=E-major', 553], ['theory/arpeggios/#arpeggio=C-maj7', 553]] as const) {
+    await openLocked(page, path);
+    await page.setViewportSize({ width: 393, height });
+    await twoFrames(page);
+    await choice(page, '#pattern-speed', 'Fast');
+    await button(page, 'Play').scrollIntoViewIfNeeded();
+    await button(page, 'Play').click();
+    // every note that lights up, until it has played them all
+    const seen = await page.evaluate(async () => {
+      const notes = new Map<string, boolean>();
+      while (document.querySelector('#pattern-play.is-playing')) {
+        const on = document.querySelector<SVGElement>('#pattern-neck .is-on');
+        const box = on?.getBoundingClientRect();
+        if (on && box) notes.set(`${on.dataset.s}-${on.dataset.f}`, notes.get(`${on.dataset.s}-${on.dataset.f}`) || (box.top >= 0 && box.bottom <= innerHeight));
+        await new Promise(requestAnimationFrame);
+      }
+      return [...notes];
+    });
+    expect(seen.length, path).toBeGreaterThan(7);
+    expect(seen.filter(([, inView]) => !inView), path).toEqual([]);
+  }
+  // a finger that scrolls decides what is on the screen
+  await button(page, 'Play').click();
+  await page.evaluate(() => {
+    dispatchEvent(new Event('touchmove'));
+    scrollTo({ top: 0, behavior: 'instant' });
+  });
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
 
 test('picks the string of the root beside Play, with the chords right below the neck', async ({ page, isMobile }) => {
   await openLocked(page, 'theory/scales/#scale=C-major');
@@ -583,6 +665,32 @@ test('charts every kind of chord by the string of its root', async ({ page }) =>
   await expect(kind(page, 'dim7').locator('h3')).toBeInViewport();
   await expect(page.locator('#kind-m h3, #kind-m6 h3, #kind-mmaj7 h3')).toHaveText(['C♯m', 'C♯m6', 'C♯m(maj7)']);
   await expect(page.locator('#kind-7 h3, #kind-7b9 h3')).toHaveText(['D♭7', 'D♭7♭9']);
+});
+
+test('the dots of the chart are large enough to read, and the keys keep their distance', async ({ page, isMobile }) => {
+  await openLocked(page, 'theory/chord-chart/');
+  for (const path of ['#chart=maj', '#chart=F-maj']) {
+    await page.evaluate((hash) => (location.hash = hash), path);
+    for (const width of isMobile ? [375, 393, 430] : [700, 768, 834, 900, 980, 1024, 1194, 1280, 1290, 1440, 1680]) {
+      await page.setViewportSize({ width, height: 900 });
+      await twoFrames(page);
+      const { one, two, gap, past } = await page.evaluate(() => {
+        const size = (t: SVGTextElement) => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM()!.a;
+        const texts = [...document.querySelectorAll<SVGTextElement>('#chart-rows .cb-dot text')];
+        const smallest = (letters: number) => Math.min(...texts.filter((t) => t.textContent!.length === letters).map(size));
+        const keys = [...document.querySelectorAll('#keys label > span')].map((k) => k.getBoundingClientRect());
+        const gaps = keys.slice(1).flatMap((k, i) => (Math.abs(k.top - keys[i].top) < 4 ? [k.left - keys[i].right] : []));
+        const switches = document.querySelector('#chart-labels')!.getBoundingClientRect();
+        const head = document.querySelector('#chart-heads p')!.getBoundingClientRect();
+        return { one: smallest(1), two: smallest(2), gap: Math.min(...gaps), past: head.width ? switches.right - head.left : 0 };
+      });
+      const where = `${path} at ${width}`;
+      expect(one, where).toBeGreaterThan(path.includes('F-') ? 8.5 : 10.5);
+      expect(two, where).toBeGreaterThan(path.includes('F-') ? 7.6 : 9.3);
+      expect(gap, where).toBeGreaterThan(3);
+      expect(past, where).toBeLessThan(0.5);
+    }
+  }
 });
 
 test('marks where someone is in the chart, whatever the height of the window', async ({ page, isMobile }) => {

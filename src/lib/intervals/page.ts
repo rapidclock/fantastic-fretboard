@@ -81,6 +81,7 @@ function start(): void {
   function paintTune(): void {
     const tune = wide ? undefined : TUNES[step];
     $('iv-tune-row').classList.toggle('none', !tune);
+    $('iv-tune-row').classList.toggle('never', wide === 1);
     if (!tune) return;
     const isRiff = /\d/.test(tune.words);
     const words = isRiff ? tune.words.replace(/[♭♯]?\d/g, (degree) => noteAt(root, degree)) : tune.words;
@@ -96,14 +97,17 @@ function start(): void {
     const [deep, lean] = [24, (b - a) * 0.04];
     $('iv-curve').setAttribute('d', `M${a} 2C${a + lean} ${deep} ${b - lean} ${deep} ${b} 2`);
   }
+  /** The interval that is turned around, without an extra octave. */
+  const simple = () => (wide && !step ? 12 : step);
   /** The same two notes with the root an octave higher. */
-  function paintSwap(): void {
+  function paintSwap(step: number): void {
     const [first, second] = NAMES[0][step];
     const [top, other] = [topOf(root, first), topOf(root, second)];
     const back = turned(first);
-    $('iv-swap-says').textContent = !step ? `Move one ${root} up an octave, and the unison becomes an octave.`
+    const less = names()[0].semis > 12 ? `Without the extra octave it is ${withArticle(first.name)}. ` : '';
+    $('iv-swap-says').textContent = less + (!step ? `Move one ${root} up an octave, and the unison becomes an octave.`
       : step === 12 ? `Move the low ${root} up an octave. Both notes are now the same: a unison.`
-      : `Move ${root} up an octave. Now ${top} is the low note, and the interval is ${withArticle(back.name)}.`;
+      : `Move ${root} up an octave. Now ${top} is the low note, and the interval is ${withArticle(back.name)}.`);
     put($<SVGSVGElement>('iv-swap'), (width) => drawSwap('iv-swap', width, root, step));
     for (const [id, n, words] of [['iv-before', first, upTo(root, first, top)], ['iv-after', back, upTo(top, back, root)]] as const) $(id).innerHTML = `<b class="chip iv ${tintOf(n)}">${n.short}</b><span><b>${n.name}</b>${words}</span>${PLAY}`;
     $('iv-other-way').textContent = `Written as ${other}: ${upTo(root, second, other)} is ${withArticle(second.name)}, ${upTo(other, turned(second), root)} is ${withArticle(turned(second).name)}.`;
@@ -144,7 +148,7 @@ function start(): void {
     $('iv-cards').innerHTML = two.map((n) => nameCard(n, root, topOf(root, n))).join('');
     $<HTMLAnchorElement>('iv-map').href = mapLink(root, [...new Set([0, step % 12])]);
     paintTune();
-    paintSwap();
+    paintSwap(simple());
     paintWider();
     paintShapes();
     remember();
@@ -221,8 +225,8 @@ function start(): void {
   $('iv-up').addEventListener('click', play);
   $('iv-down').addEventListener('click', () => hear([...spots()].reverse(), GAP));
   $('iv-both').addEventListener('click', () => hear(spots(), 0));
-  $('iv-before').addEventListener('click', () => hear(pairOn(lowOf(root), step), GAP));
-  $('iv-after').addEventListener('click', () => hear(pairOn(lowOf(root) + step, 12 - step), GAP));
+  $('iv-before').addEventListener('click', () => hear(pairOn(lowOf(root), simple()), GAP));
+  $('iv-after').addEventListener('click', () => hear(pairOn(lowOf(root) + simple(), 12 - simple()), GAP));
   strings.addEventListener('change', () => {
     skip = Number(chosen(strings));
     paintShapes();

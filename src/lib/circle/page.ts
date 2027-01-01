@@ -7,7 +7,7 @@ import { mountChordPanel } from '../chord-panel';
 import { $, choose, chosen, forBoth } from '../chord-lookup/parts';
 import { spokenChord, symbolOf, type Chord } from '../harmony/chords';
 import { keyFromHash, keyHash, keyName, keyNotes, keysOn, parallelOf, relativeOf, sameKey, sharpsOf, type Key, type Mode } from '../harmony/keys';
-import { degreeBetween, pitchOf, spoken } from '../harmony/notes';
+import { degreeBetween, noteAt, pitchOf, spoken } from '../harmony/notes';
 import { entryChord, type Entry } from '../harmony/palette';
 import { listed, whyInKey } from '../harmony/why';
 import { mark, watchTiles } from '../tiles';
@@ -24,37 +24,46 @@ function start(kept: Preferences): void {
   let pinned: Key = keyFromHash(location.hash) ?? { tonic: 'C', mode: 'major' };
   let shown = pinned;
   let direction = kept.get<Direction>('circle.direction', 'fifths', ['fifths', 'fourths']);
-  /** The chord that is kept in the panel, by its place in the list. It stays on the same step when the key changes. */
-  let step = 0;
+  /** The chord that is kept in the panel. */
+  let on = chordsOn(shown)[0];
+  /** Its place among the chords of the key on show: the same chord of that key, or else the one on the same step. */
+  function placeOn(): number {
+    const list = chordsOn(shown);
+    const same = list.findIndex((e) => e.degree === on.degree && e.type === on.type);
+    return same >= 0 ? same : list.findIndex((e) => e.step === on.step);
+  }
+  const panel = mountChordPanel($('chord'), entryChord(shown, on), kept);
 
-  const entryAt = (i: number) => chordsOn(shown)[i] ?? chordsOn(shown)[0];
-  const panel = mountChordPanel($('chord'), entryChord(shown, entryAt(step)), kept);
-
+  /** The chords of the key on show, by the cell that they are on. */
+  const chordIn = new Map<SVGElement, { e: Entry; c: Chord }>();
   const keyAt = (el: SVGElement): Key => {
     const mode = el.dataset.mode as Mode;
     const pitch = pitchAt(Number(el.dataset.place) + (mode === 'minor' ? 3 : 0));
-    // a key that is on show already keeps the name that it is written with
-    return [pinned, relativeOf(pinned)].find((k) => k.mode === mode && pitchOf(k.tonic) === pitch) ?? keysOn(pitch, mode)[0];
+    const names = keysOn(pitch, mode);
+    // a chord opens the key that it names, G♭ in D♭ major, and the key that is kept stays as it is written
+    return names.find((k) => k.tonic === chordIn.get(el)?.c.root) ?? [pinned, relativeOf(pinned)].find((k) => k.mode === mode && pitchOf(k.tonic) === pitch) ?? names[0];
   };
   const cellOf = (k: Key) => cell(placeOf((pitchOf(k.tonic) + (k.mode === 'minor' ? 3 : 0)) % 12), k.mode);
 
   /** The circle for a key: which cells are its chords, and which notes are on the rim. */
   function paintCircle() {
-    const chords = chordsOn(shown).map((e) => ({ e, c: entryChord(shown, e) }));
+    chordIn.clear();
+    for (const e of chordsOn(shown)) {
+      const c = entryChord(shown, e);
+      if (e.type !== '7') chordIn.set(cell(spokeOf(c), ringOf(c)), { e, c });
+    }
     for (const el of svg.querySelectorAll<SVGGElement>('.cf-key, .cf-dim')) el.classList.remove('is-home', 'is-in', 'is-extra');
     for (const [el, name] of dims) el.querySelector('.cf-name')!.textContent = name;
     for (const el of keys) {
       const k = keyAt(el);
       el.querySelector('.cf-name')!.textContent = k.tonic + (k.mode === 'minor' ? 'm' : '');
       el.querySelector('.cf-sub')!.textContent = k.mode === 'major' ? signs(sharpsOf(k)) : '';
-      const isKept = sameKey(k, pinned);
+      const isKept = k.mode === pinned.mode && pitchOf(k.tonic) === pitchOf(pinned.tonic);
       el.setAttribute('aria-checked', String(isKept));
       el.setAttribute('tabindex', isKept ? '0' : '-1');
       el.setAttribute('aria-label', `${spoken(keyName(k))}, ${spokenSigns(sharpsOf(k))}`);
     }
-    for (const { e, c } of chords) {
-      if (e.type === '7') continue;
-      const el = cell(spokeOf(c), ringOf(c));
+    for (const [el, { e, c }] of chordIn) {
       el.classList.add(e.degree === '1' ? 'is-home' : e.group === 'raised' ? 'is-extra' : 'is-in');
       el.querySelector('.cf-name')!.textContent = symbolOf(c).replace('dim', '°');
       const sub = el.querySelector('.cf-sub');
@@ -89,7 +98,7 @@ function start(kept: Preferences): void {
     const other = keysOn(pitchOf(shown.tonic), shown.mode).find((k) => k.tonic !== shown.tonic);
     const flip = $('respell');
     flip.hidden = !other;
-    if (other) flip.textContent = `Write it as ${other.tonic}`;
+    if (other) flip.textContent = `Write it as ${keyName(other)}`;
     const sharps = sharpsOf(shown);
     const list = (sharps > 0 ? SHARPS : FLATS).slice(0, Math.abs(sharps));
     $('signature').innerHTML = drawSignature(sharps);
@@ -103,33 +112,41 @@ function start(kept: Preferences): void {
     harmonize.textContent = `All chords in ${keyName(shown)}`;
 
     const chords = chordsOn(shown);
+    const at = placeOn();
+    const raised = noteAt(shown.tonic, '7');
+    $('raised').textContent = shown.mode === 'minor' ? `Raised 7: ${raised}` : '';
     const button = (e: Entry, i: number) => {
       const c = entryChord(shown, e);
-      const extra = [e.type === '7' ? 'the dominant 7' : '', e.group === 'raised' ? `with ${keyNotes({ tonic: shown.tonic, mode: 'major' })[6]}` : ''].filter(Boolean).join(', ');
-      return `<button type="button" class="tile is-${e.degree === '1' ? 'home' : ringOf(c)}${e.group === 'raised' ? ' is-extra' : ''}" style="--long:${symbolOf(c).replace('dim', '°').length}" data-i="${i}" aria-pressed="${i === step}">${forBoth(`${spokenChord(c)}, ${spoken(e.roman)}${extra ? `, ${spoken(extra)}` : ''}`, `<i>${e.roman}</i><b>${symbolOf(c).replace('dim', '°')}</b>`)}</button>`;
+      const extra = [e.type === '7' ? 'the dominant 7' : '', e.group === 'raised' ? `with ${raised}` : ''].filter(Boolean).join(', ');
+      return `<button type="button" class="tile is-${e.degree === '1' ? 'home' : ringOf(c)}${e.group === 'raised' ? ' is-extra' : ''}" style="--long:${[...symbolOf(c)].length}" data-i="${i}" aria-pressed="${i === at}">${forBoth(`${spokenChord(c)}, ${spoken(e.roman)}${extra ? `, ${spoken(extra)}` : ''}`, `<i>${e.roman}</i><b>${symbolOf(c)}</b>`)}</button>`;
     };
     for (const ring of ['major', 'minor', 'dim'] as const)
       $(`chords-${ring}`).innerHTML = chords.map((e, i) => (ringOf(entryChord(shown, e)) === ring ? button(e, i) : '')).join('');
   }
-  function showChord(i: number) {
-    const e = entryAt(i);
+  function showChord(e: Entry) {
     panel.show(entryChord(shown, e), { roman: e.roman, why: whyInKey(shown, e) });
   }
   function show(k: Key) {
     if (sameKey(k, shown) && $('key-name').textContent) return;
     shown = k;
-    if (step >= chordsOn(k).length) step = 0;
     light(null);
     paintCircle();
     paintWords();
-    showChord(step);
+    showChord(chordsOn(k)[placeOn()]);
+  }
+  let writing: ReturnType<typeof setTimeout> | undefined;
+  /** Puts the key in the address. It waits until a held arrow key rests, because Safari takes only a hundred of these in ten seconds. */
+  function address() {
+    clearTimeout(writing);
+    writing = setTimeout(() => history.replaceState(null, '', keyHash(pinned)), 120);
   }
   function keep(k: Key, focus = false) {
     pinned = k;
     show(k);
+    light(null);
     paintCircle();
-    history.replaceState(null, '', keyHash(k));
     if (focus) cellOf(k).focus();
+    address();
   }
 
   const keyUnder = (e: Event): SVGElement | null => {
@@ -147,7 +164,7 @@ function start(kept: Preferences): void {
   });
   svg.addEventListener('keydown', (e) => {
     const el = (e.target as Element).closest<SVGElement>('.cf-key');
-    if (!el) return;
+    if (!el || e.altKey || e.ctrlKey || e.metaKey) return;
     const place = Number(el.dataset.place);
     const turn = direction === 'fifths' ? 1 : -1;
     const by = { ArrowRight: turn, ArrowLeft: -turn }[e.key];
@@ -163,13 +180,13 @@ function start(kept: Preferences): void {
   const chords = $('chords');
   watchTiles(chords, {
     show(tile) {
-      showChord(tile ? Number(tile.dataset.i) : step);
+      showChord(chordsOn(shown)[tile ? Number(tile.dataset.i) : placeOn()]);
       light(tile && panel.chord);
     },
     keep(tile) {
-      step = Number(tile.dataset.i);
+      on = chordsOn(shown)[Number(tile.dataset.i)];
       mark(tile);
-      showChord(step);
+      showChord(on);
       light(panel.chord);
       panel.play();
     },
@@ -198,7 +215,11 @@ function start(kept: Preferences): void {
   addEventListener('hashchange', () => {
     const k = keyFromHash(location.hash);
     if (k) keep(k);
+    else unread();
   });
+  /** An address with a key that doesn't exist gives way to the one on show. */
+  const unread = () => void (location.hash.startsWith('#key=') && address());
+  if (!keyFromHash(location.hash)) unread();
   turn();
   show(pinned);
   // from here on the spokes move to their new place instead of jumping

@@ -146,6 +146,10 @@ label:has(:focus-visible) { z-index: 1; }
 .btn.go { background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); color: var(--on-accent); }
 .btn.go:hover { background: color-mix(in oklab, var(--accent), var(--ink) 14%); border-color: var(--accent-edge); }
 .btn:disabled { opacity: 0.55; cursor: default; }
+/* Play and Stop are one button, as wide for both. Its sign says what a press does. */
+.btn:has(> svg > .stop) { min-width: 112px; }
+.btn :is(.play, .stop) { fill: currentColor; }
+.btn:not(.is-playing) .stop, .btn.is-playing .play { display: none; }
 
 /* A drop-down list. Browsers place their own arrow differently, so this one is drawn here, as far from its edge as the text is from the other. */
 select {
@@ -157,12 +161,12 @@ select {
 select:hover { border-color: var(--ink); }
 @media (forced-colors: active) { select { appearance: auto; background-image: none; padding-right: 14px; } }
 
-/* A few choices side by side: a fieldset of labels, each with a radio button and a span */
+/* A few choices side by side: a fieldset of labels, each with a radio button and a span. As high as a button. */
 .modes { display: inline-grid; grid-auto-flow: column; grid-auto-columns: auto; border: 0; margin: 0; padding: 4px; min-width: 0; background: var(--page-2); border-radius: 9px; }
 .modes label { position: relative; cursor: pointer; }
 /* Safari draws a radio button or a checkbox at its own size unless it has a width and a height. A press beside it would only reach it through the label. */
 .modes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
-.modes span { display: grid; place-items: center; min-height: 42px; padding: 6px 16px; border-radius: 6px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+.modes span { display: grid; place-items: center; min-height: 40px; padding: 5px 16px; border-radius: 6px; font-weight: 600; color: var(--soft); white-space: nowrap; }
 .modes input:hover + span { color: var(--ink); }
 .modes input:checked + span { background: var(--ink); color: var(--page); }
 .modes input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; }
@@ -175,6 +179,7 @@ select:hover { border-color: var(--ink); }
 .track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: var(--ink); transition: translate 0.18s; }
 .toggle input:checked + .track { background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); }
 .toggle input:checked + .track::after { translate: 22px 0; background: var(--on-accent); }
+@media (hover: hover) { .toggle input:hover + .track { border-color: var(--ink); } }
 .toggle input:focus-visible + .track { outline: 3px solid var(--accent-line); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .track, .track::after { transition: none; } }
 @media (forced-colors: active) {
@@ -232,10 +237,10 @@ rect.nk-press { fill: transparent; }
 .nk-mark[role='button']:not(.is-on, :focus-visible):hover .nk-dot { stroke: var(--accent-line); stroke-width: 4; }
 .nk-root[role='button']:not(.is-on, :focus-visible):hover .nk-dot { stroke: var(--dot); stroke-width: 5; }
 .nk-mark:focus, rect.nk-press:focus { outline: none; }
-.nk-mark:focus-visible .nk-dot { stroke: var(--accent-line); stroke-width: 5; paint-order: stroke; }
+.nk-mark:focus-visible .nk-dot { stroke: var(--accent-line); stroke-opacity: 1; stroke-width: 5; paint-order: stroke; }
 .nk-mark.is-on:focus-visible .nk-dot { stroke: var(--ink); }
-.nk-mark.nk-root:focus-visible .nk-dot { stroke: var(--ink); stroke-width: 10; }
-rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; }
+.nk-mark:is(.nk-root, [data-f='0']):focus-visible .nk-dot { stroke: var(--ink); stroke-width: 10; }
+rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; } rect.nk-press[data-f='0']:focus-visible { stroke: var(--ink); }
 @media (hover: hover) { rect.nk-press:hover { fill: #ffffff1f; } }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -268,6 +273,7 @@ rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; }
 .chord-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 8px 4px; }
 .cc-step { width: 48px; padding: 0; }
 .cc-box { position: relative; width: 100%; max-width: 254px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+@media (hover: hover) { .cc-box:hover { border-radius: 9px; background: color-mix(in oklab, var(--ink), transparent 92%); } }
 .cc-place { grid-column: 1 / -1; text-align: center; font-weight: 600; }
 .cc-count { margin-left: 8px; font-weight: 400; color: var(--soft); white-space: nowrap; }
 

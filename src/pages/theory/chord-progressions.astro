@@ -43,8 +43,9 @@ const sounds = [
       </div>
       <div class="detail" data-part="detail"></div>
     </div>
-    <div class="wrap"><p class="credit small soft">Many songs were checked against the <a href="https://rockcorpus.midside.com">Rolling Stone corpus</a> by Trevor de Clercq and David Temperley (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and the <a href="https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/">McGill Billboard</a> annotations.</p>
-      <p class="credit small soft">A decade badge means at least twice as common in that decade’s US hits as, on average, in the counted decades without one. The count covers 1958 to 1989 (McGill Billboard), and 1990 to 2016 only for I–V–vi–IV, the same loop from its other chords, and I–iii–vi–IV (<a href="https://mtosmt.org/issues/mto.17.23.3/mto.17.23.3.richards.html">Mark Richards</a>). The 1950s of I–vi–IV–V come from <a href="https://viva.pressbooks.pub/openmusictheory/chapter/4-chord-schemas/">Open Music Theory</a>, not from the count.</p></div>
+    <div class="wrap"><p class="credit small soft">Roman numerals count from the major scale, so the sixth chord of a minor key is ♭VI.</p>
+      <p class="credit small soft">Many songs were checked against the <a href="https://rockcorpus.midside.com">Rolling Stone corpus</a> by Trevor de Clercq and David Temperley (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and the <a href="https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/">McGill Billboard</a> annotations.</p>
+      <p class="credit small soft">A decade badge is given only where a progression was at least twice as common in that decade’s US hits as, on average, in the counted decades without one, and not by chance. The count covers 1958 to 1989 (McGill Billboard), and 1990 to 2016 only for I–V–vi–IV, the same loop from its other chords, and I–iii–vi–IV (<a href="https://mtosmt.org/issues/mto.17.23.3/mto.17.23.3.richards.html">Mark Richards</a>). vi–IV–I–V and i–♭VI–♭III–♭VII share one count, because their chords are the same. The 1950s of I–vi–IV–V come from <a href="https://viva.pressbooks.pub/openmusictheory/chapter/4-chord-schemas/">Open Music Theory</a>, not from the count.</p></div>
   </div>
 </LockedPage>
 
@@ -64,11 +65,12 @@ const sounds = [
   .page .keys input:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
   .page .keys input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
   .page .keys input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; }
+  @media (forced-colors: active) { .page .keys span { border: 1px solid CanvasText; } .page .keys input:checked + span { outline: 3px solid Highlight; } }
 
   .page .panes { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(24px, 3vw, 56px); align-items: start; }
 
   /* Filters */
-  .page .filters { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; }
+  .page .filters { display: grid; grid-template-columns: auto max-content minmax(0, 1fr); gap: 10px; } /* a list is as wide as its longest entry */
   .page .words { grid-column: 1 / -1; }
   .page .words, .page select { min-width: 0; width: 100%; }
   .page .words { min-height: 48px; padding: 10px 14px; font: 500 var(--t-0) / 1.2 var(--text); color: var(--ink); background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 7px; }
@@ -77,18 +79,19 @@ const sounds = [
   .page .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; }
   .page .legend span { display: inline-flex; align-items: center; gap: 7px; }
   .page .legend i { width: 14px; height: 14px; border-radius: 3px; background: var(--ink); }
-  .page .legend .out { background: var(--wood-2); box-shadow: inset 0 0 0 1px var(--wood-edge); }
+  .page .legend .out { background: var(--wood-2); border: 1.5px dashed var(--wood-edge); }
 
   /* A progression: as wide as it is long */
-  .page { --wood-edge: light-dark(#b98343, #8a5a49); }
+  .page { --wood-edge: color-mix(in oklab, var(--ink), var(--wood-2) 25%); }
   .page .strip { display: flex; flex-wrap: wrap; gap: 0; width: 100%; font-family: var(--display); }
   .page .cell { flex: none; width: calc(100% * var(--u) / 48); min-width: 0; display: grid; place-content: center; justify-items: center; height: 40px; padding: 0 2px; border: 0; background: none; color: var(--ink); font: 750 1.0625rem / 1 var(--display); font-stretch: 94%; position: relative; isolation: isolate; white-space: nowrap; }
   .page .cell::before { content: ''; position: absolute; z-index: -1; inset: 1.5px; border-radius: 4px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
   .page .cell.home { color: var(--page); }
   .page .cell.home::before { background: var(--ink); box-shadow: none; }
-  .page .cell.out::before { background: var(--wood-2); box-shadow: inset 0 0 0 1px var(--wood-edge); }
-  /* A held chord shows where each new bar begins */
-  .page .cell::after { content: ''; position: absolute; inset: auto 0 2.5px; height: 6px; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--bars) - 1px), currentColor calc(100% / var(--bars) - 1px) calc(100% / var(--bars))); clip-path: inset(0 3px); opacity: 0.5; }
+  /* not by its color alone */
+  .page .cell.out::before { background: var(--wood-2); box-shadow: none; border: 1.5px dashed var(--wood-edge); }
+  /* A held chord shows where each new bar begins. A thinner line can fall between two pixels */
+  .page .cell::after { content: ''; position: absolute; inset: auto 0 2.5px; height: 6px; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--bars) - 1.5px), currentColor calc(100% / var(--bars) - 1.5px) calc(100% / var(--bars))); clip-path: inset(0 3px); opacity: 0.5; }
   .page .cell b { font-weight: inherit; }
   /* Two chords in one bar: narrower letters, and the bass note below */
   .page .part { font-size: 1rem; font-stretch: 84%; }
@@ -107,7 +110,7 @@ const sounds = [
   .page .list a[aria-current] { border-color: var(--accent-line); background: var(--page-2); }
   .page .about { display: grid; gap: 5px; min-width: 0; font-size: var(--t-s); line-height: 1.3; }
   .page .about .name { font-weight: 700; }
-  .page .about .songs { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page .about .songs { color: var(--soft); } .page .about .songs span { display: inline-block; }
   .page .badges { display: flex; flex-wrap: wrap; gap: 4px; }
   .page .badge { font-size: 0.8125rem; line-height: 1; padding: 4px 7px; border-radius: 4px; border: 1px solid var(--strong-line); color: var(--soft); font-weight: 550; }
   .page .badge.place { background: var(--line); border-color: transparent; color: var(--ink); }
@@ -131,10 +134,7 @@ const sounds = [
   .page .big .cell.is-on { color: var(--on-accent); }
   .page .big .cell.is-on::before { background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
   .page .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 12px; }
-  .page .controls .btn { min-width: 112px; }
-  .page .controls svg { width: 15px; height: 15px; }
-  .page .controls [aria-pressed='false'] .stop, .page .controls [aria-pressed='true'] .play { display: none; }
-  .page .tempo { flex: 0 1 226px; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+  .page .tempo { flex: 0 1 226px; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: var(--t-s); }
   .page .tempo input { flex: 1; min-width: 60px; width: 60px; height: 44px; accent-color: var(--accent-line); }
   .page .tempo output { min-width: 4.6em; }
   .page .key { margin-left: auto; font-size: var(--t-s); white-space: nowrap; }
@@ -168,7 +168,7 @@ const sounds = [
   .page .shapes a { width: 100%; padding-block: 7px; text-align: center; font: 750 var(--t-3) / 1.3 var(--text); text-decoration-color: var(--strong-line); }
   .page .shapes a:hover { text-decoration-color: currentColor; }
   .page .shapes small { margin-top: 6px; font-size: 0.8125rem; line-height: 1.2; color: var(--soft); }
-  .page .shape { width: 100%; padding: 2px 0 0; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .page .shape { width: 100%; padding: 2px 0 0; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
   .page .shapes li:hover { background: var(--page-2); }
   .page .shapes .is-on { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent-line); }
 
@@ -204,9 +204,11 @@ const sounds = [
     .page .controls { gap: 6px 20px; }
     .page .key { margin-left: 0; width: 100%; }
   }
-  @media (min-width: 901px) and (max-width: 1320px) {
+  @media (min-width: 901px) and (max-width: 1380px) {
     .page .filters { grid-template-columns: 1fr 1fr; }
     .page .sounds { grid-column: 1 / -1; display: grid; }
+  }
+  @media (min-width: 901px) and (max-width: 1320px) {
     .page .list a { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   }
   @media (max-width: 900px) {
@@ -223,9 +225,13 @@ const sounds = [
     .page .keys span { min-width: 0; padding-inline: 2px; }
     .page .generic { grid-column: span 2; }
   }
-  @media (max-width: 560px) {
-    .page .filters { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) {
+    .page .filters { grid-template-columns: max-content minmax(0, 1fr); }
     .page .sounds { grid-column: 1 / -1; display: grid; }
+  }
+  @media (max-width: 400px) { .page select { font-size: 1rem; padding-inline: 12px 32px; background-position: right 12px center; } }
+  @media (max-width: 359px) { .page .filters { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 560px) {
     .page .sounds span { padding-inline: 6px; }
     .page .list a { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-inline: 8px 0; }
     .page .shapes { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }

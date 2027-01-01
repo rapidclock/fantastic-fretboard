@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chordsOn, ringOf, spokeOf } from '../../src/lib/circle/chords';
 import { drawCircle, drawSignature, pitchAt, placeOf } from '../../src/lib/circle/draw';
-import { symbolOf } from '../../src/lib/harmony/chords';
+import { chordOn, symbolOf } from '../../src/lib/harmony/chords';
 import { guessKeys } from '../../src/lib/harmony/guess-key';
 import { keyFromHash, keyHash, keyName, keyNotes, keysOn, parallelOf, relativeOf, sharpsOf, type Key } from '../../src/lib/harmony/keys';
 import { pitchOf } from '../../src/lib/harmony/notes';
@@ -94,6 +94,7 @@ describe('guessing the key', () => {
   it.each([
     ['C F G', 'C major'], ['G D Em C', 'G major'], ['C Am F G', 'C major'], ['Dm7 G7 Cmaj7', 'C major'], ['Dm7 G7', 'C major'], ['Bdim C', 'C major'], ['A7 D7 E7', 'A major'],
     ['Am F C G', 'A minor'], ['Am Dm E7', 'A minor'], ['Em C D Bm', 'E minor'], ['E5 G5 A5', 'E minor'], ['F♯m D A E', 'F♯ minor'], ['B♭ E♭ F', 'B♭ major'], ['E A B7', 'E major'],
+    ['Dm7 D♭7 Cmaj7', 'C major'], ['Gmaj7 Dmaj7', 'D major'],
   ])('reads %s as %s', (text, name) => expect(guess(text)).toEqual([name]));
 
   it('keeps the other reading close', () => {
@@ -101,5 +102,13 @@ describe('guessing the key', () => {
     expect(guess('C Am F G', 2)).toContain('A minor');
     expect(guessKeys([])).toEqual([]);
     expect(new Set(guessKeys(read('C')).map(keyName)).size).toBe(24);
+    expect(guess('Fm7 B♭7 Cmaj7', 4)).toContain('C major'); // a major 7 chord rests
+  });
+  it('answers the same in every key, also when two keys fit as well', () => {
+    for (const text of ['E5 G5 A5', 'C5 F5', 'Csus4 Fsus2', 'Bdim7', 'C F G', 'Am F C G', 'Dm7 D♭7 Cmaj7']) {
+      const chords = read(text);
+      const order = (up: number) => guessKeys(chords.map((c) => chordOn((pitchOf(c.root) + up) % 12, c.type))).map((k) => `${(pitchOf(k.tonic) - up + 12) % 12} ${k.mode}`);
+      for (let up = 1; up < 12; up++) expect(order(up), `${text}, ${up} up`).toEqual(order(0));
+    }
   });
 });

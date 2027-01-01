@@ -165,6 +165,7 @@ const ends = [
   .ivs .level.here > div { border-color: var(--ink); }
   .ivs .sound { position: relative; display: grid; gap: 2px; height: 48px; padding: 0; border: 0; border-radius: 8px; background: none; font: 800 var(--t-0) / 1 var(--display); cursor: pointer; touch-action: manipulation; }
   .ivs .sound b { --edge: 2.5px; display: grid; place-items: center; border-radius: 7px; font: inherit; } .ivs .sound b.i1 { box-shadow: none; } .ivs .sound b:not(:only-of-type) { font-size: 0.8125rem; border-radius: 5px; }
+  @media (hover: hover) { .ivs .sound:hover { outline: 2px solid var(--strong-line); outline-offset: 2px; } }
   .ivs .sound[aria-pressed='true'] { outline: 3px solid var(--ink); outline-offset: 2px; } .ivs .sound:focus-visible { outline: 3px solid var(--accent-line); outline-offset: 3px; }
   /* the name of a level, and the card with what it means */
   .ivs .tipped { position: relative; display: block; margin-top: 6px; min-height: 2.5em; color: var(--soft); font-size: var(--t-s); line-height: 1.25; text-align: center; } .ivs .level.here .ask { color: var(--ink); font-weight: 700; }
@@ -188,7 +189,7 @@ const ends = [
   .ivs .names { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
   .ivs .iv-name { display: grid; align-content: start; min-width: 0; padding: 18px clamp(14px, 1.8vw, 24px) 20px; border-radius: 14px; background: var(--raised); }
   .ivs .iv-name header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; } .ivs .iv-name header > div { flex: 1; min-width: 0; }
-  .ivs .iv-name h3 { font-size: clamp(1.25rem, 2.3vw, 1.875rem); line-height: 1.1; } .ivs .iv-name p { margin-top: 7px; color: var(--soft); } .ivs .iv-name header p { margin-top: 3px; font-size: var(--t-s); }
+  .ivs .iv-name h3 { font-size: clamp(1.25rem, 2.3vw, 1.875rem); line-height: 1.1; } .ivs .iv-name h3::first-letter { text-transform: uppercase; } .ivs .iv-name p { margin-top: 7px; color: var(--soft); } .ivs .iv-name header p { margin-top: 3px; font-size: var(--t-s); }
   .ivs .chip { flex: none; display: grid; place-items: center; min-width: 58px; height: 58px; padding: 0 8px; border-radius: 9px; font: 800 var(--t-3) / 1 var(--display); } .ivs .chip.i1 { box-shadow: none; }
   .ivs .second .chip { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--c); }
   .ivs .iv-name dl { display: flex; gap: 20px; margin: 0; } .ivs .iv-name dt { color: var(--soft); font-size: var(--t-s); line-height: 1.3; } .ivs .iv-name dd { margin: 0; font-weight: 700; font-size: var(--t-3); line-height: 1.3; }
@@ -200,8 +201,8 @@ const ends = [
   .ivs .iv-name .meet { display: grid; align-content: start; min-height: 5.6em; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink); } .ivs .meet b { font-weight: 400; font-size: var(--t-s); color: var(--soft); }
 
   .ivs .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-height: 50px; } .ivs .line .link { margin-left: auto; }
-  #iv-shapes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px clamp(8px, 1.2vw, 18px); margin-top: 12px; }
-  .ivs .card { display: block; padding: 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; } .ivs .card:hover { background: var(--page-2); } .ivs .card[aria-pressed='true'] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent-line); }
+  #iv-shapes { --pad: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px clamp(2px, 0.9vw, 12px); margin: 12px calc(-1 * var(--pad)) 0; }
+  .ivs .card { display: block; padding: var(--pad); border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; } .ivs .card:hover { background: var(--page-2); } .ivs .card[aria-pressed='true'] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent-line); }
   .ivs .card span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 0 2px 6px; line-height: 1.3; } .ivs .card b { font-weight: 600; } .ivs .card b::first-letter { text-transform: uppercase; } .ivs .card i { font-style: normal; font-size: var(--t-s); color: var(--soft); } .ivs .card svg { border-radius: 4px; }
 
   /* the root an octave up, and the interval with an octave added */
@@ -225,12 +226,13 @@ const ends = [
 
   @media (forced-colors: active) {
     .ivs :is(.col, .sound)[aria-pressed='true'], .ivs .card[aria-pressed='true'] { outline: 3px solid Highlight; } .ivs :is(.nm, .chip, .letters span, .ladder span, .notes > span, .letter-row span) { border: 1px solid CanvasText; } .ivs .letter-row input:checked + span, .ivs #iv-keys input:checked + span { outline: 3px solid Highlight; }
+    .ivs .legend i { border: 1px solid CanvasText; } .ivs .legend .solid { background: CanvasText; forced-color-adjust: none; }
     .ivs :is(.string, .tick, .span, .lift, .lift-end), #iv-curve, #iv-wave path { stroke: CanvasText; } .ivs .lift-end { fill: CanvasText; } .ivs mark { background: Highlight; color: HighlightText; }
   }
   @media (max-width: 1340px) { .ivs .nm span { font-size: 0.6875rem; } }
   @media (max-width: 1320px) { .ivs .iv-name .meet { min-height: 7.2em; } .ivs .iv-name h3 { font-size: 1.35rem; } .ivs .iv-name header { min-height: 62px; } }
   @media (max-width: 1100px) {
-    .ivs .card span { display: grid; } .ivs .card i { min-height: 1.35em; }
+    #iv-shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ivs .card span { display: grid; } .ivs .card i { min-height: 1.35em; }
     .ivs .iv-name header { min-height: 74px; align-items: start; } .ivs .iv-name h3 { font-size: 1.2rem; font-stretch: 84%; } .ivs .iv-name .chip { min-width: 50px; height: 50px; } .ivs .iv-name dl { gap: 14px; }
     .ivs .tipped { min-height: 3.75em; } #iv-other-way { min-height: 3em; } #iv-two .who { flex: 1 0 100%; }
   }
@@ -247,9 +249,9 @@ const ends = [
     .ivs .bar { gap: 10px; padding-block: 4px 12px; } :is(#iv-view, #iv-width) { width: 100%; } :is(#iv-view, #iv-width) span { padding-inline: 4px; } #iv-width { grid-auto-columns: 1fr; }
     .ivs .root-line { display: grid; grid-template-columns: 1fr auto; gap: 2px 18px; } #iv-keys { grid-column: 1 / 3; grid-row: 2; } #iv-respell { min-height: 44px; }
     .ivs .col { padding-inline: 1px; } .ivs .col i { font-size: 0.75rem; } .ivs .nm { border-radius: 4px; } .ivs .nm b { font-size: 0.8125rem; font-stretch: 70%; }
-    #iv-tune-row { flex: 1 0 100%; } .ivs .words { font-size: 1.375rem; } #iv-all .who { flex: 1 0 100%; } #iv-all .who p { min-height: 0; } .ivs .legend .hear { flex: 0 1 auto; }
+    #iv-tune-row { flex: 1 0 100%; } #iv-tune-row.never { display: none; } .ivs .words { font-size: 1.375rem; } #iv-all .who { flex: 1 0 100%; } #iv-all .who p { min-height: 0; } .ivs .legend .hear { flex: 0 1 auto; }
     .ivs .names { grid-template-columns: 1fr; } .ivs .iv-name .meet { min-height: 0; } .ivs .iv-name header { min-height: 58px; } #pair-cards .ladder { flex-wrap: wrap; } .ivs .letters small { font-size: 0.625rem; }
-    #iv-shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .ivs .card { padding: 6px; } .ivs .card span { font-size: 0.9375rem; } .ivs .card i { font-size: 0.8125rem; } .ivs .card svg text { display: none; } .ivs .card .nk-interval.alt .nk-dot { stroke-width: 3.5; } .ivs .line .link { margin: 0; }
+    #iv-shapes { --pad: 6px; gap: 6px 0; } .ivs .card span { font-size: 0.9375rem; } .ivs .card i { font-size: 0.8125rem; } .ivs .card svg text { display: none; } .ivs .card .nk-interval.alt .nk-dot { stroke-width: 3.5; } .ivs .line .link { margin: 0; }
     /* on a phone the scale runs from top to bottom */
     .ivs .ends { display: none; } #iv-scale { display: grid; gap: 6px; } .ivs .level { display: grid; grid-template-columns: 108px 1fr; align-items: center; gap: 12px; } .ivs .level > div { order: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row; padding: 0; border: 0; } .ivs .sound { height: 44px; }
     .ivs .tipped, .ivs .level[style*='--n:1'] .tipped { min-height: 0; margin: 0; font-size: 0.875rem; text-align: left; } .ivs .ask { min-height: 44px; } .ivs .tip { left: 0; width: min(340px, calc(100vw - 2 * var(--gutter))); margin-left: 0; }
@@ -259,6 +261,10 @@ const ends = [
   @media (max-width: 639px) { .ivs .col::before { top: -99px; } #iv-string .nk-interval.alt .nk-dot { stroke-width: 2; } #iv-string .nk-interval.i1 .nk-dot { stroke-width: 2.5; } }
   @media (max-width: 480px) { #iv-all .who p { min-height: 2.8em; } .ivs .hear { width: 100%; margin-top: 4px; } .ivs .hear button { flex: 1 1 auto; min-height: 42px; padding-inline: 4px; } .ivs .turned { grid-template-columns: 1fr; } }
   @media (max-width: 410px) { #iv-tune-name { min-height: 2lh; } }
+  @media (max-width: 374px) {
+    .ivs .col::before { inset-inline: 0; } .ivs .col[aria-pressed='true']::before { box-shadow: 0 0 0 2px var(--ink); } :is(#iv-view, #iv-width) span { padding-inline: 2px; font-size: 0.9375rem; }
+    #pair-name { font-size: 1.8rem; } #pair-name.long { font-size: 1.1rem; }
+  }
   @media (max-width: 370px) { .ivs .hear { flex-wrap: wrap; } .ivs .hear > span { flex: 1 0 100%; } .ivs .iv-name header { flex-wrap: wrap; } .ivs .iv-name dl { flex: 1 0 100%; } }
   @media (max-width: 345px) { .ivs .feels { gap: 6px; font-size: 0.9375rem; white-space: nowrap; } }
   @media (pointer: coarse) { .ivs .tip button { min-height: 44px; padding-inline: 16px; } }

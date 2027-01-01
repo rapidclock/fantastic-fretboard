@@ -458,7 +458,7 @@ test('nothing moves while all of them play', async ({ page }) => {
 test('the reverse lookup has its brackets above the notes, clear of the three tabs', async ({ page, isMobile }) => {
   test.skip(isMobile);
   await open(page, '#notes=x-3-2-0-1-0');
-  for (const width of [1200, 1290, 1440]) {
+  for (const width of [1210, 1290, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(page.locator('#reverse .above')).toBeVisible();

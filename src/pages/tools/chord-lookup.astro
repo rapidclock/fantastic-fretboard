@@ -112,7 +112,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
       <div class="doing">
         <button id="lookup-strum" class="btn go" type="button">Strum</button>
         <button id="lookup-clear" class="btn" type="button">Clear</button>
-        <button id="lookup-chart" class="btn" type="button">All its shapes</button>
+        <button id="lookup-chart" class="btn" type="button">All shapes</button>
       </div>
       <fieldset id="lookup-labels" class="modes">
         <legend class="sr-only">What the dots say</legend>
@@ -132,7 +132,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
   h1 { font-size: var(--t-7); }
   h1:focus { outline: none; }
-  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  :where(fieldset:not(.modes)) { border: 0; margin: 0; padding: 0; min-width: 0; }
 
   /* picking a chord */
   .chart { display: grid; grid-template: auto auto 1fr / 340px minmax(0, 1fr); gap: 0 clamp(28px, 3.4vw, 60px); align-items: start; padding-top: clamp(14px, 1.6vw, 24px); }

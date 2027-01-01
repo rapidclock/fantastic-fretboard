@@ -11,7 +11,7 @@ import { patternOf, REACH, ROOT_STRINGS, routeOf, SIDES, spotsAround, type RootS
 import { drop, playNotes, type Spot } from '../intervals/hear';
 import { drawNeck, type Mark, type MarkKind } from '../neck';
 import { mountNeck, type NeckContent } from '../neck-view';
-import { isTall } from '../screen';
+import { isTall, scrollGently } from '../screen';
 import { pitchClassAt, placeName, STRING_NAMES } from '../theory';
 import type { mountSteps, Steps } from './steps';
 
@@ -45,6 +45,8 @@ type Speed = 'slow' | 'fast';
 const SLOW = 60 / 50;
 /** Milliseconds between the two notes of a step. */
 const STEP = 550;
+/** Room between a note that plays and the edge of the screen. */
+const AIR = 14;
 
 /** A pattern without a key is drawn, and heard, as if its root were at this fret. It shows an octave of neck: six frets to each side. */
 const HOME = 8;
@@ -59,7 +61,7 @@ const rootFrets = (key: NoteName, root: RootString): number[] => {
   return first + 12 <= LAST ? [first, first + 12] : [first];
 };
 /** "2 frets below the root" on the neck, where below means toward the nut. */
-const distance = (away: number): string => (away ? `${Math.abs(away)} ${Math.abs(away) > 1 ? 'frets' : 'fret'} ${away < 0 ? 'lower' : 'higher'}` : 'at the root');
+const distance = (away: number): string => (away ? `${Math.abs(away)} ${Math.abs(away) > 1 ? 'frets' : 'fret'} ${away < 0 ? 'lower' : 'higher'}` : "on the root's fret");
 
 /**
  * The formula laid out as twelve frets of one string, from the root up. What
@@ -80,7 +82,7 @@ export function formulaStrip({ formula, key, blue }: Subject, octave = false): s
   });
   if (octave) cells.push(`<span class="fs-on fs-again"><b>1</b>${key ? `<i>${key}</i>` : ''}</span>`);
   const words = formula.map((d) => (key ? `${spoken(d)} is ${spoken(noteAt(key, d))}` : spoken(d))).join(', ');
-  return `<p class="sr-only">Formula: ${words}</p><div class="strip${octave ? ' octave' : ''}${key ? ' has-notes' : ''}" aria-hidden="true">${cells.join('')}</div>`;
+  return `<p class="sr-only">Formula: ${words}</p><div class="strip${octave ? ' octave' : ''}" aria-hidden="true">${cells.join('')}</div>`;
 }
 
 /** On a small screen a list folds away once something in it is pressed. Arrow keys also change the choice, but aren't a press. */
@@ -105,6 +107,8 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
   let left: Spot[] = [];
   /** Keeps a phone's screen on while it plays, where the browser can. A slow scale takes longer than a phone waits. */
   let lit: Promise<WakeLockSentinel | void> | undefined;
+  /** Nobody has scrolled the page since it began to play. */
+  let follows = false;
   let steps: Steps | undefined;
 
   const svg = $<SVGSVGElement>('pattern-neck');
@@ -118,10 +122,23 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
     $('pattern-play-says').textContent = text;
     button.classList.toggle('is-playing', text === 'Stop');
   };
+  const markAt = ([string, fret]: Spot) => svg.querySelector(`.nk-mark[data-s="${string}"][data-f="${fret}"]`);
   const light = () => {
     for (const mark of svg.querySelectorAll('.is-on')) mark.classList.remove('is-on');
-    for (const [string, fret] of on) svg.querySelector(`.nk-mark[data-s="${string}"][data-f="${fret}"]`)?.classList.add('is-on');
+    for (const spot of on) markAt(spot)?.classList.add('is-on');
   };
+  /** A phone's neck reaches below the screen. Brings the first of some notes into view, with as many of the next ones as fit. */
+  function reveal(notes: readonly Spot[]) {
+    let [top, bottom] = [Infinity, -Infinity];
+    for (const note of notes) {
+      const box = markAt(note)?.getBoundingClientRect();
+      if (!box) continue;
+      const [up, down] = [Math.min(top, box.top - AIR), Math.max(bottom, box.bottom + AIR)];
+      if (down - up > innerHeight) break;
+      [top, bottom] = [up, down];
+    }
+    if (Number.isFinite(top)) scrollGently(Math.max(0, bottom - innerHeight) + Math.min(0, top));
+  }
   function sound(string: number, fret: number) {
     silence(); // one note at a time, as in a solo
     const heard = play(string, fret);
@@ -213,6 +230,8 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
     says('Stop');
     lit = navigator.wakeLock?.request('screen').catch(() => {}); // it plays without
     playing = {};
+    follows = true;
+    reveal(left);
     void next();
   }
   async function next() {
@@ -220,6 +239,8 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
     const note = left.shift();
     if (!mine || !note) return stop();
     mine.since = undefined;
+    const box = markAt(note)?.getBoundingClientRect();
+    if (follows && box && (box.top < 0 || box.bottom > innerHeight)) reveal([note, ...left]);
     await sound(...note); // the first may have to wait for its sound, and the next one would cut it off
     if (playing !== mine) return;
     mine.since = performance.now();
@@ -238,6 +259,7 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
     silence();
   });
   document.addEventListener('visibilitychange', () => document.hidden && stop());
+  for (const type of ['wheel', 'touchmove']) addEventListener(type, () => (follows = false), { passive: true });
 
   /** Both notes of a step, where Play has them on its way up from the lowest root. */
   const spotsOf = (step: number): Spot[] => route().slice(step, step + 2);
@@ -295,7 +317,8 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
   $('pattern-labels').addEventListener('change', () => {
     labels = chosen($('pattern-labels')) as Labels;
     kept.set('patterns.labels', labels);
-    paint();
+    neck.show(content()); // it plays on
+    paintCards();
   });
   let width = 0;
   new ResizeObserver(() => {
