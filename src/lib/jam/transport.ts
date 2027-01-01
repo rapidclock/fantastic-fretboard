@@ -2,7 +2,7 @@
 import { isShort, scrollGently } from '../screen';
 import type { Heard } from './band';
 import { dashesIn } from './chart';
-import { $ } from './dom';
+import { $, calm } from './dom';
 import type { Tile } from './jam';
 import type { JamPage } from './page';
 import { nameFor } from './voices';
@@ -24,6 +24,9 @@ export class Transport {
 
   constructor(private readonly page: JamPage) {
     this.start.addEventListener('click', () => this.toggle());
+    // whoever has read it can press anywhere
+    document.addEventListener('pointerdown', () => (this.trouble.hidden = true));
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && (this.trouble.hidden = true));
     this.listen();
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({ title: 'Jam Mode', artist: 'Fantastic Fretboard' });
@@ -152,7 +155,7 @@ export class Transport {
     if (began || there || i !== jam.at || !chart.isMarked) {
       jam.at = i;
       chart.mark();
-      if (!page.isHeld) chart.follow(jam.tiles[i]);
+      chart.follow(jam.tiles[i]);
       neck.show();
     }
 
@@ -166,7 +169,7 @@ export class Transport {
     const near = left <= Math.min(t.chord ? Math.max(1, t.beats / 2) : t.beats, beats);
     if (next !== t) chart.next(jam.tiles.indexOf(next), near);
     neck.stage.ahead(near && isOther);
-    neck.stage.glide(isOther ? Math.min(1, Math.max(0, 1 - (left * heard.long) / GLIDE)) : 0);
+    neck.stage.glide(isOther && !calm.matches ? Math.min(1, Math.max(0, 1 - (left * heard.long) / GLIDE)) : 0);
   };
 
   /* The space bar, as on the Metronome's page */

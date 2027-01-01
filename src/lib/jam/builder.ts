@@ -64,14 +64,18 @@ export class Builder {
       const el = (e.target as Element).closest<HTMLElement>('[data-put], [data-rest]');
       if (el && !page.carrying.carrier.moved) this.put(this.offerOf(el));
     });
+    // the kinds can be a row that scrolls to the side, and there Chrome leaves one half hidden when the Tab key gets to it
+    this.el.addEventListener('focusin', ({ target }) => (target as Element).matches('.kinds :focus-visible') && (target as Element).scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   }
   /** The chord of one of its buttons. Null for the rest. */
   offerOf({ dataset }: HTMLElement): Chord | null {
     return dataset.put ? this.offers[Number(dataset.put)] : null;
   }
-  private put(c: Chord | null): void {
+  /** Puts a chord or a rest on what is chosen. */
+  put(c: Chord | null): void {
     const { page } = this;
     const { jam } = page;
+    const at = jam.chosen;
     if (!jam.picked().length && jam.isFull) {
       page.chart.reveal();
       return page.ends.tellFull();
@@ -80,6 +84,7 @@ export class Builder {
     if (!page.band.playing) page.strum(c);
     page.changed();
     page.chart.reveal();
+    page.sayWhere(at);
   }
   show(): void {
     const { jam } = this.page;

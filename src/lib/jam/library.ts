@@ -6,6 +6,7 @@ import { homeName, wholeIn } from '../progressions/keys';
 import { find, readChords, usesFor, type Found } from '../progressions/related';
 import { escape, faceHtml, sayStrip, stripHtml } from '../progressions/strip';
 import { partsOf } from './chart';
+import { PENCIL } from './dom';
 import { pitchOf } from '../harmony/notes';
 import { MOST_BARS, alike, barsIn, chordOf, piecesOf, slotsOf, toneOf, type Jam, type Slot } from './jam';
 import type { SavedJam } from './saved';
@@ -58,7 +59,6 @@ const sayChords = (tune: Loop) => slotsOf(tune.jam.bars.slice(0, SEEN)).map((slo
 /** How many bars there are, if the strip doesn't show all of them. */
 const sizeOf = (jam: Jam) => (jam.bars.length > SEEN ? `${barsIn(jam)} bars` : '');
 
-const PENCIL = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.9-3.6L12 3.3a1.6 1.6 0 0 1 2.3 0l.4.4a1.6 1.6 0 0 1 0 2.3L6.6 14.1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
 const BIN = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 4.8h12M7 4.6V2.9h4v1.7M4.6 4.8l.7 10.3h7.4l.7-10.3M7.6 7.8v4.4M10.4 7.8v4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 interface Entry {

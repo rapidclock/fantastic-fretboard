@@ -8,7 +8,7 @@ import type { Inside } from '../account/leaving';
 import { Preferences } from '../account/preferences';
 import { setLevel } from '../audio';
 import { strumFrets } from '../chord-card';
-import type { Chord } from '../harmony/chords';
+import { spokenChord, type Chord } from '../harmony/chords';
 import { pitchOf, type NoteName } from '../harmony/notes';
 import { isTall } from '../screen';
 import { askedFor } from './asked';
@@ -16,7 +16,8 @@ import { Band } from './band';
 import { Builder } from './builder';
 import { Cards } from './cards';
 import { Carrying } from './carrying';
-import { ChartView, type Stand } from './chart-view';
+import { placeIn } from './chart';
+import { ChartView, spotOf, type Stand } from './chart-view';
 import { Choices } from './choices';
 import type { Plan } from './clock';
 import { $ } from './dom';
@@ -88,16 +89,19 @@ export class JamPage {
     this.list = new List(this);
     this.chart.el.addEventListener('click', (e) => {
       const el = (e.target as Element).closest<HTMLElement>('.cell');
-      if (el && !this.ends.grip.moved && !this.carrying.carrier.moved) this.press({ bar: Number(el.dataset.bar), from: Number(el.dataset.from) });
+      if (el && !this.ends.grip.moved && !this.carrying.carrier.moved) this.press(spotOf(el));
     });
 
     let tall = isTall();
-    addEventListener('resize', () => {
-      if (isTall() === tall) return;
+    const turn = () => {
+      // a phone's keyboard can make the page so low that it seems to be turned. What someone types into stays open
+      if (isTall() === tall || document.activeElement?.matches('input:not([type="radio"], [type="checkbox"])')) return;
       tall = !tall;
       this.cards.close();
       this.refresh();
-    });
+    };
+    addEventListener('resize', turn);
+    document.addEventListener('focusout', () => setTimeout(turn));
     // someone who leaves right after a change still finds it next time. Before Preferences hears of it, which then saves it online
     addEventListener('visibilitychange', () => document.hidden && this.keepAll(), true);
     addEventListener('pagehide', () => this.keepAll(), true);
@@ -123,6 +127,10 @@ export class JamPage {
   private get now(): [plan: Plan, bar: number] {
     const { coming, jam, s } = this;
     return coming ? [coming.plan, 0] : [{ song: jam.song, bpm: s.bpm, form: jam.form }, jam.barOf(jam.at)];
+  }
+  /** Another jam comes in at the next bar, in place of the one on the page. */
+  get isComing(): boolean {
+    return !!this.coming;
   }
   /** Someone has hold of a chord or of one of its ends. */
   get isHeld(): boolean {
@@ -165,8 +173,16 @@ export class JamPage {
     this.ends.place();
     this.builder.show();
   }
+  /** To those who use a screen reader. The same words twice would not be read again, so then they end in a space. */
   say(text: string): void {
-    $('said').textContent = text;
+    const said = $('said');
+    said.textContent = said.textContent === text ? `${text}\u00a0` : text;
+  }
+  /** Says what stands there now. */
+  sayWhere(spot: Spot): void {
+    const { jam } = this;
+    const t = jam.tiles[jam.tileAt(spot)];
+    if (t) this.say(`${t.chord ? spokenChord(t.chord) : 'Rest'}, ${placeIn(t.at, jam.time.beats)}`);
   }
   /** The chord as it is held, for a press while the band is silent. */
   strum(c: Chord | null): void {
@@ -175,7 +191,8 @@ export class JamPage {
     if (shape) void strumFrets(shape.frets);
   }
 
-  private press(spot: Spot): void {
+  /** A press on a box of the chart. */
+  press(spot: Spot): void {
     const { jam, band } = this;
     const i = jam.tileAt(spot);
     if (jam.editing) {

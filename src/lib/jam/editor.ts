@@ -1,9 +1,8 @@
 /** Edit: opens it and closes it, takes chords away, and steps back. */
-import { $ } from './dom';
+import { spokenChord } from '../harmony/chords';
+import { $, PENCIL } from './dom';
 import type { JamPage } from './page';
 import type { Session } from './session';
-
-const PENCIL = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.9-3.6L12 3.3a1.6 1.6 0 0 1 2.3 0l.4.4a1.6 1.6 0 0 1 0 2.3L6.6 14.1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
 
 export class Editor {
   private readonly edit = $('edit');
@@ -13,8 +12,15 @@ export class Editor {
 
   constructor(private readonly page: JamPage) {
     this.edit.addEventListener('click', () => this.open(!page.jam.editing));
-    this.does(this.remove, (jam) => jam.remove());
-    this.does(this.undo, (jam) => jam.undo());
+    this.does(this.remove, (jam) => {
+      const [{ chord }] = jam.picked();
+      jam.remove();
+      page.say(`${chord ? spokenChord(chord) : 'Rest'} removed`);
+    });
+    this.does(this.undo, (jam) => {
+      page.say('Undone');
+      return jam.undo();
+    });
   }
   /** `change` gives back true if the chords are in other boxes after it. */
   private does(button: HTMLElement, change: (jam: Session) => boolean | void): void {
@@ -31,6 +37,7 @@ export class Editor {
     page.cards.close();
     page.jam.edit(on);
     page.refresh();
+    if (on) page.chart.reveal();
   }
   show(): void {
     const { jam, root } = this.page;

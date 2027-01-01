@@ -9,6 +9,7 @@
 import { preload } from '../audio';
 import { geometry, rootBox, type NeckGeometry } from '../neck';
 import { mountNeck, type NeckContent, type NeckView } from '../neck-view';
+import { isTall } from '../screen';
 
 interface Place {
   string: number;
@@ -75,6 +76,7 @@ export class Stage {
   private movers: Mover[] = [];
   private gliding = 0;
   private high = 0;
+  private width = 0;
 
   constructor(private readonly svg: SVGSVGElement, press: (string: number, fret: number) => void) {
     this.view = mountNeck(svg, this.wood, {
@@ -85,6 +87,7 @@ export class Stage {
       onReach: (string, fret) => void preload(string, fret),
       onDraw: (options) => {
         this.g = geometry(options);
+        this.width = options.width;
         this.tall = !!options.tall;
         this.layer = document.createElementNS(NS, 'g');
         svg.insertBefore(this.layer, svg.querySelector('.nk-press')); // what can be pressed stays above the notes
@@ -108,8 +111,14 @@ export class Stage {
     const isOther = frets[0] !== this.frets[0] || frets[1] !== this.frets[1];
     this.frets = frets;
     this.scene = [now, next];
-    if (isOther) this.view.show(this.wood);
+    if (isOther || this.isOff) this.view.show(this.wood);
     else this.drawNotes();
+  }
+  /** Its room has changed while it was hidden. */
+  private get isOff(): boolean {
+    const { width } = this.svg.getBoundingClientRect();
+    const before = this.high;
+    return !!width && (Math.round(width) !== this.width || isTall() !== this.tall || this.room() !== before);
   }
 
   private point({ string, fret }: Place): Point {

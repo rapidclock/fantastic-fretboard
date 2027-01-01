@@ -16,6 +16,8 @@ const FIRST = 'G:4 D:4 Em:4 C:4';
 /** The letters on the neck, from the low E string on, and fret by fret. Those of the next chord aren't among them. */
 const onNeck = (page: Page) =>
   page.locator('.jam-now > g').evaluateAll((all) => all.map((e) => [...(e as SVGElement).dataset.at!.split('-').map(Number), e.textContent!] as [number, number, string]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , text]) => text).join(' '));
+/** The page has been drawn again for its new size. */
+const drawn = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 /** What the big button says from now on, one after another. A star means that a box of the chart is lit. */
 async function watchButton(page: Page): Promise<() => Promise<string>> {
   await page.evaluate(() => {
@@ -475,6 +477,29 @@ test('asks before chords that someone changed are lost', async ({ page, isMobile
   await expect(card, 'there is nothing to lose').toBeHidden();
 });
 
+test('asks once, also when they change their mind before the next bar', async ({ page, isMobile }) => {
+  const jam = await Jam.open(page, isMobile);
+  const pick = async (id: string) => {
+    await jam.list('');
+    await page.locator(`#found [data-from="${id}"]`).click();
+  };
+  await jam.tempo(40);
+  await jam.id('edit').click();
+  await jam.id('remove').click();
+  await jam.id('edit').click();
+  await jam.id('start').click();
+  await jam.reaches(0);
+  await pick('12-bar');
+  await jam.id('saving').getByRole('button', { name: 'Don’t save' }).click();
+  await expect(jam.id('title')).toHaveText('12-bar blues');
+  await expect(page.locator('#chart .cell'), 'it has not begun yet').toHaveCount(3);
+  await pick('I-vi-IV-V');
+  await expect(jam.id('saving')).toBeHidden();
+  await expect(jam.id('title')).toHaveText('Fifties progression');
+  await expect(page.locator('#chart .cell'), 'the next bar begins after six seconds at most').toHaveCount(4, { timeout: 12_000 });
+  await jam.shows('G:4 Em:4 C:4 D:4');
+});
+
 test('an address opens a progression in its key and tempo, and then lets go of it', async ({ page, isMobile }) => {
   const jam = await Jam.open(page, isMobile, '#progression=I-vi-IV-V&key=Bb&bpm=132');
   await jam.shows('B♭:4 Gm:4 E♭:4 F:4');
@@ -499,11 +524,29 @@ test('says so when the sounds don’t load, and tries again', async ({ page, isM
   await jam.id('start').click();
   await expect(page.getByRole('alert')).toHaveText('The sounds didn’t load. Check your connection and press Start again.');
   await expect(jam.id('start')).toHaveText(/Start/);
+  await page.getByRole('banner').click({ position: { x: 4, y: 4 } });
+  await expect(jam.id('trouble'), 'it can be put away').toBeHidden();
   offline = false;
   await jam.tempo(240);
   await jam.id('start').click();
   await expect(jam.id('trouble')).toBeHidden();
   await jam.reaches(1);
+});
+
+test('plays on without a sound that doesn’t load, and with it as soon as it is there', async ({ page, isMobile }) => {
+  let missing = true;
+  await page.route(/\/audio\/band\/upright\.bin$/, (route) => (missing ? route.abort() : route.continue()));
+  const jam = await Jam.open(page, isMobile);
+  await jam.tempo(240);
+  await jam.id('start').click();
+  await jam.reaches(1);
+  await jam.id('band').click();
+  await page.locator('#pop label', { hasText: 'Jazz swing' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Some sounds didn’t load. Check your connection.');
+  for (const bar of [3, 0]) await jam.reaches(bar);
+  missing = false;
+  await expect(jam.id('trouble')).toBeHidden({ timeout: 10_000 });
+  await expect(jam.id('start')).toHaveText(/Stop/);
 });
 
 test('the site’s menus open over the chart, its handles and the buttons', async ({ page, isMobile }) => {
@@ -544,8 +587,113 @@ test('a phone on its side shows chords, neck and buttons together, and can be tu
   for (const id of ['chart', 'neck', 'start', 'view']) await expect(jam.id(id), id).toBeInViewport({ ratio: 0.99 });
 });
 
+test('the neck fills its room, even if the window has changed while the chords were', async ({ page, isMobile }) => {
+  const jam = await Jam.open(page, isMobile);
+  const sizes = () => jam.id('neck').evaluate((neck) => [neck.getAttribute('viewBox'), `0 0 ${Math.round(neck.getBoundingClientRect().width)} ${Math.round(neck.getBoundingClientRect().height)}`, Math.round(neck.parentElement!.getBoundingClientRect().height)]);
+  const check = async (what: string) => {
+    await drawn(page);
+    const [drawing, box, room] = await sizes();
+    expect(drawing, what).toBe(box);
+    expect(Math.abs(Number(String(box).split(' ')[3]) - Number(room)), `${what}: as high as its room`).toBeLessThan(3);
+  };
+  await check('at first');
+  await jam.id('edit').click();
+  await page.setViewportSize(isMobile ? { width: 360, height: 700 } : { width: 1000, height: 640 });
+  await jam.id('edit').click();
+  await check('another window');
+});
+
+test('the Tab key never goes behind the buttons at the bottom', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a computer whose page is twice as large as usual');
+  await page.setViewportSize({ width: 640, height: 400 });
+  const jam = await Jam.open(page, isMobile);
+  const walk = async (from: string, to: string) => {
+    await jam.id(from).focus();
+    const hidden: string[] = [];
+    for (let i = 0; i < 90; i++) {
+      await page.keyboard.press('Tab');
+      await drawn(page);
+      const [id, where] = await page.evaluate(() => {
+        const at = document.activeElement!;
+        const box = at.getBoundingClientRect();
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return [at.id, top && (at.contains(top) || top.contains(at)) ? '' : `${at.className || at.id} ${at.textContent} under ${top?.id || top?.className}`];
+      });
+      if (where) hidden.push(where);
+      if (id === to) return hidden;
+    }
+    throw new Error(`${to} was never reached`);
+  };
+  expect(await walk('edit', 'start')).toEqual([]);
+  await jam.id('edit').click();
+  expect(await walk('edit', 'start')).toEqual([]);
+});
+
+test('long names stay large enough to read on a phone', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  const jam = await Jam.open(page, isMobile);
+  const check = async (what: string) => {
+    for (const [width, height] of [[412, 839], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      await expect(async () => {
+        const names = await page.locator('#chart .cell b').evaluateAll((all) => all.map((e) => ({ name: e.textContent!, size: parseFloat(getComputedStyle(e).fontSize), over: e.getBoundingClientRect().width - e.parentElement!.clientWidth })));
+        expect(names.filter(({ size, over }) => size < 13 || over > 0), `${what} at ${width}`).toEqual([]);
+      }).toPass({ timeout: 3000 });
+    }
+  };
+  for (const [chords, rows] of [['Bbmaj7-Gm7b5/Db F#m7b5-B7 Ebsus4-Abadd9 Dbmaj7', '2'], ['C-G Am-F Dm-G C', '1']]) {
+    await jam.list();
+    await jam.id('words').fill(chords);
+    await page.keyboard.press('Enter');
+    await check(chords);
+    await expect(jam.id('jam'), 'four bars in a row, unless a name needs more room').toHaveAttribute('data-rows', rows);
+  }
+  await jam.list();
+  await jam.id('words').fill('Bbmaj7-Gm7b5/Db F#m7b5-B7 Ebsus4-Abadd9 Dbmaj7');
+  await page.keyboard.press('Enter');
+  // Safari before 16 doesn't know this rule
+  const gone = await page.evaluate(() => {
+    for (const { cssRules, ownerNode } of document.styleSheets) for (const [i, rule] of [...cssRules].entries()) if (rule instanceof CSSSupportsRule && rule.cssText.includes('cqw')) return (ownerNode as HTMLStyleElement).sheet!.deleteRule(i), true;
+    return false;
+  });
+  expect(gone).toBe(true);
+  await check('in an older Safari');
+});
+
+/** Nothing is wider than the screen at any size. A phone would make the page smaller then, so it is measured against the screen itself. */
+async function fits(page: Page, what: string): Promise<void> {
+  const was = page.viewportSize()!;
+  for (const [width, height] of [[320, 568], [360, 640], [390, 664], [568, 320], [701, 900], [820, 1180], [1024, 768], [1280, 720], [1600, 1088], [2560, 1300]]) {
+    await page.setViewportSize({ width, height });
+    await drawn(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${what} at ${width}`).toBeLessThanOrEqual(width);
+    const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#jam :is(.btn, .modes span, .cell b, .tile b, .drop > :not(#title))')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    expect(cut, `cut off: ${what} at ${width}`).toEqual([]); // only a long title ends in three dots
+  }
+  await page.setViewportSize(was);
+  await drawn(page);
+}
+test('fits every screen', async ({ page, isMobile }) => {
+  test.slow();
+  const jam = await Jam.open(page, isMobile);
+  await fits(page, 'first');
+  await jam.list();
+  await jam.id('words').fill('Bbmaj7-Gm7b5/Db F#m7b5-B7 Ebsus4-Abadd9 Dbmaj7');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#chart .cell')).toHaveCount(7);
+  await fits(page, 'long names');
+  await jam.id('edit').click();
+  await fits(page, 'edit');
+  await jam.id('edit').click();
+  await jam.choose('time', '12/8');
+  await jam.choose('each', '4');
+  await jam.id('start').click();
+  await jam.reaches(0);
+  await fits(page, 'playing');
+});
+
 for (const colorScheme of ['light', 'dark'] as const)
-  test(`is accessible and fits in ${colorScheme}`, async ({ page, isMobile }) => {
+  test(`is accessible in ${colorScheme}`, async ({ page, isMobile }) => {
     test.slow();
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     const jam = await Jam.open(page, isMobile);
@@ -553,22 +701,7 @@ for (const colorScheme of ['light', 'dark'] as const)
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
       expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 160)).join(' | ')}`), what).toEqual([]);
     };
-    /** Nothing is wider than the screen at any size. A phone would make the page smaller then, so it is measured against the screen itself. */
-    const fits = async (what: string) => {
-      if (colorScheme === 'dark') return; // the same sizes
-      const was = page.viewportSize()!;
-      for (const [width, height] of [[320, 568], [360, 640], [390, 664], [568, 320], [701, 900], [820, 1180], [1024, 768], [1280, 720], [1600, 1088], [2560, 1300]]) {
-        await page.setViewportSize({ width, height });
-        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${what} at ${width}`).toBeLessThanOrEqual(width);
-        const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#jam :is(.btn, .modes span, .cell b, .tile b, .drop > span:not(#title))')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
-        expect(cut, `cut off: ${what} at ${width}`).toEqual([]); // only a long title ends in three dots
-      }
-      await page.setViewportSize(was);
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    };
     await check('first');
-    await fits('first');
     for (const id of ['time', 'key', 'band', 'more', 'save', 'pick']) {
       await jam.id(id).click();
       await check(id);
@@ -592,10 +725,8 @@ for (const colorScheme of ['light', 'dark'] as const)
     await jam.id('words').fill('Bbmaj7-Gm7b5/Db F#m7b5-B7 Ebsus4-Abadd9 Dbmaj7');
     await page.keyboard.press('Enter');
     await expect(page.locator('#chart .cell')).toHaveCount(7);
-    await fits('long names');
     await jam.id('edit').click();
     await check('edit');
-    await fits('edit');
     await jam.id('handle-end').focus();
     await page.keyboard.press('Enter');
     await check('lengths');
@@ -606,6 +737,4 @@ for (const colorScheme of ['light', 'dark'] as const)
     await jam.id('start').click();
     await jam.reaches(0);
     await check('playing');
-    await fits('playing');
-    await jam.id('start').click();
   });

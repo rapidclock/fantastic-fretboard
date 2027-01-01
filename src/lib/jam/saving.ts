@@ -60,7 +60,8 @@ export class Saving {
   leave(then: () => void): void {
     const { s } = this.page;
     const one = this.ownOf(s.jam);
-    if (s.jam.edited && !this.page.jam.isEmpty && !(one && !this.hasOtherChords(one))) this.ask(then);
+    // while another one is about to come in they have answered that already
+    if (s.jam.edited && !this.page.isComing && !this.page.jam.isEmpty && !(one && !this.hasOtherChords(one))) this.ask(then);
     else {
       this.page.cards.close(true);
       then();

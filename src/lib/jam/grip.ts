@@ -196,6 +196,7 @@ export class Grip {
     };
     const move = (m: PointerEvent) => {
       if (m.pointerId !== e.pointerId) return;
+      if (!finger && !m.buttons) return over(true); // it was let go where the page couldn't hear it
       if (!this.moved && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < (finger ? STILL.finger : STILL.mouse)) return;
       at = { x: m.clientX, y: m.clientY };
       // not before it moves, so that a press without a move stays a press on the box

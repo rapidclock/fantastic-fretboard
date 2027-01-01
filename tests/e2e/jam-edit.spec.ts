@@ -60,6 +60,47 @@ test('with a mouse, both edges of any chord move by beats', async ({ page, isMob
   await jam.shows('G:4 D:4 D:4 D:2 -:2 Em:4 C:4');
 });
 
+test('a mouse sees which edge it would take', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  const jam = await Jam.open(page, isMobile);
+  const box = jam.box('1.0');
+  /** The cursor, and how strongly the lines at the start and at the end of the box can be seen. */
+  const looks = () =>
+    box.evaluate((e) => {
+      const line = (which: string) => {
+        const { content, opacity } = getComputedStyle(e, which);
+        return content === 'none' ? 0 : Number(opacity);
+      };
+      return [getComputedStyle(e).cursor, line('::before'), line('::after')];
+    });
+  /** The mouse goes to this place in the box, from 0 to 1. */
+  const over = async (part: number) => {
+    const { x, y, width, height } = (await box.boundingBox())!;
+    await page.mouse.move(x + 5 + (width - 10) * part, y + height / 2);
+  };
+  await over(1);
+  await expect.poll(looks, 'nothing can be dragged before Edit').toEqual(['pointer', 0, 0]);
+  await jam.id('edit').click();
+  await over(0.3);
+  await expect.poll(looks).toEqual(['grab', 0.35, 0.35]);
+  await over(0);
+  await expect.poll(looks).toEqual(['ew-resize', 0.85, 0.35]);
+  await over(1);
+  await expect.poll(looks).toEqual(['ew-resize', 0.35, 0.85]);
+  await jam.takeEdge('1.0', 'end');
+  await jam.beats(-1);
+  await jam.drop();
+  await jam.shows('G:4 D:3 -:1* Em:4 C:4');
+  // the button came up where the page couldn't hear it
+  await jam.takeEdge('3.0', 'end');
+  await jam.beats(-1);
+  await jam.shows('G:4 D:3 -:1 Em:4 C:3* -:1');
+  await page.evaluate(() => dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 40, clientY: 300 })));
+  await over(0.1);
+  await jam.shows('G:4 D:3 -:1 Em:4 C:3 -:1*', 'it has let go of the edge');
+  await jam.drop();
+});
+
 test('with a finger, the chosen chord has a handle on each side', async ({ page, isMobile }) => {
   test.skip(!isMobile);
   const jam = await Jam.open(page, isMobile);
@@ -245,6 +286,36 @@ test('a chord from below goes where it is dropped, or where a press puts it', as
   await jam.shows('Bm:4 Am:4 Em:4 C:4 D:4 C:4');
 });
 
+test('a press puts one chord in, even if it is slow or slips a little', async ({ page, isMobile }) => {
+  const jam = await Jam.open(page, isMobile);
+  await jam.id('edit').click();
+  await page.locator('#chart .plus').click();
+  await expect(page.locator('#chart .plus')).toHaveAttribute('aria-pressed', 'true');
+  await jam.pick(jam.tile('ii'), REST);
+  await jam.by(8, 3);
+  await expect(jam.id('carried')).toBeVisible();
+  await jam.drop();
+  await jam.shows('G:4 D:4 Em:4 C:4 Am:4');
+  await jam.pick(jam.tile('iii'), REST);
+  await jam.drop();
+  await page.waitForTimeout(400); // a click could still come
+  await jam.shows('G:4 D:4 Em:4 C:4 Am:4 Bm:4', 'and only once');
+  await expect(jam.id('said')).toHaveText('B minor, bar 6');
+  await jam.pick(jam.tile('I'), REST);
+  await jam.by(0, -jam.hand.y + 20);
+  await jam.drop();
+  await jam.shows('G:4 D:4 Em:4 C:4 Am:4 Bm:4', 'let go anywhere else, nothing happens');
+
+  await jam.pick(jam.box('1.0'), REST);
+  await jam.by(6, 2);
+  await jam.drop();
+  await jam.shows('G:4 D:4* Em:4 C:4 Am:4 Bm:4', 'in the chart such a press chooses');
+  await jam.id('remove').click();
+  await expect(jam.id('said')).toHaveText('D major removed');
+  await jam.id('undo').click();
+  await expect(jam.id('said')).toHaveText('Undone');
+});
+
 test('without a mouse, everything works from the keyboard', async ({ page, isMobile }) => {
   test.skip(isMobile);
   const jam = await Jam.open(page, isMobile);
@@ -332,6 +403,43 @@ test('the band plays on while the chords change', async ({ page, isMobile }) => 
   await expect(jam.id('start'), 'nothing is left to play').toBeDisabled();
   await expect(jam.id('start')).toHaveText(/Start/);
   await expect(jam.id('save')).toBeHidden();
+});
+
+test('a long chart stays where someone works on it, and otherwise goes along with the band', async ({ page, isMobile }) => {
+  const jam = await Jam.open(page, isMobile);
+  const sheet = page.locator('.sheet');
+  const top = () => sheet.evaluate((e) => Math.round(e.scrollTop));
+  const toTop = () => sheet.evaluate((e) => (e.scrollTop = 0));
+  const others = async (bars: number) => {
+    for (let i = 0; i < bars; i++) {
+      const now = await page.locator('#chart .is-on').getAttribute('data-bar');
+      await expect(page.locator('#chart .is-on')).not.toHaveAttribute('data-bar', now!);
+    }
+  };
+  await jam.list();
+  await jam.id('words').fill(Array.from({ length: 32 }, (_, i) => ['C', 'G', 'Am', 'F'][i % 4]).join(' '));
+  await page.keyboard.press('Enter');
+  await jam.tempo(240);
+  await jam.box('15.0').click();
+  await toTop();
+  await jam.id('start').click();
+  await expect.poll(top, 'it goes to the bar that sounds').toBeGreaterThan(40);
+  // someone looks at the first bars
+  await jam.pick(page.locator('#chart .is-on'));
+  if (isMobile) await jam.by(0, 110);
+  else await page.mouse.wheel(0, -400);
+  await jam.drop();
+  await others(1);
+  const there = await top();
+  await others(2);
+  expect(await top(), 'it waits').toBe(there);
+  await expect.poll(top, { message: 'and then it goes along again', timeout: 9000 }).toBeGreaterThan(there + 20);
+
+  await jam.id('edit').click();
+  await toTop();
+  await jam.box('1.0').click();
+  await others(2);
+  expect(await top(), 'while the chords change it stays').toBe(0);
 });
 
 test('a loop has room for 64 bars, and says so where someone wants more', async ({ page, isMobile }) => {

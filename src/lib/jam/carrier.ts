@@ -13,14 +13,16 @@ export interface Carried {
   look: string;
   /** Shows what would happen if it were put down here. */
   over(x: number, y: number): void;
-  /** Puts it down there, or leaves everything as it was. `block` is where the small block was. */
-  done(keep: boolean, block: DOMRect): void;
+  /** Puts it down there. Or it leaves everything as it was, and gives back false. `block` is where the small block was. */
+  done(keep: boolean, block: DOMRect): boolean;
 }
 interface Does {
   /** Picks up what was pressed here. */
   lift(el: HTMLElement, x: number, y: number): Carried | null;
   /** A finger takes this one as soon as it moves in any direction, or to the side, or not before it has rested on it. */
   free(el: HTMLElement): 'any' | 'side' | null;
+  /** It was let go where it had been picked up, so this was only a slow press, or one that has slipped a little. */
+  press(el: HTMLElement): void;
 }
 /** So long a finger rests on a chord before it has it. */
 const HOLD = 220;
@@ -29,14 +31,15 @@ const STILL = { finger: 7, mouse: 4 };
 /** So close to the upper or the lower edge of the chart it scrolls, but not when the pointer only passes by. */
 const EDGE = 30;
 const PASSING = 260;
-/** For so long the click that comes after it means nothing. */
-const AFTER = 60;
+/** For so long the click that comes after it means nothing. Some browsers wait a moment with it, for a second tap. */
+const AFTER = 350;
 
 export class Carrier {
   /** Something is on its way. */
   held = false;
-  /** The press that is just over has moved something. */
+  /** The press that is just over has done all there was to do. */
   moved = false;
+  private after: ReturnType<typeof setTimeout> | undefined;
   private stop: (() => void) | null = null;
 
   /** `from` are the places where chords can be picked up, each with what can be picked up there. */
@@ -53,8 +56,11 @@ export class Carrier {
   }
 
   private press(e: PointerEvent, on: HTMLElement, what: string): void {
+    if (this.stop) return;
+    clearTimeout(this.after);
+    this.moved = false;
     const el = (e.target as Element).closest<HTMLElement>(what);
-    if (!el || this.stop || e.button !== 0 || !e.isPrimary || e.defaultPrevented) return;
+    if (!el || e.button !== 0 || !e.isPrimary || e.defaultPrevented) return;
     const finger = e.pointerType !== 'mouse';
     const free = finger ? this.does.free(el) : 'any';
     const page = document.documentElement;
@@ -62,7 +68,6 @@ export class Carrier {
     let at = { x: e.clientX, y: e.clientY };
     let load: Carried | null = null;
     let rolling = 0;
-    this.moved = false;
 
     const show = () => {
       block.style.translate = `${at.x}px ${at.y}px`;
@@ -105,6 +110,7 @@ export class Carrier {
     };
     const move = (m: PointerEvent) => {
       if (m.pointerId !== e.pointerId) return;
+      if (!finger && !m.buttons) return end(true); // it was let go where the page couldn't hear it
       at = { x: m.clientX, y: m.clientY };
       const [dx, dy] = [Math.abs(at.x - e.clientX), Math.abs(at.y - e.clientY)];
       const far = Math.hypot(dx, dy);
@@ -125,21 +131,20 @@ export class Carrier {
       if (!load) return;
       release(on, e.pointerId);
       const box = block.getBoundingClientRect();
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      const isBack = keep && at.x >= left && at.x <= right && at.y >= top && at.y <= bottom;
       this.held = false;
       block.hidden = true;
       page.classList.remove('is-carrying');
-      load.done(keep && this.moved, box);
-      if (this.moved) setTimeout(() => (this.moved = false), AFTER);
+      if (!load.done(keep && this.moved, box) && isBack) this.does.press(el);
+      this.moved = true;
+      this.after = setTimeout(() => (this.moved = false), AFTER);
     };
     const listeners = {
       pointermove: move,
       pointerup: (u: PointerEvent) => u.pointerId === e.pointerId && end(true),
       pointercancel: (c: PointerEvent) => c.pointerId === e.pointerId && end(false),
-      keydown: (k: KeyboardEvent) => {
-        if (k.key !== 'Escape') return;
-        this.moved = !!load;
-        end(false);
-      },
+      keydown: (k: KeyboardEvent) => k.key === 'Escape' && end(false),
     };
     const wait = free === 'any' ? undefined : setTimeout(lift, HOLD);
     this.stop = () => end(false);

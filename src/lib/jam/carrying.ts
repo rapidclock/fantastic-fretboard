@@ -1,6 +1,6 @@
 /** Taking a chord to another place in the chart, or one from the list into it. */
-import { spokenChord, type Chord } from '../harmony/chords';
-import { chartHtml, nameHtml, placeIn } from './chart';
+import type { Chord } from '../harmony/chords';
+import { chartHtml, nameHtml } from './chart';
 import { spotOf, type Stand } from './chart-view';
 import { Carrier, type Carried } from './carrier';
 import { $, calm } from './dom';
@@ -29,6 +29,7 @@ export class Carrying {
     this.carrier = new Carrier([[chart.el, '.one .cell'], [builder.el, '[data-put], [data-rest]']], chart.sheet, this.block, {
       lift: (el, x, y) => this.lift(el, x, y),
       free: (el) => (!chart.el.contains(el) ? null : chart.el.classList.contains('is-whole') ? 'any' : 'side'),
+      press: (el) => (chart.el.contains(el) ? page.press(spotOf(el)) : builder.put(builder.offerOf(el))),
     });
     document.addEventListener('keydown', (e) => this.key(e));
   }
@@ -56,9 +57,11 @@ export class Carrying {
 
   /** `from` is where the boxes were before. */
   private put(load: Load, goal: Goal, was: Spot, from?: Stand[]): void {
-    this.page.jam.carry(load, goal, was);
-    this.page.changed({ moving: from });
-    this.page.chart.reveal(true);
+    const { page } = this;
+    page.jam.carry(load, goal, was);
+    page.changed({ moving: from });
+    page.chart.reveal(true);
+    page.sayWhere(page.jam.chosen);
   }
 
   private lift(el: HTMLElement, x: number, y: number): Carried | null {
@@ -188,10 +191,12 @@ export class Carrying {
         }
         if (!keep || !aims) {
           if (!mine) jam.chosen = was;
-          return page.choose(jam.chosen);
+          page.choose(jam.chosen);
+          return false;
         }
         this.put(load, aims, mine ? jam.chosen : was, from);
         if (!mine && !page.band.playing) page.strum(sounds);
+        return true;
       },
     };
   }
@@ -212,7 +217,5 @@ export class Carrying {
     if (!goal) return this.page.choose(jam.chosen);
     this.put(load, goal, jam.chosen, calm.matches ? undefined : chart.stands('start'));
     if (inChart) chart.chosen?.focus({ preventScroll: true });
-    const t = jam.tiles[jam.tileAt(jam.chosen)];
-    this.page.say(`${t.chord ? spokenChord(t.chord) : 'Rest'}, ${placeIn(t.at, jam.s.jam.per)}`);
   }
 }

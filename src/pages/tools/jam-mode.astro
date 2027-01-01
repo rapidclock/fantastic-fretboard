@@ -114,7 +114,7 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
     .chart { --most: 132px; display: grid; grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(46px, 1fr)); gap: 5px; height: 100%; max-height: calc(var(--rows) * (var(--most) + 5px)); container-type: inline-size; transition: opacity 0.2s; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     &.is-waiting .chart { opacity: 0.45; }
     &[data-rows='2'] .chart { --most: 104px; } &[data-rows='3'] .chart { --most: 84px; } &[data-rows='4'] .chart { --most: 72px; }
-    &[data-rows='many'] .chart { height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 58px; }
+    &[data-rows='many'] .chart { height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 3.625rem; }
     .one { display: grid; grid-template-columns: repeat(var(--per), minmax(0, 1fr)); gap: 3px; min-width: 0; }
 
     .chart .cell { --size: 2.125rem; --pad: 20px; --em: 0.9375rem; position: relative; display: grid; align-content: center; justify-items: center; gap: 5px; min-width: 0; padding: 0 4px 4px; border: 0; border-radius: 6px; color: var(--ink); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); font: inherit; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
@@ -124,8 +124,9 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
     &[data-rows='2'] .chart .cell { --size: 1.9rem; }
     &[data-rows='3'] .chart .cell { --size: 1.5rem; --em: 0.875rem; gap: 3px; padding-bottom: 10px; }
     &:is([data-rows='4'], [data-rows='many']) .chart .cell { --size: 1.1875rem; --em: 0.75rem; gap: 1px; padding-bottom: 10px; }
-    /* A long name gets smaller letters. --share is the box's part of the row, --pad what stays free in it, and --long how wide the name is in parts of its size. */
-    .chart .cell { --room: var(--share) * (100cqw - var(--add, 0px)) - var(--pad); }
+    /* A long name gets smaller letters. --share is the box's part of the row, --pad what stays free in it, and --long how wide the name is in parts of its size. Safari before 16 doesn't know how wide the row is, so there it is worked out from the screen. */
+    .chart { --row: min(100vw, 1680px) - 2 * var(--gutter) - 12px; } @supports (width: 1cqw) { .chart { --row: 100cqw; } }
+    .chart .cell { --room: var(--share) * (var(--row) - var(--add, 0px)) - var(--pad); }
     .chart .cell b { font: 800 min(var(--size), calc((var(--room)) / var(--long))) / 1 var(--display); }
     .chart .cell b small { font-size: 0.62em; font-weight: 700; margin-left: 1px; }
     /* a short box has narrower letters, and while the chords change there is room for a handle at both ends */
@@ -180,16 +181,16 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
     #handle-end { margin-left: calc(var(--out) - var(--wide) - var(--in)); } #handle-end i { inset-inline: var(--in) var(--room); border-radius: 3px 8px 8px 3px; }
     &.by-mouse .handle { --room: 0px; }
     .handle:focus-visible i { outline: 3px solid var(--accent-line); outline-offset: 2px; }
-    :is(.ends::after, .starts::before) { content: ''; position: absolute; top: calc(50% - 13px); width: 5px; height: 26px; border-radius: 3px; background: currentColor; opacity: 0; transition: opacity 0.12s; } .ends::after { right: 5px; } .starts::before { left: 5px; }
-    :is(.ends:hover::after, .starts:hover::before) { opacity: 0.35; }
-    :is(.near-end.ends::after, .near-start.starts::before) { opacity: 0.85; }
-    :is(.is-held .cell::after, .is-held .starts::before, .is-chosen.ends::after, .is-chosen.starts::before) { display: none; }
-    :is(.has-edge .cell, .chart.is-held, .is-held .cell) { cursor: ew-resize; }
+    /* the edges of the others show a line where a mouse can take them. ::before and ::after don't work inside :is() */
+    .chart .ends::after, .chart .starts::before { content: ''; position: absolute; top: calc(50% - 13px); width: 5px; height: 26px; border-radius: 3px; background: currentColor; opacity: 0; transition: opacity 0.12s; } .chart .ends::after { inset-inline: auto 5px; } .chart .starts::before { inset-inline: 5px auto; }
+    .chart .ends:hover::after, .chart .starts:hover::before { opacity: 0.35; }
+    .chart .near-end.ends::after, .chart .near-start.starts::before { opacity: 0.85; }
+    .chart.is-held .cell::after, .chart.is-held .starts::before, .chart .is-chosen.ends::after, .chart .is-chosen.starts::before { display: none; }
     .chart.is-held { align-self: start; height: auto; max-height: none; margin-top: var(--held-top); grid-template-rows: none; grid-auto-rows: var(--held-row); }
     .how-long { position: absolute; z-index: 8; translate: -50% -100%; padding: 6px 12px; border-radius: 7px; background: var(--ink); color: var(--page); font: 550 var(--t-0) / 1.2 var(--text); white-space: nowrap; pointer-events: none; } .how-long b { font-weight: 800; }
 
     /* Carrying a chord: see src/lib/jam/carrier.ts. A line shows where it goes in between two bars, and its new place within a bar looks as it will be. */
-    &.is-editing .one .cell { cursor: grab; }
+    &.is-editing .one .cell { cursor: grab; } &.is-editing .chart.is-held, &.is-editing .chart:is(.is-held, .has-edge) .cell { cursor: ew-resize; }
     &.is-editing .chart .cell { touch-action: pan-y; } &.is-editing .chart.is-whole .cell { touch-action: none; }
     .carried { position: fixed; z-index: 20; top: 0; left: 0; display: grid; place-items: center; min-width: 74px; height: 50px; margin: -25px 0 0; padding: 0 16px; transform: translateX(-50%); border-radius: 8px; color: var(--ink); background: var(--raised); box-shadow: 0 0 0 3px var(--accent-line), 0 12px 28px #00000059; font: 600 var(--t-0) / 1 var(--text); white-space: nowrap; pointer-events: none; animation: jam-lift var(--glide); }
     .carried b { font: 800 1.4rem / 1 var(--display); } .carried small { font-size: 0.62em; font-weight: 700; margin-left: 1px; }
@@ -235,7 +236,7 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
     .bar { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding-block: 14px 18px; }
     :is(.music, .view, .tools) { display: flex; align-items: center; gap: 10px; min-width: 0; }
     #start { min-width: 124px; min-height: 52px; padding-inline: 18px; font-weight: 700; font-variant-numeric: tabular-nums; } #start[aria-busy] svg { display: none; }
-    .tempo { display: grid; grid-template-columns: 44px auto 44px; align-items: stretch; height: 52px; background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 7px; }
+    .tempo { display: grid; grid-template-columns: 44px auto 44px; align-items: stretch; height: 3.25rem; background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 7px; }
     .tempo button { position: relative; display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; touch-action: manipulation; border-radius: 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .tempo button:hover { background: var(--page-2); } .tempo :is(button, input):focus-visible { z-index: 1; } .tempo svg { width: 17px; height: 17px; }
     .tempo label { display: grid; justify-items: center; align-content: center; cursor: text; }
     .tempo input { position: relative; width: 3.2ch; min-width: 44px; padding: 0; border: 0; background: none; color: inherit; text-align: center; font: 750 1.1875rem / 1.15 var(--text); font-variant-numeric: tabular-nums; border-radius: 3px; }
@@ -293,10 +294,11 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
   }
   .jam-credit { padding-block: 26px 0; max-width: 90ch; }
 
-  @media (max-width: 1240px) { #jam { .view .modes span { padding-inline: 11px; } .you, .long { display: none; } .short { display: inline; } .bar { gap: 10px 12px; } :is(.music, .view, .tools) { gap: 8px; } } }
-  @media (min-width: 901px) and (max-width: 1080px) { #jam { .bar { gap: 10px; } :is(.music, .view, .tools) { gap: 7px; } #start { min-width: 96px; padding-inline: 10px; } .view .modes span { padding-inline: 7px; } } }
-  @media (min-width: 901px) and (max-width: 950px) { #jam .view .modes span { padding-inline: 5.5px; } }
-  @media (max-width: 900px) { #jam { max-height: none; .bar { flex-wrap: wrap; } :is(.music, .view, .tools) { width: 100%; } :is(.view, .tools) { order: -1; } .builder { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; } } }
+  /* These widths are in em: whoever has larger letters gets the layout of a narrower page */
+  @media (max-width: 77.5em) { #jam { .view .modes span { padding-inline: 11px; } .you, .long { display: none; } .short { display: inline; } .bar { gap: 10px 12px; } :is(.music, .view, .tools) { gap: 8px; } } }
+  @media (min-width: 56.26em) and (max-width: 67.5em) { #jam { .bar { gap: 10px; } :is(.music, .view, .tools) { gap: 7px; } #start { min-width: 96px; padding-inline: 10px; } .view .modes span { padding-inline: 7px; } } }
+  @media (min-width: 56.26em) and (max-width: 59.375em) { #jam .view .modes span { padding-inline: 5.5px; } }
+  @media (max-width: 56.25em) { #jam { max-height: none; .bar { flex-wrap: wrap; } :is(.music, .view, .tools) { width: 100%; } :is(.view, .tools) { order: -1; } .builder { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; } } }
 
   /* Phones held upright: the same stage on exactly one screen */
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
@@ -306,9 +308,9 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
       .top { min-height: 50px; gap: 8px; } #pick { flex: 1; max-width: none; } #title { max-width: 100%; } .doing { margin: 0; gap: 8px; } .top .btn { padding-inline: 13px; } .doing svg { display: none; } #save { min-width: 0; }
 
       .sheet { flex: none; margin-block: 2px; }
-      .chart { gap: 4px; height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 62px; }
-      &[data-rows='2'] .chart { grid-auto-rows: 52px; } &:is([data-rows='3'], [data-rows='4'], [data-rows='many']) .chart { grid-auto-rows: 43px; }
-      &:is([data-rows='4'], [data-rows='many']) .sheet { height: 149px; }
+      .chart { gap: 4px; height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 3.875rem; }
+      &[data-rows='2'] .chart { grid-auto-rows: 3.25rem; } &:is([data-rows='3'], [data-rows='4'], [data-rows='many']) .chart { grid-auto-rows: 2.6875rem; }
+      &:is([data-rows='4'], [data-rows='many']) .sheet { height: 9.3125rem; }
       .chart .cell { --pad: 12px; }
       &:is([data-rows='1'], [data-rows='2']) .chart .cell { --size: 1.4rem; --em: 0.8125rem; gap: 3px; }
       &:is([data-rows='3'], [data-rows='4'], [data-rows='many']) .chart .cell { --size: 1.1875rem; --em: 0.6875rem; gap: 1px; padding: 3px 4px 8px; }
@@ -330,40 +332,44 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
       .list { position: fixed; inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; } .found { padding-bottom: max(14px, var(--lift)); } .take { grid-template-columns: minmax(0, 1fr); padding-inline: 4px 2px; } .naming { padding-left: 4px; gap: 8px; } .naming .btn { padding-inline: 12px; } .seek .modes { justify-self: stretch; display: grid; grid-auto-columns: 1fr; } .seek .modes span { padding-inline: 4px; }
 
       /* While the chords change, the chart keeps its room, so that the chords below stay under the finger. The first handle keeps clear of the edge of the screen, where a swipe goes back a page. */
-      &.is-editing .sheet { height: 151px; align-items: start; }
-      &.is-editing .chart { --add: 38px; margin-left: 10px; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)) 34px; grid-auto-rows: 45px; } .plus:not(.first) { width: 34px; }
+      &.is-editing .sheet { height: 9.4375rem; align-items: start; }
+      &.is-editing .chart { --add: 38px; margin-left: 10px; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)) 34px; grid-auto-rows: 2.8125rem; } .plus:not(.first) { width: 34px; }
       &.is-editing .chart .cell { --size: 1.1875rem; --em: 0.75rem; gap: 2px; padding: 2px 4px 8px; }
       .kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
       .builder { gap: 12px; } .offer > h2:first-child { display: none; } .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile { min-height: 50px; } .tile:not(.rest) b { font-size: 1.1875rem; } .tile em { font-size: 0.8125rem; } .few { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; } .few > span { display: none; } .few .tile { min-height: 44px; }
     }
     html:has(#list:not([hidden])) { overflow: hidden; }
   }
-  @media (max-width: 380px) { #jam { #title { font-size: 0.9375rem; } .top { gap: 7px; } .doing { gap: 6px; } .top .btn { padding-inline: 11px; } #start { flex-basis: 56px; padding-inline: 4px; } #start svg { display: none; } #start[aria-busy] { font-size: 0.875rem; padding-inline: 2px; } .tempo { grid-template-columns: 34px auto 34px; } .view { gap: 5px; } .view .modes span { padding-inline: 5px; font-size: 0.875rem; } } }
-  @media (max-width: 340px) { #jam { .top, .doing { gap: 5px; } .top .btn { padding-inline: 7px; font-size: 0.9375rem; } #kind { font-size: 0.6875rem; } #start { font-size: 0.875rem; padding-inline: 3px; } .tempo { grid-template-columns: 26px auto 26px; } .music { gap: 5px; } .music .two { padding-inline: 7px; font-size: 0.875rem; background-position: right 5px top 13px; } .view { gap: 4px; } .view .modes span { padding-inline: 3px; font-size: 0.8125rem; } .pop { padding-inline: 14px; } .pop .modes span { padding-inline: 7px; font-size: 0.875rem; } .tools .btn { padding-inline: 5px; font-size: 0.9375rem; } } }
+  @media (max-width: 23.75em) { #jam { #title { font-size: 0.9375rem; } .top { gap: 7px; } .doing { gap: 6px; } .top .btn { padding-inline: 11px; } #start { flex-basis: 56px; padding-inline: 4px; } #start svg { display: none; } #start[aria-busy] { font-size: 0.875rem; padding-inline: 2px; } .tempo { grid-template-columns: 34px auto 34px; } .view { gap: 5px; } .view .modes span { padding-inline: 5px; font-size: 0.875rem; } } }
+  @media (max-width: 21.25em) { #jam { .top, .doing { gap: 5px; } .top .btn { padding-inline: 7px; font-size: 0.9375rem; } #kind { font-size: 0.6875rem; } #start { font-size: 0.875rem; padding-inline: 3px; } .tempo { grid-template-columns: 26px auto 26px; } .music { gap: 5px; } .music .two { padding-inline: 7px; font-size: 0.875rem; background-position: right 5px top 13px; } .view { gap: 4px; } .view .modes span { padding-inline: 3px; font-size: 0.8125rem; } .pop { padding-inline: 14px; } .pop .modes span { padding-inline: 7px; font-size: 0.875rem; } .tools .btn { padding-inline: 5px; font-size: 0.9375rem; } } }
+
+  /* Letters so large that a phone has no room for twenty of them: what doesn't fit beside the others gets a line of its own, and the page may be longer than the screen */
+  @media (max-width: 19.99em) { #jam { height: auto; .top, .music, .view, .tools { flex-wrap: wrap; } #pick, #start { flex: 1 0 100%; } .doing { margin-left: auto; } .view { justify-content: start; } .floor { min-height: 300px; } .few { grid-template-columns: repeat(4, minmax(0, 1fr)); } } }
 
   /* A phone on its side: once the header has scrolled away, the chords, the neck and the bar fill the screen */
   @media (max-height: 500px) and (min-width: 501px) {
     #jam {
       height: auto; min-height: 0; max-height: none;
-      h1 { font-size: 1.375rem; } .top { min-height: 50px; } .top .btn { min-height: 44px; } .two { min-height: 46px; }
-      .sheet { flex: none; margin-block: 2px 0; } .chart { height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 44px; gap: 4px; }
+      h1 { font-size: 1.375rem; } .top { min-height: 50px; } #time { flex: none; } .top .btn { min-height: 44px; } .two { min-height: 46px; }
+      .sheet { flex: none; margin-block: 2px 0; } .chart { height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 2.75rem; gap: 4px; }
       &[data-rows] .chart .cell { --size: 1.1875rem; --em: 0.75rem; gap: 2px; padding: 2px 4px 8px; } .beats { bottom: 4px; } .beats i { height: 3px; }
-      &:is([data-rows='2'], [data-rows='3'], [data-rows='4'], [data-rows='many']) .sheet { height: 100px; }
+      &:is([data-rows='2'], [data-rows='3'], [data-rows='4'], [data-rows='many']) .sheet { height: 6.25rem; }
       .floor { height: 206px; margin-top: 4px; }
       .bar { flex-wrap: nowrap; gap: 8px; position: sticky; bottom: 0; z-index: 4; background: var(--page); padding-block: 6px max(6px, var(--lift)); }
       :is(.music, .view, .tools) { order: 0; width: auto; gap: 6px; }
-      #start { min-width: 78px; min-height: 46px; padding-inline: 6px; } #start svg { display: none; } .tempo { height: 46px; grid-template-columns: 34px auto 34px; } .tempo input { min-width: 36px; }
+      #start { min-width: 78px; min-height: 46px; padding-inline: 6px; } #start svg { display: none; } .tempo { height: 2.875rem; grid-template-columns: 34px auto 34px; } .tempo input { min-width: 36px; }
       .bar .two { padding: 3px 22px 3px 9px; background-position: right 7px center; background-size: 10px 7px; } .bar .round { width: 44px; height: 46px; }
       .view .modes span { min-height: 38px; padding-inline: 7px; font-size: 0.875rem; } .tools .btn { min-height: 46px; padding-inline: 10px; }
+      :is(.cell, .tile, .kinds button, .nk-press) { scroll-margin-bottom: calc(66px + var(--lift)); } /* clear of the bar when the Tab key gets there */
       .pop { max-height: calc(100dvh - 76px); overflow-y: auto; } .list { position: fixed; inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; }
       .builder { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0 20px; } .offer > h2:first-child { display: none; } .tile { min-height: 46px; } .kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     }
     html:has(#list:not([hidden])) { overflow: hidden; }
   }
-  @media (max-height: 500px) and (min-width: 501px) and (max-width: 779px) { #jam { --gutter: 14px; .bar, :is(.music, .view, .tools) { gap: 5px; } #start { min-width: 62px; } .tempo { grid-template-columns: 28px auto 28px; } .tempo input { min-width: 34px; } .view .modes span { padding-inline: 4px; } .bar .two { padding-right: 19px; padding-left: 8px; background-position: right 6px center; } .bar .round { width: 40px; } .tools .btn { padding-inline: 8px; } } }
-  @media (max-height: 500px) and (min-width: 501px) and (max-width: 660px) { #jam { --gutter: 9px; .bar, :is(.music, .view, .tools) { gap: 4px; } #start { min-width: 50px; padding-inline: 3px; font-size: 0.875rem; } .tempo { grid-template-columns: 23px auto 23px; } .tempo input { min-width: 31px; font-size: 1.0625rem; } .bar .two { padding-inline: 6px; background-image: none; font-size: 0.875rem; } .view .modes span { padding-inline: 2.5px; font-size: 0.8125rem; } .bar .round { width: 34px; } .tools .btn { padding-inline: 5px; } } }
+  @media (max-height: 500px) and (min-width: 501px) and (max-width: 48.6875em) { #jam { --gutter: 14px; .bar, :is(.music, .view, .tools) { gap: 5px; } #start { min-width: 62px; } .tempo { grid-template-columns: 28px auto 28px; } .tempo input { min-width: 34px; } .view .modes span { padding-inline: 4px; } .bar .two { padding-right: 19px; padding-left: 8px; background-position: right 6px center; } .bar .round { width: 40px; } .tools .btn { padding-inline: 8px; } } }
+  @media (max-height: 500px) and (min-width: 501px) and (max-width: 41.25em) { #jam { --gutter: 9px; h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .top { gap: 10px; } .bar, :is(.music, .view, .tools) { gap: 4px; } #start { min-width: 50px; padding-inline: 3px; font-size: 0.875rem; } .tempo { grid-template-columns: 23px auto 23px; } .tempo input { min-width: 31px; font-size: 1.0625rem; } .bar .two { padding-inline: 6px; background-image: none; font-size: 0.875rem; } .view .modes span { padding-inline: 2.5px; font-size: 0.8125rem; } .bar .round { width: 34px; } .tools .btn { padding-inline: 5px; } } }
   @media (prefers-reduced-motion: reduce) { #jam :is(.jam-next, .chart, .handle) { transition: none; } #jam .carried { animation: none; } }
   @media (forced-colors: active) {
-    #jam { .cell.is-on, .kinds [aria-pressed='true'], .modes button[aria-pressed='true'], :is(.keys, .signs, .styles) input:checked + span { outline: 3px solid Highlight; } .cell:is(.is-next, .is-at, .is-queued, .is-chosen), .tile[aria-pressed='true'] { outline: 2px dashed Highlight; } :is(.beats i, .joined::before) { forced-color-adjust: none; background: CanvasText; } :is(.handle i, .line) { forced-color-adjust: none; background: Highlight; } .jam-around circle { fill: CanvasText; } .jam-next :is(.nk-dot, text) { stroke: CanvasText; } .drop { background-image: none; } }
+    #jam { .cell.is-on, .kinds [aria-pressed='true'], .modes button[aria-pressed='true'], :is(.keys, .signs, .styles) input:checked + span { outline: 3px solid Highlight; } .cell:is(.is-next, .is-at, .is-queued, .is-chosen), .tile[aria-pressed='true'] { outline: 2px dashed Highlight; } .beats i, .joined::before { forced-color-adjust: none; background: CanvasText; } :is(.handle i, .line) { forced-color-adjust: none; background: Highlight; } .jam-around circle { fill: CanvasText; } .jam-next :is(.nk-dot, text) { stroke: CanvasText; } .drop { background-image: none; } }
   }
 </style>
