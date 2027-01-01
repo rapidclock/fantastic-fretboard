@@ -4,7 +4,7 @@
  * the strings are loud, medium and soft, and a step has one at most. For
  * grooves each string is an instrument.
  */
-import { beatsOf, clampTempo, countedNotes, meterOf, MOST_BEATS, BOTTOMS, TEMPO, type Bottom, type Meter } from './meter';
+import { beatsOf, clampTempo, countedNotes, isShort, meterOf, MOST_BEATS, BOTTOMS, TEMPO, type Bottom, type Meter } from './meter';
 import type { Beat, Hit } from './sequencer';
 import { CLICK_SOUNDS, type ClickSound, type Drum } from './sounds';
 
@@ -66,28 +66,34 @@ const TWOS: readonly Figure[] = [
 ];
 /** Beats of both lengths in one bar. */
 const MIXED: readonly Figure[] = TWOS.map((f) => (f.id === 'beat' ? { ...f, notes: '4 4.' } : f));
+/** Where each eighth is a beat, the longer notes are no beats. */
+const byName = (f: Figure): Figure => (f.id === 'beat' ? { ...f, name: f.notes === '4.' ? 'Dotted quarters' : 'Quarters' } : f);
 const halved = (f: Figure): Figure => ({
   ...f,
-  name: ({ Eighths: 'Sixteenths', Sixteenths: '32nds', Siciliana: 'Dotted' } as Record<string, string>)[f.name] ?? f.name,
+  name: ({ Quarters: 'Eighths', 'Dotted quarters': 'Dotted eighths', Eighths: 'Sixteenths', Sixteenths: '32nds', Siciliana: 'Dotted' } as Record<string, string>)[f.name] ?? f.name,
   notes: f.notes.replace(/\d+/g, (value) => String(Number(value) * 2)),
 });
 
-export function figuresFor({ bottom, groups }: Meter): readonly Figure[] {
+export function figuresFor(meter: Meter): readonly Figure[] {
+  const { top, bottom, groups } = meter;
   if (bottom === 2) return HALVES;
   if (bottom === 4) return SIMPLE;
-  const all = groups.every((g) => g === 3) ? EIGHTHS : groups.includes(3) ? MIXED : TWOS;
+  const some = groups.every((g) => g === 3) ? EIGHTHS : groups.includes(3) ? MIXED : TWOS;
+  const all = top === 1 ? some.filter((f) => f.id !== 'beat') : isShort(meter) ? some.map(byName) : some;
   return bottom === 8 ? all : all.map(halved);
 }
 
 /** Fills a bar with a figure: the first beat loud, the others medium, and what lies between soft. In a bar with groups only their first beats stand out. */
-export function gridOf(meter: Meter, figure: Figure): number[][] {
-  return beatsOf(meter).map(({ length, weight }) => {
-    const { steps } = figure;
-    const all = meter.bottom < 8 ? steps : steps === '' ? 'x'.padEnd(length, '.') : steps.length < 3 ? steps.repeat(length) : steps;
-    const between = all[0] === 'x' ? SOFT : MEDIUM;
-    return [...all].map((step, i) => (step !== 'x' ? 0 : i ? between : [LOUD, MEDIUM, SOFT][weight]));
-  });
+export function gridOf(meter: Meter, { steps }: Figure): number[][] {
+  const beats = beatsOf(meter);
+  const fill = (length: number) => (steps === '' ? 'x'.padEnd(length, '.') : steps.length < 3 ? steps.repeat(length) : steps);
+  const filled = meter.bottom < 8 ? beats.map(() => steps) : isShort(meter) ? shared(meter.groups.map(fill), meter.groups) : beats.map(({ length }) => fill(length));
+  const between = filled[0][0] === 'x' ? SOFT : MEDIUM;
+  return filled.map((all, b) => [...all].map((step, i) => (step !== 'x' ? 0 : i ? between : [LOUD, MEDIUM, SOFT][beats[b].weight])));
 }
+/** In short bars a figure of two or three eighths goes over as many beats. */
+const shared = <T extends string | readonly number[]>(figures: readonly T[], lengths: readonly number[]): T[] =>
+  figures.flatMap((steps, g) => Array.from({ length: lengths[g] }, (_, i) => steps.slice((i * steps.length) / lengths[g], ((i + 1) * steps.length) / lengths[g]) as T));
 
 /* Grooves */
 
@@ -223,8 +229,10 @@ const figureOf = (meter: Meter, id: string): Figure => figuresFor(meter).find((f
 
 export function withMeter(state: State, meter: Meter): State {
   const [first, ...others] = countedNotes(meter);
-  const kept = others.includes(state.counted) && meter.top === state.meter.top && meter.bottom === state.meter.bottom ? state.counted : first;
-  const bpm = kept === first ? clampTempo(beatTempo(state)) : state.bpm;
+  // the same bar in other groups lasts as long as before
+  const isSame = meter.top === state.meter.top && meter.bottom === state.meter.bottom;
+  const kept = isSame && others.includes(state.counted) ? state.counted : first;
+  const bpm = clampTempo(isSame ? tempoIn(state, kept) : beatTempo(state));
   const beats = beatsOf(meter);
   // two rhythms at once need a few beats of one length, and two numbers that differ
   if (state.kind === 'poly' && beats.length > 1 && beats.length <= MOST_ACROSS && new Set(beats.map((b) => b.length)).size === 1) {
@@ -274,6 +282,16 @@ export function withStep(state: State, beat: number, step: number, lane: number)
 export function toText({ bpm, kind, meter, counted, from, grid, swing, across, sound }: State): string {
   return [bpm, kind, `${meter.top}/${meter.bottom}`, meter.groups.join('+'), counted, from, grid.map((steps) => steps.join('')).join('.'), swing, across, sound].join(' ').replace(/ {2}/, ' - ');
 }
+/**
+ * Until January 2027 the beats of a short bar were its groups: 3/8 had one of
+ * three eighths. Now each eighth is one, and no longer as soft as what lies between beats.
+ */
+function fromBefore(kind: string, { bottom, groups }: Meter, bpm: number, counted: number, grid: number[][]): { meter: Meter; bpm: number; counted: number; grid: number[][] } {
+  // another rhythm went against these beats, so that they stay
+  if (kind === 'poly') return { meter: meterOf(groups.length, (bottom / 2) as Bottom), bpm: clampTempo((bpm * counted) / 2), counted: 1, grid };
+  const all = shared(grid, groups).map((steps, b) => steps.map((lane, i) => (b && !i && lane === SOFT ? MEDIUM : lane)));
+  return { meter: meterOf(groups.reduce((a, b) => a + b), bottom, groups), bpm, counted, grid: all };
+}
 /** Null for anything that isn't whole and possible. */
 export function fromText(text: string): State | null {
   const parts = text.split(' ');
@@ -284,14 +302,18 @@ export function fromText(text: string): State | null {
   if (!whole(bpm, TEMPO.least, TEMPO.most) || !whole(swing, SWING.least, SWING.most) || !whole(across, 2, MOST_ACROSS)) return null;
   if (!['click', 'drums', 'clave', 'poly'].includes(kind) || !Object.hasOwn(CLICK_SOUNDS, sound)) return null;
   if (!Number.isInteger(top) || top < 1 || top > MOST_BEATS || !BOTTOMS.includes(bottom as Bottom)) return null;
-  const meter = meterOf(top, bottom as Bottom, groups.split('+').map(Number));
+  let meter = meterOf(top, bottom as Bottom, groups.split('+').map(Number));
   if (meter.groups.join('+') !== groups || !countedNotes(meter).includes(Number(counted))) return null;
-  const known = kind === 'click' ? figuresFor(meter).some((f) => f.id === from) : kind === 'poly' ? from === '-' : grooveOf(from)?.kind === kind;
+  const id = top === 1 && from === 'beat' ? 'e1' : from;
+  const known = kind === 'click' ? figuresFor(meter).some((f) => f.id === id) : kind === 'poly' ? from === '-' : grooveOf(from)?.kind === kind;
   if (!known) return null;
-  const grid = steps.split('.').map((beat) => [...beat].map(Number));
+  let now = { meter, bpm: Number(bpm), counted: Number(counted), grid: steps.split('.').map((beat) => [...beat].map(Number)) };
+  if (isShort(meter) && top > 1 && now.grid.length === meter.groups.length) now = fromBefore(kind, meter, now.bpm, now.counted, now.grid);
+  const { grid } = now;
+  meter = now.meter;
   const beats = beatsOf(meter).length;
   const bars = kind === 'drums' || kind === 'clave' ? grooveOf(from)!.bars : 1;
   const most = kind === 'click' ? [0, LOUD, MEDIUM, SOFT] : [0, 1, 2, 3, 4, 5, 6, 7];
   if (grid.length !== beats * bars || grid.some((beat) => !beat.length || beat.length > 8 || beat.some((step) => !most.includes(step)))) return null;
-  return { bpm: Number(bpm), kind: kind as Kind, meter, counted: Number(counted), from: from === '-' ? '' : from, grid, swing: Number(swing), across: Number(across), sound: sound as ClickSound };
+  return { ...now, kind: kind as Kind, from: id === '-' ? '' : id, swing: Number(swing), across: Number(across), sound: sound as ClickSound };
 }

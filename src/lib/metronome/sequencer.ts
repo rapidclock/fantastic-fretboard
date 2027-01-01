@@ -52,6 +52,12 @@ export interface Listener {
   end(): void;
 }
 
+/** How many beats each bar has. */
+const barOf = ({ beats }: Program): number => {
+  const next = beats.findIndex((beat, i) => i > 0 && beat.bar);
+  return next < 0 ? beats.length : next;
+};
+
 export class Sequencer {
   private program: Program = { beats: [{ length: 1, hits: [], bar: true }] };
   private bpm = 120;
@@ -94,15 +100,16 @@ export class Sequencer {
     if (this.running && phase >= 0) this.tell(frame);
   }
 
-  /** Another pattern from this sample on, at the same place in the same beat. */
+  /** Another pattern from this sample on, at the same place in the same beat. In a shorter bar, that is its last one at most, so that a new bar comes next. */
   change(program: Program, frame: number): void {
     const phase = this.phaseAt(frame);
+    const [was, is] = [barOf(this.program), barOf(program)];
     if (!this.program.seconds) this.timed = frame;
     if (!this.program.bars) this.barsFrom = this.bar;
     if (!this.program.gaps) this.gapsFrom = this.bar;
     this.program = program;
     this.climbOn();
-    if (this.beat >= program.beats.length) this.beat = 0;
+    if (was !== is || this.beat >= program.beats.length) this.beat = Math.min(this.beat % was, is - 1);
     this.began = frame - phase * this.length;
     this.next = this.beatNow.hits.findIndex((hit) => Math.round(this.began + hit.at * this.length) >= frame);
     if (this.next < 0) this.next = this.beatNow.hits.length;

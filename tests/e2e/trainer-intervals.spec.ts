@@ -94,8 +94,8 @@ test('teaches the first two shapes, and brings them back tomorrow', async ({ pag
   await open(page);
   await expect(ask(page)).toHaveText('New shape: 5 on the next higher string');
   await expect(sub(page)).toHaveText('Perfect 5th, two frets up.');
-  await expect(page.locator('#tip > span')).toHaveText(['Root and 5 together are a power chord.', 'Tap another fret to move it.']);
-  await expect(page.locator('#left')).toHaveText('6 right answers to go today');
+  await expect(page.locator('#tip > span')).toHaveText(['Root and 5 together are a power chord.', 'Press another fret to move it.']);
+  await expect(page.locator('#left')).toHaveText('2 shapes to go today');
   let asked = 0;
   for (let i = 0; i < 30 && (await ask(page).textContent()) !== 'Done for today'; i++) {
     if ((await ask(page).textContent())!.startsWith('New shape')) await button(page, 'Got it, test me').click();
@@ -207,7 +207,7 @@ test('shows a wrong fret beside the right one', async ({ page }) => {
   await button(page, 'Start today').click();
   await expect(ask(page)).toHaveText(/^Find the ♭3 on the (.+) string$/);
   const string = (await page.locator('#ask .the-string').textContent())!.replace(' string', '');
-  expect(await seen(page)).toBe('Minor 3rd. Tap its fret.');
+  expect(await seen(page)).toBe('Minor 3rd. Press its fret.');
   await expect(page.locator('#board .nk-press')).toHaveCount(13);
   const [root] = await marks(page);
   const wrong = midi(root) + 4 - OPEN[string]; // the major 3rd
@@ -295,6 +295,21 @@ test('the map says what a shape is and when it comes back', async ({ page }) => 
   await expect(page.locator('#plank-0 .nk-mark[data-at="1-10"]')).toHaveAttribute('aria-label', 'perfect 5th on the next higher string, locked in');
 });
 
+test('keeps the numbers off the map while a question waits, and marks what is locked in with more than its color', async ({ page }) => {
+  await open(page, progress({ '7/1': shape(), '5/1': shape('2027-02-01', 4), '3/0': metToday, '4/0': metToday }));
+  const [root, number] = ['.i1', ':not(.i1)'].map((which) => page.locator(`#plank-0 .nk-mark${which} text`).first());
+  await expect(page.locator('#planks .nk-mark:has(.nk-ring)')).toHaveCount(1);
+  await expect(page.locator('#plank-0 [data-at="1-8"] .nk-ring')).toHaveCount(1);
+  await expect(number).toBeVisible();
+  await button(page, 'Start today').click();
+  await expect(ask(page)).toHaveText(/^(Name|Find)/);
+  await expect(number).toBeHidden();
+  await expect(root).toBeVisible();
+  await button(page, 'Stop').click();
+  await expect(number).toBeVisible();
+  await expect(page.getByText('A shape is locked in once you have recalled it')).toBeVisible();
+});
+
 test('is drawn for left-handers, the map too', async ({ page }) => {
   await open(page, progress({ '7/1': shape() }));
   const order = (svg: string) => page.locator(`${svg} .nk-mark`).evaluateAll((all) => {
@@ -373,16 +388,17 @@ test('the settings count both', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Your trainer progress, on 2 spots and 1 interval shape');
 });
 
-test('keeps the switch where it was pressed on a phone on its side', async ({ page, isMobile }) => {
+test('shows all of the first shape on a phone on its side, and keeps the switch in its row', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phones only');
   await page.setViewportSize({ width: 740, height: 360 });
   const { uid } = await openTrainer(page);
   await practiceFrom(page, uid, progress({}, { it: { '0-0': spot() } })); // the notes wait for a press, and the intervals begin with a lesson
-  const place = () => page.locator('#sides').boundingBox();
-  const before = await place();
+  const place = async () => (await page.locator('#sides').boundingBox())!;
+  const { x, width } = await place();
   await choose(page, 'Intervals');
   await expect(ask(page)).toHaveText(/^New shape/);
-  expect(await place()).toEqual(before);
+  expect(await place()).toMatchObject({ x, width });
+  for (const part of ['#sides', '#ask', '#board', '#low']) await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
 });
 
 test('fits every question on a phone without scrolling', async ({ page, isMobile }) => {
@@ -407,6 +423,11 @@ test('fits every question on a phone without scrolling', async ({ page, isMobile
       };
       await check('asked');
       await expect(page.locator('#sides')).toBeHidden(); // it makes room for the neck
+      if (mode === 'find') {
+        // wide enough for a finger
+        const least = await page.locator('#board .nk-press').evaluateAll((all, tall) => Math.min(...all.map((e) => e.getBoundingClientRect()[tall ? 'height' : 'width'])), width < height);
+        expect(least, `a fret at ${width} by ${height}`).toBeGreaterThanOrEqual(width < height && height < 600 ? 25 : 28);
+      }
       await button(page, mode === 'play' ? 'Show me' : "I don't know").click();
       await check('answered');
       await button(page, 'Stop').click();

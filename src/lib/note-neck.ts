@@ -25,12 +25,17 @@ export function mountNoteNeck(svg: SVGSVGElement, readout: HTMLElement | null) {
     view.swing(s, f);
     on = { s, f };
     light();
-    if (readout) {
-      const pc = pitchClassAt(s, f);
-      const name = isNatural(pc) ? sharpName(pc) : state.sharps && state.flats ? `${sharpName(pc)} or ${flatName(pc)}` : state.sharps ? sharpName(pc) : flatName(pc);
-      const place = placeName(s, f);
-      readout.replaceChildren(Object.assign(document.createElement('strong'), { textContent: name }), ` ${place[0].toUpperCase()}${place.slice(1)}.`);
-    }
+    say();
+  }
+  /** Writes the note that was pressed last, by the name that the neck shows now. */
+  const idle = readout?.textContent ?? '';
+  function say() {
+    if (!readout) return;
+    if (!on) return void (readout.textContent = idle);
+    const pc = pitchClassAt(on.s, on.f);
+    const name = isNatural(pc) ? sharpName(pc) : state.sharps && state.flats ? `${sharpName(pc)} or ${flatName(pc)}` : state.sharps ? sharpName(pc) : flatName(pc);
+    const place = placeName(on.s, on.f);
+    readout.replaceChildren(Object.assign(document.createElement('strong'), { textContent: name }), ` ${place[0].toUpperCase()}${place.slice(1)}.`);
   }
   const view = mountNeck(svg, content(), {
     onPress: press,
@@ -42,8 +47,10 @@ export function mountNoteNeck(svg: SVGSVGElement, readout: HTMLElement | null) {
   return {
     set(next: Partial<NoteNeckState>) {
       Object.assign(state, next);
-      if (on && !isNatural(pitchClassAt(on.s, on.f)) && !state.sharps && !state.flats) on = null;
       view.show(content());
+      if (!on || isNatural(pitchClassAt(on.s, on.f))) return;
+      if (!state.sharps && !state.flats) on = null;
+      say();
     },
   };
 }

@@ -40,7 +40,7 @@ describe('questions about intervals', () => {
         const q = ask(kind);
         expect(line(q.ask), where).toBe(`${kind === 'find' ? 'Find' : 'Play'} the ${DEGREES[number]} on the ${STRINGS[note[0]]} string`);
         const title = away < 0 ? 'Lower than the root.' : `${NAMES[number].replace(/^an? /, '').replace(/^./, (c) => c.toUpperCase())}.`;
-        expect(q.sub, where).toBe(`${title} ${kind === 'find' ? 'Tap its fret.' : 'By hand.'}`);
+        expect(q.sub, where).toBe(`${title} ${kind === 'find' ? 'Press its fret.' : 'By hand.'}`);
         // the note itself stays hidden
         expect(q.board.marks!.map((m) => [m.string, m.fret, m.label])).toEqual([[...root, '1']]);
         expect(q.board.litString).toBe(note[0]);
@@ -135,6 +135,8 @@ describe('questions about intervals', () => {
     expect(press('(', 'Digit5')).toBe(7);
     expect(press('5', 'Numpad5')).toBe(7);
     for (const [key, code] of [['ArrowDown', 'Numpad2'], ['1', 'Digit1'], ['9', 'Digit9'], ['0', 'Digit0'], ['a', 'KeyA'], ['F2', 'F2'], ['Enter', 'Enter']]) expect(press(key, code), key).toBeNull();
+    // the keys that the buttons name for screen readers
+    expect(intervals.choices([]).flatMap(({ key, shortcut }) => (shortcut ? [[shortcut, press(shortcut, `Digit${shortcut}`) === key]] : []))).toEqual(['2', '3', '4', '5', '6', '7', '8'].map((key) => [key, true]));
   });
 
   it('offer all twelve from the first day, each with its own color and name', () => {
@@ -158,7 +160,7 @@ describe('something new', () => {
       const { ask, sub, tips } = intervals.introduce(id, met);
       return [line(ask), sub, ...tips.filter(Boolean)];
     };
-    expect(say('7/1', [])).toEqual(['New shape: 5 on the next higher string', 'Perfect 5th, two frets up.', 'Root and 5 together are a power chord.', 'Tap another fret to move it.']);
+    expect(say('7/1', [])).toEqual(['New shape: 5 on the next higher string', 'Perfect 5th, two frets up.', 'Root and 5 together are a power chord.', 'Press another fret to move it.']);
     expect(say('4/1', ['7/1', '12/2', '5/1'])).toEqual(['New shape: 3 on the next higher string', 'Major 3rd, one fret back.', 'One fret below the 4.']);
     expect(say('9/2b', ['7/1', '12/2'])).toEqual(['New shape: 6 from the D or G string', 'Major 6th, two strings higher, same fret.', 'G and B are tuned one fret closer than the other strings, so everything moves up one fret.']);
     // why a lower note has this number is said with the very first one
@@ -222,8 +224,8 @@ describe('questions about notes', () => {
   const at = (id: string, kind: Kind): Question => ({ id, kind, place: notes.placeFor(id, 0, []) });
 
   it('say what they always said', () => {
-    expect([line(ask('0-0', 'name').ask), ask('0-0', 'name').sub, ask('0-0', 'name').aside]).toEqual(['Name this note on the low E string', 'Pick its name below.', 'Played open.']);
-    expect([line(ask('1-3', 'find').ask), ask('1-3', 'find').sub]).toEqual(['Find C on the A string', 'Tap its fret.']);
+    expect([line(ask('0-0', 'name').ask), ask('0-0', 'name').sub, ask('0-0', 'name').aside]).toEqual(['Name this note on the low E string', 'Pick its name below.', 'It is the open string.']);
+    expect([line(ask('1-3', 'find').ask), ask('1-3', 'find').sub]).toEqual(['Find C on the A string', 'Press its fret.']);
     expect([line(ask('5-9', 'play').ask), ask('5-9', 'play').sub]).toEqual(['Play C♯ / D♭ on the high E string', 'By hand.']);
     expect(line(notes.introduce('2-10', []).ask)).toBe('New spot: C on the D string');
     expect(notes.titleOf('1-4')).toBe('C♯ / D♭ on the A string');
@@ -243,11 +245,13 @@ describe('questions about notes', () => {
     expect(notes.choices(['0-0', '0-4']).map((c) => c.spoken)).toEqual(['A', 'A sharp or B flat', 'B', 'C', 'C sharp or D flat', 'D', 'D sharp or E flat', 'E', 'F', 'F sharp or G flat', 'G', 'G sharp or A flat']);
     const press = (key: string, shiftKey = false) => notes.keyOf({ key, code: '', shiftKey });
     expect([press('c'), press('C', true), press('b'), press('B', true), press('h'), press('1')]).toEqual([0, 1, 11, 0, null, null]);
+    for (const { key, shortcut } of notes.choices(['0-4'])) if (shortcut) expect(press(shortcut)).toBe(key);
   });
 
   it('have a map of all 78 places, where fret 12 is the open string again', () => {
-    const marks = mapOfNotes((id) => (id === '1-0' ? 'locked' : 'unmet'));
+    const marks = mapOfNotes((id) => (id === '1-0' ? { kind: 'locked', how: 'locked in' } : { kind: 'unmet', how: 'not met yet' }));
     expect(marks).toHaveLength(78);
+    expect([marks[0].spoken, marks.at(-1)!.spoken]).toEqual(['E, open low E string, not met yet', 'E, high E string, fret 12, not met yet']);
     expect(marks.filter((m) => m.kind === 'locked').map((m) => [m.string, m.fret, m.label])).toEqual([[1, 0, 'A'], [1, 12, 'A']]);
     expect(notes.onMap([1, 12], -1)).toEqual({ id: '1-0', place: [[1, 12]], words: 'A, A string, fret 12.' });
   });

@@ -118,7 +118,7 @@ export class ClimbView {
   move(bars: number | null, waits = false): void {
     this.at = bars;
     this.waits = waits;
-    if (!this.past || !this.head) return;
+    if (!this.width || !this.past || !this.head) return; // it has no size while another tab is open
     const step = Math.floor((bars ?? 0) / this.climb.every);
     const there = bars !== null && !waits && step >= this.tops.length - 1;
     const x = n2(there ? this.width : ((bars ?? 0) / this.climb.every) * this.each);

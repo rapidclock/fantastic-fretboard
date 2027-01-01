@@ -2,6 +2,7 @@
  * The map of the intervals: four planks, each half a neck with three strings.
  * The root on them stands for any fret, so every shape has just one place.
  */
+import type { Known } from './course';
 import { noteMark, rootMark, SHAPES, titleOf, type Shape } from './shapes';
 import { spoken } from '../harmony/notes';
 import type { Spot } from '../intervals/hear';
@@ -34,10 +35,10 @@ export const shapeOn = (plank: Plank, [string, fret]: Spot): Shape | undefined =
   });
 
 /** Its root and its shapes, marked by how well they are known. */
-export const marksOn = (plank: Plank, kindOf: (id: string) => { kind: Mark['kind']; how: string }): Mark[] => [
+export const marksOn = (plank: Plank, known: Known): Mark[] => [
   { ...rootMark(plank.root), spoken: 'The root' },
   ...shapesOn(plank).map((shape): Mark => {
-    const { kind, how } = kindOf(shape.id);
+    const { kind, how } = known(shape.id);
     const { string, fret, label } = noteMark(shape.semis, spotOf(shape, plank.root));
     return { string, fret, kind, label, spoken: `${spoken(titleOf(shape))}, ${how}` };
   }),

@@ -40,7 +40,7 @@ export const intervals: Course = {
     return {
       ask: { text: 'New shape:', what: degreeOf(semis), look: look(semis), ...whereWords(shape) },
       sub: shapeLine(shape),
-      tips: [first, crosses ? whyLine(shape) : hook(shape), met.length < 2 ? 'Tap another fret to move it.' : ''],
+      tips: [first, crosses ? whyLine(shape) : hook(shape), met.length < 2 ? 'Press another fret to move it.' : ''],
     };
   },
   tour: (id) => tour(shapeOf(id)),
@@ -62,7 +62,7 @@ export const intervals: Course = {
     const find = kind === 'find';
     return {
       ask: { text: find ? 'Find the' : 'Play the', what: degreeOf(semis), look: look(semis), before: 'on the', strings: `${STRING_NAMES[note[0]]} string` },
-      sub: [lower ? LOWER : `${capital(nameOf(semis))}.`, find ? 'Tap its fret.' : byHand].filter(Boolean).join(' '),
+      sub: [lower ? LOWER : `${capital(nameOf(semis))}.`, find ? 'Press its fret.' : byHand].filter(Boolean).join(' '),
       aside: where,
       board: { marks: [rootMark(root)], litString: note[0], press: find ? 'frets' : null },
     };
@@ -76,6 +76,7 @@ export const intervals: Course = {
         look: `iv ${tintFor(semis)}`,
         spoken: semis === TRITONE ? 'tritone, sharp 4 or flat 5' : `${nameOf(semis)}, ${spoken(degreeOf(semis))}`,
         html: `<b>${degree}</b><small>${shortName(semis).replace('perfect ', '<i>perfect </i>')}</small>`,
+        ...(DIGITS.includes(semis) ? { shortcut: String(DIGITS.indexOf(semis) + 2) } : {}),
       };
     }),
   keyOf({ key, code, shiftKey }) {

@@ -24,6 +24,75 @@ test('shows only natural notes until sharps or flats are switched on', async ({ 
   await expect(marks).toHaveCount(48);
 });
 
+test('shows what the switches say when someone comes back to the page', async ({ page }) => {
+  const marks = page.locator('#note-neck .nk-mark');
+  await page.getByRole('switch', { name: 'Sharps' }).check();
+  await page.getByRole('switch', { name: 'Flats' }).check();
+  await expect(marks).toHaveCount(78);
+  await page.goto('privacy/');
+  await page.goBack();
+  const on = await page.getByRole('switch', { name: 'Sharps' }).isChecked(); // that is up to the browser
+  await expect(marks).toHaveCount(on ? 78 : 48);
+});
+
+test('names the note that was pressed as the switches do', async ({ page }) => {
+  const line = page.locator('#say');
+  const [sharps, flats] = ['Sharps', 'Flats'].map((name) => page.getByRole('switch', { name }));
+  await sharps.check();
+  await page.getByRole('button', { name: 'C sharp, A string, fret 4', exact: true }).click();
+  await expect(line).toHaveText('C♯ A string, fret 4.');
+  await flats.check();
+  await sharps.uncheck();
+  await expect(line).toHaveText('D♭ A string, fret 4.');
+  await flats.uncheck();
+  await expect(line).not.toContainText('fret 4');
+});
+
+test('answers a press with the note that is nearest, on every fret', async ({ page }) => {
+  await page.getByRole('switch', { name: 'Sharps' }).check();
+  await expect(page.locator('#note-neck .nk-mark')).toHaveCount(78);
+  const wrong = await page.evaluate(() => {
+    const middle = (s: number, f: number) => {
+      const dot = document.querySelector(`#note-neck [data-at="${s}-${f}"] .nk-dot`)!;
+      const { left, top, width, height } = dot.getBoundingClientRect();
+      return [left + width / 2, top + height / 2];
+    };
+    const bad: string[] = [];
+    for (let s = 0; s < 6; s++)
+      for (let f = 0; f <= 12; f++) {
+        document.querySelector(`#note-neck [data-at="${s}-${f}"]`)!.scrollIntoView({ block: 'center', behavior: 'instant' });
+        for (const [s2, f2] of [[s, f - 1], [s, f + 1], [s - 1, f], [s + 1, f]]) {
+          if (s2 < 0 || s2 > 5 || f2 < 0 || f2 > 12) continue;
+          const [x2, y2] = middle(s2, f2);
+          const [x, y] = middle(s, f);
+          const [dx, dy] = [x2 - x, y2 - y];
+          // up to 20 px away, or nearly halfway to the next one
+          const part = Math.min(0.42, 20 / Math.hypot(dx, dy));
+          const hit = document.elementFromPoint(x + dx * part, y + dy * part)?.closest<SVGElement>('[data-at]')?.dataset.at;
+          if (hit !== `${s}-${f}`) bad.push(`${s}-${f} towards ${s2}-${f2}: ${hit}`);
+        }
+      }
+    return bad;
+  });
+  expect(wrong).toEqual([]);
+});
+
+test('keeps the place of the neck from the start', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { moved: 0 });
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as unknown as { value: number }[]) (window as unknown as { moved: number }).moved += e.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  for (const size of [null, { width: 393, height: 659 }, { width: 820, height: 1180 }]) {
+    if (size) await page.setViewportSize(size);
+    await page.goto('tools/guitar-fretboard/');
+    await expect(page.locator('#note-neck .nk-mark').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), JSON.stringify(size)).toBeLessThan(0.05);
+  }
+});
+
 test('plays the recording of the note that was pressed', async ({ page }) => {
   await page.evaluate(() => {
     const started: { peak: number; seconds: number }[] = [];

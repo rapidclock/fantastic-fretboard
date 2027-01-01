@@ -6,7 +6,7 @@
 import type { Kind, SpotId, Syllabus } from './engine';
 import type { Heard } from './pitch';
 import type { Pair, Spot } from '../intervals/hear';
-import type { NeckOptions } from '../neck';
+import type { Mark, NeckOptions } from '../neck';
 
 export type Side = 'notes' | 'intervals';
 
@@ -47,6 +47,8 @@ export interface Choice {
   html: string;
   spoken: string;
   look?: string;
+  /** The key on the keyboard for it. */
+  shortcut?: string;
 }
 /** What a wrong or unusual answer was, to show it beside the right one. */
 export interface Said {
@@ -103,6 +105,9 @@ export interface Course extends Syllabus {
   /** A spot that was pressed on the map: what it is, if it is something to learn. `part` counts the necks of the map. */
   onMap(spot: Spot, part: number): { id?: SpotId; place: Place; words?: string };
 }
+
+/** How well something on the map is known: how that looks, and in words. */
+export type Known = (id: SpotId) => { kind: Mark['kind']; how: string };
 
 /** Steps from a note up to its overtones, the second to the sixth. */
 const UNDERTONES = [12, 19, 24, 28, 31];

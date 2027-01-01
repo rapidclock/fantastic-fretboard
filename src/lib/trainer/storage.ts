@@ -15,7 +15,8 @@ export const placesOf = (place: string): [notes: string, intervals: string] => [
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(v));
-const LONGEST_GAP = Math.max(...GAPS) * 864e5;
+/** One day more than the rules give: a spot answered just after midnight once got a date that was a day too far. */
+const LONGEST_GAP = (Math.max(...GAPS) + 1) * 864e5;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const whole = (v: unknown, min: number, max: number): number | null =>
@@ -210,12 +211,13 @@ function addBackup<P extends Progress>(here: P, backup: P, { order }: Syllabus):
       restored++;
     }
   }
-  return { progress: { ...here, it, set: backup.set.u > here.set.u ? backup.set : here.set, x: newerExtra(here.x, backup.x) }, restored };
+  return { progress: { ...here, it, set: here.set.u || Object.keys(here.it).length ? here.set : backup.set, x: newerExtra(here.x, backup.x) }, restored };
 }
 /**
  * Adds a backup to what is here. Each spot keeps whichever record is newer, so
  * restoring an old file never undoes later practice. Unlike a merge, it also
- * brings back what was erased, since that is what the learner asked for.
+ * brings back what was erased, since that is what the learner asked for. The
+ * settings stay as they are here, unless nobody has practiced or chosen any yet.
  */
 export function mergeBackup(here: Saved, backup: Saved): { state: Saved; spots: number; shapes: number } {
   const notes = addBackup(here, backup, NOTES);

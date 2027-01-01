@@ -23,7 +23,7 @@ const modes = [
 ];
 const doi = (id: string) => `https://doi.org/${id}`;
 ---
-<LockedPage page={pageOf(tools, 'fretboard-trainer')} title="Fretboard Trainer: learn every note and interval on the guitar neck | Fantastic Fretboard" description="A free guitar fretboard trainer. Name notes and intervals, find them, or play them on your own guitar. Each one comes back on later days until it is locked in. In limited release.">
+<LockedPage page={pageOf(tools, 'fretboard-trainer')} title="Fretboard Trainer: learn every note and interval on the guitar neck | Fantastic Fretboard" description="A free guitar fretboard trainer. Name notes and intervals, find them, or play them on your own guitar. Each one comes back on later days, less often the better you know it. In limited release.">
   <div id="practice">
     <div class="wrap bar">
       <div class="lead">
@@ -63,7 +63,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
         <div><dd id="count-unmet">72</dd><dt><i class="un"></i>not met yet</dt></div>
         <div><dd id="count-met">0</dd><dt><i class="met"></i>coming back</dt></div>
         <div><dd id="count-locked">0</dd><dt><i class="lock"></i>locked in</dt></div>
-        <div><dd id="count-time">–</dd><dt>typical answer</dt></div>
+        <div><dd id="count-time">–</dd><dt>typical answer on screen</dt></div>
       </dl>
     </div>
     <div class="band" data-of="notes"><NeckBand id="map" label="Map of every note, marked by how well you know it" options={{ marks: [] }} /></div>
@@ -73,9 +73,10 @@ const doi = (id: string) => `https://doi.org/${id}`;
       </div>
     </div>
     <div class="wrap under">
-      <p id="map-say" aria-live="polite"><Either
-        notes="Tap any spot to hear it and see when it comes back. A spot is locked in once you have recalled it on four separate days (three if you already knew it) and can name or find it in under 3 seconds. There are 72 spots in all: six strings, frets 0 to 11. From fret 12 up, every note repeats."
-        intervals="Tap any shape to hear it and see when it comes back. A shape is locked in once you have recalled it on four separate days (three if you already knew it) and can name or find it in under 3 seconds. There are 66 in all: every note within an octave of the root, up to two strings away, from 3 frets back to 4 frets up."
+      <p id="map-say" aria-live="polite"><Either notes="Press any spot to hear it and see when it comes back." intervals="Press any shape to hear it and see when it comes back." /></p>
+      <p class="about"><Either
+        notes="A spot is locked in once you have recalled it on at least four separate days (three if you already knew it), the last time in under 3 seconds, or under 5 on your guitar. There are 72 spots in all: six strings, frets 0 to 11. From fret 12 up, every note repeats."
+        intervals="A shape is locked in once you have recalled it on at least four separate days (three if you already knew it), the last time in under 3 seconds, or under 5 on your guitar. There are 66 shapes in all: every note within an octave of the root, up to two strings away, from 3 frets back to 4 frets up."
       /></p>
       <div class="options">
         <label><Either notes="New spots a day" intervals="New shapes a day" /><select id="per"><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="10">10</option></select></label>
@@ -126,7 +127,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
       <p class="small soft">Rawson and colleagues, 2018, as reported in <a href={doi('10.1177/09637214221100484')}>Rawson and Dunlosky, Current Directions in Psychological Science, 2022</a></p>
       <div class="reasons">
         <article>
-          <h3>It asks before it tells</h3>
+          <h3>It asks instead of telling</h3>
           <p>Pulling something out of memory tends to teach more than looking at it again. So after its first showing, a <Either notes="spot" intervals="shape" /> is always a question.</p>
           <p class="small soft">Practice testing d = 0.74, re-reading d = 0.47, in an analysis of ten techniques across 242 studies. <a href={doi('10.3389/feduc.2021.581216')}>Donoghue and Hattie, Frontiers in Education, 2021</a></p>
         </article>
@@ -142,8 +143,8 @@ const doi = (id: string) => `https://doi.org/${id}`;
         </article>
         <article>
           <h3>It keeps you mostly right</h3>
-          <p>Without feedback, self-testing helped most when people were right more than three times in four, and hardly at all below half. If you drop under three in four, new <Either notes="spots" intervals="shapes" /> wait until you finish the ones you have. You also see the right answer every time, which helped too.</p>
-          <p class="small soft">g = 0.56 above 75% right, 0.03 at 50% or less, 0.73 with feedback. <a href={doi('10.1037/a0037559')}>Rowland, Psychological Bulletin, 2014</a>, 159 effect sizes from 61 studies</p>
+          <p>If you drop under three right answers in four, new <Either notes="spots" intervals="shapes" /> wait until you finish the ones you have. That limit is a judgment call. Without feedback, self-testing helped most above three in four and hardly at all below half. Here you see the right answer every time, and studies with feedback found the largest gains of all.</p>
+          <p class="small soft">g = 0.73 with feedback. Without it, 0.56 above 75% right and 0.03 at 50% or less. <a href={doi('10.1037/a0037559')}>Rowland, Psychological Bulletin, 2014</a>, 159 effect sizes from 61 studies</p>
         </article>
         <article>
           <h3>It mixes strings and directions</h3>
@@ -155,7 +156,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
         </article>
         <article>
           <h3>You also practice on the real thing</h3>
-          <p>On my guitar asks you to play the <Either notes="note" intervals="interval" />, so the knowledge lands where you need it. That is a design choice here, not a research result.</p>
+          <p>“On my guitar” asks you to play the <Either notes="note" intervals="interval" />, so the knowledge lands where you need it. That is a design choice here, not a research result. The microphone hears which note you play, but not on which string.</p>
         </article>
       </div>
     </div>
@@ -166,10 +167,10 @@ const doi = (id: string) => `https://doi.org/${id}`;
       <h2 id="not-title">What the research doesn't settle</h2>
       <ul>
         <li>A search in December 2026 turned up no trial that compares ways of learning <Either notes="fretboard note names" intervals="interval shapes on the fretboard" />. The findings here come from vocabulary, maps, coursework and other instruments.</li>
-        <li>Gaps of up to 15 minutes made no difference to people learning a short piano sequence, most of whom had never played. That is one reason the gaps here are days. <a href={doi('10.1371/journal.pone.0182986')}>Wiseheart, D'Souza and Chae, PLOS ONE, 2017</a></li>
+        <li>Gaps of up to 15 minutes made no difference to people learning a short piano sequence, tested five minutes later. Most of them had never played. <a href={doi('10.1371/journal.pone.0182986')}>Wiseheart, D'Souza and Chae, PLOS ONE, 2017</a></li>
         <li>Widening the gaps isn't proven better than keeping them equal. In the map study above, the two came out the same. They widen here so that daily rounds stay short.</li>
         <li>Ten-second rests between bursts of practice have been reported to boost learning. A 2025 study found that the gain fades within seconds, so they aren't used. <a href={doi('10.1073/pnas.2509233122')}>Das and colleagues, PNAS, 2025</a></li>
-        <li>The 3-second target and the number of new <Either notes="spots" intervals="shapes" /> a day are judgment calls. Change the daily number if it feels too light or too heavy.</li>
+        <li>The targets of 3 seconds, or 5 on your guitar, and the number of new <Either notes="spots" intervals="shapes" /> a day are judgment calls. Change the daily number if it feels too light or too heavy.</li>
       </ul>
       <p data-of="notes">Just want to look a note up? <a href={to('/tools/guitar-fretboard/')}>Open the Guitar Fretboard</a>.</p>
       <p data-of="intervals">Just want to look an interval up? <a href={to('/tools/interval-map/')}>Open the Interval Map</a>.</p>
@@ -183,7 +184,8 @@ const doi = (id: string) => `https://doi.org/${id}`;
 </script>
 
 <style>
-  .band { max-width: 1760px; margin-inline: auto; }
+  .band { margin-inline: auto; }
+  @media (min-width: 1761px) { .band { max-width: calc(1680px - 2 * var(--gutter)); } } /* in a wider window its ends would stand in the air */
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
   h1 { font-size: var(--t-7); }
   h1:focus { outline: none; }
@@ -213,7 +215,6 @@ const doi = (id: string) => `https://doi.org/${id}`;
   :global(#tip > span + span) { margin-top: 0.2em; }
   :global(#tip > span > span) { display: inline-block; }
   .resting .band { display: none; }
-  .resting .mid { min-height: 0; }
   .resting #low { padding-top: 0; }
   .foot { display: flex; align-items: center; gap: 10px 20px; padding-top: 12px; min-height: 60px; }
   #actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -228,13 +229,13 @@ const doi = (id: string) => `https://doi.org/${id}`;
   .counts dd { margin: 0; font: 800 var(--t-19) / 1 var(--display); font-stretch: 100%; }
   .counts dt { order: 2; display: flex; align-items: center; gap: 8px; color: var(--soft); margin-top: 8px; font-size: var(--t-s); }
   .counts i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
-  .counts .un { border-style: dashed; border-width: 1.5px; } .counts .met { background: var(--ink); } .counts .lock { background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); }
+  .counts .un { border-style: dashed; border-width: 1.5px; } .counts .met { background: var(--ink); } .counts .lock { background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); outline: 1.6px solid light-dark(var(--accent-edge), var(--accent)); outline-offset: 1.5px; }
   #planks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
   .plank { min-width: 0; }
   .plank h3 { padding-bottom: 8px; font: 600 var(--t-0) / 1.3 var(--text); letter-spacing: 0; }
   .plank:nth-child(even) h3 { padding-left: 2px; }
   .under { padding-top: 18px; }
-  #map-say { min-height: 3.2em; max-width: 78ch; }
+  #map-say { min-height: 1.6em; max-width: 78ch; font-weight: 600; } .about { max-width: 78ch; margin-top: 6px; }
   .options { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: end; padding-block: 24px 14px; }
   .options label { display: grid; gap: 6px; font-size: var(--t-s); color: var(--soft); }
   .group { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -273,9 +274,10 @@ const doi = (id: string) => `https://doi.org/${id}`;
     #ask { --size: 1.75rem; grid-column: 1 / -1; } #sub { font-size: 1rem; line-height: 1.25; }
     .side { grid-area: 2 / 2; min-height: 40px; gap: 12px; } .side:not(:has(> :not([hidden]))) { display: none; }
     #stop { min-height: 40px; padding: 4px 14px; font-size: 0.9375rem; }
-    .band { padding-inline: 8px 14px; }
+    .band { padding-inline: 8px 18px; }
     #low { padding-top: 8px; }
-    .mid { min-height: 52px; } .all:not(.resting) .mid { min-height: 104px; }
+    /* two rows of answers need more room, and where a fret is to be pressed, the neck gets all of it */
+    .mid { min-height: 52px; } .all.naming .mid { min-height: 104px; } .pressing .mid { min-height: 0; }
     #answers { gap: 6px; } .all :global(#answers) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     :global(#answers .note) { min-height: 48px; font-size: var(--t-3); }
     :global(.all #answers .note) { font-size: 1rem; flex-direction: column; gap: 2px; }
@@ -319,9 +321,12 @@ const doi = (id: string) => `https://doi.org/${id}`;
   }
   @media (max-width: 760px) and (max-height: 600px) and (orientation: portrait) {
     .prompt { padding-block: 6px; } #ask { --size: 1.5rem; } #stop { min-height: 36px; }
-    .mid, .all:not(.resting) .mid { min-height: 44px; } #answers { gap: 5px; }
+    .mid, .all.naming .mid { min-height: 44px; } .pressing .mid { min-height: 0; } #answers { gap: 5px; }
     :global(#answers .note) { min-height: 44px; } .foot { padding-top: 6px; min-height: 50px; } :global(#actions .btn) { min-height: 44px; }
   }
+  #practice.resting .mid { min-height: 0; }
+  /* the map shows the same neck, or the same shapes, and would give the answer away */
+  :global(.practicing #map .nk-mark text), :global(.practicing #planks .nk-mark:not(.i1) text) { visibility: hidden; }
   @media (prefers-reduced-motion: reduce) { ol b { transition: none; } #ear-on svg { animation: none; } }
 </style>
 
@@ -345,12 +350,13 @@ const doi = (id: string) => `https://doi.org/${id}`;
   @media (min-width: 761px) and (max-width: 1010px) { [data-side='intervals'] #answers { small { font-size: clamp(0.71875rem, 1.42vw, 0.8125rem); } .half b { font-size: 1.05rem; } } }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     [data-side='intervals'] {
-      #practice .mid { min-height: 0; } &.practicing #practice .mid { min-height: 106px; }
+      #practice .mid { min-height: 0; }
+      &.practicing #practice { .mid { min-height: 52px; } &.naming .mid { min-height: 106px; } &.pressing .mid { min-height: 0; } }
       #answers .note.iv { min-height: 50px; gap: 1px; padding: 3px 1px; --edge: 3px; }
       #answers b { font-size: var(--t-3); } #answers .half b { font-size: 1rem; } #answers small { font-size: 0.75rem; }
     }
   }
-  @media (max-width: 760px) and (max-height: 600px) and (orientation: portrait) { [data-side='intervals'] { &.practicing #practice .mid, #answers .note.iv { min-height: 44px; } } }
+  @media (max-width: 760px) and (max-height: 600px) and (orientation: portrait) { [data-side='intervals'] { &.practicing #practice .mid, &.practicing #practice.naming .mid, #answers .note.iv { min-height: 44px; } } }
   @media (max-width: 392px) { [data-side='intervals'] #answers small { font-size: 0.71875rem; } }
   @media (max-width: 374px) { [data-side='intervals'] #answers small { font-size: 0.6875rem; } }
   @media (max-width: 350px) { [data-side='intervals'] #answers small { display: none; } }

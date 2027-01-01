@@ -14,11 +14,16 @@ import workletUrl from './worklet.ts?worker&url';
 const WAIT = 0.06;
 /** How long the sound may be away, for example during a phone call, before the metronome counts as stopped. */
 const AWAY = 1500;
+/** How long the first start waits for the recorded clicks before it goes on with made ones, and for the part that plays them before it gives up. */
+const PATIENCE = { clips: 1500, worklet: 10_000 };
+const wait = (time: number): Promise<void> => new Promise((done) => setTimeout(done, time));
 
 export interface Heard {
   place: Place;
   /** From 0 up to 1. */
   phase: number;
+  /** Seconds since the first click. */
+  passed: number;
   /** Seconds at this tempo, if it climbs. */
   held: number;
 }
@@ -32,6 +37,8 @@ export class Player {
   private clips: Clips = new Map();
   private readonly file: Promise<ArrayBuffer | null>;
   private places: Place[] = [];
+  /** The sample of the first click. */
+  private first = 0;
   /** Seconds between the page's clock and the sound's. */
   private apart: number | null = null;
   private away: ReturnType<typeof setTimeout> | undefined;
@@ -113,7 +120,7 @@ export class Player {
     while (this.places[1] && this.places[1].frame <= frame) this.places.shift();
     const place = this.places[0];
     if (frame < place.frame) return null;
-    return { place, phase: Math.min(0.9999, place.phase + (frame - place.frame) / place.length), held: (frame - (place.climb?.since ?? frame)) / sampleRate };
+    return { place, phase: Math.min(0.9999, place.phase + (frame - place.frame) / place.length), passed: (frame - this.first) / sampleRate, held: (frame - (place.climb?.since ?? frame)) / sampleRate };
   }
 
   /** Connects the clicks only while there are any. Safari marks a tab as playing sound for as long as they are connected, even silent. */
@@ -144,15 +151,19 @@ export class Player {
     return true;
   }
   private async load(context: AudioContext): Promise<void> {
-    const [bytes] = await Promise.all([this.file, context.audioWorklet.addModule(workletUrl)]);
-    if (bytes) {
-      const all = await context.decodeAudioData(bytes).catch(() => null);
-      if (all) this.clips = cutClips(all.getChannelData(0), context.sampleRate);
-    }
+    const clips = this.file.then(async (bytes) => {
+      const all = bytes && (await context.decodeAudioData(bytes).catch(() => null));
+      if (!all) return;
+      this.clips = cutClips(all.getChannelData(0), context.sampleRate);
+      this.refresh(); // if they come late
+    });
+    const late = wait(PATIENCE.worklet).then(() => Promise.reject(new Error('The worklet never came')));
+    await Promise.all([Promise.race([clips, wait(PATIENCE.clips)]), Promise.race([context.audioWorklet.addModule(workletUrl), late])]);
     this.node = new AudioWorkletNode(context, 'metronome', { numberOfInputs: 0, outputChannelCount: [1] });
     this.node.port.onmessage = ({ data }: MessageEvent<News>) => {
       if (!this.playing || data.run !== this.turn) return;
       if ('place' in data) {
+        if (!this.places.length) this.first = data.place.frame;
         this.places.push(data.place);
         if (this.places.length > 200) this.places.splice(0, 100); // nobody looks while the page is hidden
       }

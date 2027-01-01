@@ -1,5 +1,5 @@
 /** The notes: 72 spots, each one string and one fret. Fret 12 is the open string again. */
-import { compare, didYou, octavesOff, type Choice, type Course, type Headline } from './course';
+import { compare, didYou, octavesOff, type Choice, type Course, type Headline, type Known } from './course';
 import { NOTES, parse, STEPS, spot as idOf } from './engine';
 import { hints } from './hints';
 import type { Spot } from '../intervals/hear';
@@ -35,13 +35,18 @@ export const notes: Course = {
   placeFor: (id) => [parse(id)],
   ask({ kind, place: [[s, f]] }, byHand) {
     if (kind === 'name')
-      return { ask: onString('Name this note', s), sub: 'Pick its name below.', aside: f ? `Fret ${f}.` : 'Played open.', board: { marks: [{ string: s, fret: f, kind: 'hit', label: '?' }] } };
+      return { ask: onString('Name this note', s), sub: 'Pick its name below.', aside: f ? `It is at fret ${f}.` : 'It is the open string.', board: { marks: [{ string: s, fret: f, kind: 'hit', label: '?' }] } };
     const find = kind === 'find';
-    return { ask: onString(find ? 'Find' : 'Play', s, nameAt([s, f])), sub: find ? 'Tap its fret.' : byHand, board: { litString: s, press: find ? 'frets' : null } };
+    return { ask: onString(find ? 'Find' : 'Play', s, nameAt([s, f])), sub: find ? 'Press its fret.' : byHand, board: { litString: s, press: find ? 'frets' : null } };
   },
   /** Sharps and flats only once one was met. */
   choices: (met) =>
-    NAMES.filter((pc) => isNatural(pc) || met.some(isSharpOrFlat)).map((pc): Choice => ({ key: pc, spoken: spokenName(pc), html: fullName(pc).split(' / ').map((part) => `<span>${part}</span>`).join('') })),
+    NAMES.filter((pc) => isNatural(pc) || met.some(isSharpOrFlat)).map((pc): Choice => ({
+      key: pc,
+      spoken: spokenName(pc),
+      html: fullName(pc).split(' / ').map((part) => `<span>${part}</span>`).join(''),
+      ...(isNatural(pc) ? { shortcut: fullName(pc) } : {}),
+    })),
   keyOf({ key, shiftKey }) {
     const pc = LETTERS[key.toLowerCase()];
     return pc == null ? null : shiftKey ? (pc + 1) % 12 : pc;
@@ -74,5 +79,10 @@ export const notes: Course = {
 };
 
 /** Every spot, marked by how well it is known. */
-export const mapOfNotes = (kindOf: (id: string) => Mark['kind']): Mark[] =>
-  STRING_NAMES.flatMap((_, s) => Array.from({ length: 13 }, (_, f) => markAt([s, f], kindOf(idOf(s, f)))));
+export const mapOfNotes = (known: Known): Mark[] =>
+  STRING_NAMES.flatMap((_, s) =>
+    Array.from({ length: 13 }, (_, f): Mark => {
+      const { kind, how } = known(idOf(s, f));
+      return { ...markAt([s, f], kind), spoken: `${spokenName(pitchClassAt(s, f))}, ${placeName(s, f)}, ${how}` };
+    }),
+  );

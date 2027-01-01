@@ -55,13 +55,18 @@ export const meterOf = (top: number, bottom: Bottom, groups?: readonly number[])
   return { top, bottom, groups: all.find((g) => g.join() === groups?.join()) ?? all[0] };
 };
 
-/** The beats of one bar. Lengths count the bottom number's note. Bars of eighths go by their groups: 6/8 has two beats of three eighths. */
+/** Bars of 2, 3 or 4 eighths or sixteenths are simple ones, like those of quarters: each of these notes is a beat. */
+export const isShort = ({ top, bottom }: Meter): boolean => bottom >= 8 && top <= 4;
+
+/** The beats of one bar. Lengths count the bottom number's note. Longer bars of eighths go by their groups: 6/8 has two beats of three eighths. */
 export interface Count {
   length: number;
   /** 0 for the first beat of the bar, 1 for the others, and 2 for those inside a group. */
   weight: 0 | 1 | 2;
 }
-export function beatsOf({ top, bottom, groups }: Meter): Count[] {
+export function beatsOf(meter: Meter): Count[] {
+  const { top, bottom, groups } = meter;
+  if (isShort(meter)) return Array.from({ length: top }, (_, i) => ({ length: 1, weight: i ? 1 : 0 }));
   if (bottom >= 8) return groups.map((length, i) => ({ length, weight: i ? 1 : 0 }));
   const starts = new Set<number>();
   groups.reduce((at, g) => (starts.add(at), at + g), 0);
@@ -69,10 +74,12 @@ export function beatsOf({ top, bottom, groups }: Meter): Count[] {
 }
 
 /** The notes that the tempo can count, in the bottom number's note. The usual one first. */
-export function countedNotes({ bottom, groups }: Meter): number[] {
-  if (bottom < 8) return [1];
-  if (groups[0] === 1) return [1];
-  return [groups.every((g) => g === 3) ? 3 : 2, 1];
+export function countedNotes(meter: Meter): number[] {
+  const { top, bottom, groups } = meter;
+  if (bottom < 8 || top === 1) return [1];
+  const beat = groups.every((g) => g === 3) ? 3 : 2;
+  // fast short ones are felt in one or two
+  return isShort(meter) ? [1, beat] : [beat, 1];
 }
 /** Such a note's value as a fraction of a whole note, and whether it has a dot. */
 export const noteOf = (length: number, bottom: Bottom): { value: number; dotted: boolean } =>

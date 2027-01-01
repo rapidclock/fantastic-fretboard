@@ -400,8 +400,20 @@ export class Meter {
     // The same note from a lower or higher octave. A string doesn't change its own: some of its partials have only faded
     for (const k of [2, 3, 4]) if (is(k)) return this.partials.filter((p, i) => (i + 1) % k && p.best > 30).length > 1;
     if (this.since < CHECKED && (is(1 / 2) || is(1 / 3))) return false;
+    // two strings together repeat at a note far below both, whose partials the real one only seems to share
+    if (this.since >= CHECKED && [2, 3, 4, 5, 6].some((k) => is(1 / k)) && !this.sounds(hz)) return this.partials.filter((p) => p.clear > 60 && p.drift.length > 5).length > 1;
     // or a string that rings along. What both would have says nothing, and neither does a partial that keeps slipping off: it is one of the other note
     return this.partials.filter((p) => p.clear > 60 && p.drift.length > 5 && !shared(p.hz, hz)).length > 1;
+  }
+
+  /** Whether a low note sounds itself. Its first, fifth and seventh partial belong to no two strings whose others it shares. */
+  private sounds(hz: number): boolean {
+    const { size, step } = this.spectra[0].spectrum;
+    const at = (n: number) => {
+      const i = Math.round((n * hz * (1 + 0.00006 * (n * n - 1))) / step);
+      return Math.max(size[i - 1] ?? 0, size[i] ?? 0, size[i + 1] ?? 0);
+    };
+    return [1, 5, 7].filter((n) => at(n) > 4 * Math.max(at(n - 0.5), at(n + 0.5))).length > 1;
   }
 
   /** The fundamental as last heard. */
