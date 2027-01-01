@@ -79,7 +79,6 @@ const doi = (id: string) => `https://doi.org/${id}`;
       /></p>
       <div class="options">
         <label><Either notes="New spots a day" intervals="New shapes a day" /><select id="per"><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="10">10</option></select></label>
-        
         <label>Neck drawn for<select id="hand"><option value="r">Right-handed</option><option value="l">Left-handed</option></select></label>
         <label>Sound<select id="snd"><option value="acoustic">Acoustic guitar</option><option value="clean">Clean electric (generated)</option><option value="crunch">Crunch electric (generated)</option><option value="off">Off</option></select></label>
         <span class="group"><button class="btn" id="backup" type="button">Save a backup</button><button class="btn" id="restore" type="button">Restore a backup</button><input type="file" id="restore-file" accept="application/json,.json" hidden aria-label="Backup file" /></span>
@@ -259,8 +258,8 @@ const doi = (id: string) => `https://doi.org/${id}`;
   .reasons h3 { margin-bottom: 8px; } .reasons p + p { margin-top: 8px; }
   ul { margin: 22px 0 30px; padding-left: 1.15em; max-width: 78ch; display: grid; gap: 14px; }
 
-  /* a tablet has just enough room for both switches beside the title */
-  @media (min-width: 761px) and (max-width: 1010px) { .bar h1 { font-size: 1.3rem; } .lead { gap: 10px 20px; } .bar .modes span { padding-inline: 11px; } }
+  /* a little smaller, both switches still fit beside the title on a tablet on its side */
+  @media (min-width: 920px) and (max-width: 1060px) { .bar h1 { font-size: 1.3rem; } .lead { gap: 10px 20px; } .bar .modes span { padding-inline: 11px; } }
   @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
     #ear-on > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
