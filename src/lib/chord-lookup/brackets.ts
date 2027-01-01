@@ -146,6 +146,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     const down = here.top - modes.top;
     hasRoof = beside && here.right - side - width > modes.right + 20 && (!inChart || innerWidth > 980);
     area.classList.toggle('beside', beside);
+    area.classList.toggle('tight', beside && inner - width < 510); // the other names don't fit beside the chord's own
     box.style.width = `${width}px`;
     if (inChart) area.style.minHeight = hasRoof ? `${ROOF + NOTES + LINE - down}px` : '';
     else text.style.minHeight = beside ? `${hasRoof ? ROOF + NOTES + LINE - down + 12 : NOTES + BELOW + 24}px` : '';
@@ -161,6 +162,12 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     const wide = Math.min(44, Math.min(...steps.slice(1).map((s, i) => s - steps[i])) * step - 2);
     for (const [what, value] of [['--step', `${step}px`], ['--end', String(end)], ['--wide', `${wide}px`]]) notes.style.setProperty(what, value);
     cells().forEach((c, i) => (c.style.marginLeft = !i ? '0' : i < steps.length ? `${(steps[i] - steps[i - 1]) * step - wide}px` : `${aside}px`));
+    // two notes a whole step apart leave little room on a phone: letters that are wider than their tile get smaller, in all tiles alike
+    for (const [what, part] of [['--degree', 'b'], ['--note', 'b + span']]) {
+      notes.style.removeProperty(what);
+      const widest = Math.max(...cells().map((c) => c.querySelector<HTMLElement>(part)!.offsetWidth));
+      if (widest > wide - 3) notes.style.setProperty(what, String(Math.max(0.6, (wide - 3) / widest)));
+    }
   }
   /** A long name gets smaller letters, and so do the words below it, so that they stay within this height. */
   function fit(room: number, high: number): void {

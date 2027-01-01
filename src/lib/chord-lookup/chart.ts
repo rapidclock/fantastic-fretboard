@@ -126,28 +126,31 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
       const note = c.bass?.note ?? c.root;
       const inside = degreeOf(c, Number(input.value));
       input.disabled = !shapesFor(c).length;
-      input.ariaLabel = `${spoken(note)}, ${inside === '1' ? 'the root' : inside ? `${spoken(inside)} of the chord` : 'not in the chord'}`;
-      input.closest('label')!.className = inside ? 'in' : '';
+      input.ariaLabel = `${spoken(note)}, ${inside === '1' ? 'the root' : inside ? `${spoken(inside)} of the chord` : 'not in the chord'}${input.disabled ? ', no shape reaches it' : ''}`;
+      const label = input.closest('label')!;
+      label.className = inside ? 'in' : '';
+      label.title = input.disabled ? `No shape of ${symbolOf(current.bass ? over(current, pitchOf(current.root)) : current)} reaches ${note} in the bass` : '';
       input.nextElementSibling!.textContent = note;
     }
     choose(basses, String(pitchOf(low)));
     $('bass-now').textContent = low;
   }
-  /** "first inversion", or another name for the same notes. */
+  /** "first inversion", or another name for the same notes. A symbol stays on one line. */
   function alias(): string {
     const { type, root, bass } = current;
-    if (!bass) return type.also.length ? `also ${type.also.slice(0, 2).map((a) => root + a).join(' or ')}` : '';
+    const whole = (symbol: string) => `<span>${symbol}</span>`;
+    if (!bass) return type.also.length ? `also ${type.also.slice(0, 2).map((a) => whole(root + a)).join(' or ')}` : '';
     const third = type.formula.some((d) => /^♭?3$/.test(d));
     const turn = third && degreeOf(current, pitchOf(bass.note)) ? { 3: 'first', 5: 'second', 7: 'third' }[bass.degree.replace(/[♭♯]/g, '')] : null;
     const other = alsoCalled(current);
-    return [turn && `${turn} inversion`, other && `also ${other}`].filter(Boolean).join(', ');
+    return [turn && `${turn} inversion`, other && `also ${whole(other)}`].filter(Boolean).join(', ');
   }
 
   /** The name and the words below it. The brackets beside them are drawn after this, because they share the room. */
   function paintName() {
     const { type } = current;
     write($('chord-name'), symbolOf(current), spokenChord(current));
-    $('chord-words').textContent = [nameOf(current), alias()].filter(Boolean).join(', ');
+    $('chord-words').innerHTML = [nameOf(current), alias()].filter(Boolean).join(', ');
     const other = otherSpelling(current);
     const flip = $<HTMLButtonElement>('respell');
     flip.hidden = !other;

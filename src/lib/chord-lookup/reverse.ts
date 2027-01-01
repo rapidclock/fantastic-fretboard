@@ -6,6 +6,7 @@ import { play, preload, wakeAudio } from '../audio';
 import { strumFrets, without } from '../chord-card';
 import { degreeOf, nameOf, type Chord } from '../harmony/chords';
 import { identify, midisOf, type Guess } from '../harmony/identify';
+import { distance, ofDegree, TRITONE, TWELVE, withArticle } from '../harmony/intervals';
 import { notesHash } from '../harmony/links';
 import { noteAt, pitchOf, spoken } from '../harmony/notes';
 import { SHAPE_FRETS, type Frets } from '../harmony/shapes';
@@ -14,13 +15,18 @@ import type { Mark } from '../neck';
 import { mountNeck } from '../neck-view';
 import { fullName, pitchClassAt, spokenName } from '../theory';
 
-/** Distances up to an octave, by semitones. */
-const DISTANCES = ['the same note', 'minor second', 'major second', 'minor third', 'major third', 'perfect fourth', 'tritone', 'perfect fifth', 'minor sixth', 'major sixth', 'minor seventh', 'major seventh'];
 type Labels = 'notes' | 'degrees';
 
 export interface Reverse {
   open(frets: Frets): void;
   hash(): string;
+}
+
+/** "a major 2nd", "a major 9th", "2 octaves and a minor 3rd": how far two different notes are apart, where they are nearest to each other. */
+function apart(midis: readonly number[]): string {
+  const semis = Math.min(...midis.flatMap((a) => midis.filter((b) => b > a && (b - a) % 12).map((b) => b - a)));
+  const { name } = distance(semis % 12 === TRITONE ? null : ofDegree(TWELVE[semis % 12][0]), Math.floor(semis / 12));
+  return /^\d/.test(name) ? name : withArticle(name);
 }
 
 export function mountReverse(kept: Preferences, onChange: () => void, openChart: (c: Chord) => void): Reverse {
@@ -89,8 +95,8 @@ export function mountReverse(kept: Preferences, onChange: () => void, openChart:
     if (g) words.textContent = [nameOf(g.chord), without(g.missing)].filter(Boolean).join(', ');
     else if (!placed) words.textContent = 'Press the frets you are playing. Fret 0 is the open string.';
     else if (pitches.length < 2) words.textContent = 'Add another note.';
-    else if (pitches.length === 2) words.textContent = `Two notes, a ${DISTANCES[(pitches[1] - pitches[0] + 12) % 12]} apart. Add another to make a chord.`;
-    else words.textContent = 'No common chord has exactly these notes.';
+    else if (pitches.length === 2) words.textContent = `Two notes, ${apart(midisOf(frets))} apart. Add another to make a chord.`;
+    else words.textContent = 'This page knows no chord with exactly these notes.';
 
     const others = $('others');
     others.hidden = guesses.length < 2;

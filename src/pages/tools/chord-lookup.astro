@@ -20,7 +20,7 @@ const families: [Family, string][] = [
 const roots = Array.from({ length: 12 }, (_, pitch) => [...rootNames(pitch)].sort((a) => (a.includes('♯') ? -1 : 1)));
 const neck = { marks: [], lastFret: SHAPE_FRETS };
 ---
-<LockedPage page={pageOf(tools, 'chord-lookup')} title="Chord Lookup: every guitar chord, and what your chord is called | Fantastic Fretboard" description="A guitar chord chart for every key, with shapes, formulas and sound. Or put notes on the fretboard and find out what the chord is called. In limited release.">
+<LockedPage page={pageOf(tools, 'chord-lookup')} title="Chord Lookup: every common guitar chord, and what your chord is called | Fantastic Fretboard" description="A guitar chord chart for every key, with shapes, formulas and sound. Or put notes on the fretboard and find out what the chord is called. In limited release.">
   <div class="wrap bar">
     <h1 id="lookup-title" tabindex="-1">Chord Lookup</h1>
     <fieldset id="modes" class="modes">
@@ -92,7 +92,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   <div id="reverse" hidden>
     <div class="answer">
       <div class="line">
-        <h2 id="guess" aria-live="polite">What chord is this?</h2>
+        <h2 id="guess">What chord is this?</h2>
         <div id="others" role="group" aria-label="Names for these notes" hidden></div>
       </div>
       <p id="guess-words" aria-live="polite"></p>
@@ -141,15 +141,16 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .kinds:last-of-type { grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kinds legend { padding: 0; margin-bottom: 5px; line-height: 1.3; font-size: var(--t-s); color: var(--soft); }
   .keys label, .kinds label { position: relative; }
-  .keys input, .kinds input, #bass input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .keys input, .kinds input, #bass input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
   .keys span, .kinds span { display: flex; align-items: center; justify-content: center; height: 100%; border-radius: 6px; background: var(--page-2); font-weight: 600; white-space: nowrap; }
   .keys span { min-height: 48px; flex-direction: column; line-height: 1.15; }
   .keys b { font-weight: 750; font-size: var(--t-3); } .keys b + b, .keys b:not(:only-child) { font-size: 0.9375rem; }
   .kinds span { min-height: 34px; padding: 0 1px; font-size: 0.875rem; }
-  .keys input:hover + span, .kinds input:hover + span, #bass input:enabled:hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
+  .keys input:hover + span, .kinds input:hover + span, #bass input:enabled:not(:checked):hover + span { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
   .keys input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
   .kinds input:checked + span, #bass input:checked + span { background: var(--ink); color: var(--page); box-shadow: none; }
   .keys input:focus-visible + span, .kinds input:focus-visible + span, #bass input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; }
+  @media (forced-colors: active) { .keys span, .kinds span, #bass label span { border: 1px solid CanvasText; } :is(.keys, .kinds, #bass) input:checked + span { outline: 3px solid Highlight; } }
   .fold { display: none; }
   #bass { display: grid; grid-template-columns: auto repeat(12, minmax(0, 1fr)); align-items: center; gap: 4px; margin-top: clamp(12px, 1.3vw, 18px); }
   #bass-word { padding-right: 10px; font-weight: 600; }
@@ -163,6 +164,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .names h2, .line h2 { position: relative; } .names h2, .line h2:not(:global(.plain)) { white-space: nowrap; } :is(.names, .line) h2 :global(wbr) { display: none; }
   .names h2 { font-size: clamp(2.5rem, 4.6vw, 4.25rem); line-height: 1; }
   .names p { margin-top: 3px; color: var(--soft); font-size: var(--t-3); line-height: 1.3; }
+  #chord-words :global(span) { white-space: nowrap; }
   .link { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; white-space: nowrap; }
   .link:hover { text-decoration-thickness: 2px; }
 
@@ -170,9 +172,14 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .plank { margin-top: clamp(12px, 1.2vw, 16px); }
   .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 10px; }
   .doing { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chart :global(.chord-card) { display: flex; align-items: center; gap: 8px; }
-  .chart :global(.cc-box) { display: none; }
-  .chart :global(.cc-place) { order: 3; padding-left: 8px; text-align: left; }
+  /* beside the buttons or above them, by the width of the page and never by how long the line about the shape is */
+  .shown .tools { container-type: inline-size; }
+  .chart :global(.chord-card) { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .chart :global(.cc-box) { display: none; } .chart :global(.cc-step) { flex: none; }
+  .chart :global(.cc-place) { order: 3; padding-left: 8px; text-align: left; line-height: 1.3; }
+  @container (max-width: 859px) { .chart :global(.cc-place) { font-size: 1rem; } }
+  @container (max-width: 829px) { .chart :global(.cc-place) { font-size: 0.9375rem; } .shown .doing { margin-left: -12px; } }
+  @container (max-width: 799px) { .chart :global(.chord-card), .shown .doing { flex-basis: 100%; } .chart :global(.cc-place) { font-size: inherit; } .shown .doing { margin-left: 0; } }
   .doing #favorite { min-width: 300px; } /* its words grow when it is pressed: the row must not break under the pointer */
   #favorite svg { flex: none; }
   #favorite path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
@@ -190,13 +197,15 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   #shapes :global(.star) { width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; fill: var(--accent); stroke: var(--accent-edge); stroke-width: 1.6; overflow: visible; }
 
   /* the other way round */
-  .band { width: 100%; max-width: 1760px; margin-inline: auto; }
-  #reverse { --side: max(var(--gutter), calc((100% - 1680px) / 2 + var(--gutter))); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 32px; }
+  .band { width: 100%; margin-inline: auto; }
+  @media (min-width: 1761px) { .band { max-width: calc(1680px - 2 * var(--gutter)); } } /* in a wider window its ends would stand in the air */
+  #reverse { container-type: inline-size; --side: max(var(--gutter), calc((100cqw - 1680px) / 2 + var(--gutter))); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 32px; }
   #reverse > :global(*) { grid-column: 1 / -1; }
   #reverse > .answer { grid-column: 1; padding: clamp(16px, 2vw, 28px) 0 clamp(16px, 1.8vw, 26px) var(--side); min-height: 146px; }
   #reverse > .spelled { align-self: start; margin-inline: var(--side); } #reverse:global(.beside) > .spelled { grid-column: 2; margin-left: 0; }
   .line { display: flex; align-items: center; gap: 10px 26px; min-height: 72px; }
   .line h2 { flex: none; font-size: clamp(2.5rem, 4.6vw, 4.25rem); line-height: 1; } .line h2:global(.plain) { flex: 0 1 auto; font-size: clamp(1.5rem, 3vw, var(--t-12)); }
+  #reverse:global(.tight) .answer { display: grid; align-content: start; } #reverse:global(.tight) .line { display: contents; } #reverse:global(.tight) #guess-words { order: 1; } #reverse:global(.tight) #others { order: 2; margin-top: 12px; }
   #guess-words { margin-top: 6px; color: var(--soft); font-size: var(--t-3); line-height: 1.3; }
   #others { display: flex; flex-wrap: wrap; gap: 6px; }
   #others :global(.name) { position: relative; min-height: 42px; padding: 6px 14px; border: 0; border-radius: 6px; background: var(--page-2); color: inherit; font: 650 var(--t-0) / 1.2 var(--text); cursor: pointer; }
@@ -235,6 +244,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
     .chart :global(.cc-place) { order: 0; padding: 0; text-align: center; }
     .doing { display: grid; grid-template-columns: 1fr 3fr; } .doing .btn { padding-inline: 4px; gap: 6px; } .doing #favorite { min-width: 0; }
     @media (max-width: 380px) { .doing .btn { min-height: 63px; } } /* two lines, before and after a press */
+    #reverse .doing { grid-template-columns: 1fr 1fr 1.7fr; } #reverse .doing .btn { min-height: 48px; }
     .looks .modes, .tools .modes { width: 100%; grid-auto-columns: 1fr; }
     #shapes { gap: 24px; } #shapes :global(.set) { width: 100%; }
     #shapes :global(.row) { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); margin-inline: -8px; } #shapes :global(.shape) { width: auto; padding-inline: 5px; } #shapes :global(.cap) { font-size: 0.8125rem; } #shapes :global(.star) { width: 14px; height: 14px; margin-right: 3px; }
@@ -243,7 +253,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
     .line { min-height: 44px; gap: 14px; } .line h2 { font-size: 2.25rem; } .line h2:global(.plain) { font-size: 1.5rem; }
     #guess-words { margin-top: 4px; min-height: 2.6em; font-size: var(--t-0); }
     #others { flex-wrap: nowrap; overflow-x: auto; margin-right: calc(-1 * var(--gutter)); padding-right: var(--gutter); scrollbar-width: none; }
-    .band { padding-inline: 8px 14px; }
+    .band { padding-inline: 8px 18px; }
   }
 </style>
 
@@ -252,8 +262,8 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .spelled { position: relative; flex: none; display: grid; align-content: start; justify-items: start; } .spelled.empty { visibility: hidden; } .spelled.empty .tones::before { content: none; }
   .tones { position: relative; isolation: isolate; display: flex; }
   .tones::before { content: ''; position: absolute; z-index: -1; inset: 0 auto; left: calc((var(--wide) - var(--step)) / 2); width: calc((var(--end) + 1) * var(--step)); background: radial-gradient(circle, var(--ink) 1.8px, #0000 2.4px) 0 / var(--step) 100% repeat-x; opacity: 0.55; }
-  .tone { position: relative; flex: none; display: grid; justify-items: center; align-content: center; width: var(--wide); padding: 8px 0 9px; border: 0; border-radius: 7px; background: var(--c); color: var(--on-c); font: 600 var(--t-0) / 1.2 var(--text); cursor: pointer; touch-action: manipulation; }
-  .tone b { font: 800 var(--t-7) / 1.1 var(--display); } .tone span { margin-top: 3px; } .tone.long b { font-size: calc(var(--t-7) * 0.78); line-height: calc(var(--t-7) * 1.1); }
+  .tone { position: relative; flex: none; display: grid; justify-items: center; align-content: center; width: var(--wide); padding: 8px 0 9px; border: 0; border-radius: 7px; background: var(--c); color: var(--on-c); font: 600 calc(var(--t-0) * var(--note, 1)) / 1.2 var(--text); cursor: pointer; touch-action: manipulation; }
+  .tone b { font: 800 calc(var(--t-7) * var(--degree, 1)) / 1.1 var(--display); } .tone span { margin-top: 3px; } .tone.long b { font-size: calc(var(--t-7) * 0.78 * var(--degree, 1)); line-height: calc(var(--t-7) * 1.1); }
   .tone.alt { background: var(--s); color: var(--on-s); box-shadow: inset 0 0 0 3px var(--c); } .tone.root { box-shadow: inset 0 0 0 3px var(--rim); }
   .tone.out { background: var(--page); color: inherit; box-shadow: inset 0 0 0 3px var(--c); } .tone.out b { font-weight: 600; }
   .tone.bass { background: var(--ink); color: var(--page); box-shadow: inset 0 7px 0 var(--c); }
@@ -262,7 +272,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .rail { position: relative; width: 100%; }
   .undo { position: absolute; z-index: 1; top: 7px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--page-2); color: inherit; cursor: pointer; } .undo:hover { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); }
   @media (max-width: 760px) {
-    .tone b { font-size: var(--t-3); } .tone.long b { font-size: calc(var(--t-3) * 0.8); line-height: calc(var(--t-3) * 1.1); }
+    .tone b { font-size: calc(var(--t-3) * var(--degree, 1)); } .tone.long b { font-size: calc(var(--t-3) * 0.8 * var(--degree, 1)); line-height: calc(var(--t-3) * 1.1); }
   }
 
   /* the two notes of a bracket where they are heard. One that isn't in the shape is hollow and has a broken line */

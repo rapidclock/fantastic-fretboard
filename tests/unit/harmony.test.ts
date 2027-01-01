@@ -17,7 +17,7 @@ const CHORDS: Record<string, string> = {
   maj: 'A♭: A♭ C E♭', 6: 'C6: C E G A', 69: 'F6/9: F A C D G', maj7: 'B♭maj7: B♭ D F A', maj9: 'Dmaj9: D F♯ A C♯ E', maj13: 'Gmaj13: G B D F♯ A E',
   maj7s11: 'Fmaj7♯11: F A C E B', add9: 'Gadd9: G B D A', add11: 'Cadd11: C E G F',
   m: 'Cm: C E♭ G', m6: 'Am6: A C E F♯', m69: 'Dm6/9: D F A B E', m7: 'Gm7: G B♭ D F', m9: 'Em9: E G B D F♯', m11: 'Am11: A C E G B D', m13: 'Cm13: C E♭ G B♭ D F A',
-  madd9: 'Em(add9): E G B F♯', mmaj7: 'Am(maj7): A C E G♯', mmaj9: 'Cm(maj9): C E♭ G B D',
+  madd9: 'Em(add9): E G B F♯', madd11: 'Am(add11): A C E D', mmaj7: 'Am(maj7): A C E G♯', mmaj9: 'Cm(maj9): C E♭ G B D',
   7: 'A7: A C♯ E G', 9: 'B9: B D♯ F♯ A C♯', 11: 'G11: G B D F A C', 13: 'E♭13: E♭ G B♭ D♭ F C', '7b5': 'C7♭5: C E G♭ B♭', '7s5': 'C7♯5: C E G♯ B♭', '7b9': 'E7♭9: E G♯ B D F', '7s9': 'E7♯9: E G♯ B D F𝄪',
   '7s11': 'C7♯11: C E G B♭ F♯', '9s5': 'C9♯5: C E G♯ B♭ D', '9s11': 'B♭9♯11: B♭ D F A♭ C E', '7b5b9': 'C7♭5♭9: C E G♭ B♭ D♭', '7b5s9': 'C7♭5♯9: C E G♭ B♭ D♯',
   '7s5b9': 'E7♯5♭9: E G♯ B♯ D F', '7s5s9': 'E7♯5♯9: E G♯ B♯ D F𝄪', '13b9': 'G13♭9: G B D F A♭ E',
@@ -170,5 +170,6 @@ describe('addresses', () => {
       expect(notesFromHash(bad, 15)).toBeNull();
     }
   });
+  it('opens a chord that cannot be written from its root from the other one', () => expect(symbolOf(chordFromHash('#chord=Ass-m6')!)).toBe('Bm6'));
   it('spells a root the way the address does', () => expect(pitchOf(chordFromHash('#chord=Bb-7')!.root)).toBe(10));
 });
