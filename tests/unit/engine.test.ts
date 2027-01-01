@@ -311,13 +311,17 @@ describe('saved progress', () => {
     expect([state.it['0-0'].lv, state.it['0-5'].lv, '0-7' in state.it]).toEqual([3, 2, true]);
   });
 
-  it('leaves the settings alone when a backup is restored, unless nobody has chosen any here', () => {
+  it('leaves the settings alone when a backup is restored, unless nobody has practiced or chosen any here', () => {
     const here = freshState();
     const backup = freshState();
     backup.set = { per: 10, snd: 'off', hand: 'l', mode: 'play', u: 50 };
     expect(mergeBackup(here, backup).state.set).toEqual(backup.set);
     here.set = { ...here.set, per: 2, u: 20 };
     expect(mergeBackup(here, backup).state.set).toEqual(here.set);
+    // somebody who practices with the settings as they came wants them that way
+    const practiced = freshState();
+    practiced.it['0-0'] = { lv: 1, n: 1, k: 1, rt: 900, born: '2027-01-04', d: '2027-01-04', need: 0, miss: 0, due: '2027-01-05', u: 5 };
+    expect(mergeBackup(practiced, backup).state.set).toEqual(practiced.set);
   });
 
   it('starts clean after erasing', () => {

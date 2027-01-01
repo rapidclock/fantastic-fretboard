@@ -97,6 +97,34 @@ test('takes a double press for one', async ({ page }) => {
   expect((await saved(page)).it).toEqual(before);
 });
 
+/** How many questions were answered so far. */
+const asked = async (page: Page) => Object.values((await saved(page)).it as Record<string, { n: number }>).reduce((sum, { n }) => sum + n, 0);
+
+test('takes the next press after one that just missed its button', async ({ page }) => {
+  await firstQuestion(page);
+  await page.clock.runFor(600);
+  const [a, b] = await Promise.all([0, 1].map((i) => page.locator('#answers .note').nth(i).boundingBox()));
+  const y = b!.y + b!.height / 2;
+  await page.mouse.click((a!.x + a!.width + b!.x) / 2, y);
+  await expect(page.locator('#answers .note').first()).toBeEnabled();
+  await page.mouse.click(b!.x + 6, y);
+  await expect.poll(() => asked(page)).toBe(1);
+});
+
+test('takes letters for an answer only where the question is in sight', async ({ page }) => {
+  await firstQuestion(page);
+  await page.clock.runFor(600);
+  const far = page.locator('#inside').getByRole('heading').last(); // no link
+  await far.scrollIntoViewIfNeeded();
+  await far.click();
+  await expect(page.locator('#answers')).not.toBeInViewport();
+  await page.keyboard.press('b');
+  expect(await asked(page)).toBe(0);
+  await page.evaluate(() => document.getElementById('practice')!.scrollIntoView({ behavior: 'instant' }));
+  await page.keyboard.press('b');
+  await expect.poll(() => asked(page)).toBe(1);
+});
+
 test('keeps the names off the map while a question waits, and says what its colors mean', async ({ page }) => {
   const name = page.locator('#map .nk-mark text').first();
   const meaning = page.getByText('A spot is locked in once you have recalled it');
@@ -112,8 +140,8 @@ test('keeps the names off the map while a question waits, and says what its colo
 
 test('marks a locked-in spot with more than its color', async ({ page }) => {
   const spot = { lv: 4, n: 9, k: 9, rt: 2000, born: '2026-12-01', d: '2027-01-03', need: 0, miss: 0, due: '2027-02-01', u: 1 };
-  await practiceFrom(page, uid, { v: 1, rs: 0, it: { '0-3': spot, '0-5': { ...spot, lv: 2 } }, set: { per: 4, snd: 'off', hand: 'r', mode: 'mix', u: 1 }, x: null });
-  await expect(page.locator('#count-locked')).toHaveText('1');
+  await practiceFrom(page, uid, { v: 1, rs: 0, it: { '0-3': spot, '0-5': { ...spot, lv: 2 }, '0-7': { ...spot, miss: 1, need: 1 } }, set: { per: 4, snd: 'off', hand: 'r', mode: 'mix', u: 1 }, x: null });
+  await expect(page.locator('#count-locked')).toHaveText('1'); // the one that was missed has to come back first
   await expect(page.locator('#map .nk-mark:has(.nk-ring)')).toHaveCount(1);
   await expect(page.locator('#map [data-at="0-3"] .nk-ring')).toHaveCount(1);
   await expect(page.locator('#map').getByRole('button', { name: 'G, low E string, fret 3, locked in' })).toHaveCount(1);
@@ -259,7 +287,7 @@ test.describe('with a microphone', () => {
     loudness: () => number;
   }
   /** A pretend microphone that is silent until pick(), hears the page's own speakers, and waits to be allowed. */
-  const microphone = async (page: Page, answer: 'allow' | 'refuse' | 'busy', snd = 'off') => {
+  const microphone = async (page: Page, answer: 'allow' | 'refuse' | 'busy', snd = 'off', second = '2027-01-09') => {
     await page.addInitScript((answer) => {
       const w = window as unknown as Pretend;
       let busy = answer === 'busy'; // only the first time
@@ -318,9 +346,9 @@ test.describe('with a microphone', () => {
         });
     }, answer);
     const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
-    await practiceFrom(page, uid, { v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: '2027-01-09' }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd, hand: 'r', mode: 'play', u: 1 }, x: null });
+    await practiceFrom(page, uid, { v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: second }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd, hand: 'r', mode: 'play', u: 1 }, x: null });
     await page.getByRole('button', { name: 'Start today' }).click();
-    await expect(page.locator('#ask')).toHaveText('Play C on the A string');
+    await expect(page.locator('#ask')).toHaveText(second < '2027-01-05' ? /^Play [CD] on the A string$/ : 'Play C on the A string');
   };
   const pretend = <T,>(page: Page, fn: (w: Pretend) => T) => page.evaluate(`(${fn})(window)`) as Promise<T>;
   const live = (page: Page) => pretend(page, (w) => w.tracks.map((t) => t.readyState));
@@ -506,6 +534,44 @@ test.describe('with a microphone', () => {
     expect(await live(page)).toEqual(['ended', 'live']);
     await pick(page, C);
     await expect(page.locator('#sub')).toHaveText('Right, C.'); // no time, because nobody knows how long they looked
+  });
+
+  test('does not come on for the next question while nobody sees the page', async ({ page }) => {
+    await microphone(page, 'allow', 'off', '2027-01-04');
+    await use(page).click();
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+    await page.clock.runFor(600);
+    const isC = (await page.locator('#ask').textContent())!.includes('C');
+    await pick(page, isC ? C : 146.832);
+    await expect(page.locator('#sub')).toContainText(`Right, ${isC ? 'C' : 'D'}`);
+    const look = (away: boolean) =>
+      page.evaluate((away) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: away });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, away);
+    await look(true);
+    await page.clock.runFor(3000);
+    await expect(page.locator('#ask')).toContainText('Play ');
+    await expect(page.locator('#sub')).not.toContainText('Turning');
+    expect(await live(page)).toEqual(['ended']);
+    await look(false);
+    await page.clock.runFor(400);
+    await expect(page.locator('#sub')).toHaveText('Turning the microphone on.');
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+  });
+
+  test('costs no time when it is refused', async ({ page }) => {
+    await microphone(page, 'refuse');
+    await use(page).click();
+    await page.clock.runFor(6000); // the browser's question stays open
+    await decide(page);
+    await expect(page.locator('#tip')).toContainText('The microphone is not available.');
+    await page.getByRole('button', { name: 'Show me' }).click();
+    await page.clock.runFor(600);
+    await page.getByRole('button', { name: 'I had it' }).click();
+    await expect(page.locator('#sub')).toHaveText(/^Right, [A-G] in [0-2]\.\d s\.$/);
   });
 
   test('turns off when the learner stopped or changed mode before allowing it', async ({ page }) => {
@@ -697,6 +763,17 @@ test('shows all of the first spot on a small phone, and begins each round at its
   await expect(page.locator('#ask')).toHaveText('New spot: A on the low E string');
   await expect(page.locator('#ask')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Got it, test me' })).toBeInViewport({ ratio: 1 });
+});
+
+test('shows the button of the first spot on a phone that lies on its side', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  for (const [width, height] of [[667, 331], [734, 343], [814, 382]]) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
+    await expect(page.locator('#ask')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Got it, test me' }), `${width} by ${height}`).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('keeps every button between two rounds on a narrow screen', async ({ page, isMobile }) => {

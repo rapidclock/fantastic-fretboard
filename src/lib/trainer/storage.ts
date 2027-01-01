@@ -160,7 +160,7 @@ export function isSame(a: Saved, b: Saved): boolean {
  * Adds a backup to what is here. Each spot keeps whichever record is newer, so
  * restoring an old file never undoes later practice. Unlike a merge, it also
  * brings back what was erased, since that is what the learner asked for. The
- * settings stay as they are here, unless nobody has chosen any yet.
+ * settings stay as they are here, unless nobody has practiced or chosen any yet.
  */
 export function mergeBackup(here: Saved, backup: Saved): { state: Saved; restored: number } {
   const it = { ...here.it };
@@ -173,5 +173,5 @@ export function mergeBackup(here: Saved, backup: Saved): { state: Saved; restore
       restored++;
     }
   }
-  return { state: { ...here, it, set: here.set.u ? here.set : backup.set, x: newerExtra(here.x, backup.x) }, restored };
+  return { state: { ...here, it, set: here.set.u || Object.keys(here.it).length ? here.set : backup.set, x: newerExtra(here.x, backup.x) }, restored };
 }

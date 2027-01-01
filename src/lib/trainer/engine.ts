@@ -27,7 +27,7 @@ export interface Spot {
   d: string;
   /** Right answers still needed on day `d`. */
   need: number;
-  /** 1 if it was missed on day `d`. */
+  /** 1 if it was missed on day `d`, or before and hasn't been made good since. */
   miss: number;
   /** Day it comes back. */
   due: string;
@@ -136,7 +136,7 @@ export class Engine {
   }
   stateOf(id: SpotId): 'unmet' | 'met' | 'locked' {
     const r = this.state.it[id];
-    return !r ? 'unmet' : r.lv >= LOCKED ? 'locked' : 'met';
+    return !r ? 'unmet' : r.lv >= LOCKED && !(r.miss && r.need) ? 'locked' : 'met'; // one that was missed has to come back first
   }
 
   /** Right answers this spot still needs today. */

@@ -247,8 +247,9 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
       ? `<text class="nk-two" x="${X}" y="${n1(y - 1.5)}" text-anchor="middle" font-size="${two}">${m.label[0]}</text><text class="nk-two" x="${X}" y="${n1(y + (two === 12 ? 11 : 8.5))}" text-anchor="middle" font-size="${two}">${m.label[1]}</text>`
       : `<text x="${X}" y="${n1(y + size * 0.35)}" text-anchor="middle" font-size="${size}">${m.label}</text>`;
     const pressable = o.press === 'marks' ? ` role="button" tabindex="-1" data-s="${m.string}" data-f="${m.fret}" aria-label="${markLabel(m)}"` : '';
-    // the invisible circle gives small dots a finger-sized target, which ends halfway to the next one
-    const reach = o.press === 'marks' ? `<circle class="nk-reach" cx="${X}" cy="${Y}" r="${n1(Math.min(24, across / 12.4, (g.edges[m.fret - first + 1] - g.edges[m.fret - first]) / 2))}"/>` : '';
+    // a finger-sized target for small dots, which ends halfway to the next string and the next fret
+    const [halfway, long] = [across / 12.4, (g.edges[m.fret - first + 1] - g.edges[m.fret - first]) / 2];
+    const reach = o.press === 'marks' ? rect(g.cellCenter(m.fret) - Math.min(24, long), g.cellCenter(m.fret) + Math.min(24, long), g.strings[m.string] - Math.min(24, halfway), g.strings[m.string] + Math.min(24, halfway), 'class="nk-reach"') : '';
     const half = isWide(m) ? wideHalf(r, tall) : r;
     const colors = m.tint?.includes('half') ? ` fill="url(#${o.id}-soft)" stroke="url(#${o.id}-full)"` : '';
     const dot = isBox(m)
@@ -257,7 +258,7 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
         ? `<rect class="nk-dot"${colors} x="${n1(x - half)}" y="${n1(y - r)}" width="${n1(half * 2)}" height="${n1(r * 2)}" rx="${n1(r)}"/>`
         : `<circle class="nk-dot"${colors} cx="${X}" cy="${Y}" r="${n1(r)}"/>`;
     // what is locked in differs from the rest by more than its color
-    const ring = m.kind === 'locked' ? `<circle class="nk-ring" cx="${X}" cy="${Y}" r="${n1(r + 3.5)}"/>` : '';
+    const ring = m.kind === 'locked' ? `<circle class="nk-ring" cx="${X}" cy="${Y}" r="${n1(Math.min(r + 3.5, halfway - 0.8, long - 0.8))}"/>` : '';
     marks += `<g class="nk-mark nk-${m.kind}${m.tint ? ` ${m.tint}` : ''}" data-at="${m.string}-${m.fret}"${pressable}>${reach}${dot}${ring}${text}</g>`;
   }
   // the buttons over the marks say all that the marks show

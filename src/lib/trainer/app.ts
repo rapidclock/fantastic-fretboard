@@ -339,6 +339,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     fit();
     // on a phone the top bar has just gone, and the question with it if the page was scrolled
     if (begins && $('ask').getBoundingClientRect().top < 0) practice.scrollIntoView({ behavior: 'instant' });
+    // on one that lies on its side, the button of the very first spot would be below the screen
+    if (view === 'intro' && !started && !scrollY && $('low').getBoundingClientRect().bottom > innerHeight && practice.offsetHeight <= innerHeight) practice.scrollIntoView({ behavior: 'instant' });
   }
 
   /* ---------- a round ---------- */
@@ -548,7 +550,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   };
   /** Turns the microphone on. When it comes back by itself, that is only worth a word if it takes long. */
   async function hear(byItself = false) {
-    if (ear || asking) return;
+    if (ear || asking || document.hidden) return; // once the page is looked at again, it is asked for again
     const context = wakeAudio();
     const mine = ++earRequest;
     const from = performance.now();
@@ -582,6 +584,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     } catch (e) {
       if (mine !== earRequest) return;
       asking = false;
+      askedAt += performance.now() - from;
       soundSession('playback');
       sub(BY_HAND);
       const refused = e instanceof DOMException && e.name === 'NotAllowedError';
@@ -678,10 +681,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   practice.addEventListener(
     'click',
     (e) => {
-      if (!e.detail || !(e.target as Element).closest('#low, #board, #stop')) return; // 0 is a key
+      const on = e.target as Element;
+      if (!e.detail || !on.closest('#low, #board, #stop')) return; // 0 is a key
       const at = performance.now();
       if (at - pressed.at < 500 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 30) return e.stopPropagation();
-      pressed = { at, x: e.clientX, y: e.clientY };
+      if (on.closest('#low button, #board .nk-press, #stop')) pressed = { at, x: e.clientX, y: e.clientY }; // one that just misses may be made good at once
     },
     true,
   );
@@ -800,8 +804,10 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
 
   addEventListener('keydown', (e) => {
     const on = e.target as HTMLElement;
-    // only for somebody who is at the question, not further down the page
-    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !(on === document.body || practice.contains(on))) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    // only for somebody who is at the question, not further down the page. Safari gives a button that was clicked no focus
+    const { top, bottom } = $('low').getBoundingClientRect();
+    if (!practice.contains(on) && !(on === document.body && bottom > 0 && top < innerHeight)) return;
     if (view === 'question' && kind === 'name' && /^[a-g]$/i.test(e.key)) {
       wakeAudio();
       const pc = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[e.key.toLowerCase()]!;
