@@ -7,6 +7,8 @@
  * Jazz: four to the bar, on the four strings of a shell.
  * Jazz waltz: on 1 and the swung "and" of 2: https://jazz-school.de/lesson/jazz-waltz
  * 6/8: https://www.musictheoryforguitar.com/6-8-Rhythms-Every-Guitar-Player-Needs-To-Know
+ * Slow blues: short chords on the strings on top, on 2 and 4:
+ * https://happybluesman.com/why-blues-rhythm-guitar-sounds-flat-how-fix-it/
  */
 import type { Chord } from '../harmony/chords';
 import { steps, type BarToPlay, type Held, type Note, type Part } from './parts';

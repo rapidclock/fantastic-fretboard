@@ -10,6 +10,10 @@
  * the next one. In three: https://nerdboy.co.uk/walking-bass/playing-in-3
  * Waltz: the root, and the 5 in every second bar of a chord:
  * https://playbluegrass.com/how-to-play-bass-in-a-bluegrass-jam/
+ * Bossa nova: root and 5 with the bass drum, on 1, the "and" of 2, 3 and the
+ * "and" of 4: https://www.drumeo.com/beat/5-styles-beginner-drummers/ and
+ * https://www.talkingbass.net/bossa-nova-bass-lines-beginners/
+ * Rock in 6/8: on the eighths 1, 4 and 6: https://bass.rhytlab.com/en/guide-4
  */
 import type { Chord } from '../harmony/chords';
 import { pitchOf, semitonesOf } from '../harmony/notes';

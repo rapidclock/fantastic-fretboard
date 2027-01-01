@@ -69,18 +69,18 @@ export const jamOf = (p: Progression): Jam => ({
 });
 
 const cost = (name: string): number => (name.length === 1 ? 0 : /𝄪|♭♭/u.test(name) ? 9 : /^(C♭|F♭|E♯|B♯)$/.test(name) ? 2 : 1);
-/** The key on this note, under the name that makes its chords easiest to read. */
+/** The key on this note, under the name that makes its chords easiest to read. Nobody says A♯ minor, whatever it has. */
 export function keyOf({ mode, bars }: Pick<Jam, 'mode' | 'bars'>, home: number): Key {
-  const slots = slotsOf(bars);
+  const degrees = slotsOf(bars).flatMap(({ degree, bass }) => (bass ? [degree, bass] : [degree]));
   const total = ({ tonic }: Key) =>
-    slots.reduce((sum, { degree }) => {
+    degrees.reduce((sum, degree) => {
       try {
         return sum + cost(noteAt(tonic, degree));
       } catch {
         return sum + 20;
       }
     }, 0);
-  return keysOn(home, mode).reduce((a, b) => (total(b) < total(a) ? b : a));
+  return keysOn(home, mode).filter(({ tonic }) => tonic !== 'A♯').reduce((a, b) => (total(b) < total(a) ? b : a));
 }
 export function chordOf(key: Key, { degree, type, bass }: Slot): Chord {
   const c = chordAt(key, degree, type);
