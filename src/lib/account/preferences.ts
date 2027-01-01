@@ -39,9 +39,11 @@ export function mergeChoices(a: Choices, b: Choices): Choices {
   for (const [key, entry] of Object.entries(b)) if (!merged[key] || entry[1] > merged[key][1]) merged[key] = entry;
   return merged;
 }
-/** If there are too many for the database: without the oldest marks of deleted rhythms, and then without the oldest favorite shapes. */
+/** What an account misses least if there is too much: how a jam was written before it got another time signature, and the marks of deleted rhythms and jams. */
+const isSpare = (key: string, value: Choice): boolean => key === 'jam.written' || (value === '' && /^(metronome|jam)\.saved\./.test(key));
+/** If there are too many for the database: without the oldest of those, and then without the oldest favorite shapes. */
 export function fitting(choices: Choices, most = MOST): Choices {
-  const spare = ([key, [value]]: [string, Choices[string]]) => (key.startsWith('metronome.saved.') && value === '' ? 2 : Number(key.startsWith('shape.')));
+  const spare = ([key, [value]]: [string, Choices[string]]) => (isSpare(key, value) ? 2 : Number(key.startsWith('shape.')));
   const kept = Object.entries(choices).sort((a, b) => spare(a) - spare(b) || b[1][1] - a[1][1]);
   while (writeChoices(Object.fromEntries(kept)).length > most) kept.pop();
   return Object.fromEntries(kept);
