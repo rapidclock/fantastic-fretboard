@@ -247,8 +247,8 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
       ? `<text class="nk-two" x="${X}" y="${n1(y - 1.5)}" text-anchor="middle" font-size="${two}">${m.label[0]}</text><text class="nk-two" x="${X}" y="${n1(y + (two === 12 ? 11 : 8.5))}" text-anchor="middle" font-size="${two}">${m.label[1]}</text>`
       : `<text x="${X}" y="${n1(y + size * 0.35)}" text-anchor="middle" font-size="${size}">${m.label}</text>`;
     const pressable = o.press === 'marks' ? ` role="button" tabindex="-1" data-s="${m.string}" data-f="${m.fret}" aria-label="${markLabel(m)}"` : '';
-    // the invisible circle gives small dots a finger-sized target
-    const reach = o.press === 'marks' ? `<circle class="nk-reach" cx="${X}" cy="${Y}" r="${n1(Math.min(24, across / 12.4))}"/>` : '';
+    // the invisible circle gives small dots a finger-sized target, which ends halfway to the next one
+    const reach = o.press === 'marks' ? `<circle class="nk-reach" cx="${X}" cy="${Y}" r="${n1(Math.min(24, across / 12.4, (g.edges[m.fret - first + 1] - g.edges[m.fret - first]) / 2))}"/>` : '';
     const half = isWide(m) ? wideHalf(r, tall) : r;
     const colors = m.tint?.includes('half') ? ` fill="url(#${o.id}-soft)" stroke="url(#${o.id}-full)"` : '';
     const dot = isBox(m)
@@ -256,9 +256,13 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
       : half > r
         ? `<rect class="nk-dot"${colors} x="${n1(x - half)}" y="${n1(y - r)}" width="${n1(half * 2)}" height="${n1(r * 2)}" rx="${n1(r)}"/>`
         : `<circle class="nk-dot"${colors} cx="${X}" cy="${Y}" r="${n1(r)}"/>`;
-    marks += `<g class="nk-mark nk-${m.kind}${m.tint ? ` ${m.tint}` : ''}" data-at="${m.string}-${m.fret}"${pressable}>${reach}${dot}${text}</g>`;
+    // what is locked in differs from the rest by more than its color
+    const ring = m.kind === 'locked' ? `<circle class="nk-ring" cx="${X}" cy="${Y}" r="${n1(r + 3.5)}"/>` : '';
+    marks += `<g class="nk-mark nk-${m.kind}${m.tint ? ` ${m.tint}` : ''}" data-at="${m.string}-${m.fret}"${pressable}>${reach}${dot}${ring}${text}</g>`;
   }
-  h += `<g class="nk-marks">${marks}</g>`;
+  // the buttons over the marks say all that the marks show
+  const said = o.press === 'spots' && !!o.marks?.every((m) => m.spoken);
+  h += `<g class="nk-marks"${said ? ' aria-hidden="true"' : ''}>${marks}</g>`;
 
   if (o.press === 'frets')
     for (let f = first; f <= last; f++)
@@ -267,7 +271,7 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
     const half = (g.strings[tall ? 1 : 0] - g.strings[tall ? 0 : 1]) / 2;
     for (let s = 0; s < 6; s++)
       for (let f = first; f <= last; f++)
-        h += rect(g.edges[f - first], g.edges[f - first + 1], g.strings[s] - half, g.strings[s] + half, `class="nk-press" role="button" tabindex="${f || s ? -1 : 0}" data-s="${s}" data-f="${f}" aria-label="${spokenName(pitchClassAt(s, f))}, ${placeName(s, f)}"${o.pressed ? ` aria-pressed="${o.pressed.includes(`${s}-${f}`)}"` : ''}`);
+        h += rect(g.edges[f - first], g.edges[f - first + 1], g.strings[s] - half, g.strings[s] + half, `class="nk-press" role="button" tabindex="${f || s ? -1 : 0}" data-s="${s}" data-f="${f}" aria-label="${(said && o.marks!.find((m) => m.string === s && m.fret === f)?.spoken) || `${spokenName(pitchClassAt(s, f))}, ${placeName(s, f)}`}"${o.pressed ? ` aria-pressed="${o.pressed.includes(`${s}-${f}`)}"` : ''}`);
   }
   return { inner: h, width: g.width, height: Math.ceil(g.height) };
 }
