@@ -246,9 +246,9 @@ export class IntervalFollower {
     const away = rest.clear ? Math.round(12 * Math.log2(rest.clear / this.hz)) : null;
     const justPicked = rest.picked && (rest.since === 1 || rest.since === 2);
     if (justPicked && (away ?? 12) === 12 && this.hz * 2 < HIGHEST && share < 0.5 && all.louder > 1) {
-      const odd = changeOf([1, 3, 5], sound, this.hz, sampleRate);
-      // a root that is played again changes all of them
-      if (odd < 0.5 && odd < 0.15 * changeOf([2, 4, 6], sound, this.hz, sampleRate)) found.push({ midi: root + 12, sure: true, alone: false });
+      const [odd, even] = [[1, 3, 5], [2, 4, 6]].map((numbers) => changeOf(numbers, sound, this.hz, sampleRate));
+      // a root that is played again changes all of them, and one that only rings on changes none
+      if (even > 0.3 && odd < 0.5 && odd < 0.15 * even) found.push({ midi: root + 12, sure: true, alone: false });
     }
     if (whole) {
       const above = whole.midi - root;

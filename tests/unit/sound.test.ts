@@ -149,12 +149,13 @@ describe('listening', () => {
       const frets = rootFrets(shape);
       return { id, kind: 'play' as const, place: placeAt(shape, [shape.from[turn % shape.from.length], frets[(turn * 5 + 1) % frets.length]]) };
     };
-    /** What the page makes of it, a look every 60 ms: "root", "right", or the half steps from the root to a wrong note. */
-    function answersTo(question: ReturnType<typeof ask>, sound: Float32Array): (string | number)[] {
+    /** What the page makes of it, a look every 60 ms: "root", "right", or the half steps from the root to a wrong note. It can't look while it is busy. */
+    function answersTo(question: ReturnType<typeof ask>, sound: Float32Array, [busy, free] = [0, 0]): (string | number)[] {
       const root = midiAt(...question.place[0]);
       const follower = new IntervalFollower(root);
       const said: (string | number)[] = [];
       for (let end = 2880; end <= sound.length && said.at(-1) !== 'right'; end += 2880) {
+        if (end > busy * RATE && end < free * RATE) continue;
         const memory = new Float32Array(16384);
         memory.set(sound.subarray(Math.max(0, end - 16384), end), Math.max(0, 16384 - end));
         follower.follow(memory, RATE, (heard) => {
@@ -240,6 +241,18 @@ describe('listening', () => {
           const said = answersTo(question, over(quiet(0.5), over(at(-26, root(after)), at(-26, root(0.7)), after), 0.4));
           expect(new Set(said), `${id}, after ${after.toFixed(2)} s`).toEqual(new Set(['root']));
         }
+      }
+    });
+
+    it('does not hear the octave when the page is busy just after the root was played', () => {
+      for (let turn = 0; turn < 8; turn++) {
+        const question = ask('7/1', turn);
+        const hz = frequencyOf(midiAt(...question.place[0]));
+        // a tone as even as a keyboard's, and something very soft beside its second overtone
+        const tone = at(-26, silence(1).map((_, i) => (((i * hz) / RATE) % 1) - 0.5));
+        const hum = at(-76, silence(1.5).map((_, i) => Math.sin((2 * Math.PI * (2 * hz + 3) * i) / RATE)));
+        const said = answersTo(question, over(over(quiet(1.5), hum, 0), tone, 0.5), [0.55, 0.95]);
+        expect(new Set(said), `root at ${question.place[0]}`).toEqual(new Set(['root']));
       }
     });
   });
