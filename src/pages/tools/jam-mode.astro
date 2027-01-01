@@ -1,0 +1,369 @@
+---
+import LockedPage from '../../layouts/LockedPage.astro';
+import { pageOf, tools } from '../../data/pages';
+import { MOST_BARS } from '../../lib/jam/jam';
+
+/** The two ends of the chosen chord, as sliders with a step for each beat. */
+const ends = ['start', 'end'] as const;
+const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole', 'All']];
+---
+<LockedPage page={pageOf(tools, 'jam-mode')} title="Jam over chord progressions with a band | Fantastic Fretboard" description="Drums, bass and guitar loop any chord progression in any key, from rock and blues to waltz, jazz and ballad, while the neck shows the notes of each chord and where they move next. In limited release.">
+  <div id="jam" class="wrap">
+    <div class="top">
+      <h1 tabindex="-1">Jam Mode</h1>
+      <button id="pick" type="button" class="drop two" aria-haspopup="dialog" aria-expanded="false"><small id="kind"></small>{" "}<span id="title"></span></button>
+      <button id="time" type="button" class="drop two" aria-haspopup="dialog" aria-expanded="false"><small>Time</small>{" "}<span></span></button>
+      <div class="doing">
+        <button id="save" type="button" class="btn" aria-haspopup="dialog" aria-expanded="false" hidden></button>
+        <button id="edit" type="button" class="btn"></button>
+      </div>
+      <div id="list" class="list" role="dialog" aria-label="Progressions" tabindex="-1" hidden></div>
+      <div id="timing" class="pop" role="dialog" aria-label="Time" hidden></div>
+      <div id="saving" class="pop" role="dialog" aria-label="Save" hidden></div>
+      <p id="kept" class="kept" aria-hidden="true" hidden>Saved under Custom</p>
+    </div>
+
+    <div class="sheet">
+      <div id="chart" class="chart" role="group" aria-label="Chords"></div>
+      <div id="line" class="line" aria-hidden="true" hidden></div>
+      {ends.map((side) => <div id={`handle-${side}`} class="handle" role="slider" tabindex="0" aria-orientation="horizontal" aria-valuemin="1" aria-valuemax={MOST_BARS * 4} aria-valuenow="1" aria-haspopup="dialog" hidden><i></i></div>)}
+    </div>
+    <div id="lengths" class="pop" role="dialog" hidden></div>
+    <div id="how-long" class="how-long" aria-hidden="true" hidden></div>
+    <div id="carried" class="carried" aria-hidden="true" hidden></div>
+
+    <div class="floor">
+      <svg id="neck" class="neck" role="group"></svg>
+      <div id="builder" class="builder" hidden></div>
+    </div>
+
+    <div class="bar">
+      <div class="music">
+        <button id="start" type="button" class="btn go" aria-keyshortcuts="Space"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="play" d="M6 3.5v17l15-8.5z" /><path class="stop" d="M5 5h14v14H5z" /></svg><span id="start-word" aria-hidden="true">Start</span><span id="start-said" class="sr-only">Start</span></button>
+        <div class="tempo" role="group" aria-label="Tempo">
+          <button id="slower" type="button" aria-label="Slower"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg></button>
+          <label><input id="bpm" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Beats a minute" /><small id="bpm-unit" aria-hidden="true">bpm</small></label>
+          <button id="faster" type="button" aria-label="Faster"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg></button>
+        </div>
+        <button id="key" type="button" class="drop two" aria-haspopup="dialog" aria-expanded="false"><small>Key</small>{" "}<span></span></button>
+        <button id="band" type="button" class="drop two" aria-haspopup="dialog" aria-expanded="false"><small>Band</small>{" "}<span></span></button>
+      </div>
+      <div id="view" class="view">
+        <span class="you" aria-hidden="true">You play</span>
+        <fieldset class="modes"><legend class="sr-only">You play</legend>
+          <label><input type="radio" name="role" value="lead" /><span>Lead</span></label>
+          <label><input type="radio" name="role" value="rhythm" /><span>Rhythm</span></label>
+        </fieldset>
+        <fieldset class="modes"><legend class="sr-only">Where on the neck</legend>
+          {places.map(([value, name]) => <label class={value}><input type="radio" name="place" {value} /><span>{name}</span></label>)}
+        </fieldset>
+        <button id="more" type="button" class="round" aria-haspopup="dialog" aria-expanded="false" aria-label="What the notes say"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 7h16M3 15h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><circle cx="14" cy="7" r="3" class="knob" /><circle cx="8" cy="15" r="3" class="knob" /></svg></button>
+      </div>
+      <div id="tools" class="tools" hidden>
+        <button id="remove" type="button" class="btn">Remove</button>
+        <button id="undo" type="button" class="btn">Undo</button>
+      </div>
+      <div id="pop" class="pop" role="dialog" hidden></div>
+      <p id="trouble" class="pop trouble" role="alert" hidden></p>
+    </div>
+    <p id="said" class="sr-only" role="status"></p>
+  </div>
+  <div class="wrap"><p class="jam-credit small soft">Drums: <a href="https://versilian-studios.com/virtuosity-drums/">Virtuosity Drums</a> by Versilian Studios and Karoryfer Lecolds, played by Austin McMahon. Electric <a href="https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html">bass</a> and <a href="https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html">guitar</a>: FreePats. Double bass: <a href="https://theremin.music.uiowa.edu/MIS.html">University of Iowa Electronic Music Studios</a>, played by Mike White. All trimmed and tuned for this site.</p></div>
+
+  <script>
+    import { openJamMode } from '../../lib/jam/page';
+    openJamMode();
+  </script>
+</LockedPage>
+
+<style is:global>
+  /* One stage that fills the screen: the chords, the neck, and one bar with everything there is to set */
+  #jam {
+    --wood-edge: light-dark(#b98343, #8a5a49);
+    --glide: 0.13s cubic-bezier(0.2, 0.7, 0.3, 1);
+    position: relative; display: flex; flex-direction: column;
+    height: calc(100dvh - var(--header)); min-height: 560px; max-height: 790px;
+
+    fieldset:not(.modes) { border: 0; margin: 0; padding: 0; min-width: 0; }
+    svg { flex: none; }
+    h1 { font-size: var(--t-7); line-height: 1.2; } h1:focus { outline: none; }
+    [aria-disabled='true'] { opacity: 0.55; cursor: default; }
+    .short { display: none; }
+
+    .top { position: relative; display: flex; align-items: center; gap: 12px 20px; min-height: 58px; }
+    .top .btn { min-height: 46px; padding-inline: 16px; }
+    .doing { display: flex; gap: 10px; margin-left: auto; }
+    .doing svg { width: 17px; height: 17px; }
+    #save { min-width: 86px; }
+    #pick { max-width: 46%; } #title { overflow: hidden; text-overflow: ellipsis; }
+    #time .long { margin-left: 7px; font-weight: 500; color: var(--soft); }
+
+    /* A button that opens a card: it looks like the site's lists */
+    .drop { display: inline-flex; align-items: center; min-height: 48px; min-width: 0; padding: 8px 38px 8px 15px; font: 650 var(--t-0) / 1.2 var(--text); color: var(--ink); background: var(--raised) var(--arrow) right 14px center / 12px 8px no-repeat; border: 1.5px solid var(--strong-line); border-radius: 7px; cursor: pointer; white-space: nowrap; text-align: left; touch-action: manipulation; }
+    .drop:hover, .drop[aria-expanded='true'] { border-color: var(--ink); }
+    .two { display: grid; align-content: center; min-height: 52px; padding-block: 4px; row-gap: 2px; } .two > span { line-height: 1.15; } .two b { font-weight: 750; }
+    .two small, .tempo small { font: 550 0.75rem / 1.1 var(--text); color: var(--soft); }
+    .round { display: grid; place-items: center; width: 48px; height: 48px; flex: none; padding: 0; color: var(--ink); background: none; border: 1.5px solid var(--strong-line); border-radius: 7px; cursor: pointer; }
+    .round:hover, .round[aria-expanded='true'] { border-color: var(--ink); background-color: var(--raised); }
+    .round svg { width: 22px; height: 22px; } .knob { fill: var(--page); stroke: currentColor; stroke-width: 2; }
+  }
+
+  /* The chords: see src/lib/jam/chart.ts */
+  #jam {
+    .sheet { --side: min(16px, var(--gutter)); position: relative; flex: 1 1 0; min-height: 0; display: grid; align-items: center; overflow-y: auto; scrollbar-width: none; margin: 4px calc(-1 * var(--side)); padding: 4px var(--side); }
+    .chart { --most: 132px; display: grid; grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(46px, 1fr)); gap: 5px; height: 100%; max-height: calc(var(--rows) * (var(--most) + 5px)); container-type: inline-size; transition: opacity 0.2s; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    &.is-waiting .chart { opacity: 0.45; }
+    &[data-rows='2'] .chart { --most: 104px; } &[data-rows='3'] .chart { --most: 84px; } &[data-rows='4'] .chart { --most: 72px; }
+    &[data-rows='many'] .chart { height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 58px; }
+    .one { display: grid; grid-template-columns: repeat(var(--per), minmax(0, 1fr)); gap: 3px; min-width: 0; }
+
+    .chart .cell { --size: 2.125rem; --pad: 20px; --em: 0.9375rem; position: relative; display: grid; align-content: center; justify-items: center; gap: 5px; min-width: 0; padding: 0 4px 4px; border: 0; border-radius: 6px; color: var(--ink); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); font: inherit; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
+    .chart .cell.home { color: var(--page); background: var(--ink); box-shadow: none; }
+    .chart .cell.out { background: var(--wood-2); box-shadow: inset 0 0 0 1px var(--wood-edge); }
+    .chart .cell.rest { background: none; color: var(--soft); } /* nobody but the drums */
+    &[data-rows='2'] .chart .cell { --size: 1.9rem; }
+    &[data-rows='3'] .chart .cell { --size: 1.5rem; --em: 0.875rem; gap: 3px; padding-bottom: 10px; }
+    &:is([data-rows='4'], [data-rows='many']) .chart .cell { --size: 1.1875rem; --em: 0.75rem; gap: 1px; padding-bottom: 10px; }
+    /* A long name gets smaller letters. --share is the box's part of the row, --pad what stays free in it, and --long how wide the name is in parts of its size. */
+    .chart .cell { --room: var(--share) * (100cqw - var(--add, 0px)) - var(--pad); }
+    .chart .cell b { font: 800 min(var(--size), calc((var(--room)) / var(--long))) / 1 var(--display); }
+    .chart .cell b small { font-size: 0.62em; font-weight: 700; margin-left: 1px; }
+    /* a short box has narrower letters, and while the chords change there is room for a handle at both ends */
+    .chart .cell.part { --size: 1.5rem; --pad: 14px; --em: 0.8125rem; } &.is-editing .chart .cell.part { --pad: 29px; }
+    .chart .cell.part b { font-size: min(var(--size), calc((var(--room)) / var(--long) / 0.93)); font-stretch: 90%; }
+    /* a numeral that would be too small to read stays away */
+    .chart .cell em { --fits: min(var(--em), calc((var(--room)) / var(--says))); font: 600 var(--fits) / 1.3 var(--text); margin-block: -0.15em; max-height: max(0px, calc((var(--fits) - 9.4px) * 99)); overflow: hidden; opacity: 0.8; }
+    .chart .cell.rest em { opacity: 1; font-weight: 550; }
+    .chart .cell:hover { box-shadow: inset 0 0 0 2px var(--accent-line); }
+    .chart .cell:focus-visible { z-index: 1; }
+
+    /* A chord that goes on makes one wide box, divided by bar lines */
+    .cell.again b { opacity: 0.45; } .cell.again em { visibility: hidden; }
+    .chart .cell.joined { margin-left: -6px; border-top-left-radius: 0; border-bottom-left-radius: 0; } .chart .cell.goes { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .joined::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 1.5px; background: currentColor; opacity: 0.28; }
+    .chart .cell:where(.joined.goes) { box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line); }
+    .chart .cell:where(.joined:not(.goes)) { box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line), inset -1px 0 var(--line); }
+    .chart .cell:where(.goes:not(.joined)) { box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line), inset 1px 0 var(--line); }
+
+    /* The beats: they tell the time signature and how long the chord lasts, and fill up while it sounds */
+    .beats { --between: 4px; --bars: 17px; position: absolute; inset: auto 9px 7px; display: flex; gap: var(--bars); }
+    .beats span { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--between); } .beats span span { gap: 1.5px; }
+    .beats > span + span::before { content: ''; position: absolute; left: calc(var(--bars) / -2 - 1px); bottom: 0; width: 2px; height: 13px; background: currentColor; opacity: 0.3; }
+    .beats i { height: 4px; border-radius: 2px; background: currentColor; opacity: 0.2; }
+    .beats .is-past { opacity: 1; }
+
+    .chart .cell.is-on { color: var(--on-accent); background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
+    .cell.is-on :is(b, em) { opacity: 1; visibility: visible; }
+    .chart .cell.rest.is-on { color: var(--ink); background: light-dark(#ffc02e57, #ffb84a57); box-shadow: inset 0 0 0 1.5px var(--accent-line); }
+    .chart .cell:is(.is-next, .is-queued, .is-at):not(.is-on) { box-shadow: 0 0 0 3px var(--accent-line); }
+    .chart .cell.is-chosen { box-shadow: 0 0 0 3.5px var(--accent-line); }
+    .chart .cell:is(.is-next, .is-queued, .is-at, .is-chosen) { z-index: 1; }
+    /* one line around all the boxes of a chord */
+    .cell:is(.is-next, .is-at, .is-chosen):not(.is-on) { clip-path: inset(-5px var(--right, -5px) -5px var(--left, -5px)); }
+    .cell:is(.is-next, .is-at, .is-chosen):not(.alone).goes { --right: 0px; } .cell:is(.is-next, .is-at, .is-chosen):not(.alone).joined { --left: 0px; }
+
+    /* The place for the next chord: a narrow column while the chords change */
+    .chart .cell.plus { padding: 0 !important; background: none; box-shadow: none; border: 2px dashed var(--strong-line); color: var(--soft); opacity: 1; } .plus svg { width: 22px; height: 22px; }
+    .plus[aria-disabled] svg { opacity: 0.35; }
+    .chart .plus.is-chosen { border-color: transparent; color: var(--ink); background: var(--page-2); box-shadow: 0 0 0 3.5px var(--accent-line); }
+    &.is-editing .chart { --add: 51px; grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr)) 46px; }
+    .plus:not(.first) { width: 46px; }
+  }
+
+  /* Dragging the ends of a chord: see src/lib/jam/grip.ts. The chosen one shows two handles, like the frame around a piece of a film. Around them is more room for a finger, but in the middle of a short box stays some to carry it. A mouse takes exactly what it points at. */
+  #jam {
+    .handle { --wide: 14px; --out: 3.5px; --room: 10px; --in: clamp(0px, calc((var(--box, 200px) - 12px) / 2 - var(--wide) + var(--out)), var(--room)); position: absolute; z-index: 2; width: calc(var(--wide) + var(--room) + var(--in)); cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+    .handle.is-gliding { transition: left var(--glide); }
+    .handle i { position: absolute; inset: -3.5px var(--in) -3.5px var(--room); background: var(--accent); box-shadow: inset 0 0 0 1.5px light-dark(var(--accent-edge), var(--accent)); }
+    .handle i::before { content: ''; position: absolute; inset: calc(50% - 10px) calc(var(--wide) / 2 - 2px); border-inline: 1.5px solid var(--on-accent); }
+    #handle-start { margin-left: calc(-1 * var(--out) - var(--room)); } #handle-start i { border-radius: 8px 3px 3px 8px; }
+    #handle-end { margin-left: calc(var(--out) - var(--wide) - var(--in)); } #handle-end i { inset-inline: var(--in) var(--room); border-radius: 3px 8px 8px 3px; }
+    &.by-mouse .handle { --room: 0px; }
+    .handle:focus-visible i { outline: 3px solid var(--accent-line); outline-offset: 2px; }
+    :is(.ends::after, .starts::before) { content: ''; position: absolute; top: calc(50% - 13px); width: 5px; height: 26px; border-radius: 3px; background: currentColor; opacity: 0; transition: opacity 0.12s; } .ends::after { right: 5px; } .starts::before { left: 5px; }
+    :is(.ends:hover::after, .starts:hover::before) { opacity: 0.35; }
+    :is(.near-end.ends::after, .near-start.starts::before) { opacity: 0.85; }
+    :is(.is-held .cell::after, .is-held .starts::before, .is-chosen.ends::after, .is-chosen.starts::before) { display: none; }
+    :is(.has-edge .cell, .chart.is-held, .is-held .cell) { cursor: ew-resize; }
+    .chart.is-held { align-self: start; height: auto; max-height: none; margin-top: var(--held-top); grid-template-rows: none; grid-auto-rows: var(--held-row); }
+    .how-long { position: absolute; z-index: 8; translate: -50% -100%; padding: 6px 12px; border-radius: 7px; background: var(--ink); color: var(--page); font: 550 var(--t-0) / 1.2 var(--text); white-space: nowrap; pointer-events: none; } .how-long b { font-weight: 800; }
+
+    /* Carrying a chord: see src/lib/jam/carrier.ts. A line shows where it goes in between two bars, and its new place within a bar looks as it will be. */
+    &.is-editing .one .cell { cursor: grab; }
+    &.is-editing .chart .cell { touch-action: pan-y; } &.is-editing .chart.is-whole .cell { touch-action: none; }
+    .carried { position: fixed; z-index: 20; top: 0; left: 0; display: grid; place-items: center; min-width: 74px; height: 50px; margin: -25px 0 0; padding: 0 16px; transform: translateX(-50%); border-radius: 8px; color: var(--ink); background: var(--raised); box-shadow: 0 0 0 3px var(--accent-line), 0 12px 28px #00000059; font: 600 var(--t-0) / 1 var(--text); white-space: nowrap; pointer-events: none; animation: jam-lift var(--glide); }
+    .carried b { font: 800 1.4rem / 1 var(--display); } .carried small { font-size: 0.62em; font-weight: 700; margin-left: 1px; }
+    .carried.home { color: var(--page); background: var(--ink); } .carried.out { background: var(--wood-2); } .carried.rest { background: var(--page); color: var(--soft); }
+    .carried.by-finger { margin-top: -74px; }
+    .cell.is-lifted { opacity: 0.34; } .one.is-away { visibility: hidden; }
+    .line { position: absolute; z-index: 3; width: 9px; margin: -7px 0 0 -4.5px; padding-block: 7px; box-sizing: content-box; border-radius: 5px; background: var(--accent); box-shadow: inset 0 0 0 1.5px light-dark(var(--accent-edge), var(--accent)); pointer-events: none; }
+  }
+  @keyframes jam-lift { from { scale: 0.8; opacity: 0; } }
+  .is-carrying, .is-carrying * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+
+  /* The neck, or the chords to put into a bar. Both have the same room, so nothing moves when one takes the place of the other. */
+  #jam {
+    .floor { flex: none; height: clamp(206px, 35dvh, 318px); overflow: hidden; margin-top: 8px; }
+    &.is-editing .floor { overflow: visible; }
+    .jam-around circle { fill: var(--dot); opacity: 0.42; }
+    .jam-next { opacity: 0; transition: opacity 0.16s; } .is-ahead .jam-next { opacity: 1; }
+    .jam-next .nk-dot { fill: var(--dot-open); fill-opacity: 0.86; stroke: var(--dot); stroke-width: 2.4; stroke-dasharray: 4.5 3.2; }
+    .jam-next text { fill: var(--dot); font-weight: 650; }
+    .jam-next .is-root .nk-dot { stroke: var(--root-line); } .jam-next .is-root text { fill: var(--root-line); font-weight: 800; }
+    .jam-next .is-halo .nk-dot { stroke-width: 3; fill: none; }
+    :is(.jam-around, .jam-next, .jam-now) { pointer-events: none; }
+
+    .builder { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 clamp(24px, 3vw, 52px); height: calc(100% + 16px); margin: -8px; padding: 8px; overflow-y: auto; scrollbar-width: thin; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    .builder h2 { margin: 0 0 7px; font: 650 var(--t-0) / 1.3 var(--text); letter-spacing: 0; }
+    .tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .tile { position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; min-width: 0; min-height: 64px; padding: 4px; border: 0; border-radius: 8px; color: var(--ink); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); font: inherit; cursor: pointer; touch-action: manipulation; }
+    .tile.home { color: var(--page); background: var(--ink); box-shadow: none; } .tile.out { background: var(--wood-2); box-shadow: inset 0 0 0 1px var(--wood-edge); }
+    .tile b { font: 800 1.3rem / 1 var(--display); font-stretch: 94%; white-space: nowrap; } .tile b small { font-size: 0.62em; } .tile em { font: 600 0.875rem / 1 var(--text); opacity: 0.8; }
+    .tile:hover { box-shadow: inset 0 0 0 2px var(--accent-line); } .tile[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--accent-line); }
+    .tile:focus-visible { z-index: 1; }
+    .tile.rest { background: none; color: var(--soft); } .tile.rest b { font: 600 var(--t-0) / 1 var(--text); } .tile.rest[aria-pressed='true'] { color: var(--ink); }
+    .few { margin-top: 8px; align-items: center; } .few > span { text-align: center; font-size: var(--t-s); color: var(--soft); font-weight: 600; } .few .tile { min-height: 48px; } .few .tile:not(.rest) b { font-size: 1.0625rem; } .few .tile em { font-size: 0.8125rem; }
+    .kinds { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px -8px 0; padding: 8px; }
+    .kinds button { position: relative; flex: none; min-height: 42px; min-width: 50px; padding: 4px 12px; border: 0; border-radius: 7px; background: var(--page-2); color: inherit; font: 600 var(--t-0) / 1.2 var(--text); cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+    .kinds button:hover { box-shadow: inset 0 0 0 1.5px var(--strong-line); } .kinds button:focus-visible { z-index: 1; } .kinds [aria-pressed='true'] { background: var(--ink); color: var(--page); }
+    .ideas ul { display: grid; gap: 7px; margin: 0; padding: 3px; list-style: none; } .ideas li { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 14px; } .ideas .tile { min-height: 46px; } .ideas .tile b { font-size: 1.125rem; } .ideas p { font-size: var(--t-s); line-height: 1.35; max-width: none; }
+    .hint { color: var(--soft); }
+  }
+
+  /* The bar */
+  #jam {
+    .bar { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding-block: 14px 18px; }
+    :is(.music, .view, .tools) { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    #start { min-width: 124px; min-height: 52px; padding-inline: 18px; font-weight: 700; font-variant-numeric: tabular-nums; } #start[aria-busy] svg { display: none; }
+    .tempo { display: grid; grid-template-columns: 44px auto 44px; align-items: stretch; height: 52px; background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 7px; }
+    .tempo button { position: relative; display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; touch-action: manipulation; border-radius: 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .tempo button:hover { background: var(--page-2); } .tempo :is(button, input):focus-visible { z-index: 1; } .tempo svg { width: 17px; height: 17px; }
+    .tempo label { display: grid; justify-items: center; align-content: center; cursor: text; }
+    .tempo input { position: relative; width: 3.2ch; min-width: 44px; padding: 0; border: 0; background: none; color: inherit; text-align: center; font: 750 1.1875rem / 1.15 var(--text); font-variant-numeric: tabular-nums; border-radius: 3px; }
+    .tempo small { display: flex; align-items: center; gap: 4px; } .tempo small .nt { height: 15px; width: auto; fill: currentColor; }
+    .view { gap: 12px; } .view .modes { display: flex; align-items: center; } .view .modes span { padding-inline: 14px; } .you { font-weight: 600; color: var(--soft); white-space: nowrap; }
+    &[data-role='rhythm'] .whole { display: none; }
+  }
+
+  /* Cards */
+  #jam {
+    .pop { position: absolute; z-index: 6; left: 0; bottom: calc(100% - 6px); display: grid; gap: 16px; width: max-content; max-width: 100%; padding: 16px 18px 18px; background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 12px; box-shadow: 0 14px 40px #00000045; }
+    .pop :is(legend, form > label) { padding: 0; margin-bottom: 8px; font-weight: 650; }
+    .pop .modes { display: flex; width: max-content; max-width: 100%; }
+    .modes button { min-height: 42px; padding: 6px 15px; border: 0; border-radius: 6px; background: none; color: var(--soft); font: 600 var(--t-0) / 1.2 var(--text); white-space: nowrap; cursor: pointer; } .modes button:hover { color: var(--ink); } .modes button[aria-pressed='true'] { background: var(--ink); color: var(--page); }
+    /* choices in rows */
+    :is(.keys, .signs, .styles) { label { position: relative; } input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; } span { display: grid; align-items: center; border-radius: 7px; background: var(--page-2); } input:hover + span { box-shadow: inset 0 0 0 1.5px var(--strong-line); } input:checked + span { background: var(--ink); color: var(--page); box-shadow: none; } input:focus-visible + span { outline: 3px solid var(--accent-line); outline-offset: 2px; } }
+    .keys > div { display: grid; grid-template-columns: repeat(6, 58px); gap: 5px; } .keys span { justify-items: center; min-height: 50px; } .keys b { font-weight: 750; font-size: 1.125rem; }
+    .keys input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
+    .signs > div { display: grid; grid-template-columns: repeat(4, minmax(66px, 1fr)); gap: 6px; } .signs span { align-content: center; justify-items: center; height: 64px; border-radius: 8px; } .signs b { font: 800 1.4rem / 0.98 var(--display); font-stretch: 116%; letter-spacing: -0.02em; }
+    .styles > div { display: grid; grid-template-columns: repeat(2, minmax(150px, 1fr)); gap: 6px; } .styles span { min-height: 48px; padding: 6px 15px; font-weight: 650; white-space: nowrap; }
+    .who > div { display: flex; flex-wrap: wrap; gap: 4px 22px; } .who legend { margin-bottom: 2px; }
+    #timing { inset: calc(100% + 2px) auto auto 0; z-index: 7; width: 360px; } #timing .modes { display: grid; grid-auto-columns: 1fr; width: 100%; } #timing .modes span { padding-inline: 6px; }
+    #lengths { bottom: auto; z-index: 7; }
+    .trouble { margin: 0; padding: 14px 18px; font-weight: 600; }
+
+    #saving { inset: calc(100% + 2px) 0 auto auto; z-index: 7; width: 344px; } #saving form { display: grid; } #saving p:first-child { font-weight: 650; }
+    .both { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; } .both .btn { flex: 1 1 auto; }
+    .field { min-width: 0; min-height: 48px; padding: 10px 14px; font: 500 var(--t-0) / 1.2 var(--text); color: var(--ink); background: var(--page); border: 1.5px solid var(--strong-line); border-radius: 7px; } .field::placeholder { color: var(--soft); opacity: 1; }
+    .taken { margin: 8px 0 0; font-size: var(--t-s); font-weight: 600; color: var(--danger); }
+    .kept { position: absolute; z-index: 8; top: calc(100% + 1px); padding: 8px 14px; border-radius: 7px; background: var(--ink); color: var(--page); font: 650 var(--t-0) / 1.2 var(--text); white-space: nowrap; pointer-events: none; } .kept::before { content: ''; position: absolute; left: 16px; top: -6px; border: 7px solid transparent; border-top: 0; border-bottom-color: var(--ink); }
+  }
+
+  /* The list: see src/lib/jam/library.ts */
+  #jam {
+    .list { position: absolute; z-index: 7; top: calc(100% + 2px); left: 0; width: min(820px, 100%); max-height: min(640px, calc(100dvh - var(--header) - 78px)); display: flex; flex-direction: column; background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 12px; box-shadow: 0 18px 50px #00000050; overflow: hidden; } .list:focus { outline: none; }
+    .seek { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; padding: 14px 14px 12px; border-bottom: 1px solid var(--line); } .seek .modes { grid-column: 1 / -1; justify-self: start; }
+    .found { position: relative; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 14px; scrollbar-width: thin; }
+    .found h2 { margin: 18px 0 8px; font: 650 var(--t-0) / 1.3 var(--text); letter-spacing: 0; }
+    .found ul { margin: 0; padding: 0; list-style: none; } .found > ul:first-child { margin-top: 8px; }
+    .found li + li { border-top: 1px solid var(--line); }
+    .take { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 6px 20px; width: 100%; padding: 10px 8px; border: 0; border-left: 4px solid transparent; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .take:hover { background: var(--page-2); } .take:focus-visible { z-index: 1; } .found [aria-current] { border-color: var(--accent-line); background: var(--page-2); }
+    .about { display: grid; gap: 2px; min-width: 0; line-height: 1.3; } .about b { font-weight: 700; overflow-wrap: anywhere; } .about small { font-size: var(--t-s); color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .none { padding: 26px 4px; }
+    /* one of their own, with what can be done to it */
+    .own { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; } .own .round { width: 44px; height: 44px; border-color: transparent; color: var(--soft); } .own .round:hover { color: var(--ink); border-color: var(--strong-line); } .own .round svg { width: 19px; height: 19px; }
+    .naming { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 64px; padding: 8px 0 8px 12px; } .naming > p:first-child { font-weight: 650; overflow-wrap: anywhere; } .naming .btn { min-height: 46px; padding-inline: 16px; } .naming .taken { grid-column: 1 / -1; margin: -4px 0 0; }
+    .danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); } .danger:hover { background: light-dark(#9e2e1f, #feaa96); border-color: var(--danger); }
+
+    .strip { display: flex; flex-wrap: wrap; width: 100%; } .strip.more { -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+    .strip .cell { position: relative; isolation: isolate; flex: none; width: calc(100% * var(--u) / 48); min-width: 0; height: 36px; padding: 0 2px; display: grid; place-content: center; font: 750 1rem / 1 var(--display); font-stretch: 90%; white-space: nowrap; }
+    .strip .cell::before { content: ''; position: absolute; z-index: -1; inset: 1.5px; border-radius: 4px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line); }
+    .strip .cell.home { color: var(--page); } .strip .cell.home::before { background: var(--ink); box-shadow: none; } .strip .cell.out::before { background: var(--wood-2); box-shadow: inset 0 0 0 1px var(--wood-edge); } .strip .cell.rest::before { background: none; }
+    .strip .cell b { font: inherit; font-stretch: inherit; } .strip .cell small { font-size: 0.66em; font-weight: 650; margin-left: 1px; } .strip .cell.part { font-size: 0.875rem; font-stretch: 78%; }
+  }
+  .jam-credit { padding-block: 26px 0; max-width: 90ch; }
+
+  @media (max-width: 1240px) { #jam { .view .modes span { padding-inline: 11px; } .you, .long { display: none; } .short { display: inline; } .bar { gap: 10px 12px; } :is(.music, .view, .tools) { gap: 8px; } } }
+  @media (min-width: 901px) and (max-width: 1080px) { #jam { .bar { gap: 10px; } :is(.music, .view, .tools) { gap: 7px; } #start { min-width: 96px; padding-inline: 10px; } .view .modes span { padding-inline: 7px; } } }
+  @media (min-width: 901px) and (max-width: 950px) { #jam .view .modes span { padding-inline: 5.5px; } }
+  @media (max-width: 900px) { #jam { max-height: none; .bar { flex-wrap: wrap; } :is(.music, .view, .tools) { width: 100%; } :is(.view, .tools) { order: -1; } .builder { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; } } }
+
+  /* Phones held upright: the same stage on exactly one screen */
+  @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
+    #jam {
+      height: calc(100svh - var(--header)); min-height: 500px;
+      h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .top { min-height: 50px; gap: 8px; } #pick { flex: 1; max-width: none; } #title { max-width: 100%; } .doing { margin: 0; gap: 8px; } .top .btn { padding-inline: 13px; } .doing svg { display: none; } #save { min-width: 0; }
+
+      .sheet { flex: none; margin-block: 2px; }
+      .chart { gap: 4px; height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 62px; }
+      &[data-rows='2'] .chart { grid-auto-rows: 52px; } &:is([data-rows='3'], [data-rows='4'], [data-rows='many']) .chart { grid-auto-rows: 43px; }
+      &:is([data-rows='4'], [data-rows='many']) .sheet { height: 149px; }
+      .chart .cell { --pad: 12px; }
+      &:is([data-rows='1'], [data-rows='2']) .chart .cell { --size: 1.4rem; --em: 0.8125rem; gap: 3px; }
+      &:is([data-rows='3'], [data-rows='4'], [data-rows='many']) .chart .cell { --size: 1.1875rem; --em: 0.6875rem; gap: 1px; padding: 3px 4px 8px; }
+      .chart .cell.part { --size: 1.1875rem; --pad: 10px; --em: 0.6875rem; } &.is-editing .chart .cell.part { --pad: 14px; }
+      .chart .cell.part b { font-size: min(var(--size), calc((var(--room)) / var(--long) / 0.81)); font-stretch: 76%; }
+      .beats { --between: 3px; --bars: 9px; inset-inline: 7px; bottom: 4px; } .beats i { height: 3px; } .beats > span + span::before { height: 8px; width: 1.5px; } .beats span span { gap: 1px; }
+      /* four bars in a small box: each is one line that fills up */
+      .is-long .beats { --between: 0px; --bars: 7px; } .is-long .beats i { border-radius: 0; }
+      .handle { --wide: 10px; --out: 6px; --room: 12px; }
+
+      .floor { flex: 1; height: auto; min-height: 210px; margin-top: 6px; }
+      .bar { gap: 8px; padding-block: 8px max(10px, var(--lift)); }
+      :is(.view, .tools) { justify-content: space-between; gap: 6px; } .view .modes span { min-height: 38px; padding-inline: clamp(5px, 2.1vw, 9px); font-size: var(--t-s); } .whole { display: none; } .tools .btn { flex: 1; min-height: 46px; padding-inline: 8px; } .bar .round { height: 46px; width: 44px; }
+      .music { gap: 6px; } #start { flex: 1 1 40px; min-width: 0; padding-inline: 4px; gap: 6px; } .music .two { flex: none; } .tempo { grid-template-columns: 36px auto 36px; } .tempo input { min-width: 36px; } .two { padding: 4px 9px; background-position: right 8px top 13px; background-size: 9px 6px; } .two small { padding-right: 14px; }
+
+      .pop { inset-inline: 0; left: 0 !important; width: auto; bottom: calc(100% - 2px); } .signs > div { grid-template-columns: repeat(4, minmax(0, 1fr)); } .keys > div { grid-template-columns: repeat(6, minmax(0, 1fr)); } .styles > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } .styles span { padding-inline: 11px; } .who > div { justify-content: space-between; gap: 4px 6px; } .who .toggle { gap: 7px; font-size: var(--t-s); }
+      #timing { right: 0; width: auto; } #saving { inset: calc(100% + 2px) 0 auto; width: auto; }
+      #lengths { bottom: auto; margin-inline: var(--gutter); } #lengths .modes { display: grid; grid-auto-flow: row; grid-template-columns: repeat(var(--columns), 1fr); width: auto; } #lengths button { padding-inline: 4px; min-height: 44px; }
+      .list { position: fixed; inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; } .found { padding-bottom: max(14px, var(--lift)); } .take { grid-template-columns: minmax(0, 1fr); padding-inline: 4px 2px; } .naming { padding-left: 4px; gap: 8px; } .naming .btn { padding-inline: 12px; } .seek .modes { justify-self: stretch; display: grid; grid-auto-columns: 1fr; } .seek .modes span { padding-inline: 4px; }
+
+      /* While the chords change, the chart keeps its room, so that the chords below stay under the finger. The first handle keeps clear of the edge of the screen, where a swipe goes back a page. */
+      &.is-editing .sheet { height: 151px; align-items: start; }
+      &.is-editing .chart { --add: 38px; margin-left: 10px; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)) 34px; grid-auto-rows: 45px; } .plus:not(.first) { width: 34px; }
+      &.is-editing .chart .cell { --size: 1.1875rem; --em: 0.75rem; gap: 2px; padding: 2px 4px 8px; }
+      .kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .builder { gap: 12px; } .offer > h2:first-child { display: none; } .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile { min-height: 50px; } .tile:not(.rest) b { font-size: 1.1875rem; } .tile em { font-size: 0.8125rem; } .few { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; } .few > span { display: none; } .few .tile { min-height: 44px; }
+    }
+    html:has(#list:not([hidden])) { overflow: hidden; }
+  }
+  @media (max-width: 380px) { #jam { .top { gap: 7px; } .doing { gap: 6px; } .top .btn { padding-inline: 11px; } #start { flex-basis: 56px; padding-inline: 4px; } #start svg { display: none; } #start[aria-busy] { font-size: 0.875rem; padding-inline: 2px; } .tempo { grid-template-columns: 34px auto 34px; } .view { gap: 5px; } .view .modes span { padding-inline: 5px; font-size: 0.875rem; } } }
+  @media (max-width: 340px) { #jam { .top, .doing { gap: 5px; } .top .btn { padding-inline: 7px; font-size: 0.9375rem; } #kind { font-size: 0.6875rem; } #start { font-size: 0.875rem; padding-inline: 3px; } .tempo { grid-template-columns: 26px auto 26px; } .music { gap: 5px; } .music .two { padding-inline: 7px; font-size: 0.875rem; background-position: right 5px top 13px; } .view { gap: 4px; } .view .modes span { padding-inline: 3px; font-size: 0.8125rem; } .pop { padding-inline: 14px; } .pop .modes span { padding-inline: 7px; font-size: 0.875rem; } .tools .btn { padding-inline: 5px; font-size: 0.9375rem; } } }
+
+  /* A phone on its side: once the header has scrolled away, the chords, the neck and the bar fill the screen */
+  @media (max-height: 500px) and (min-width: 501px) {
+    #jam {
+      height: auto; min-height: 0; max-height: none;
+      .top { min-height: 50px; } .top .btn { min-height: 44px; } .two { min-height: 46px; }
+      .sheet { flex: none; margin-block: 2px 0; } .chart { height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 44px; gap: 4px; }
+      &[data-rows] .chart .cell { --size: 1.1875rem; --em: 0.75rem; gap: 2px; padding: 2px 4px 8px; } .beats { bottom: 4px; } .beats i { height: 3px; }
+      &:is([data-rows='2'], [data-rows='3'], [data-rows='4'], [data-rows='many']) .sheet { height: 100px; }
+      .floor { height: 206px; margin-top: 4px; }
+      .bar { flex-wrap: nowrap; gap: 8px; position: sticky; bottom: 0; z-index: 4; background: var(--page); padding-block: 6px max(6px, var(--lift)); }
+      :is(.music, .view, .tools) { order: 0; width: auto; gap: 6px; }
+      #start { min-width: 78px; min-height: 46px; padding-inline: 6px; } #start svg { display: none; } .tempo { height: 46px; grid-template-columns: 34px auto 34px; } .tempo input { min-width: 36px; }
+      .bar .two { padding: 3px 22px 3px 9px; background-position: right 7px center; background-size: 10px 7px; } .bar .round { width: 44px; height: 46px; }
+      .view .modes span { min-height: 38px; padding-inline: 7px; font-size: 0.875rem; } .tools .btn { min-height: 46px; padding-inline: 10px; }
+      .pop { max-height: calc(100dvh - 76px); overflow-y: auto; } .list { position: fixed; inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; }
+      .builder { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0 20px; } .offer > h2:first-child { display: none; } .tile { min-height: 46px; } .kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    }
+    html:has(#list:not([hidden])) { overflow: hidden; }
+  }
+  @media (max-height: 500px) and (min-width: 501px) and (max-width: 779px) { #jam { --gutter: 14px; .bar, :is(.music, .view, .tools) { gap: 5px; } #start { min-width: 62px; } .tempo { grid-template-columns: 28px auto 28px; } .tempo input { min-width: 34px; } .view .modes span { padding-inline: 4px; } .bar .two { padding-right: 19px; padding-left: 8px; background-position: right 6px center; } .bar .round { width: 40px; } .tools .btn { padding-inline: 8px; } } }
+  @media (max-height: 500px) and (min-width: 501px) and (max-width: 660px) { #jam { --gutter: 9px; .bar, :is(.music, .view, .tools) { gap: 4px; } #start { min-width: 50px; padding-inline: 3px; font-size: 0.875rem; } .tempo { grid-template-columns: 23px auto 23px; } .tempo input { min-width: 31px; font-size: 1.0625rem; } .bar .two { padding-inline: 6px; background-image: none; font-size: 0.875rem; } .view .modes span { padding-inline: 2.5px; font-size: 0.8125rem; } .bar .round { width: 34px; } .tools .btn { padding-inline: 5px; } } }
+  @media (prefers-reduced-motion: reduce) { #jam :is(.jam-next, .chart, .handle) { transition: none; } #jam .carried { animation: none; } }
+  @media (forced-colors: active) {
+    #jam { .cell.is-on, .kinds [aria-pressed='true'], .modes button[aria-pressed='true'], :is(.keys, .signs, .styles) input:checked + span { outline: 3px solid Highlight; } .cell:is(.is-next, .is-at, .is-queued, .is-chosen), .tile[aria-pressed='true'] { outline: 2px dashed Highlight; } :is(.beats i, .joined::before) { forced-color-adjust: none; background: CanvasText; } :is(.handle i, .line) { forced-color-adjust: none; background: Highlight; } .jam-around circle { fill: CanvasText; } .jam-next :is(.nk-dot, text) { stroke: CanvasText; } .drop { background-image: none; } }
+  }
+</style>
