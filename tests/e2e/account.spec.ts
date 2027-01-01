@@ -127,7 +127,7 @@ test('keeps going without a connection and saves when it is back', async ({ page
   await page.route('http://127.0.0.1:8080/**', (r) => r.abort());
   await learnFirst(page);
   await page.clock.runFor(16_000);
-  await expect(page.locator('#save-note')).toContainText("can't be reached right now", { timeout: 20_000 });
+  await expect(page.locator('#save-note')).toContainText("can’t be reached right now", { timeout: 20_000 });
   expect(Object.keys((await saved(page)).it)).toEqual(['0-0']);
   await page.reload(); // still nothing: go on from the copy in this browser
   await expect(page.locator('#ask')).toHaveText('Ready for today?', { timeout: 20_000 });
@@ -142,7 +142,7 @@ test('a first save that cannot check the account is tried again', async ({ page 
   await page.route('http://127.0.0.1:9099/**', (r) => r.abort());
   await learnFirst(page);
   await button(page, 'Stop').click();
-  await expect(page.locator('#save-note')).toContainText("can't be reached right now");
+  await expect(page.locator('#save-note')).toContainText("can’t be reached right now");
   expect(await onlineProgress(uid)).toBeNull();
   await page.unroute('http://127.0.0.1:9099/**');
   await page.evaluate(() => dispatchEvent(new Event('online')));
@@ -181,7 +181,7 @@ test('someone taken off the list keeps what they have here, but it is not saved 
   await unapprove(email);
   await learnFirst(page);
   await page.clock.runFor(16_000);
-  await expect(page.locator('#save-note')).toContainText("can't save online anymore");
+  await expect(page.locator('#save-note')).toContainText("can’t save online anymore");
   expect(await onlineProgress(uid)).toBeNull();
   await page.reload();
   await expect(page.getByRole('heading', { name: "You're not on the list yet" })).toBeVisible();

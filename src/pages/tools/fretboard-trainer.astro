@@ -91,11 +91,11 @@ const doi = (id: string) => `https://doi.org/${id}`;
 
   <section class="tint" aria-labelledby="path-title">
     <div class="wrap">
-      <h2 id="path-title">The order you'll meet them</h2>
+      <h2 id="path-title">The order you’ll meet them</h2>
       <p><Either
         notes="The low E and A strings come first because the most common power chords and barre chords take their names from a note on one of those two. All the natural notes come before any sharps and flats."
         intervals="5ths, octaves and 4ths come first, then the 3rds and 7ths that tell chords apart. Everything higher than the root comes before anything lower. In each half, the shapes between G and B come last, because they sit one fret off."
-      /> <span id="pace">At 4 new spots a day, you'll have met all 72 in 18 practice days.</span></p>
+      /> <span id="pace">At 4 new spots a day, you’ll have met all 72 in 18 practice days.</span></p>
       <div data-of="notes">
         <ol id="steps" class="steps">
           {stepNames.map((name, i) => <li><span>{name}</span><span class="tally">{STEPS[i].length} spots</span><i><b class="bar-met"></b><b class="bar-locked"></b></i></li>)}
@@ -164,12 +164,12 @@ const doi = (id: string) => `https://doi.org/${id}`;
 
   <section class="tint" aria-labelledby="not-title">
     <div class="wrap">
-      <h2 id="not-title">What the research doesn't settle</h2>
+      <h2 id="not-title">What the research doesn’t settle</h2>
       <ul>
         <li>A search in December 2026 turned up no trial that compares ways of learning <Either notes="fretboard note names" intervals="interval shapes on the fretboard" />. The findings here come from vocabulary, maps, coursework and other instruments.</li>
         <li>Gaps of up to 15 minutes made no difference to people learning a short piano sequence, tested five minutes later. Most of them had never played. <a href={doi('10.1371/journal.pone.0182986')}>Wiseheart, D'Souza and Chae, PLOS ONE, 2017</a></li>
-        <li>Widening the gaps isn't proven better than keeping them equal. In the map study above, the two came out the same. They widen here so that daily rounds stay short.</li>
-        <li>Ten-second rests between bursts of practice have been reported to boost learning. A 2025 study found that the gain fades within seconds, so they aren't used. <a href={doi('10.1073/pnas.2509233122')}>Das and colleagues, PNAS, 2025</a></li>
+        <li>Widening the gaps isn’t proven better than keeping them equal. In the map study above, the two came out the same. They widen here so that daily rounds stay short.</li>
+        <li>Ten-second rests between bursts of practice have been reported to boost learning. A 2025 study found that the gain fades within seconds, so they aren’t used. <a href={doi('10.1073/pnas.2509233122')}>Das and colleagues, PNAS, 2025</a></li>
         <li>The targets of 3 seconds, or 5 on your guitar, and the number of new <Either notes="spots" intervals="shapes" /> a day are judgment calls. Change the daily number if it feels too light or too heavy.</li>
       </ul>
       <p data-of="notes">Just want to look a note up? <a href={to('/tools/guitar-fretboard/')}>Open the Guitar Fretboard</a>.</p>

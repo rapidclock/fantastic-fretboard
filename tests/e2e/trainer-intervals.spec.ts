@@ -80,7 +80,7 @@ test('opens with the notes, and keeps the two apart', async ({ page, isMobile })
   await choose(page, 'Find it');
   await page.getByLabel('New shapes a day').selectOption('6');
   await page.getByLabel('Neck drawn for').selectOption('l');
-  await expect(page.locator('#pace')).toHaveText("At 6 new shapes a day, you'll have met all 66 in 11 practice days.");
+  await expect(page.locator('#pace')).toHaveText("At 6 new shapes a day, you’ll have met all 66 in 11 practice days.");
   const settings = async () => [await page.locator('#modes input:checked').inputValue(), await page.locator('#per').inputValue(), await page.locator('#hand').inputValue()];
   await choose(page, 'Notes');
   expect(await settings()).toEqual(['mix', '4', 'l']);
@@ -221,7 +221,7 @@ test('mixes what was met, and lists what was missed', async ({ page }) => {
   const later = shape('2027-01-20');
   await open(page, progress({ '7/1': later, '12/2': later, '5/1': later, '4/1': later }, { mode: 'name' }));
   await button(page, 'Keep mixing').click();
-  await expect(sub(page)).toHaveText("Extra practice on the shapes you've met.");
+  await expect(sub(page)).toHaveText("Extra practice on the shapes you’ve met.");
   await button(page, 'No limit').click();
   for (const right of [true, false, true]) {
     await answer(page, right);
@@ -272,7 +272,7 @@ test('works from the keyboard alone', async ({ page, isMobile }) => {
   }
   expect(walk).toEqual(['0-9', '0-9', '0-10', '1-10', '2-10', '2-9']);
   await page.keyboard.press('Enter');
-  await expect(page.locator('#map-say')).toHaveText("Major 7th. Two strings higher, one fret up. You haven't met this one yet.");
+  await expect(page.locator('#map-say')).toHaveText("Major 7th. Two strings higher, one fret up. You haven’t met this one yet.");
 });
 
 test('the map says what a shape is and when it comes back', async ({ page }) => {
@@ -287,10 +287,10 @@ test('the map says what a shape is and when it comes back', async ({ page }) => 
   await expectStarted(page, 1);
   await page.clock.runFor(400);
   await expectNotes(page, [48, 55]);
-  await expect(await press(0, '2-10')).toHaveText(/^Octave\. Two strings higher, two frets up\. .* It's in today's round\.$/);
-  await expect(await press(1, '4-8')).toHaveText("Major 3rd. G to B, same fret. You haven't met this one yet.");
-  await expect(await press(2, '1-8')).toHaveText("The 5, lower than the root. Next lower string, same fret. You haven't met this one yet.");
-  await expect(await press(3, '3-7')).toHaveText("The 5, lower than the root. B to G, one fret back. You haven't met this one yet.");
+  await expect(await press(0, '2-10')).toHaveText(/^Octave\. Two strings higher, two frets up\. .* It’s in today’s round\.$/);
+  await expect(await press(1, '4-8')).toHaveText("Major 3rd. G to B, same fret. You haven’t met this one yet.");
+  await expect(await press(2, '1-8')).toHaveText("The 5, lower than the root. Next lower string, same fret. You haven’t met this one yet.");
+  await expect(await press(3, '3-7')).toHaveText("The 5, lower than the root. B to G, one fret back. You haven’t met this one yet.");
   await expect(page.locator('#plank-0 .nk-locked')).toHaveCount(1);
   await expect(page.locator('#plank-0 .nk-mark[data-at="1-10"]')).toHaveAttribute('aria-label', 'perfect 5th on the next higher string, locked in');
 });
@@ -428,7 +428,7 @@ test('fits every question on a phone without scrolling', async ({ page, isMobile
         const least = await page.locator('#board .nk-press').evaluateAll((all, tall) => Math.min(...all.map((e) => e.getBoundingClientRect()[tall ? 'height' : 'width'])), width < height);
         expect(least, `a fret at ${width} by ${height}`).toBeGreaterThanOrEqual(width < height && height < 600 ? 25 : 28);
       }
-      await button(page, mode === 'play' ? 'Show me' : "I don't know").click();
+      await button(page, mode === 'play' ? 'Show me' : "I don’t know").click();
       await check('answered');
       await button(page, 'Stop').click();
       await expect(page.locator('#sides')).toBeVisible();
@@ -453,7 +453,7 @@ for (const colorScheme of ['light', 'dark'] as const)
     await check('between rounds');
     await button(page, 'Start today').click();
     await check('a question');
-    await button(page, "I don't know").click();
+    await button(page, "I don’t know").click();
     await check('an answer');
     await choose(page, 'Find it');
     await expect(ask(page)).toContainText('Find the');
