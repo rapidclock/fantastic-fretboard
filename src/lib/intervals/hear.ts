@@ -32,6 +32,17 @@ export function hush(): void {
 /** How long the first note waits for the recordings of all of them, in milliseconds. */
 const PATIENCE = 700;
 /**
+ * Waits for the recordings of notes that belong together. On a slow connection
+ * each would arrive in its own time, and the first could sound together with the
+ * second. Gives the voice for all of them, or they would sound like two instruments.
+ */
+export async function voiceFor(spots: readonly Spot[]): Promise<'acoustic' | 'clean'> {
+  const late = new Promise<false>((done) => setTimeout(done, PATIENCE, false));
+  const got = await Promise.all(spots.map((spot) => Promise.race([preload(...spot), late])));
+  await whenAudible();
+  return got.every(Boolean) ? 'acoustic' : 'clean';
+}
+/**
  * Plays a few notes. Call it from a press, or browsers keep it silent. `each`
  * hears of every note as it sounds. `end` is called once, a little after the
  * last note or when something else takes over. With `alone` each note stops the
@@ -42,12 +53,8 @@ export async function playNotes(notes: readonly Note[], each?: (index: number) =
   hush();
   const mine = turn;
   over = end;
-  // on a slow connection each would arrive in its own time, and the first could sound together with the second
-  const late = new Promise<false>((done) => setTimeout(done, PATIENCE, false));
-  const got = await Promise.all(notes.map(({ spot }) => Promise.race([preload(...spot), late])));
-  await whenAudible();
+  const voice = await voiceFor(notes.map(({ spot }) => spot));
   if (mine !== turn) return;
-  const voice = got.every(Boolean) ? 'acoustic' : 'clean'; // all alike, or they would sound like two instruments
   waiting = notes.map(({ spot, at }, i) => setTimeout(() => {
     if (alone) silence();
     void play(...spot, voice);

@@ -102,16 +102,27 @@ export async function openLocked(page: Page, path: string, email = newEmail()): 
 }
 export const openTrainer = (page: Page, email?: string) => openLocked(page, 'tools/fretboard-trainer/', email);
 
-const PLACE = 'fantastic-fretboard.trainer.';
+/** Where the browser keeps the notes, and where the intervals. */
+const PLACES = ['fantastic-fretboard.trainer.', 'fantastic-fretboard.intervals.'];
 /** The copy in the browser. */
-export const saved = (page: Page) => page.evaluate((p) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith(p)) ?? '') ?? 'null'), PLACE);
+export const saved = (page: Page) =>
+  page.evaluate((places) => {
+    const [notes, intervals] = places.map((p) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith(p)) ?? '') ?? 'null'));
+    return notes && { ...notes, iv: intervals?.iv };
+  }, PLACES);
 
 /** Puts this progress in the account, in place of what was there, and opens the trainer with it. */
 export async function practiceFrom(page: Page, uid: string, state: unknown): Promise<void> {
   await page.goto('about:blank'); // the page may still be saving
   await setOnlineProgress(uid, state);
   await page.goto('tools/');
-  await page.evaluate((p) => Object.keys(localStorage).filter((k) => k.startsWith(p)).forEach((k) => localStorage.removeItem(k)), PLACE);
+  await page.evaluate((places) => Object.keys(localStorage).filter((k) => places.some((p) => k.startsWith(p))).forEach((k) => localStorage.removeItem(k)), PLACES);
   await page.goto('tools/fretboard-trainer/');
   await inside(page).waitFor();
 }
+
+/**
+ * Stops the page's clock, which goes on by itself after `clock.install`. From then on only the test
+ * moves it. It jumps ahead by no more than it has to, so that what is under way doesn't run out of time.
+ */
+export const holdClock = async (page: Page) => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 3000);

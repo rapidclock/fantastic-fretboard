@@ -3,7 +3,7 @@ import { openGate, type Opener } from '../account/gate';
 import { codeOf, type Account } from '../account/firebase';
 import type { Saved } from './engine';
 import { exchangeProgress } from './online';
-import { forget, forgetBeforeAccounts, load, loadBeforeAccounts, mergeBackup, placeFor, rememberMicrophone } from './storage';
+import { forget, forgetBeforeAccounts, inWords, isPracticed, load, loadBeforeAccounts, mergeBackup, placeFor, rememberMicrophone } from './storage';
 import { Sync } from './sync';
 
 interface Found {
@@ -36,7 +36,7 @@ async function opener(account: Account, { state, brought = 0, took = false, reac
     }
     if (took) forgetBeforeAccounts(); // all of it is in this account's copy now
     if (brought && reached) {
-      trainer.say(`The progress that was already in this browser is now in your account: ${brought} ${brought === 1 ? 'spot' : 'spots'}.`);
+      trainer.say(`The progress that was already in this browser is now in your account: ${inWords({ spots: brought, shapes: 0 })}.`);
     }
 
     document.addEventListener('visibilitychange', () => (document.hidden ? void sync.flush() : sync.refresh()));
@@ -61,14 +61,14 @@ export function openTrainer(): void {
       const earlier = loadBeforeAccounts();
       if (!earlier) return opener(account, { state, reached: true });
       // after the account's own copy is in, so that starting over elsewhere doesn't erase it
-      const { state: joined, restored } = mergeBackup(state, earlier);
+      const { state: joined, spots } = mergeBackup(state, earlier);
       state = await exchangeProgress(account, () => joined);
-      return opener(account, { state, brought: restored, took: true, reached: true });
+      return opener(account, { state, brought: spots, took: true, reached: true });
     },
     // someone who has practiced in this browser can go on: it is saved once the account can be reached
     loadHere(account) {
       const state = load(placeFor(account.uid));
-      return Object.keys(state.it).length ? opener(account, { state, reached: false }) : null;
+      return isPracticed(state) ? opener(account, { state, reached: false }) : null;
     },
   });
 }

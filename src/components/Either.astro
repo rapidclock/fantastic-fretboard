@@ -1,0 +1,10 @@
+---
+/** Words for the notes and for the intervals, of which the page shows the ones for what is practiced. Anything with `data-of` works the same way. */
+interface Props { notes: string; intervals: string }
+const { notes, intervals } = Astro.props;
+---
+<span data-of="notes">{notes}</span><span data-of="intervals">{intervals}</span>
+
+<style is:global>
+  html:not([data-side='intervals']) [data-of='intervals'], [data-side='intervals'] [data-of='notes'] { display: none !important; }
+</style>

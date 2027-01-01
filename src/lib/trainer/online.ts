@@ -2,7 +2,7 @@
 import { leaveFarewell } from '../account/farewell';
 import { AccountGone, leave, readStored, updateStored, type Account } from '../account/firebase';
 import type { Saved } from './engine';
-import { forget, isSame, load, mergeDevices, parseState, placeFor, rememberMicrophone } from './storage';
+import { forget, isSame, isUntouched, load, mergeDevices, parseState, placeFor, placesOf, rememberMicrophone, toText } from './storage';
 
 /** Merges `mine` with the account's copy, stores the result there and gives it back. `look`: see updateStored(). */
 export async function exchangeProgress(account: Account, mine: () => Saved, look = false): Promise<Saved> {
@@ -11,8 +11,8 @@ export async function exchangeProgress(account: Account, mine: () => Saved, look
     await updateStored('progress', account, (text) => {
       const online = parseState(text, true);
       merged = online ? mergeDevices(mine(), online) : mine();
-      const nothingNew = online ? isSame(merged, online) : !Object.keys(merged.it).length && !merged.set.u;
-      return nothingNew ? null : JSON.stringify(merged);
+      const nothingNew = online ? isSame(merged, online) : isUntouched(merged);
+      return nothingNew ? null : toText(merged);
     }, look);
   } catch (e) {
     if (e instanceof AccountGone) {
@@ -39,7 +39,7 @@ export async function tidyProgress(account: Account): Promise<void> {
   const place = placeFor(account.uid);
   rememberMicrophone(place, false);
   try {
-    if (localStorage.getItem(place) != null) await exchangeProgress(account, () => load(place));
+    if (placesOf(place).some((at) => localStorage.getItem(at) != null)) await exchangeProgress(account, () => load(place));
     forget(place);
   } catch {} // it stays here until they sign in again
 }

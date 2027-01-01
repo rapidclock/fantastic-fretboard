@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pluckedString } from '../../src/lib/audio';
 import { frequencyOf, midiAt } from '../../src/lib/theory';
-import { NoteFollower, pitchOf, type Heard } from '../../src/lib/trainer/pitch';
+import { intervals } from '../../src/lib/trainer/intervals';
+import { IntervalFollower, listen, NoteFollower, pitchOf, type Heard } from '../../src/lib/trainer/pitch';
+import { placeAt, rootFrets, SHAPES } from '../../src/lib/trainer/shapes';
 import measured from './recordings.json';
 
 const RATE = 48000;
@@ -140,5 +142,189 @@ describe('listening', () => {
       return [1, 0.8, 0.6, 0.9, 0.5].reduce((sum, a, h) => sum + a * Math.sin(2 * Math.PI * (h + 1) * turn), 0);
     });
     expect(listenTo(over(over(quiet(0.3), at(-26, voice), 0.3), silence(0.3), 0.6))).toEqual([]);
+  });
+
+  describe('for an interval', () => {
+    /** A question about a shape, somewhere on the neck. */
+    const ask = (id: string, turn = 0) => {
+      const shape = SHAPES.get(id)!;
+      const frets = rootFrets(shape);
+      return { id, kind: 'play' as const, place: placeAt(shape, [shape.from[turn % shape.from.length], frets[(turn * 5 + 1) % frets.length]]) };
+    };
+    /** What the page makes of it, a look every 60 ms: "root", "right", or the half steps from the root to a wrong note. It can't look while it is busy. */
+    function answersTo(question: ReturnType<typeof ask>, sound: Float32Array, [busy, free] = [0, 0]): (string | number)[] {
+      const root = midiAt(...question.place[0]);
+      const follower = new IntervalFollower(root);
+      const said: (string | number)[] = [];
+      for (let end = 2880; end <= sound.length && said.at(-1) !== 'right'; end += 2880) {
+        if (end > busy * RATE && end < free * RATE) continue;
+        const memory = new Float32Array(16384);
+        memory.set(sound.subarray(Math.max(0, end - 16384), end), Math.max(0, 16384 - end));
+        follower.follow(memory, RATE, (heard) => {
+          const what = intervals.hear(question, heard);
+          if (what !== 'unsure') said.push(what === 'wrong' ? heard.midi - root : what);
+          return what !== 'unsure';
+        });
+      }
+      return said;
+    }
+    /** Two strings after a moment of silence. The first rings on, unless both notes are on the same one. */
+    const play = (first: readonly [number, number], second: readonly [number, number], after: number) => {
+      const one = at(-26, note(...first, first[0] === second[0] ? after : after + 0.7));
+      return over(quiet(0.5), over(one, at(-26, note(...second, 0.7)), after), 0.4);
+    };
+
+    it('hears every shape while the root rings on under its note', () => {
+      for (const [turn, id] of [...SHAPES.keys()].entries()) {
+        const question = ask(id, turn);
+        const said = answersTo(question, play(...question.place, 0.4));
+        expect(said.at(-1), `${id} at ${question.place.join(' and ')}: ${said}`).toBe('right');
+        expect(said.filter((what) => what !== 'root'), id).toEqual(['right']);
+      }
+    }, 60_000);
+
+    it('hears them without the root too', () => {
+      for (const [turn, id] of ['7/1', '12/2', '5/1', '4/0', '7/-1', '12/-2', '12/-2b'].entries()) {
+        const question = ask(id, turn);
+        expect(answersTo(question, over(quiet(0.5), at(-26, note(...question.place[1])), 0.4)), id).toEqual(['right']);
+      }
+    });
+
+    it('names a wrong note as seen from the root, and does not take it for the right one', () => {
+      for (const [id, wrong] of [['7/1', -1], ['7/1', 1], ['12/2', -1], ['12/2', 1], ['4/1', 1], ['12/-2', 2], ['7/-1', -2], ['10/2b', 2]] as const) {
+        const question = ask(id, 1);
+        const [root, [string, fret]] = question.place;
+        const said = answersTo(question, play(root, [string, fret + wrong], 0.4));
+        expect(said.filter((what) => what !== 'root'), `${id}, ${wrong} off`).toEqual([midiAt(string, fret + wrong) - midiAt(...root)]);
+      }
+    });
+
+    it('hears which wrong note it was when both strings are picked together', () => {
+      // those two can sound like the octave below the root, which would be right, but which nobody played
+      for (const fret of [8, 9, 10])
+        for (const wrong of [-1, 1, 2]) {
+          const question = { ...ask('12/-2b'), place: placeAt(SHAPES.get('12/-2b')!, [5, fret]) };
+          const [root, [string, right]] = question.place;
+          const both = over(at(-26, note(...root)), at(-36, note(string, right + wrong)), 0.03);
+          const said = answersTo(question, over(quiet(0.5), both, 0.4));
+          expect(said.filter((what) => what !== 'root'), `${wrong} off, root at fret ${fret}`).toEqual([-12 + wrong]);
+        }
+    });
+
+    it('follows a guitar that is not quite in tune', () => {
+      const sharp = (s: number, f: number) => at(-26, pluckedString(frequencyOf(midiAt(s, f)) * 2 ** (30 / 1200), RATE, 1.1));
+      for (const [id, from] of [['7/1', [0, 1]], ['7/1', [1, 7]], ['12/2', [1, 4]], ['5/1', [0, 1]], ['4/1', [1, 1]], ['12/2b', [2, 4]]] as const) {
+        const question = { ...ask(id), place: placeAt(SHAPES.get(id)!, from) };
+        const [root, other] = question.place;
+        const sound = over(quiet(0.5), over(sharp(...root), sharp(...other), 0.4), 0.4);
+        const said = answersTo(question, sound.subarray(0, 1.3 * RATE)); // half a second after the note
+        expect(said.filter((what) => what !== 'root'), `${id} from ${from}`).toEqual(['right']);
+      }
+    });
+
+    it('never takes the root for its octave, however often it is played', () => {
+      for (const id of ['12/2', '12/2b', '7/1'])
+        for (const turn of [0, 1, 2]) {
+          const question = ask(id, turn);
+          const [root] = question.place;
+          const said = answersTo(question, over(play(root, root, 0.5), at(-32, note(...root)), 1.5));
+          expect(new Set(said), `${id} from ${root}`).toEqual(new Set(['root']));
+        }
+    });
+
+    it('does not take a note two octaves above the ringing root for the next one up', () => {
+      for (let fret = 0; fret <= 10; fret++) {
+        const question = { ...ask('12/2'), place: placeAt(SHAPES.get('12/2')!, [0, fret]) };
+        for (const after of [0.4, 0.5]) {
+          const said = answersTo(question, play([0, fret], [5, fret], after));
+          expect(said, `root at fret ${fret}, after ${after} s`).not.toContain('right');
+        }
+      }
+    });
+
+    it('hears an octave without its root, also where its lowest tone is weak', () => {
+      // as from an electric guitar that isn't plugged in
+      const thin = (hz: number) => silence(0.7).map((_, i) => [0.1, 1, 0.7, 0.4].reduce((sum, size, h) => sum + size * Math.exp((-3 * i) / RATE) * Math.sin((2 * Math.PI * hz * (h + 1) * i) / RATE), 0));
+      for (const turn of [0, 1, 2]) {
+        const question = ask('12/2', turn);
+        expect(answersTo(question, over(quiet(0.5), at(-26, thin(frequencyOf(midiAt(...question.place[1])))), 0.4)), `from ${question.place[0]}`).toEqual(['right']);
+      }
+    });
+
+    it('does not hear the octave when a root that has faded into it is played again', () => {
+      for (const id of ['12/2', '12/2b']) {
+        const question = ask(id, 1);
+        const hz = frequencyOf(midiAt(...question.place[0]));
+        // the lowest tone of a string can die away first, and then it sounds an octave higher
+        const root = (seconds: number) =>
+          silence(seconds).map((_, i) => [[1, 7], [0.5, 1], [0.3, 7], [0.2, 7]].reduce((sum, [size, fade], h) => sum + size * Math.exp((-fade * i) / RATE) * Math.sin((2 * Math.PI * hz * (h + 1) * i) / RATE), 0));
+        for (let after = 1.4; after < 1.46; after += 0.01) {
+          const said = answersTo(question, over(quiet(0.5), over(at(-26, root(after)), at(-26, root(0.7)), after), 0.4));
+          expect(new Set(said), `${id}, after ${after.toFixed(2)} s`).toEqual(new Set(['root']));
+        }
+      }
+    });
+
+    it('does not hear the octave when the page is busy just after the root was played', () => {
+      for (let turn = 0; turn < 8; turn++) {
+        const question = ask('7/1', turn);
+        const hz = frequencyOf(midiAt(...question.place[0]));
+        // a tone as even as a keyboard's, and something very soft beside its second overtone
+        const tone = at(-26, silence(1).map((_, i) => (((i * hz) / RATE) % 1) - 0.5));
+        const hum = at(-76, silence(1.5).map((_, i) => Math.sin((2 * Math.PI * (2 * hz + 3) * i) / RATE)));
+        const said = answersTo(question, over(over(quiet(1.5), hum, 0), tone, 0.5), [0.55, 0.95]);
+        expect(new Set(said), `root at ${question.place[0]}`).toEqual(new Set(['root']));
+      }
+    });
+  });
+});
+
+describe('a microphone', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** Opens one that gives this sound, with as many samples a second as its device likes, and lists what is heard. */
+  async function hear(rate: number, make: (rate: number) => Float32Array, root?: number): Promise<number[]> {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ addEventListener() {}, stop() {} }] }) } });
+    const sound = make(rate);
+    const start = Date.now();
+    const context = {
+      sampleRate: rate,
+      createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+      createAnalyser: () => ({
+        size: 2048,
+        set fftSize(size: number) {
+          if (size > 32768 || size < 32 || size % 1 || Math.log2(size) % 1) throw new RangeError(`${size} is more than a browser gives, or no power of two`);
+          this.size = size;
+        },
+        getFloatTimeDomainData(into: Float32Array) {
+          const end = Math.round(((Date.now() - start) / 1000) * rate);
+          into.set(sound.subarray(Math.max(0, end - this.size), end), Math.max(0, this.size - end));
+        },
+      }),
+    } as unknown as AudioContext;
+    const heard: number[] = [];
+    const listener = await listen(context, ({ midi, sure }) => sure && !!heard.push(midi), () => {}, root);
+    vi.advanceTimersByTime((sound.length / rate) * 1000);
+    listener.stop();
+    return heard;
+  }
+  /** Notes one after the other, each of which rings on. */
+  const ringing = (...notes: [string: number, fret: number, at: number][]) => (rate: number) => {
+    let seed = 7;
+    const sound = new Float32Array(2 * rate).map(() => ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * 1e-4);
+    for (const [s, f, at] of notes) pluckedString(frequencyOf(midiAt(s, f)), rate, 2 - at).forEach((x, i) => (sound[Math.round(at * rate) + i] += x * 0.1));
+    return sound;
+  };
+
+  it('hears the same, however many samples a second it has', async () => {
+    for (const rate of [44100, 48000, 96000, 192000]) {
+      for (const [s, f] of [[0, 0], [1, 3], [3, 7], [5, 12]]) expect(await hear(rate, ringing([s, f, 0.5])), `${s}-${f} at ${rate} Hz`).toEqual([midiAt(s, f)]);
+      // a root, and its 5th or octave while it rings
+      for (const [s, f] of [[1, 5], [2, 5]]) expect(await hear(rate, ringing([0, 3, 0.5], [s, f, 1]), midiAt(0, 3)), `${s}-${f} over its root at ${rate} Hz`).toEqual([midiAt(0, 3), midiAt(s, f)]);
+    }
   });
 });
