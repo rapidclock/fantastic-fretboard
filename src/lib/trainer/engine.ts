@@ -4,7 +4,9 @@
  * can be tested.
  *
  * A "spot" is one string and one fret, 0 to 11, written "string-fret". Fret 12
- * is the open string again, so it is never counted separately.
+ * is the open string again, so it is never counted separately. The intervals
+ * are learned by the same rules, with a memory of their own. What is called a
+ * spot here is then one of their shapes, see shapes.ts.
  */
 import { isNatural, OPEN_STRINGS, pitchClassAt } from '../theory';
 
@@ -37,22 +39,33 @@ export interface Spot {
   kn?: number;
 }
 
-export interface Settings {
+/** What is set for the notes and for the intervals, each by itself. */
+export interface OwnSettings {
+  /** New ones a day. */
   per: number;
-  snd: 'acoustic' | 'clean' | 'crunch' | 'off';
-  hand: 'r' | 'l';
   mode: Mode;
   u: number;
 }
+/** With the notes' settings comes what both share. */
+export interface Settings extends OwnSettings {
+  snd: 'acoustic' | 'clean' | 'crunch' | 'off';
+  hand: 'r' | 'l';
+}
 
-export interface Saved {
-  v: 1;
+/** What is saved about one of the two things to learn. */
+export interface Progress {
   /** When progress was last erased. */
   rs: number;
   it: Record<SpotId, Spot>;
-  set: Settings;
+  set: OwnSettings;
   /** Extra new spots asked for today. */
   x: { d: string; n: number } | null;
+}
+/** Everything that is saved: the notes, and in `iv` the intervals. */
+export interface Saved extends Progress {
+  v: 1;
+  set: Settings;
+  iv: Progress;
 }
 
 export const LOCKED = 4;
@@ -71,9 +84,25 @@ export const STEPS: SpotId[][] = [true, false].flatMap((natural) =>
   OPEN_STRINGS.map((_, s) => FRET_ORDER.filter((f) => isNatural(pitchClassAt(s, f)) === natural).map((f) => spot(s, f))),
 );
 export const ORDER: SpotId[] = STEPS.flat();
-const SHARPS_AND_FLATS = ORDER.slice(42);
 
-export const freshState = (): Saved => ({ v: 1, rs: 0, it: {}, set: { per: 4, snd: 'acoustic', hand: 'r', mode: 'mix', u: 0 }, x: null });
+/** What there is to learn. */
+export interface Syllabus {
+  /** All of it, in the order to meet it. */
+  order: readonly SpotId[];
+  /** What two of them can have in common, so that one like the last isn't asked next. */
+  group(id: SpotId): string;
+}
+/** For notes that is the string. */
+export const NOTES: Syllabus = { order: ORDER, group: (id) => id[0] };
+
+export const freshState = (): Saved => ({
+  v: 1,
+  rs: 0,
+  it: {},
+  set: { per: 4, snd: 'acoustic', hand: 'r', mode: 'mix', u: 0 },
+  x: null,
+  iv: { rs: 0, it: {}, set: { per: 2, mode: 'mix', u: 0 }, x: null },
+});
 
 export interface World {
   now(): number;
@@ -102,7 +131,7 @@ export interface Run {
 }
 
 export class Engine {
-  state: Saved;
+  state: Progress;
   /** Counts questions, to space repeats within a sitting. */
   turn = 0;
   last: SpotId | null = null;
@@ -117,8 +146,9 @@ export class Engine {
   private fills = 0;
 
   constructor(
-    state: Saved,
+    state: Progress,
     readonly world: World = realWorld,
+    private readonly syllabus: Syllabus = NOTES,
   ) {
     this.state = state;
     this.today = world.day();
@@ -130,9 +160,6 @@ export class Engine {
 
   met(): SpotId[] {
     return Object.keys(this.state.it);
-  }
-  hasSharpsOrFlats(): boolean {
-    return SHARPS_AND_FLATS.some((id) => this.state.it[id]);
   }
   stateOf(id: SpotId): 'unmet' | 'met' | 'locked' {
     const r = this.state.it[id];
@@ -151,17 +178,21 @@ export class Engine {
     return this.met().filter((id) => this.pending(id) > 0).length;
   }
   private firstUnmet(): SpotId | undefined {
-    return ORDER.find((id) => !this.state.it[id]);
+    return this.syllabus.order.find((id) => !this.state.it[id]);
   }
   unmetCount(): number {
-    return ORDER.filter((id) => !this.state.it[id]).length;
+    return this.syllabus.order.filter((id) => !this.state.it[id]).length;
   }
-  /** New spots still to come today. Ones the learner already knew don't count. */
+  /** New spots met today. Ones the learner already knew don't count. */
+  private newToday(): number {
+    const { it } = this.state;
+    return this.met().filter((id) => it[id].born === this.today && !it[id].kn).length;
+  }
+  /** New spots still to come today. */
   newLeft(): number {
-    const { it, set, x } = this.state;
-    const met = this.met().filter((id) => it[id].born === this.today && !it[id].kn).length;
+    const { set, x } = this.state;
     const extra = x && x.d === this.today ? x.n : 0;
-    return Math.min(Math.max(0, set.per + extra - met), this.unmetCount());
+    return Math.min(Math.max(0, set.per + extra - this.newToday()), this.unmetCount());
   }
   /** Spots still to do today, or in this lesson, for the counter under the neck. Right answers wouldn't do: known spots are asked in between, and theirs don't count. */
   spotsLeft(): number {
@@ -202,8 +233,9 @@ export class Engine {
     if (ready.length) {
       this.fills = 0;
       ready.sort((a, b) => wait(a) - wait(b));
-      const otherStrings = this.last ? ready.filter((id) => id[0] !== this.last![0]) : ready;
-      return { view: 'question', id: this.any((otherStrings.length ? otherStrings : ready).slice(0, 3)) };
+      const { group } = this.syllabus;
+      const others = this.last ? ready.filter((id) => group(id) !== group(this.last!)) : ready;
+      return { view: 'question', id: this.any((others.length ? others : ready).slice(0, 3)) };
     }
     // nothing is ready yet: ask known spots in between, but only three in a row once one or two are left
     if ((candidates.length || this.run) && !(candidates.length && candidates.length < 3 && this.fills > 2)) {
@@ -257,7 +289,7 @@ export class Engine {
     const goal = kind === 'play' ? PLAY_GOAL_MS : NAME_GOAL_MS;
     const slow = (ms != null && ms > goal) || slips > 0;
     if (r.d !== this.today) {
-      const open = r.lv > 0 && r.need > 0; // missed on an earlier day, and not made good since
+      const open = r.need > 0; // not finished on an earlier day: if it was missed then, that still counts
       r.need = this.pending(id);
       r.d = this.today;
       if (!open) r.miss = 0;
@@ -304,10 +336,7 @@ export class Engine {
   /** The Learn button: today's new spots, or a further day's worth. */
   startLesson(): void {
     this.refreshDay();
-    if (!this.newLeft()) {
-      const { x, set } = this.state;
-      this.state.x = { d: this.today, n: (x && x.d === this.today ? x.n : 0) + set.per };
-    }
+    if (!this.newLeft()) this.state.x = { d: this.today, n: this.newToday() }; // a day's worth on top, however many there were
     this.lesson = [];
   }
   lessonSize(): { size: number; isExtra: boolean } {

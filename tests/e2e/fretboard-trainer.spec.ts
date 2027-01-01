@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { openTrainer, practiceFrom, saved } from './pretend';
+import { holdClock, openTrainer, practiceFrom, saved } from './pretend';
 
 const OPEN: Record<string, number> = { 'low E': 4, A: 9, D: 2, G: 7, B: 11, 'high E': 4 };
 const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -28,7 +28,7 @@ async function answer(page: Page, right = true) {
     });
     const pc = (OPEN[string] + fret) % 12;
     const choice = right ? pc : pc === 0 ? 2 : 0;
-    await page.locator(`#answers [data-pc="${choice}"]`).click();
+    await page.locator(`#answers [data-key="${choice}"]`).click();
   }
 }
 /** Goes on until a question of the wanted kind, or the end of the day. */
@@ -184,7 +184,7 @@ test('saves a backup and brings it back after everything was erased', async ({ p
   expect(JSON.parse(readFileSync(file, 'utf8')).it).toEqual((await saved(page)).it);
 
   await page.getByRole('button', { name: 'Start over' }).click();
-  await page.getByRole('button', { name: 'Yes, erase my progress' }).click();
+  await page.getByRole('button', { name: 'Yes, erase my note progress' }).click();
   await expect(page.locator('#count-unmet')).toHaveText('72');
   await page.locator('#restore-file').setInputFiles(file);
   await expect.poll(spots).toEqual(before);
@@ -279,7 +279,8 @@ test.describe('with a microphone', () => {
     tracks: MediaStreamTrack[];
     /** Answers the browser's question. */
     decide: () => void;
-    sound: (hz: number) => void;
+    /** A note, and maybe another one that rings on under it. */
+    sound: (hz: number, under?: number) => void;
     lasted: () => number;
     /** For each note the page played, whether a microphone was on. */
     played: boolean[];
@@ -325,18 +326,25 @@ test.describe('with a microphone', () => {
             if (answer === 'refuse') return no(new DOMException('no', 'NotAllowedError'));
             if (busy) return (busy = false), no(new DOMException('in use', 'NotReadableError'));
             const context = new AudioContext();
-            const tone = context.createOscillator();
             const out = context.createMediaStreamDestination();
-            const volume = context.createGain();
-            tone.type = 'sawtooth';
-            volume.gain.value = 1e-5; // a real one is never quite silent
-            connect.call(tone, volume);
-            connect.call(volume, out);
+            const string = (quiet: number) => {
+              const tone = context.createOscillator();
+              const volume = context.createGain();
+              tone.type = 'sawtooth';
+              volume.gain.value = quiet;
+              connect.call(tone, volume);
+              connect.call(volume, out);
+              tone.start();
+              return (hz: number) => {
+                tone.frequency.value = hz || 440;
+                volume.gain.value = hz ? 0.02 : quiet;
+              };
+            };
+            const [one, other] = [string(1e-5), string(0)]; // a real microphone is never quite silent
             connect.call(context.createMediaStreamSource(room.stream), out);
-            tone.start();
-            w.sound = (hz) => {
-              tone.frequency.value = hz || 440;
-              volume.gain.value = hz ? 0.02 : 1e-5;
+            w.sound = (hz, under = 0) => {
+              one(hz);
+              other(under);
               const since = context.currentTime;
               w.lasted = () => context.currentTime - since;
             };
@@ -670,6 +678,94 @@ test.describe('with a microphone', () => {
     await expect(page.locator('#sub')).toHaveText('Say it, play it, then check.'); // it doesn't ask again by itself
     await expect(use(page)).toBeVisible();
   });
+
+  test.describe('for intervals', () => {
+    const sub = (page: Page) => page.locator('#sub');
+    /** Moves the clock on in small steps until the line says this: on a busy machine, what is played reaches the page late. */
+    const says = (page: Page, line: RegExp) => expect.poll(async () => (await page.clock.runFor(60), sub(page).textContent()), { timeout: 15_000 }).toMatch(line);
+    /** Starts a round with these shapes, and nothing else. From here on only the test moves the clock. */
+    const round = async (page: Page, ids: string[], snd = 'off') => {
+      await microphone(page, 'allow');
+      const shape = (born: string, due: string) => [1, 3, 3, 2000, born, '2027-01-03', 0, 0, due, 1];
+      const today = Object.fromEntries(['3/0', '4/0'].map((id) => [id, shape('2027-01-04', '2027-01-09')])); // the two new ones
+      const it = { ...today, ...Object.fromEntries(ids.map((id) => [id, shape('2026-12-20', '2027-01-04')])) };
+      await practiceFrom(page, uid, { v: 1, rs: 0, it: {}, set: { per: 4, snd, hand: 'r', mode: 'mix', u: 1 }, x: null, iv: { rs: 0, it, set: { per: 2, mode: 'play', u: 1 }, x: null } });
+      await holdClock(page);
+      await page.getByRole('radio', { name: 'Intervals', exact: true }).check({ force: true });
+      await page.getByRole('button', { name: 'Start today' }).click();
+      await use(page).click();
+    };
+
+    test('knows the root when it is played first, and names a wrong note as seen from it', async ({ page }) => {
+      await round(page, ['7/1', '12/2']);
+      for (const slip of [false, true]) {
+        await decide(page);
+        await expect(listening(page)).toBeVisible();
+        await page.clock.runFor(600); // a note that comes at once was meant for the last question
+        const [, degree] = /^Play the (5|8) on the .+ string$/.exec((await page.locator('#ask').textContent())!)!;
+        const [id, semis, name] = degree === '5' ? ['7/1', 7, 'perfect 5th'] : ['12/2', 12, 'octave'];
+        const [string, fret] = (await page.locator('#board .nk-mark').getAttribute('data-at'))!.split('-').map(Number);
+        const pickUp = (semis: number) => pick(page, 440 * 2 ** (([40, 45, 50, 55, 59, 64][string] + fret + semis - 69) / 12));
+        await pickUp(0);
+        await says(page, new RegExp(`^That is the root\\. Now the ${degree}\\.$`));
+        if (slip) {
+          await pickUp(5);
+          await says(page, /^That was the 4\. Try again\.$/);
+        }
+        await pickUp(semis);
+        await says(page, new RegExp(`^Right, ${name}${slip ? ', after 1 wrong note\\.$' : ' in'}`));
+        // the root first is no slip, so it can wait for three days
+        const [level, asked, right, , , , , , due] = (await saved(page)).iv.it[id];
+        expect([level, asked, right, due]).toEqual([2, 4, 4, slip ? '2027-01-05' : '2027-01-07']);
+        await page.clock.runFor(1600);
+      }
+      await expect(page.locator('#ask')).toHaveText('Done for today');
+    });
+
+    test('hears the other note while the root still rings', async ({ page }) => {
+      await round(page, ['7/1']);
+      await decide(page);
+      await expect(listening(page)).toBeVisible();
+      const [string, fret] = (await page.locator('#board .nk-mark').getAttribute('data-at'))!.split('-').map(Number);
+      const hz = (semis: number) => 440 * 2 ** (([40, 45, 50, 55, 59, 64][string] + fret + semis - 69) / 12);
+      const sound = (note: number, under: number) => page.evaluate(([a, b]) => (window as unknown as Pretend).sound(a, b), [note, under]);
+      const wait = async () => {
+        await expect.poll(() => pretend(page, (w) => w.lasted())).toBeGreaterThan(0.5); // by the sound's own clock
+        await page.clock.runFor(600);
+      };
+      await sound(0, 0);
+      await wait();
+      await sound(0, hz(0));
+      await says(page, /^That is the root\. Now the 5\.$/);
+      await sound(hz(5), hz(0));
+      await says(page, /^That was the 4\. Try again\.$/);
+      await sound(0, hz(0));
+      await wait();
+      await sound(hz(7), hz(0));
+      await says(page, /^Right, perfect 5th, after 1 wrong note\.$/);
+    });
+
+    test('is off for both notes of a shape on the map, and for the notes of the other side', async ({ page, isMobile }) => {
+      await round(page, ['7/1'], 'acoustic');
+      await decide(page);
+      await expect(listening(page)).toBeVisible();
+      const question = (await page.locator('#ask').textContent())!;
+      await hears(page, () => page.locator('#plank-0 .nk-mark[data-at="1-10"]').click()); // the very interval it asks for
+      await expect(listening(page)).toBeHidden();
+      await says(page, /^Turning the microphone on\.$/);
+      await decide(page);
+      await expect(listening(page)).toBeVisible();
+      await page.clock.runFor(2000);
+      expect(await pretend(page, (w) => w.played)).toEqual([false, false]);
+      await expect(page.locator('#ask')).toHaveText(question);
+      await expect(sub(page)).toHaveText('Listening. Let the note ring.');
+
+      if (isMobile) return; // phones put the switch away during a round
+      await page.getByRole('radio', { name: 'Notes', exact: true }).check({ force: true });
+      await expect(listening(page)).toBeHidden();
+      expect(await live(page)).toEqual(['ended', 'ended']);
+    });
+  });
 });
 
 test.describe('in two tabs', () => {
@@ -683,7 +779,7 @@ test.describe('in two tabs', () => {
     const other = await context.newPage();
     await other.goto('tools/fretboard-trainer/');
     await other.getByRole('button', { name: 'Start over' }).click();
-    await other.getByRole('button', { name: 'Yes, erase my progress' }).click();
+    await other.getByRole('button', { name: 'Yes, erase my note progress' }).click();
     await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
     await expect(page.locator('#count-unmet')).toHaveText('72');
     expect(errors).toEqual([]);
@@ -788,6 +884,36 @@ test('shows the button of the first spot on a phone that lies on its side', asyn
     await expect(page.locator('#ask')).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('button', { name: 'Got it, test me' }), `${width} by ${height}`).toBeInViewport({ ratio: 1 });
   }
+});
+
+test('shows that button also after the page was scrolled a little, or came in slowly', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  const button = page.getByRole('button', { name: 'Got it, test me' });
+  const scroll = (to: number) => page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), to);
+  const expectAll = async (when: string) => {
+    await expect(button, when).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#ask'), when).toBeInViewport({ ratio: 1 });
+  };
+  await page.setViewportSize({ width: 331, height: 667 });
+  await page.reload();
+  await expect(button).toBeVisible();
+  await scroll(10);
+  await page.setViewportSize({ width: 667, height: 331 });
+  await expectAll('turned');
+
+  // the browser puts a page that is loaded again back where it stood
+  await scroll(24);
+  await page.reload();
+  await expectAll('loaded again');
+
+  // and it does so only once everything is there, the letters too
+  await scroll(0);
+  await page.route(/\.woff2/, async (route) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await route.continue().catch(() => {});
+  });
+  await page.reload();
+  await expectAll('loaded slowly');
 });
 
 test('keeps every button between two rounds on a narrow screen', async ({ page, isMobile }) => {

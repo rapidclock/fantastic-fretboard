@@ -258,6 +258,17 @@ describe('extra practice', () => {
     expect(e.met()).toHaveLength(8);
   });
 
+  it('adds as many as are set now, also after a day with more of them', () => {
+    e.state.set.per = 10;
+    finishDay();
+    e.state.set.per = 2;
+    expect(e.lessonSize()).toEqual({ size: 2, isExtra: true });
+    e.startLesson();
+    expect(e.newLeft()).toBe(2);
+    finishDay();
+    expect(e.met()).toHaveLength(12);
+  });
+
   it('asks a spot the learner already knew only once, and does not count it as new', () => {
     const n = e.next();
     if (n.view !== 'intro') throw new Error('expected an introduction');
@@ -265,6 +276,17 @@ describe('extra practice', () => {
     expect(e.newLeft()).toBe(4);
     e.grade(n.id, true, 1000, 'name');
     expect(e.state.it[n.id]).toMatchObject({ lv: 2, need: 0 });
+  });
+
+  it('gives no head start to one that the learner thought they knew, whenever it is finished', () => {
+    for (const [id, days] of [['0-0', 0], ['0-5', 1]] as const) {
+      e.meet(id, true);
+      e.grade(id, false, 1000, 'name');
+      t.wait(days);
+      e.refreshDay();
+      while (e.pending(id)) e.grade(id, true, 1000, 'name');
+      expect(e.state.it[id], `after ${days} days`).toMatchObject({ lv: 1, due: t.world.day(1) });
+    }
   });
 });
 
@@ -306,8 +328,8 @@ describe('saved progress', () => {
     const r = only('0-0');
     here.it = { '0-0': { ...r, u: 20, lv: 3 }, '0-5': { ...r, u: 5, lv: 1 } };
     backup.it = { '0-0': { ...r, u: 10, lv: 1 }, '0-5': { ...r, u: 9, lv: 2 }, '0-7': { ...r, u: 1 } };
-    const { state, restored } = mergeBackup(here, backup);
-    expect(restored).toBe(2);
+    const { state, spots, shapes } = mergeBackup(here, backup);
+    expect([spots, shapes]).toEqual([2, 0]);
     expect([state.it['0-0'].lv, state.it['0-5'].lv, '0-7' in state.it]).toEqual([3, 2, true]);
   });
 

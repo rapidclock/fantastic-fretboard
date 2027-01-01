@@ -39,7 +39,7 @@ export const tools: readonly SitePage[] = [
   {
     slug: 'fretboard-trainer',
     name: 'Fretboard Trainer',
-    summary: 'A few new spots a day, brought back over the following weeks until you can name each one in under three seconds. It asks, you answer, and it keeps track.',
+    summary: 'Learn every note on the neck, or where each interval lies, a few at a time. It asks, you answer, and it brings each one back over the following weeks.',
     locked: true,
   },
   {

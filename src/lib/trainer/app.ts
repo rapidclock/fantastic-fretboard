@@ -1,45 +1,43 @@
-/** The trainer's page: questions, answers, the progress map and settings. */
+/**
+ * The trainer's page: questions, answers, the progress map and settings. It
+ * shows the notes or the intervals. What is different about them is in their
+ * courses, and each has an engine with a memory of its own.
+ */
 import { downloadBackup } from './backup';
-import { Engine, ORDER, parse, PLAY_GOAL_MS, STEPS, type Kind, type Saved, type Settings, type SpotId } from './engine';
-import { hints } from './hints';
+import type { Board, Choice, Course, Headline, MapItem, Place, Question, Said, Side } from './course';
+import { Engine, PLAY_GOAL_MS, realWorld, type Kind, type Saved, type Settings, type SpotId } from './engine';
+import { intervals } from './intervals';
+import { mapOfNotes, notes } from './notes';
 import { listen, type Heard, type Listener } from './pitch';
-import { isSame, load, mergeBackup, mergeDevices, parseState, rememberMicrophone, save, wantsMicrophone } from './storage';
+import { drawPlank, marksOn, PLANKS } from './planks';
+import { inWords, isSame, load, mergeBackup, mergeDevices, parseState, placesOf, rememberMicrophone, save, wantsMicrophone } from './storage';
 import type { SyncResult } from './sync';
-import { isSounding, play, preload, silence, wakeAudio } from '../audio';
-import { drawNeck, geometry, type Mark, type MarkKind, type NeckOptions } from '../neck';
+import { isSounding, play, preload, silence, wakeAudio, whenAudible, type Voice } from '../audio';
+import { voiceFor, type Spot } from '../intervals/hear';
+import { drawNeck, geometry, type NeckOptions } from '../neck';
+import { arrowBetween, drawPair, outlineOf } from '../neck-pair';
 import { swing } from '../pluck-motion';
 import { isShort, isTall } from '../screen';
-import { fullName, isNatural, midiAt, pitchClassAt, placeName, spokenName, STRING_NAMES } from '../theory';
+import { midiAt } from '../theory';
 
 type View = 'start' | 'intro' | 'question' | 'right' | 'miss' | 'self' | 'length' | 'end' | 'done';
-type Board = Pick<NeckOptions, 'marks' | 'litString' | 'press'>;
-/** What a wrong or unusual answer was, to show it beside the right one. */
-interface Said {
-  fret?: number;
-  name?: string;
-  twelfth?: boolean;
-  self?: boolean;
-  /** Played on their own guitar, and heard by the microphone. */
-  heard?: boolean;
-}
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const labelAt = (s: number, f: number): string | [string, string] => {
-  const name = fullName(pitchClassAt(s, f));
-  return name.length === 1 ? name : (name.split(' / ') as [string, string]);
-};
-const nameAt = (s: number, f: number) => fullName(pitchClassAt(s, f));
 /** "Jan 30", for a day written as 2027-01-30. */
 const dayName = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-/** What the map says about a spot that was met, missed and so on. */
+/** What the map says about one that was met, missed and so on. */
 const STATES = { unmet: 'not met yet', met: 'coming back', locked: 'locked in' } as const;
 
 const BY_HAND = 'Say it, play it, then check.';
 const TURNING_ON = 'Turning the microphone on.';
-/** Steps from a note up to its overtones, the second to the sixth. */
-const UNDERTONES = [12, 19, 24, 28, 31];
+const COURSES: Record<Side, Course> = { notes, intervals };
+/** How long after its root an interval's note sounds, in milliseconds. */
+const GAP = 360;
+/** How long something new stays in one place before it moves on to the next. */
+const STAY = 2300;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export interface TrainerOptions {
   state: Saved;
@@ -60,10 +58,17 @@ export interface Trainer {
 }
 
 export function startTrainer({ state, place, onChange, onPause }: TrainerOptions): Trainer {
-  const engine = new Engine(state);
+  let all = state;
+  const engines: Record<Side, Engine> = { notes: new Engine(all), intervals: new Engine(all.iv, realWorld, intervals) };
+  /** What is practiced. It always opens with the notes. */
+  let side: Side = 'notes';
+  let engine = engines[side];
+  let course = COURSES[side];
   let view: View = 'start';
   let current: SpotId | null = null;
   let kind: Kind = 'name';
+  /** Where the current one is asked for, or shown. */
+  let where: Place = [];
   let askedAt = 0;
   /** False when the page was hidden during a question, so its time means nothing. */
   let timed = true;
@@ -72,6 +77,12 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   let paused = false;
   let title = '';
   let advance: ReturnType<typeof setTimeout> | undefined;
+  /** The next place of something new. */
+  let touring: ReturnType<typeof setTimeout> | undefined;
+  /** The note that follows its root. */
+  let second: ReturnType<typeof setTimeout> | undefined;
+  /** Counts presses, so that a pair that had to wait for its recordings stays silent after a newer one. */
+  let plucks = 0;
   let ear: Listener | null = null;
   /** Counts requests for the microphone, so that one answered too late is turned off again. */
   let earRequest = 0;
@@ -84,7 +95,9 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   let pause: ReturnType<typeof setTimeout> | undefined;
   let board: Board = {};
 
-  const settings = () => engine.state.set;
+  const asked = (): Question => ({ id: current!, kind, place: where });
+  /** What is set for this side, with the sound and the hand that both share. */
+  const settings = (): Settings => ({ ...all.set, ...engine.state.set });
   let online: SyncResult = 'saved';
   /** False when the browser refuses to keep a copy, as in some private windows. */
   let kept = true;
@@ -103,7 +116,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
           }`,
     );
   const keepHere = () => {
-    kept = save(place, engine.state);
+    kept = save(place, all);
     sayHowSaved();
   };
   const keep = () => {
@@ -118,12 +131,17 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   let room = 0;
   /** True once the learner has started, until they stop: phones then hide the site header to make room. */
   let started = false;
+  /** False until the page has shown where they are. */
+  let isOpen = false;
+  /** True while the page is scrolled past the site header, because the very first one has no room below it. */
+  let isPast = false;
 
   function sizeFor(svg: SVGSVGElement): Partial<NeckOptions> {
     const width = Math.round(svg.getBoundingClientRect().width) || 1100;
     const forBoard = svg === boardSvg;
-    if (!isTall()) return { width, across: forBoard && isShort() ? Math.max(120, room - 28) : undefined };
-    const length = forBoard ? Math.max(board.press ? 300 : 200, Math.min(600, room)) : 560;
+    // on its side, a phone gets a neck that is hard to read only where everything then fits
+    if (!isTall()) return { width, across: forBoard && isShort() ? (room - 28 < 104 ? 120 : room - 28) : undefined };
+    const length = forBoard ? Math.max(board.press === 'frets' ? 300 : 200, Math.min(600, room)) : 560;
     // on a short screen, even the frets out so that the last ones can still be tapped
     const taper = [12, 18, 30, 60].find((t) => {
       const widths = Array.from({ length: 13 }, (_, i) => 2 ** (-i / t));
@@ -131,30 +149,45 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     });
     return { width, tall: true, length, taper: taper ?? 1000 };
   }
-  function draw(svg: SVGSVGElement, o: Board): NeckOptions {
+  /** What each neck was drawn with, for the strings to swing. */
+  const drawn = new Map<SVGSVGElement, NeckOptions>();
+  function draw(svg: SVGSVGElement, { pair, ...o }: Board): void {
     const options: NeckOptions = { id: svg.id, width: 1100, lefty: settings().hand === 'l', ...sizeFor(svg), ...o };
     const { inner, width, height } = drawNeck(options);
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.style.height = `${height}px`;
     noteFocus();
     svg.innerHTML = inner;
-    return options;
+    drawn.set(svg, options);
+    const [from, to] = pair?.map((spot) => outlineOf(svg, spot)) ?? [];
+    if (from && to) drawPair(svg, arrowBetween(from, to, 6));
   }
-  let drawn: NeckOptions = { id: 'board', width: 1100 };
-  let mapDrawn = drawn;
-  const showMap = () => {
-    mapDrawn = draw(mapSvg, { marks: allMarks(), press: 'spots' });
-  };
+  const planks = PLANKS.map((_, i) => $<SVGSVGElement>(`plank-${i}`));
+  function showMap() {
+    const known = (id: SpotId) => ({ kind: engine.stateOf(id), how: STATES[engine.stateOf(id)] });
+    if (side === 'notes') return draw(mapSvg, { marks: mapOfNotes(known), press: 'spots' });
+    const tall = isTall();
+    const lefty = settings().hand === 'l';
+    const { paddingLeft, paddingRight, columnGap } = getComputedStyle($('planks'));
+    const room = $('planks').clientWidth - [paddingLeft, paddingRight, columnGap].reduce((sum, px) => sum + (parseFloat(px) || 0), 0);
+    for (const [i, plank] of PLANKS.entries()) {
+      const worded = tall && i % 2 === (lefty ? 1 : 0);
+      planks[i].parentElement!.classList.toggle('worded', worded);
+      drawn.set(planks[i], drawPlank(planks[i], plank, marksOn(plank, known), { room, tall, lefty, worded }));
+    }
+  }
   const show = (o: Board) => {
     board = o;
-    drawn = draw(boardSvg, o);
+    draw(boardSvg, o);
   };
   /** On a phone, give the neck whatever height the question and answers leave. */
   function fit() {
     fitAsk();
     if (practice.classList.contains('resting')) return;
     const small = isTall() || isShort();
-    const around = practice.offsetHeight - boardSvg.getBoundingClientRect().height + (practice.getBoundingClientRect().top + scrollY);
+    const { top } = practice.getBoundingClientRect();
+    const above = isPast || Math.abs(top) < 1 ? 0 : top + scrollY; // the site's own header, unless it has been scrolled away
+    const around = practice.offsetHeight - boardSvg.getBoundingClientRect().height + above;
     const next = small ? innerHeight - around - 4 : 0;
     if (Math.abs(next - room) > 2) {
       room = next;
@@ -166,16 +199,6 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     practice.classList.toggle('resting', on);
     if (on) onPause();
   }
-  const markFor: Record<ReturnType<Engine['stateOf']>, MarkKind> = { unmet: 'unmet', met: 'met', locked: 'locked' };
-  const allMarks = (): Mark[] => {
-    const marks: Mark[] = [];
-    for (let s = 0; s < 6; s++)
-      for (let f = 0; f < 13; f++) {
-        const state = engine.stateOf(`${s}-${f % 12}`);
-        marks.push({ string: s, fret: f, kind: markFor[state], label: labelAt(s, f), spoken: `${spokenName(pitchClassAt(s, f))}, ${placeName(s, f)}, ${STATES[state]}` });
-      }
-    return marks;
-  };
 
   /* ---------- words ---------- */
   const ask = (t: string) => {
@@ -184,10 +207,10 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     fitAsk();
   };
   /** "Play F on the A string". Notes and strings share their letters, so each has a look of its own. */
-  const askAbout = (what: string, note: string, string: number) => {
-    const part = (className: string, textContent: string) => Object.assign(document.createElement('span'), { className, textContent });
+  const askAbout = ({ text, what, look = 'the-note', before, strings }: Headline) => {
+    const part = (className: string, textContent?: string) => (textContent ? [' ', Object.assign(document.createElement('span'), { className, textContent })] : []);
     $('ask').className = 'about';
-    $('ask').replaceChildren(what, ...(note ? [' ', part('the-note', note)] : []), ' on the ', part('the-string', `${STRING_NAMES[string]} string`));
+    $('ask').replaceChildren(text, ...part(look, what), before ? ` ${before}` : '', ...part('the-string', strings));
     fitAsk();
   };
   /** Keeps the question on one line: a glance has to be enough. */
@@ -195,8 +218,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const line = $('ask');
     line.style.removeProperty('--fit');
     if (!line.classList.contains('about')) return;
-    const fits = line.clientWidth / line.scrollWidth;
-    if (fits < 1) line.style.setProperty('--fit', String(Math.max(0.6, fits * 0.99)));
+    // more than once where needed: some systems round every letter to whole pixels, so smaller ones don't shrink evenly
+    for (let fit = 1, again = 3; again && fit > 0.6 && line.scrollWidth > line.clientWidth; again--) {
+      fit = Math.max(0.6, ((fit * line.clientWidth) / line.scrollWidth) * 0.99);
+      line.style.setProperty('--fit', String(fit));
+    }
   }
   const sub = (t: string, aside = '') => {
     $('sub').textContent = t;
@@ -236,8 +262,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       const find = (q: string) => practice.querySelector<HTMLElement>(q);
       const next =
         view === 'question' && kind === 'find' ? find(`.nk-press[data-f="${lost.f ?? 0}"]`)
-        : view === 'question' && kind === 'name' ? (find(`#answers [data-pc="${lost.pc}"]`) ?? find('#answers button'))
-        : (find('#actions .go') ?? find('#actions button'));
+        : view === 'question' && kind === 'name' ? (find(`#answers [data-key="${lost.key}"]`) ?? find('#answers button'))
+        : ((view === 'intro' && lost.s ? find(`.nk-press[data-s="${lost.s}"][data-f="${lost.f}"]`) : null) ?? find('#actions .go') ?? find('#actions button'));
       if (next?.matches('.nk-press')) {
         find('.nk-press[tabindex="0"]')?.setAttribute('tabindex', '-1');
         next.setAttribute('tabindex', '0');
@@ -247,23 +273,22 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     lost = null;
   }
 
-  function controls(buttons: Button[], notes: number[] = []) {
+  function controls(buttons: Button[], choices: Choice[] = []) {
     noteFocus();
     const answers = $('answers');
-    const all = engine.hasSharpsOrFlats();
-    practice.classList.toggle('all', all);
+    practice.classList.toggle('all', course.choices(engine.met()).length > 7);
     answers.replaceChildren(
-      ...notes.map((pc) => {
+      ...choices.map(({ key, html, spoken, look, shortcut }) => {
         const b = document.createElement('button');
-        b.className = 'btn note';
-        b.dataset.pc = String(pc);
-        b.setAttribute('aria-label', spokenName(pc));
-        if (isNatural(pc)) b.setAttribute('aria-keyshortcuts', fullName(pc));
-        for (const part of fullName(pc).split(' / ')) b.append(Object.assign(document.createElement('span'), { textContent: part }));
+        b.className = `btn note${look ? ` ${look}` : ''}`;
+        b.dataset.key = String(key);
+        b.setAttribute('aria-label', spoken);
+        if (shortcut) b.setAttribute('aria-keyshortcuts', shortcut);
+        b.innerHTML = html;
         return b;
       }),
     );
-    answers.hidden = !notes.length;
+    answers.hidden = !choices.length;
     $('actions').replaceChildren(
       ...buttons.map(({ text, act, go }) => {
         const b = document.createElement('button');
@@ -304,10 +329,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       case 'question': {
         const unsure = { text: "I don’t know", act: 'unsure' };
         if (kind === 'find') return controls([unsure]);
-        if (kind === 'name') {
-          const all = engine.hasSharpsOrFlats();
-          return controls([unsure], [9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8].filter((pc) => all || isNatural(pc)));
-        }
+        if (kind === 'name') return controls([unsure], course.choices(engine.met()));
         const on = ear || pause !== undefined || (asking && earWanted);
         const canHear = !asking && !!navigator.mediaDevices?.getUserMedia;
         return controls([
@@ -327,6 +349,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const { classList } = document.documentElement;
     const before = classList.contains('practicing');
     const begins = classList.toggle('practicing', active && started && view !== 'length') && !before;
+    classList.toggle('opening', view === 'intro' && !started); // phones have no room yet for the kinds of question
     const n = engine.spotsLeft();
     const { run } = engine;
     $('left').textContent = run
@@ -335,12 +358,32 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
         : `${run.done}${run.n ? ` of ${run.n}` : ''} done, ${run.ok} right`
       : ['done', 'end', 'length'].includes(view) || !n
         ? ''
-        : `${plural(n, 'spot')} to go${engine.lesson ? '' : ' today'}`;
+        : `${plural(n, course.one)} to go${engine.lesson ? '' : ' today'}`;
+    isPast &&= view === 'intro' && !started;
     fit();
-    // on a phone the top bar has just gone, and the question with it if the page was scrolled
-    if (begins && $('ask').getBoundingClientRect().top < 0) practice.scrollIntoView({ behavior: 'instant' });
-    // on one that lies on its side, the button of the very first spot would be below the screen
-    if (view === 'intro' && !started && !scrollY && $('low').getBoundingClientRect().bottom > innerHeight && practice.offsetHeight <= innerHeight) practice.scrollIntoView({ behavior: 'instant' });
+    // on a phone the top bar has just gone and everything fits, but whoever had scrolled down to the button would miss the question
+    if (begins && (isTall() || isShort() || $('ask').getBoundingClientRect().top < 0)) practice.scrollIntoView({ behavior: 'instant' });
+    passHeader();
+  }
+  /** After the screen has changed its shape, as a phone's does when it is turned. */
+  function fitAgain() {
+    if (isPast) {
+      isPast = false;
+      if (practice.getBoundingClientRect().bottom > innerHeight / 2) scrollTo({ top: 0, behavior: 'instant' });
+    }
+    fit();
+    passHeader();
+  }
+  /** Where the button of the very first one would be below the screen, as on a phone that lies on its side, all of it fits without the site's header. */
+  function passHeader() {
+    if (view !== 'intro' || started) return;
+    const { top } = practice.getBoundingClientRect();
+    const endOf = (id: string) => $(id).getBoundingClientRect().bottom;
+    // the header is gone already, or they are reading further down; or everything is in view; or the button wouldn't be without the header either
+    if (top < 1 || endOf('low') <= innerHeight || endOf('actions') - top > innerHeight) return;
+    isPast = true;
+    fit();
+    practice.scrollIntoView({ behavior: isOpen && !calm() ? 'smooth' : 'instant' });
   }
 
   /* ---------- a round ---------- */
@@ -348,8 +391,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
    * Sounds a note. If the microphone was on, it goes off for it: the note is
    * kept short, and listening goes on after it.
    */
-  const sound = (s: number, f: number) => {
-    const { snd } = settings();
+  const sound = ([s, f]: Spot, snd: Voice = settings().snd) => {
     const listening = !!ear || pause !== undefined;
     if (listening && snd !== 'off') hush();
     let started = false;
@@ -365,10 +407,57 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     };
     wait();
   };
-  const pluck = (s: number, f: number) => {
-    sound(s, f);
-    swing(boardSvg, geometry(drawn), s, f);
+  const swingOn = (svg: SVGSVGElement, [s, f]: Spot) => {
+    const o = drawn.get(svg)!;
+    swing(svg, geometry(o), s, f, o.firstFret);
   };
+  /** Sounds what is in a place: a note, or a root and then its interval. */
+  function pluck([first, then]: Place, svg = boardSvg) {
+    const mine = ++plucks;
+    clearTimeout(second);
+    const one = (spot: Spot, snd?: Voice) => {
+      sound(spot, snd);
+      swingOn(svg, spot);
+    };
+    if (!then) return one(first);
+    const { snd } = settings();
+    // both recordings first, and the speakers awake: otherwise the two could sound in the wrong order, or together
+    void (snd === 'acoustic' ? voiceFor([first, then]) : whenAudible()).then((voice) => {
+      if (mine !== plucks) return;
+      one(first, voice ?? snd);
+      second = setTimeout(one, GAP, then, voice ?? snd);
+    });
+  }
+  /** Stays where it is, and leaves out the note that was still to come. */
+  const stopTour = () => {
+    plucks++;
+    clearTimeout(touring);
+    clearTimeout(second);
+  };
+  /** Moves the marks from where they were to where they are now, and gives how long that takes. */
+  function slide(from: Place): number {
+    if (calm()) return 0;
+    const g = geometry(drawn.get(boardSvg)!);
+    const point = ([s, f]: Spot) => g.toPoint(g.cellCenter(f), g.strings[s]);
+    where.forEach((spot, i) => {
+      const [[x, y], [x0, y0]] = [point(spot), point(from[i])];
+      boardSvg
+        .querySelector(`.nk-mark[data-at="${spot.join('-')}"]`)
+        ?.animate([{ transform: `translate(${x0 - x}px, ${y0 - y}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
+    });
+    boardSvg.querySelector('.pair')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], { duration: 580 });
+    return 460;
+  }
+  /** Shows something new in a place, coming from another. */
+  function present(to: Place, from?: Place) {
+    where = to;
+    show(course.present(current!, to));
+    plucks++;
+    clearTimeout(second);
+    const wait = from ? slide(from) : 0;
+    if (wait) second = setTimeout(pluck, wait, to);
+    else pluck(to);
+  }
 
   function next(): void {
     const { run } = engine;
@@ -376,6 +465,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     paused = false;
     title = '';
     clearTimeout(advance);
+    stopTour();
     hush();
     slips = 0;
     tip('');
@@ -383,33 +473,37 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (chosen.view === 'done') {
       if (engine.lesson) {
         engine.lesson = null;
-        title = 'New spots learned';
+        title = `New ${course.one}s learned`;
       }
       return home();
     }
     view = chosen.view;
     current = chosen.id;
-    const [s, f] = parse(current);
     kind = view === 'question' ? engine.kindFor(current) : 'find';
     practice.classList.toggle('naming', kind === 'name');
     practice.classList.toggle('pressing', view === 'question' && kind === 'find');
     rest(false);
-    if (settings().snd === 'acoustic') preload(s, f);
+    const ready = (places: readonly Place[]) => settings().snd === 'acoustic' && places.flat().forEach((spot) => void preload(...spot));
     if (view === 'intro') {
-      askAbout('New spot:', nameAt(s, f), s);
-      sub(f ? `Fret ${f}.` : 'Played open.');
-      tip(...hints(s, f));
-      show({ marks: [{ string: s, fret: f, kind: 'hit', label: labelAt(s, f) }] });
-      pluck(s, f);
+      const { ask, sub: line, tips } = course.introduce(current, engine.met());
+      const places = course.tour(current);
+      ready(places);
+      askAbout(ask);
+      sub(line);
+      tip(...tips);
+      const visit = (i: number) => {
+        present(places[i], places[i - 1]);
+        if (i) giveFocus();
+        if (i + 1 < places.length && !calm()) touring = setTimeout(visit, STAY, i + 1);
+      };
+      visit(0);
     } else {
-      if (kind === 'name') {
-        askAbout('Name this note', '', s);
-        sub('Pick its name below.', f ? `It is at fret ${f}.` : 'It is the open string.');
-      } else {
-        askAbout(kind === 'find' ? 'Find' : 'Play', nameAt(s, f), s);
-        sub(kind === 'find' ? 'Press its fret.' : earWanted ? '' : BY_HAND);
-      }
-      show(kind === 'name' ? { marks: [{ string: s, fret: f, kind: 'hit', label: '?' }] } : { litString: s, press: kind === 'find' ? 'frets' : null });
+      where = course.placeFor(current, engine.state.it[current].n, where);
+      ready([where]);
+      const { ask, sub: line, aside, board } = course.ask(asked(), earWanted ? '' : BY_HAND);
+      askAbout(ask);
+      sub(line, aside);
+      show(board);
       askedAt = performance.now();
       timed = !document.hidden;
     }
@@ -422,31 +516,26 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   function answer(ok: boolean, said: Said | null, ms: number | null = elapsed()) {
     if ((view !== 'question' && view !== 'self') || !current) return;
     hush();
-    const [s, f] = parse(current);
     const slow = engine.grade(current, ok, ms, kind, slips);
     keep();
-    const marks: Mark[] = [{ string: s, fret: f, kind: 'hit', label: labelAt(s, f) }];
-    if (said?.twelfth) marks.push({ string: s, fret: 12, kind: 'hit', label: labelAt(s, f) });
-    if (!ok && said?.fret != null) marks.push({ string: s, fret: said.fret, kind: 'bad', label: labelAt(s, said.fret) });
-    show({ marks, litString: kind === 'name' ? null : s });
-    if (said?.heard) swing(boardSvg, geometry(drawn), s, f); // their own guitar is still ringing
-    else pluck(s, f);
+    show(course.answered(asked(), ok, said));
+    if (said?.heard) swingOn(boardSvg, where.at(-1)!); // their own guitar is still ringing
+    else pluck(where);
     paint();
+    const words = course.verdict(asked(), ok, said);
     if (ok) {
       view = 'right';
       const goal = kind === 'play' ? PLAY_GOAL_MS / 1000 : 3;
-      sub(slips ? `Right, ${nameAt(s, f)}, after ${plural(slips, 'wrong note')}.` : `Right, ${nameAt(s, f)}${ms != null ? ` in ${seconds(ms)}` : ''}.${slow ? ` Aim for under ${goal} s.` : ''}`);
+      sub(slips ? `Right, ${words}, after ${plural(slips, 'wrong note')}.` : `Right, ${words}${ms != null ? ` in ${seconds(ms)}` : ''}.${slow ? ` Aim for under ${goal} s.` : ''}`);
       noteFocus();
       for (const b of $('low').querySelectorAll('button')) b.disabled = true;
       status();
-      advance = setTimeout(next, kind === 'play' || slow ? 1500 : 950);
+      advance = setTimeout(next, (kind === 'play' || slow ? 1500 : 950) + (said?.heard ? 0 : GAP * (where.length - 1)));
     } else {
       view = 'miss';
       practice.classList.remove('pressing'); // what comes below the neck now needs its room
-      const place = f ? `fret ${f}` : 'the open string';
-      if (kind === 'name') sub(`${said?.name ? `Not ${said.name}. ` : ''}This is ${nameAt(s, f)}, ${place}.`);
-      else sub(`${said?.name ? `That was ${said.name}. ` : ''}${nameAt(s, f)} is ${place}.`);
-      tip(...hints(s, f));
+      sub(words);
+      tip(...course.tips(current));
       buttons();
       $('actions').querySelector('button')?.focus({ preventScroll: true });
     }
@@ -455,8 +544,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   function choose() {
     view = 'length';
     ask('How many?');
-    sub("Extra practice on the spots you’ve met.");
-    tip('You can stop at any time. A spot you miss comes back until you get it right.');
+    sub(`Extra practice on the ${course.one}s you’ve met.`);
+    tip(`You can stop at any time. A ${course.one} you miss comes back until you get it right.`);
     rest(true);
     buttons();
   }
@@ -465,17 +554,15 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const run = engine.run!;
     engine.run = null;
     clearTimeout(advance);
+    stopTour();
     hush();
     if (!run.done) return home();
     view = 'end';
     const n = engine.owed();
-    const missed = run.miss.map((id) => {
-      const [s, f] = parse(id);
-      return `${nameAt(s, f)} on the ${STRING_NAMES[s]} string`;
-    });
+    const missed = run.miss.map(course.titleOf);
     ask(`${run.ok} of ${run.done} right`);
-    sub(n ? `${plural(n, 'spot')} still to do today.` : missed.length ? 'You got back every spot you missed.' : 'Nothing missed.');
-    tip(missed.length ? `To look over: ${missed.slice(0, 3).join(', ')}${missed.length > 3 ? `, and ${missed.length - 3} more` : ''}.` : '');
+    sub(n ? `${plural(n, course.one)} still to do today.` : missed.length ? `You got back every ${course.one} you missed.` : 'Nothing missed.');
+    tip(missed.length ? `To look over: ${missed.slice(0, 3).join(course.between)}${missed.length > 3 ? `${course.between}and ${missed.length - 3} more` : ''}.` : '');
     started = false;
     rest(true);
     buttons();
@@ -486,6 +573,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       lost = {}; // the button is about to disappear
       $('stop').blur();
     }
+    stopTour();
     if (view === 'length') return home();
     if (engine.run) return finish();
     clearTimeout(advance);
@@ -501,7 +589,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     view = 'done';
     const n = engine.dueTomorrow();
     ask('Done for today');
-    sub(n ? `${plural(n, 'spot')} come${n === 1 ? 's' : ''} back tomorrow.` : 'Nothing is due tomorrow.');
+    sub(n ? `${plural(n, course.one)} come${n === 1 ? 's' : ''} back tomorrow.` : 'Nothing is due tomorrow.');
     const day = engine.nextDue();
     tip(n ? 'Sleep on it, and let those be the first thing you play.' : day ? `The next ones come back on ${dayName(day)}.` : '');
     started = false;
@@ -513,6 +601,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     hush();
     engine.refreshDay();
     clearTimeout(advance);
+    stopTour();
     engine.run = null;
     started = false;
     if (!engine.met().length && !paused) return next();
@@ -522,10 +611,33 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     view = 'start';
     tip('');
     ask(title || (paused ? 'Stopped for now' : 'Ready for today?'));
-    const line = [due ? `${plural(due, 'spot')} to bring back` : '', fresh ? `${fresh} new` : ''].filter(Boolean).join(' and ');
+    const line = [due ? `${plural(due, course.one)} to bring back` : '', fresh ? `${fresh} new` : ''].filter(Boolean).join(' and ');
     sub(`${line}.`);
     rest(true);
     buttons();
+  }
+
+  /** Changes between the notes and the intervals. Each goes on where it was, and a round that is going ends. */
+  function turn(to: Side): void {
+    clearTimeout(advance);
+    stopTour();
+    hush();
+    silence();
+    engine.run = null;
+    engine.lesson = null;
+    side = to;
+    engine = engines[side];
+    course = COURSES[side];
+    current = null;
+    paused = false;
+    title = '';
+    document.documentElement.dataset.side = side;
+    pressedThere = null;
+    $('map-say').replaceChildren(...mapWords);
+    askReset(false);
+    fields();
+    paint();
+    home();
   }
 
   /* ---------- hearing the guitar ---------- */
@@ -563,14 +675,16 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       if (!context) throw new Error('no audio');
       silence(); // or it would hear the page's own guitar
       soundSession('play-and-record');
-      const listener = await listen(context, heard, () => {
-        // the browser or the device turned the microphone off
+      const turnedOff = () => {
+        // by the browser or the device
         if (mine !== earRequest) return;
         wantEar(false);
         hush();
         sub('The microphone was turned off.');
         buttons();
-      });
+      };
+      const [first, then] = where;
+      const listener = await listen(context, heard, turnedOff, then && midiAt(...first)); // a root may ring on under its interval
       // the browser's question can stay open for a while: the learner may have stopped or moved on since
       if (mine !== earRequest) return listener.stop();
       asking = false;
@@ -610,27 +724,34 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     soundSession('playback');
   }
   /** Returns true once the note has been dealt with. */
-  function heard({ midi, sure, alone }: Heard): boolean {
+  function heard(note: Heard): boolean {
     if (view !== 'question' || kind !== 'play' || !current) return false;
-    const [s, f] = parse(current);
-    const above = midiAt(s, f) - midi;
-    if (!above) {
+    const what = course.hear(asked(), note);
+    if (what === 'right') {
       answer(true, { heard: true });
       return true;
     }
-    if (!sure || performance.now() - askedAt <= 500) return false;
-    // the right note over a string that still rings can sound like one much lower note
-    if (!alone && UNDERTONES.includes(above)) return false;
-    slips++;
-    const octaves = ['', 'an octave', 'two octaves', 'three octaves'][Math.abs(above) / 12];
-    sub(octaves ? `That ${nameAt(s, f)} is ${octaves} too ${above > 0 ? 'low' : 'high'}.` : `Heard ${fullName(midi % 12)}. Try again.`);
+    if (what === 'unsure' || performance.now() - askedAt <= 500) return false;
+    if (what === 'wrong') slips++;
+    sub(course.reply(asked(), note));
     return true;
   }
 
   /* ---------- progress and settings ---------- */
+  /** What to do with the map, until a spot on it is pressed. */
+  const mapWords = [...$('map-say').childNodes];
+  /** The steps of each course, as they stand in the page. */
+  const lines: Record<Side, NodeListOf<HTMLLIElement>> = { notes: document.querySelectorAll('#steps li'), intervals: document.querySelectorAll('#shape-steps li') };
+  /** What was last pressed on the map: the line below it tells how that goes. */
+  let pressedThere: MapItem | null = null;
+  function historyOf({ id, words }: MapItem): string {
+    const r = engine.state.it[id];
+    if (!r) return `${words} You haven’t met this one yet.`;
+    return `${words} Right ${r.k} of ${plural(r.n, 'time')}${r.rt ? `, typically in ${seconds(r.rt)}` : ''}. ${engine.pending(id) ? "It’s in today’s round." : `It comes back on ${dayName(r.due)}.`}`;
+  }
   function paint() {
     const count = { unmet: 0, met: 0, locked: 0 };
-    for (const id of ORDER) count[engine.stateOf(id)]++;
+    for (const id of course.order) count[engine.stateOf(id)]++;
     $('count-unmet').textContent = String(count.unmet);
     $('count-met').textContent = String(count.met);
     $('count-locked').textContent = String(count.locked);
@@ -640,32 +761,41 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       .sort((a, b) => a - b);
     $('count-time').textContent = times.length ? seconds(times[times.length >> 1]) : '–';
     showMap();
-    STEPS.forEach((ids, i) => {
-      const li = $('steps').children[i];
+    const line = pressedThere && historyOf(pressedThere);
+    if (line && $('map-say').textContent !== line) $('map-say').textContent = line;
+    course.steps.forEach((ids, i) => {
+      const li = lines[side][i];
       const met = ids.filter((id) => engine.stateOf(id) !== 'unmet').length;
       const locked = ids.filter((id) => engine.stateOf(id) === 'locked').length;
       li.querySelector('.tally')!.textContent = locked ? `${met} of ${ids.length} met, ${locked} locked in` : `${met} of ${ids.length}`;
       li.querySelector<HTMLElement>('.bar-met')!.style.width = `${(met / ids.length) * 100}%`;
       li.querySelector<HTMLElement>('.bar-locked')!.style.width = `${(locked / ids.length) * 100}%`;
     });
+    const every = course.order.length;
     const days = Math.ceil(count.unmet / settings().per);
     $('pace').textContent = count.unmet
-      ? `At ${settings().per} new spots a day, you’ll have met ${count.unmet === 72 ? 'all 72' : count.unmet === 1 ? 'the last one' : `the other ${count.unmet}`} in ${plural(days, 'practice day')}.`
-      : 'You have met all 72.';
+      ? `At ${settings().per} new ${course.one}s a day, you’ll have met ${count.unmet === every ? `all ${every}` : count.unmet === 1 ? 'the last one' : `the other ${count.unmet}`} in ${plural(days, 'practice day')}.`
+      : `You have met all ${every}.`;
   }
   function fields() {
     $<HTMLSelectElement>('per').value = String(settings().per);
     $<HTMLSelectElement>('snd').value = settings().snd;
     $<HTMLSelectElement>('hand').value = settings().hand;
     for (const r of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) r.checked = r.value === settings().mode;
+    for (const r of document.querySelectorAll<HTMLInputElement>('input[name="side"]')) r.checked = r.value === side;
   }
   const change = (s: Partial<Settings>) => {
-    Object.assign(settings(), s, { u: Math.max(Date.now(), settings().u + 1) });
+    const set = 'snd' in s || 'hand' in s ? all.set : engine.state.set;
+    Object.assign(set, s, { u: Math.max(Date.now(), set.u + 1) });
     keep();
   };
 
   /* ---------- events ---------- */
   $('stop').addEventListener('click', stop);
+  $('sides').addEventListener('change', (e) => {
+    wakeAudio();
+    turn((e.target as HTMLInputElement).value as Side);
+  });
   $('modes').addEventListener('change', (e) => {
     wakeAudio();
     change({ mode: (e.target as HTMLInputElement).value as Settings['mode'] });
@@ -673,18 +803,21 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (['question', 'self', 'right', 'miss'].includes(view)) next();
   });
   /*
-   * What is pressed gives its place to something else at once: another button, or
-   * the neck. The second half of a double click or double tap would press that,
-   * and so would a key that is held down.
+   * What is pressed gives its place to something else at once: another button, the
+   * neck, or the switch at the top. The second half of a double click or double
+   * tap would press that, and so would a key that is held down.
    */
   let pressed = { at: -1e4, x: 0, y: 0 };
   practice.addEventListener(
     'click',
     (e) => {
       const on = e.target as Element;
-      if (!e.detail || !on.closest('#low, #board, #stop')) return; // 0 is a key
+      if (!e.detail || !on.closest('#low, #board, #stop, .bar')) return; // 0 is a key
       const at = performance.now();
-      if (at - pressed.at < 500 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 30) return e.stopPropagation();
+      if (at - pressed.at < 500 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 30) {
+        e.preventDefault(); // the switch is a label, which passes a click on by itself
+        return e.stopPropagation();
+      }
       if (on.closest('#low button, #board .nk-press, #stop')) pressed = { at, x: e.clientX, y: e.clientY }; // one that just misses may be made good at once
     },
     true,
@@ -703,13 +836,12 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (!b || b.disabled) return;
     wakeAudio();
     if (!b.dataset.act?.match(/^(mix|listen|hush)$/)) started = true;
-    if (b.dataset.pc) return answerName(Number(b.dataset.pc));
+    if (b.dataset.key) return answerName(Number(b.dataset.key));
     act(b.dataset.act ?? '');
   });
-  function answerName(pc: number) {
+  function answerName(key: number) {
     if (view !== 'question' || kind !== 'name') return;
-    const [s, f] = parse(current!);
-    answer(pc === pitchClassAt(s, f), { name: fullName(pc) });
+    answer(...course.judge(asked(), key));
   }
   function act(what: string) {
     if (what === 'next') return next();
@@ -743,10 +875,10 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (what === 'show') {
       hush();
       selfTime = elapsed();
-      const [s, f] = parse(current!);
       view = 'self';
-      sub(`${f ? `Fret ${f}` : 'The open string'}. Did you play that one?`);
-      show({ litString: s, marks: [{ string: s, fret: f, kind: 'hit', label: labelAt(s, f) }] });
+      const { sub: line, board } = course.uncover(asked());
+      sub(line);
+      show(board);
       return buttons();
     }
     if (what === 'had') return answer(true, { self: true }, selfTime);
@@ -754,7 +886,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   }
 
   function onPress(svg: SVGSVGElement, fn: (el: SVGElement) => void) {
-    const target = (e: Event) => (e.target as Element).closest<SVGElement>('.nk-press');
+    const some = '.nk-press, .nk-mark[role="button"]';
+    const target = (e: Event) => (e.target as Element).closest<SVGElement>(some);
     svg.addEventListener('click', (e) => {
       const el = target(e);
       if (el) fn(el);
@@ -773,7 +906,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       const left = settings().hand === 'l' ? -1 : 1;
       const [ds, df] = isTall() ? [along * left, -across] : [across, along * left];
       const f = Number(el.dataset.f) + df;
-      const to = svg.querySelector<SVGElement>(el.dataset.s == null ? `.nk-press[data-f="${f}"]` : `.nk-press[data-s="${Number(el.dataset.s) + ds}"][data-f="${f}"]`);
+      const s = Number(el.dataset.s) + ds;
+      const at = (f: number) => svg.querySelector<SVGElement>(el.dataset.s == null ? `.nk-press[data-f="${f}"]` : `:is(${some})[data-s="${s}"][data-f="${f}"]`);
+      let to = at(f);
+      // where only the marks can be pressed, there are gaps between them: on to the nearest one
+      if (el.matches('.nk-mark')) for (let far = 1; far < 8 && !to; far++) to = df ? at(f + df * far) : (at(f - far) ?? at(f + far));
       if (!to) return;
       e.preventDefault();
       el.setAttribute('tabindex', '-1');
@@ -781,26 +918,33 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       to.focus();
     });
   }
+  const spotOf = ({ dataset: { s, f } }: SVGElement): Spot => [Number(s), Number(f)];
   onPress(boardSvg, (el) => {
+    if (view === 'intro') return move(spotOf(el));
     if (view !== 'question' || kind !== 'find') return;
     wakeAudio();
     started = true;
-    const tapped = Number(el.dataset.f);
-    const [s, f] = parse(current!);
-    answer(tapped % 12 === f, tapped === 12 && f === 0 ? { twelfth: true } : { fret: tapped, name: nameAt(s, tapped) });
+    answer(...course.tap(asked(), Number(el.dataset.f)));
   });
-  onPress(mapSvg, (el) => {
+  /** A press on the neck moves something new there. */
+  function move(spot: Spot) {
+    const to = course.moveTo(current!, spot);
+    if (!to) return;
     wakeAudio();
-    const s = Number(el.dataset.s);
-    const f = Number(el.dataset.f);
-    const r = engine.state.it[`${s}-${f % 12}`];
-    sound(s, f);
-    swing(mapSvg, geometry(mapDrawn), s, f);
-    const history = !r
-      ? "You haven’t met this one yet."
-      : `Right ${r.k} of ${plural(r.n, 'time')}${r.rt ? `, typically in ${seconds(r.rt)}` : ''}. ${engine.pending(`${s}-${f % 12}`) ? "It’s in today’s round." : `It comes back on ${dayName(r.due)}.`}`;
-    $('map-say').textContent = `${nameAt(s, f)}, ${placeName(s, f)}. ${history}`;
-  });
+    stopTour();
+    const from = where;
+    present(to, String(to) === String(from) ? undefined : from);
+    giveFocus();
+  }
+  for (const [part, svg] of [mapSvg, ...planks].entries())
+    onPress(svg, (el) => {
+      wakeAudio();
+      const { place, item } = course.onMap(spotOf(el), part - 1);
+      pluck(place, svg);
+      if (!item) return;
+      pressedThere = item;
+      $('map-say').textContent = historyOf(item);
+    });
 
   addEventListener('keydown', (e) => {
     const on = e.target as HTMLElement;
@@ -808,10 +952,10 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     // only for somebody who is at the question, not further down the page. Safari gives a button that was clicked no focus
     const { top, bottom } = $('low').getBoundingClientRect();
     if (!practice.contains(on) && !(on === document.body && bottom > 0 && top < innerHeight)) return;
-    if (view === 'question' && kind === 'name' && /^[a-g]$/i.test(e.key)) {
+    const key = view === 'question' && kind === 'name' ? course.keyOf(e) : null;
+    if (key != null) {
       wakeAudio();
-      const pc = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[e.key.toLowerCase()]!;
-      answerName(e.shiftKey ? (pc + 1) % 12 : pc);
+      answerName(key);
     } else if (e.key === 'Enter' && !['BUTTON', 'A', 'SUMMARY'].includes(on.tagName)) {
       const go = $('actions').querySelector<HTMLButtonElement>('.go');
       if (go) {
@@ -830,7 +974,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   $('snd').addEventListener('change', (e) => {
     change({ snd: (e.target as HTMLSelectElement).value as Settings['snd'] });
     wakeAudio();
-    sound(1, 0);
+    sound([1, 0]);
   });
   $('hand').addEventListener('change', (e) => {
     change({ hand: (e.target as HTMLSelectElement).value as Settings['hand'] });
@@ -859,7 +1003,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   });
 
   $('backup').addEventListener('click', () => {
-    const name = downloadBackup(engine.state, engine.today);
+    const name = downloadBackup(all, engine.today);
     say(`Saving your backup as ${name}. To bring it back later, choose Restore a backup.`);
   });
   const file = $<HTMLInputElement>('restore-file');
@@ -876,15 +1020,15 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       say("That file isn’t a trainer backup. Choose the .json file that Save a backup made.");
       return;
     }
-    const { state, restored } = mergeBackup(engine.state, backup);
-    engine.state = state;
+    const { state, ...restored } = mergeBackup(all, backup);
+    use(state);
     keep();
     engine.run = null;
     engine.lesson = null;
     hush();
     fields();
     paint();
-    say(restored ? `Restored ${plural(restored, 'spot')} from the backup.` : 'Everything in that backup is already here, or older than what is here.');
+    say(inWords(restored) ? `Restored ${inWords(restored)} from the backup.` : 'Everything in that backup is already here, or older than what is here.');
     paused = false;
     title = '';
     home();
@@ -910,15 +1054,21 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   });
   addEventListener('focus', checkDay);
   setInterval(checkDay, 30_000);
+  function use(state: Saved) {
+    all = state;
+    engines.notes.state = all;
+    engines.intervals.state = all.iv;
+  }
   /** Takes over progress from another tab or device, and keeps the question on screen here if it still makes sense. */
   function takeOver(state: Saved) {
     const turned = state.set.hand !== settings().hand;
-    engine.state = state;
+    const before = engine.met().length;
+    use(state);
     fields();
     if (turned) show(board);
     paint();
     const known = !!current && !!engine.state.it[current];
-    const erased = !engine.met().length;
+    const erased = !!before && !engine.met().length;
     if (erased) {
       hush();
       engine.lesson = null;
@@ -930,7 +1080,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     else status();
   }
   addEventListener('storage', (e) => {
-    if (e.key !== place || !e.newValue) return;
+    if (!e.key || !e.newValue || !placesOf(place).includes(e.key)) return;
     takeOver(load(place));
     onChange(); // the other tab may be closed before it saves
   });
@@ -945,7 +1095,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     fitAsk();
     if (practice.classList.contains('resting')) return;
     show(board);
-    fit();
+    fitAgain();
     giveFocus();
   }).observe(practice);
   let height = innerHeight;
@@ -953,22 +1103,29 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     // a phone browser's bars sliding in and out don't count
     if (Math.abs(innerHeight - height) > 100) {
       height = innerHeight;
-      fit();
+      fitAgain();
     }
   });
-  void document.fonts?.ready.then(fit);
+  const settle = () => {
+    fit();
+    passHeader();
+  };
+  void document.fonts?.ready.then(settle);
+  // a page that is loaded again is put back where it stood once all of it is there
+  if (document.readyState !== 'complete') addEventListener('load', () => setTimeout(settle), { once: true });
 
   fields();
   paint();
   keepHere();
   home();
+  isOpen = true;
 
   return {
-    state: () => engine.state,
+    state: () => all,
     adopt(theirs) {
       // answers given while it was on its way count too
-      const merged = mergeDevices(engine.state, theirs);
-      if (isSame(merged, engine.state)) return;
+      const merged = mergeDevices(all, theirs);
+      if (isSame(merged, all)) return;
       save(place, merged);
       takeOver(merged);
     },
