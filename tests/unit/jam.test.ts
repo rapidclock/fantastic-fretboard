@@ -104,6 +104,13 @@ describe('the chords of a jam', () => {
       }
     }
   });
+
+  it('get their shapes at once, even if there are 128 of them and no two are the same', () => {
+    const loop = Array.from({ length: 128 }, (_, i) => chordOn(i % 12, CHORD_TYPES[Math.floor(i / 12)].id));
+    const began = performance.now();
+    expect(shapesForLoop(loop, 'low').size).toBe(128);
+    expect(performance.now() - began, 'in milliseconds').toBeLessThan(2000);
+  });
 });
 
 describe('how long chords last', () => {
