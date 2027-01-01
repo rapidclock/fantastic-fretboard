@@ -202,7 +202,7 @@ export interface Found {
 
 const plain = (text: string) =>
   text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/(?<=\w)!(?=\w)/g, 'i') // P!nk
+    .replace(/(\w)!(?=\w)/g, '$1i') // P!nk. Safari before 16.4 can't read a page's script that looks back with (?<=)
     .replace(/&/g, ' and ').replace(/[-–—/]/g, ' ').replace(/[^\w ]/g, '').replace(/\s+/g, ' ').trim();
 
 const textOf = ({ song }: Use) => `${SONGS[song].title} ${SONGS[song].artist}`;
@@ -258,8 +258,8 @@ function readName(word: string): Typed | undefined {
 export function readChords(words: string): { chords: Typed[]; named: boolean } | undefined {
   const written = words.trim().replace(/♭/g, 'b').replace(/♯/g, '#').replace(/−/g, '-');
   // a minus after a root means minor in A-7, and in "A- F C G" where no chord has an m. Elsewhere it parts two chords
-  const minus = /[A-Ga-g][b#]?m(?!aj)/.test(written) ? /(?<![\w#])([A-Ga-g][b#]?)-(?=\d)/g : /(?<![\w#])([A-Ga-g][b#]?)-(?=\d|\s|$)/g;
-  const parts = written.replace(minus, '$1m').split(/[\s,|>→–—-]+/).filter(Boolean);
+  const minus = /[A-Ga-g][b#]?m(?!aj)/.test(written) ? /(^|[^\w#])([A-Ga-g][b#]?)-(?=\d)/g : /(^|[^\w#])([A-Ga-g][b#]?)-(?=\d|\s|$)/g;
+  const parts = written.replace(minus, '$1$2m').split(/[\s,|>→–—-]+/).filter(Boolean);
   const typed = parts.length === 1 && /^[1-7]{3,}$/.test(parts[0]) ? [...parts[0]] : parts;
   if (typed.length < 2) return undefined;
   const all = (read: (word: string) => Typed | undefined) => {

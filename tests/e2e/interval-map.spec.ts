@@ -49,7 +49,7 @@ test('shows every interval from a root, without a key and in one', async ({ page
   await expect(marks(page)).toHaveCount(6 * 13);
   await expect(page.locator('#map-neck .i1.is-chosen')).toHaveCount(1);
   await expect(page.locator('#map-strip b')).toHaveText(['1', '♭2', '2', '♭3', '3', '4', '♯4/♭5', '5', '♭6', '6', '♭7', '7']);
-  await expect(spot(page, '0-8')).toHaveAttribute('aria-label', '1, the root, low E string, on the root\'s fret');
+  await expect(spot(page, '0-8')).toHaveAttribute('aria-label', '1, the root, low E string, on the root’s fret');
   await expect(spot(page, '1-3')).toHaveAttribute('aria-label', '1, the root, A string, 5 frets lower');
   await page.locator('#map-strings').getByRole('radio', { name: 'D', exact: true }).click({ force: true }); // the root on another string
   await expect(spot(page, '2-8')).toHaveClass(/i1.*is-chosen/);

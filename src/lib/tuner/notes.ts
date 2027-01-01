@@ -1,4 +1,5 @@
 /** Which note a pitch is meant to be: the nearest of all twelve, or the nearest string of a tuning. */
+import { pitchOf } from '../harmony/notes';
 
 export interface Tuning {
   id: string;
@@ -8,14 +9,13 @@ export interface Tuning {
 }
 
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-const STEPS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 const tuning = (id: string, name: string, notes: string): Tuning => ({
   id,
   name,
   strings: notes.split(' ').map((note) => {
-    const [, letter, sign, octave] = note.match(/^([A-G])([♯♭]?)(\d)$/)!;
-    return { name: letter + sign, midi: 12 * (Number(octave) + 1) + STEPS[letter] + (sign === '♯' ? 1 : sign === '♭' ? -1 : 0) };
+    const [, name, octave] = note.match(/^([A-G][♯♭]?)(\d)$/)!;
+    return { name, midi: 12 * (Number(octave) + 1) + pitchOf(name) };
   }),
 });
 

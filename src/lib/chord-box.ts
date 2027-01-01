@@ -92,4 +92,4 @@ export function drawBox({ frets, fingers, voices, labels, moveable = false, larg
 export const spokenBox = (frets: Frets): string => `Strings from low E: ${frets.map((f) => (f == null ? 'not played' : f ? `fret ${f}` : 'open')).join(', ')}.`;
 /** The same without a key: "Strings from low E: root's fret, 2 frets higher, not played, ..." */
 export const spokenPattern = (frets: Frets): string =>
-  `Strings from low E: ${frets.map((f) => (f == null ? 'not played' : f ? `${Math.abs(f)} ${Math.abs(f) > 1 ? 'frets' : 'fret'} ${f < 0 ? 'lower' : 'higher'}` : "the root's fret")).join(', ')}.`;
+  `Strings from low E: ${frets.map((f) => (f == null ? 'not played' : f ? `${Math.abs(f)} ${Math.abs(f) > 1 ? 'frets' : 'fret'} ${f < 0 ? 'lower' : 'higher'}` : "the root’s fret")).join(', ')}.`;

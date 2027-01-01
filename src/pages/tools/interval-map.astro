@@ -46,12 +46,12 @@ import { STRING_NAMES } from '../../lib/theory';
       <div class="tail"><div id="map-says" class="wrap" aria-live="polite"></div></div>
     </div>
   </div>
-</LockedPage>
 
-<script>
-  import { openIntervalMap } from '../../lib/intervals/map';
-  openIntervalMap();
-</script>
+  <script>
+    import { openIntervalMap } from '../../lib/intervals/map';
+    openIntervalMap();
+  </script>
+</LockedPage>
 
 <style is:global>
   .map { padding-bottom: 40px; }
@@ -121,6 +121,6 @@ import { STRING_NAMES } from '../../lib/theory';
     .map .tail { margin-top: -590px; pointer-events: none; } .map .tail::before { content: ''; display: block; height: 590px; } /* of a neck 800px high */
     #map-says { position: sticky; bottom: 0; background: var(--page); box-shadow: 0 -8px 24px -8px #0005; pointer-events: auto; }
   }
-  @media (max-width: 389px) { .map h1 { font-size: calc(0.82 * var(--t-7)); } .map .cell span { font-stretch: 84%; } }
-  @media (max-width: 359px) { .map h1 { font-size: calc(0.78 * var(--t-7)); } #map-respell { min-width: 6.6em; } .map .cell span { font-size: 0.6875rem; } .map .cell.half em { font-size: 0.875rem; } }
+  @media (max-width: 389px) { .map h1 { font-size: calc(0.82 * var(--t-7)); } .map .cell span { font-size: 0.6875rem; } }
+  @media (max-width: 359px) { .map h1 { font-size: calc(0.78 * var(--t-7)); } #map-respell { min-width: 6.6em; } .map .cell span { font-size: 0.65625rem; letter-spacing: -0.02em; } .map .cell.half em { font-size: 0.875rem; } }
 </style>

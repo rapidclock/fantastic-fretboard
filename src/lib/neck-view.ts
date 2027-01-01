@@ -69,7 +69,7 @@ export function mountNeck(svg: SVGSVGElement, content: Shown, { onPress, onReach
   svg.parentElement!.addEventListener('focusin', reach);
   svg.addEventListener('keydown', (e) => {
     const el = target(e);
-    if (!el) return;
+    if (!el || e.altKey || e.ctrlKey || e.metaKey) return; // those are the browser's own
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       return press(el);

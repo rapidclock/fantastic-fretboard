@@ -147,8 +147,7 @@ function grain(length: number, across: number, tall: boolean): string {
     if (i % 3) fine += d;
     else bold += d;
   }
-  const soft = tall ? ' nk-grain-tall' : '';
-  return `<path class="nk-grain${soft}" d="${fine}"/><path class="nk-grain nk-grain-bold${soft}" d="${bold}"/>`;
+  return `<path class="nk-grain" d="${fine}"/><path class="nk-grain nk-grain-bold" d="${bold}"/>`;
 }
 
 /** A tritone's two notes side by side, each over its degree. */

@@ -1,5 +1,5 @@
 @import '@fontsource-variable/anybody/wdth.css';
-@import '@fontsource-variable/mona-sans/wdth.css';
+@import '@fontsource-variable/mona-sans/wght.css';
 
 /* Sharp, flat, natural and double sharp signs drawn for this site: see scripts/build-signs.py. */
 @font-face {
@@ -43,7 +43,6 @@
   --wood-2: light-dark(#e6bd80, #472820);
   --wood-3: light-dark(#d8a968, #391e17);
   --grain: light-dark(#b98343, #1e0d09);
-  --grain-strength: light-dark(0.26, 0.4);
   --head: light-dark(#c8955a, #1a100d);
   --fret: light-dark(#83867f, #a9a69c);
   --fret-shine: light-dark(#f3f3ea, #efece2);
@@ -68,8 +67,9 @@
   --t-12: 2.125rem;
   --t-19: 3.184rem;
 
-  --display: 'Signs', 'Anybody Variable', 'Arial Black', sans-serif;
-  --text: 'Signs', 'Mona Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  /* 'Signs' comes second: Safari measures 1ch in the first font, and it has no zero and no space. */
+  --display: 'Anybody Variable', 'Signs', 'Arial Black', sans-serif;
+  --text: 'Mona Sans Variable', 'Signs', 'Helvetica Neue', Arial, sans-serif;
   --gutter: clamp(18px, 4vw, 56px);
   --measure: 66ch;
   /* how far the buttons of a bar at the bottom of the screen stay above its edge */
@@ -101,6 +101,7 @@ body {
 }
 main { flex: 1; }
 [hidden] { display: none !important; }
+@supports not selector(:popover-open) { [popover] { display: none; } } /* Safari before 17 would leave it lying open */
 
 h1, h2, h3 {
   font-family: var(--display);
@@ -190,9 +191,8 @@ select:hover { border-color: var(--ink); }
 /* The drawn neck */
 .neck { display: block; width: 100%; height: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .nk-w1 { stop-color: var(--wood-1); } .nk-w2 { stop-color: var(--wood-2); } .nk-w3 { stop-color: var(--wood-3); }
-.nk-grain { fill: none; stroke: var(--grain); stroke-width: 0.7; opacity: var(--grain-strength); }
+.nk-grain { fill: none; stroke: var(--grain); stroke-width: 0.7; }
 .nk-grain-bold { stroke-width: 1.1; }
-.nk-grain-tall { opacity: calc(var(--grain-strength) * 0.6); }
 .nk-head { fill: var(--head); }
 .nk-fret { fill: var(--fret); } .nk-fret-shine { fill: var(--fret-shine); }
 .nk-nut { fill: var(--nut); }
@@ -279,6 +279,15 @@ rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; } rec
 .cc-count { margin-left: 8px; font-weight: 400; color: var(--soft); white-space: nowrap; }
 
 @media (forced-colors: active) { .cb-dot circle { fill: Canvas; stroke: CanvasText; } .cb-dot text { fill: CanvasText; } .cb-root rect { fill: Highlight; stroke: CanvasText; } .cb-dot.cb-root text { fill: HighlightText; } .cb-string, .cb-fret { stroke: CanvasText; } }
+
+/* On paper: light, with the colors that show what is the root and what is chosen, and without the top bar and the footer. */
+@media print {
+  :root, :root[data-theme] { color-scheme: light; }
+  body { background: none; }
+  main { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body > :is(header, footer) { display: none !important; }
+  h2, h3 { break-after: avoid; }
+}
 
 /* One digit of a number that changes while one looks at it: see src/lib/digits.ts */
 .digit { display: inline-block; width: 0.63em; font-style: normal; text-align: center; }

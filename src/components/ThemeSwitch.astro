@@ -32,8 +32,14 @@ const name = `theme-${place}`;
   label:has(:checked) svg { background: none; box-shadow: none; }
   label:has(:focus-visible) { outline: 3px solid var(--accent-line); outline-offset: -1px; border-radius: 50%; }
   @media (prefers-reduced-motion: reduce) { .knob { transition: none; } }
+  @media (forced-colors: active) {
+    .slot, .knob, label, svg { forced-color-adjust: none; } .slot { background: CanvasText; } .knob { background: Highlight; }
+    label, label:hover { color: CanvasText; } svg { background: Canvas; box-shadow: 0 0 0 4px Canvas; } label:has(:checked) { color: HighlightText; }
+  }
 </style>
 <script>
+  import { BARS } from '../lib/theme';
+
   const radios = [...document.querySelectorAll<HTMLInputElement>('.switch input')];
   const show = (theme: string) => {
     for (const r of radios) r.checked = r.value === theme;
@@ -44,6 +50,7 @@ const name = `theme-${place}`;
       show(r.value);
       if (r.value === 'auto') delete document.documentElement.dataset.theme;
       else document.documentElement.dataset.theme = r.value;
+      for (const [i, meta] of document.querySelectorAll<HTMLMetaElement>('[name="theme-color"]').entries()) meta.content = BARS[r.value === 'auto' ? (i ? 'dark' : 'light') : (r.value as 'light' | 'dark')];
       try {
         if (r.value === 'auto') localStorage.removeItem('fantastic-fretboard.theme');
         else localStorage.setItem('fantastic-fretboard.theme', r.value);

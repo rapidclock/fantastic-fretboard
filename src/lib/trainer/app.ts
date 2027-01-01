@@ -96,7 +96,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     say(
       online === 'saved'
         ? 'Your progress is saved to your account as you practice, so it is there on any device you log in on.'
-        : `${online === 'refused' ? "This account can't save online anymore." : "Your account can't be reached right now."} ${
+        : `${online === 'refused' ? "This account can’t save online anymore." : "Your account can’t be reached right now."} ${
             !kept ? 'This browser is not keeping your progress either, so save a backup file before you close it.'
             : online === 'refused' ? 'Your progress is still in this browser. Save a backup file to keep it.'
             : 'Your progress is kept in this browser, and goes to your account once the connection is back.'
@@ -302,7 +302,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       case 'self':
         return controls([{ text: 'I had it', act: 'had', go: true }, { text: 'I missed it', act: 'missed' }]);
       case 'question': {
-        const unsure = { text: "I don't know", act: 'unsure' };
+        const unsure = { text: "I don’t know", act: 'unsure' };
         if (kind === 'find') return controls([unsure]);
         if (kind === 'name') {
           const all = engine.hasSharpsOrFlats();
@@ -455,7 +455,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   function choose() {
     view = 'length';
     ask('How many?');
-    sub("Extra practice on the spots you've met.");
+    sub("Extra practice on the spots you’ve met.");
     tip('You can stop at any time. A spot you miss comes back until you get it right.');
     rest(true);
     buttons();
@@ -579,7 +579,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       $('ear-on').hidden = false;
       askedAt += performance.now() - from; // nobody could answer before this
       sub('Listening. Let the note ring.');
-      if (!byItself) tip("It hears which note you play, but can't tell on which string.");
+      if (!byItself) tip("It hears which note you play, but can’t tell on which string.");
       buttons();
     } catch (e) {
       if (mine !== earRequest) return;
@@ -589,7 +589,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       sub(BY_HAND);
       const refused = e instanceof DOMException && e.name === 'NotAllowedError';
       if (refused || ++failures > 1) wantEar(false); // one that was only busy is tried again at the next question
-      tip(refused ? 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.' : "The microphone can't be used right now. Press Show me and mark yourself.");
+      tip(refused ? 'The microphone is not available. Allow it in your browser to use it. For now, press Show me and mark yourself.' : "The microphone can’t be used right now. Press Show me and mark yourself.");
       buttons();
     }
   }
@@ -650,7 +650,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     });
     const days = Math.ceil(count.unmet / settings().per);
     $('pace').textContent = count.unmet
-      ? `At ${settings().per} new spots a day, you'll have met ${count.unmet === 72 ? 'all 72' : count.unmet === 1 ? 'the last one' : `the other ${count.unmet}`} in ${plural(days, 'practice day')}.`
+      ? `At ${settings().per} new spots a day, you’ll have met ${count.unmet === 72 ? 'all 72' : count.unmet === 1 ? 'the last one' : `the other ${count.unmet}`} in ${plural(days, 'practice day')}.`
       : 'You have met all 72.';
   }
   function fields() {
@@ -797,8 +797,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     sound(s, f);
     swing(mapSvg, geometry(mapDrawn), s, f);
     const history = !r
-      ? "You haven't met this one yet."
-      : `Right ${r.k} of ${plural(r.n, 'time')}${r.rt ? `, typically in ${seconds(r.rt)}` : ''}. ${engine.pending(`${s}-${f % 12}`) ? "It's in today's round." : `It comes back on ${dayName(r.due)}.`}`;
+      ? "You haven’t met this one yet."
+      : `Right ${r.k} of ${plural(r.n, 'time')}${r.rt ? `, typically in ${seconds(r.rt)}` : ''}. ${engine.pending(`${s}-${f % 12}`) ? "It’s in today’s round." : `It comes back on ${dayName(r.due)}.`}`;
     $('map-say').textContent = `${nameAt(s, f)}, ${placeName(s, f)}. ${history}`;
   });
 
@@ -873,7 +873,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       if (chosen.size < 1_000_000) backup = parseState(await chosen.text(), true);
     } catch {}
     if (!backup) {
-      say("That file isn't a trainer backup. Choose the .json file that Save a backup made.");
+      say("That file isn’t a trainer backup. Choose the .json file that Save a backup made.");
       return;
     }
     const { state, restored } = mergeBackup(engine.state, backup);

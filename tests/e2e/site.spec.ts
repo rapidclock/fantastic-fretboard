@@ -5,6 +5,7 @@ import { inside, logOut, newEmail, openLocked, signInAs } from './pretend';
 
 const LOCKED = sections.flatMap((s) => s.pages.filter((p) => p.locked).map((p) => ({ ...p, path: `${s.id}/${p.slug}/` })));
 const PAGES = ['', ...sections.flatMap((s) => [`${s.id}/`, ...s.pages.map((p) => `${s.id}/${p.slug}/`)]), 'settings/', 'privacy/', '404.html'];
+const twoFrames = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 const needsLogin = (path: string) => path === 'settings/' || LOCKED.some((p) => p.path === path);
 const signIn = (page: Page) => page.getByRole('button', { name: 'Sign in with Google' });
 
@@ -20,6 +21,22 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
+/** These styles without the blocks for devices with a mouse. */
+function withoutMouse(css: string): string {
+  let rest = '';
+  let from = 0;
+  for (const { index } of css.matchAll(/@media[^{]*\(hover:\s*hover\)[^{]*\{/g)) {
+    if (index < from) continue;
+    rest += css.slice(from, index);
+    let depth = 0;
+    for (from = index; from < css.length; from++) {
+      if (css[from] === '{') depth++;
+      if (css[from] === '}' && !--depth) break;
+    }
+    from++;
+  }
+  return rest + css.slice(from);
+}
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 for (const path of PAGES)
@@ -51,6 +68,19 @@ test('every page carries its own styles', async ({ request }) => {
   for (const path of PAGES) expect(await (await request.get(path)).text(), path).not.toMatch(/rel="?stylesheet/);
 });
 
+test('the built pages are sound, and phones and older browsers can draw them', async ({ request }) => {
+  for (const path of PAGES) {
+    const html = await (await request.get(path)).text();
+    expect(html.split('</html>')[1].trim(), `${path} ends with the page`).toBe('');
+    expect(html, `${path}: a picture needs an address`).not.toMatch(/<img(?![^>]*\ssrc=)/);
+    const styles = [...html.matchAll(/<style[^>]*>([^]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+    // Safari before 17.5 doesn't know it, and then a whole neck is a black box
+    expect(styles, path).not.toContain('light-dark(');
+    // a phone keeps the looks of a mouse over whatever was pressed last
+    expect(withoutMouse(styles), path).not.toContain(':hover');
+  }
+});
+
 test('no page mentions where the code is', async ({ request }) => {
   for (const path of PAGES) expect(await (await request.get(path)).text(), path).not.toContain('github.com/rapidclock');
 });
@@ -79,6 +109,78 @@ test('remembers the chosen theme on every page', async ({ page }) => {
   await expect.poll(paper).toBe(light);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(paper).toBe(dark);
+});
+
+test("the browser's own bar has the color of the page", async ({ page }) => {
+  const bar = () => page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find((m) => !m.media || matchMedia(m.media).matches)?.content);
+  const paper = () => page.evaluate(() => '#' + getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join(''));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('tools/');
+  const light = await bar();
+  expect(light).toBe(await paper());
+  await page.getByRole('radio', { name: 'Dark' }).check({ force: true });
+  await expect.poll(bar).not.toBe(light);
+  expect(await bar()).toBe(await paper());
+  await page.goto('theory/');
+  expect(await bar()).toBe(await paper());
+  await page.getByRole('radio', { name: 'Match my device' }).check({ force: true });
+  await expect.poll(bar).toBe(light);
+});
+
+test('prints in dark ink on white, without the bars', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('privacy/');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('body > header')).toBeHidden();
+  await expect(page.locator('body > footer')).toBeHidden();
+  const { paper, ink } = await page.evaluate(() => ({
+    paper: [document.documentElement, document.body].map((e) => getComputedStyle(e).backgroundColor),
+    ink: getComputedStyle(document.querySelector('main p')!).color.match(/\d+/g)!.slice(0, 3),
+  }));
+  expect(paper).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
+  for (const part of ink) expect(+part).toBeLessThan(110);
+});
+
+test('the menus fit a phone that is held sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('tools/');
+  const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
+  for (const { id, pages } of sections) {
+    await page.locator(`#${id}-menu summary`).click();
+    await expect(links).toHaveCount(pages.length + 1);
+    for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('the two lists of the footer stand side by side as soon as there is room', async ({ page }) => {
+  await page.goto('privacy/');
+  const tops = () => page.locator('footer').evaluate((f) => [...f.querySelectorAll('ul')].map((u) => Math.round(u.getBoundingClientRect().top)));
+  for (const width of [761, 927, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await twoFrames(page);
+    const [a, b] = await tops();
+    expect(a, `at ${width}`).toBe(b);
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  await twoFrames(page);
+  const [a, b] = await tops();
+  expect(b).toBeGreaterThan(a);
+});
+
+test('a locked page opens without showing its sign-in first, and nothing jumps', async ({ page }) => {
+  await openLocked(page, LOCKED[0].path);
+  await page.addInitScript(() => {
+    const seen = ((window as unknown as { jumps: number[] }).jumps = [] as number[]);
+    new PerformanceObserver((list) => seen.push(...list.getEntries().map((e) => (e as unknown as { value: number }).value))).observe({ type: 'layout-shift', buffered: true });
+  });
+  for (const { path } of LOCKED) {
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(signIn(page)).toBeHidden();
+    await inside(page).waitFor();
+    await twoFrames(page);
+    const jumps = await page.evaluate(() => (window as unknown as { jumps: number[] }).jumps);
+    expect(jumps.reduce((a, n) => a + n, 0), path).toBeLessThan(0.1);
+  }
 });
 
 test('keeps every tool in the Tools menu', async ({ page }) => {
@@ -132,7 +234,7 @@ for (const { path, name } of LOCKED)
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 
     await signInAs(page, newEmail());
-    await expect(page.getByRole('heading', { name: "You're not on the list yet" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "You’re not on the list yet" })).toBeVisible();
     await expect(inside(page)).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveAttribute('data-inside'); // so the padlocks stay shut
     expect((await seen()).split(/\s+/).length).toBeLessThan(80);
@@ -258,6 +360,15 @@ test.describe('home page', () => {
     await expect(page.locator('main a')).toHaveCount(0);
     expect(await changes(page)).toBe(true);
     expect(audio).toEqual([]);
+  });
+
+  test('fills the screen of a phone, down to its edge', async ({ page }) => {
+    for (const [width, height] of [[390, 664], [360, 640], [844, 390], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('');
+      const end = await strings(page).evaluate((c) => c.closest('#strings')!.getBoundingClientRect().bottom + scrollY);
+      expect(Math.abs(end - height), `${width} by ${height}`).toBeLessThanOrEqual(1);
+    }
   });
 
   test('can be paused and played', async ({ page }) => {

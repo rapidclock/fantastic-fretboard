@@ -28,8 +28,6 @@ export const spokenName = (pc: PitchClass): string =>
   isNatural(pc)
     ? SHARP_NAMES[pc]
     : `${SHARP_NAMES[pc][0]} sharp or ${FLAT_NAMES[pc][0]} flat`;
-export const spokenSharp = (pc: PitchClass): string => SHARP_NAMES[pc].replace('♯', ' sharp');
-export const spokenFlat = (pc: PitchClass): string => FLAT_NAMES[pc].replace('♭', ' flat');
 
 /** "A string, fret 3" or "open A string". */
 export const placeName = (string: number, fret: number): string =>

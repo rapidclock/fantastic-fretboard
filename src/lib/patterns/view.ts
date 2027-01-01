@@ -61,7 +61,7 @@ const rootFrets = (key: NoteName, root: RootString): number[] => {
   return first + 12 <= LAST ? [first, first + 12] : [first];
 };
 /** "2 frets below the root" on the neck, where below means toward the nut. */
-const distance = (away: number): string => (away ? `${Math.abs(away)} ${Math.abs(away) > 1 ? 'frets' : 'fret'} ${away < 0 ? 'lower' : 'higher'}` : "on the root's fret");
+const distance = (away: number): string => (away ? `${Math.abs(away)} ${Math.abs(away) > 1 ? 'frets' : 'fret'} ${away < 0 ? 'lower' : 'higher'}` : "on the root’s fret");
 
 /**
  * The formula laid out as twelve frets of one string, from the root up. What

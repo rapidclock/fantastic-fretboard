@@ -50,12 +50,12 @@ import { drawCircle } from '../../lib/circle/draw';
       <a id="harmonize" class="more" href=""></a>
     </div>
   </div>
-</LockedPage>
 
-<script>
-  import { openCircle } from '../../lib/circle/page';
-  openCircle();
-</script>
+  <script>
+    import { openCircle } from '../../lib/circle/page';
+    openCircle();
+  </script>
+</LockedPage>
 
 <style>
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
@@ -64,7 +64,7 @@ import { drawCircle } from '../../lib/circle/draw';
   .round { position: sticky; top: 14px; width: 100%; max-width: max(420px, min(100%, 100dvh - 190px)); margin-inline: auto; }
 
   /* the circle */
-  #circle { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; user-select: none; -webkit-user-select: none; --turn-time: 0s; }
+  #circle { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   #circle :global(.cf-spoke) { --turn: var(--a); rotate: var(--turn); transform-origin: 500px 500px; }
   #circle:global(.is-fourths .cf-spoke) { --turn: var(--b); }
   #circle :global(.cf-up) { rotate: calc(-1 * var(--turn)); }

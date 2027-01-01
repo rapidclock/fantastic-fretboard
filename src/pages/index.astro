@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import Letters from '../components/Letters.astro';
 import Strings from '../components/Strings.astro';
 ---
-<Base bare title="Fantastic Fretboard: know every note on the guitar" description="Free tools for learning the guitar fretboard. Hear every note on an interactive neck, then learn them all with a trainer built on published learning research.">
+<Base bare title="Fantastic Fretboard: know every note on the guitar" description="Free tools for learning the guitar fretboard. Hear every note on an interactive neck, then learn them all with a trainer built on published learning research. Most tools are in limited release.">
   <section class="scene">
     <div class="wrap">
       <h1><span class="sr-only">Know every note</span>
@@ -16,7 +16,7 @@ import Strings from '../components/Strings.astro';
 
 <style>
   /* with the header above it, one screen */
-  .scene { position: relative; display: grid; align-items: end; min-height: max(calc(100svh - 72px), 260px); padding-bottom: clamp(20px, 5vh, 52px); }
+  .scene { position: relative; display: grid; align-items: end; min-height: max(calc(100svh - var(--header)), 260px); padding-bottom: clamp(20px, 5vh, 52px); }
   .wrap { display: flex; flex-direction: row-reverse; align-items: flex-end; gap: clamp(8px, 1.4vw, 20px); }
   h1 { display: grid; gap: clamp(5px, 0.7vw, 11px); width: clamp(118px, min(23vw, 44svh), 420px); }
 </style>

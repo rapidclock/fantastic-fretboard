@@ -188,6 +188,14 @@ test('works from the keyboard', async ({ page, isMobile }) => {
   await expect(page.locator('.nk-mark:focus')).toHaveAttribute('aria-label', 'C, A string, fret 3');
   await page.keyboard.press('Enter');
   await expect(page.locator('#say')).toHaveText('C A string, fret 3.');
+  // these belong to the browser: back, the address bar, the start of the page
+  const kept = () => page.evaluate(() => (window as unknown as { kept?: boolean }).kept);
+  await page.evaluate(() => addEventListener('keydown', (e) => void ((window as unknown as { kept: boolean }).kept = e.defaultPrevented)));
+  for (const key of ['Alt', 'Control', 'Meta']) {
+    await page.locator('.nk-mark:focus').dispatchEvent('keydown', { key: 'ArrowRight', [`${key === 'Control' ? 'ctrl' : key.toLowerCase()}Key`]: true, bubbles: true, cancelable: true });
+    expect(await kept(), key).toBe(false);
+    await expect(page.locator('.nk-mark:focus')).toHaveAttribute('aria-label', 'C, A string, fret 3');
+  }
 });
 
 test('still sounds when the recordings cannot be loaded', async ({ page }) => {

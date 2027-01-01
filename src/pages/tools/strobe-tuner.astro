@@ -41,12 +41,12 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
       <p id="spoken" class="sr-only" role="status"></p>
     </div>
   </div>
-</LockedPage>
 
-<script>
-  import { openTuner } from '../../lib/tuner/page';
-  openTuner();
-</script>
+  <script>
+    import { openTuner } from '../../lib/tuner/page';
+    openTuner();
+  </script>
+</LockedPage>
 
 <style>
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
@@ -131,8 +131,9 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
     #tuning { padding-inline: 10px 30px; background-position: right 10px center; }
     .pitch label > span:last-child { display: none; } .pitch input { width: 3.1em; }
   }
-  @media (max-width: 389px) { #tuning { font-stretch: 88%; } }
-  @media (max-width: 359px) { #tuning { padding-inline: 8px 26px; font-stretch: 75%; } .pitch button { width: 34px; } }
+  @media (max-width: 389px) { #tuning { font-size: 1rem; letter-spacing: -0.035em; } }
+  @media (max-width: 359px) { #tuning { padding-inline: 8px 24px; letter-spacing: -0.055em; } .pitch button { width: 34px; } }
+  @media (max-width: 339px) { #tuning { padding-inline: 7px 22px; letter-spacing: -0.07em; } .pitch button { width: 28px; } }
   /* the smallest phones, once it listens */
   @media (max-height: 640px) and (max-width: 560px) { :global(.tuning body > header) { display: none; } .bar { padding-top: 10px; } }
   /* phones on their side: the strobe on the left, the note on the right */

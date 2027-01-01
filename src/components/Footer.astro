@@ -23,8 +23,8 @@ const { bare = false } = Astro.props;
 </footer>
 <style>
   footer { margin-top: clamp(64px, 9vw, 128px); background: var(--page-2); padding-block: 48px; }
-  .top { display: grid; grid-template-columns: 1fr 1.7fr; gap: 28px 48px; }
-  nav { display: flex; flex-wrap: wrap; gap: 28px 64px; }
+  .top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px clamp(36px, 7vw, 120px); }
+  nav { display: flex; gap: 28px clamp(28px, 4vw, 64px); }
   nav p { font: 800 var(--t-3) / 1.2 var(--display); }
   ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-weight: 600; }
   nav a { display: inline-block; padding-block: 6px; }
@@ -36,5 +36,5 @@ const { bare = false } = Astro.props;
   .bare { margin-top: 0; padding-block: 28px; }
   .bare .top { grid-template-columns: 1fr; }
   .bare .credits p { max-width: none; }
-  @media (max-width: 760px) { .top { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .top { grid-template-columns: 1fr; } nav { flex-wrap: wrap; column-gap: 64px; } }
 </style>

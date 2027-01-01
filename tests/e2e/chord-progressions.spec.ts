@@ -52,7 +52,7 @@ test('says which songs use it, and in which part', async ({ page }) => {
 test('leads to similar progressions, and to the ones that songs put beside it', async ({ page }) => {
   await open(page, '#V-IV-I');
   await key(page, 'A');
-  await sectionOf(page, 'Goes well with').getByRole('link').filter({ hasText: 'Chorus, with this as the verse: Go Your Own Way' }).click();
+  await sectionOf(page, 'Goes well with').getByRole('link').filter({ hasText: 'Chorus, with this as the verse: “Go Your Own Way”' }).click();
   await expect(page).toHaveURL(/#vi-IV-V$/);
   await expect(cells(page)).toHaveText(['F♯m', 'D', 'E']);
   await expect(page.locator('.detail h2')).toBeFocused(); // the page's right side is about something else now

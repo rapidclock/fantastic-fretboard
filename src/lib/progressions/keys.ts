@@ -1,7 +1,7 @@
 /** The twelve keys, and how a progression's chords are named in each of them. */
 import type { Progression } from '../../data/progressions';
 import { chord, over, type Chord } from '../harmony/chords';
-import { noteAt, pitchOf } from '../harmony/notes';
+import { buttonNames, noteAt, pitchOf, spoken } from '../harmony/notes';
 import { changesOf } from './related';
 import type { Numeral } from './roman';
 
@@ -22,13 +22,10 @@ const HOMES: { major: string[]; minor: string[] }[] = [
 ];
 
 /** What the key buttons say. A black key has two names, because C♯ minor and D♭ major start on the same note. */
-export const KEYS: { home: number; label: string[]; spoken: string }[] = [
-  ['C'], ['C♯', 'D♭'], ['D'], ['D♯', 'E♭'], ['E'], ['F'], ['F♯', 'G♭'], ['G'], ['G♯', 'A♭'], ['A'], ['A♯', 'B♭'], ['B'],
-].map((label, home) => ({
-  home,
-  label,
-  spoken: label.map((name) => name.replace('♯', ' sharp').replace('♭', ' flat')).join(' or '),
-}));
+export const KEYS: { home: number; label: readonly string[]; spoken: string }[] = Array.from({ length: 12 }, (_, home) => {
+  const label = buttonNames(home);
+  return { home, label, spoken: label.map(spoken).join(' or ') };
+});
 
 const DOUBLE = 9;
 /** Letters that need a second look: C♭ and E♯ cost more than F♯, and a double sign costs most. */

@@ -164,7 +164,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
   function partnerCards(progression: Progression): string {
     const partners = partnersOf(progression);
     return partners.filter(({ to }, i) => partners.findIndex((other) => other.to === to) === i)
-      .map(({ to, shift, song, mine, its }) => card(to, shift, `<b>${PARTS[its]}</b>, with this as the ${PARTS[mine].toLowerCase()}: ${escape(SONGS[song].title)}`))
+      .map(({ to, shift, song, mine, its }) => card(to, shift, `<b>${PARTS[its]}</b>, with this as the ${PARTS[mine].toLowerCase()}: “${escape(SONGS[song].title)}”`))
       .join('');
   }
 
@@ -222,7 +222,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
       ${stripHtml(progression, { face: faceIn(progression, home), under: inKey ? romanFace : undefined, press: say })}
       <div class="controls">
         <button class="btn go" type="button" data-do="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z"/><path class="stop" d="M2.5 2.5h11v11h-11z"/></svg><span>Play</span></button>
-        <label class="tempo"><span class="sr-only">Tempo</span><input type="range" min="${TEMPO.least}" max="${TEMPO.most}" step="${TEMPO.step}" value="${player.bpm}" /><output>${player.bpm} bpm</output></label>
+        <div class="tempo"><input type="range" aria-label="Tempo" min="${TEMPO.least}" max="${TEMPO.most}" step="${TEMPO.step}" value="${player.bpm}" /><output>${player.bpm} bpm</output></div>
         <span class="key soft">${inKey ? keyName(progression, home) : `Plays in ${progression.mode === 'major' ? 'C major' : 'A minor'}`}</span>
       </div>
       ${shapesHtml(progression)}

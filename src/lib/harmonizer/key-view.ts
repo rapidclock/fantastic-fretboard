@@ -30,9 +30,9 @@ const titleOf = (key: Key, group: Group): string =>
   })[group];
 
 /** A long name may break in two where a tile is very narrow: "Am" and "(add9)", "Fmaj7" and "♯11". */
-const breakable = (symbol: string) => symbol.replace(/(?<=..)\(|(?<=maj7)[♭♯]/, '<wbr>$&');
+const breakable = (symbol: string) => symbol.replace(/(..)(\()|(maj7)([♭♯])/, (_, a, b, c, d) => `${a ?? c}<wbr>${b ?? d}`);
 
-/** The color of a chord on both Theory pages: home, or its kind. */
+/** The color of a chord, here and on the Circle of Fifths: home, or its kind. */
 export const toneOf = (c: Chord, degree: string): string => {
   if (degree === '1') return 'home';
   const kind = kindOf(c);

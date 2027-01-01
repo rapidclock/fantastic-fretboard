@@ -934,7 +934,7 @@ test('stops, and says so, when the browser never lets the sound start', async ({
   });
   await open(page);
   await start(page).click();
-  await expect(page.getByText("The sound didn't start.")).toBeVisible();
+  await expect(page.getByText("The sound didn’t start.")).toBeVisible();
   await expect(start(page)).toHaveText(/Start/);
 });
 
@@ -1229,7 +1229,7 @@ test('says so when there is no room for another saved one', async ({ page }) => 
   await tab(page, 'pattern');
   await button(page, 'Sixteenths').click();
   await tab(page, 'saved');
-  const full = page.getByText("There's no more room.");
+  const full = page.getByText("There’s no more room.");
   for (let i = 0; i < 60 && !(await full.isVisible()); i++) {
     await page.locator('#save').click();
     await page.getByLabel('Name', { exact: true }).fill(`${i} `.padEnd(40, 'x'));
