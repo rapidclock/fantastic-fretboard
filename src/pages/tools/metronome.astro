@@ -25,7 +25,7 @@ const steps = [-1, 1, -5, 5];
       <div id="bar" role="group" aria-label="The bar. Each step has a button on every string."></div>
       <p id="passed"></p>
     </div>
-    <p id="trouble" role="alert" hidden>The sound didn't start. Load the page again.</p>
+    <p id="trouble" role="alert" hidden>The sound didn’t start. Load the page again.</p>
 
     <div class="desk">
       <div id="tabs" role="tablist" aria-label="Settings">
@@ -82,7 +82,7 @@ const steps = [-1, 1, -5, 5];
               <p class="against"><select id="across" aria-label="Clicks across the bar">{upTo(2, MOST_ACROSS).map((n) => <option value={n}>{n}</option>)}</select> against <select id="against" aria-label="Beats in the bar">{upTo(2, MOST_ACROSS).map((n) => <option value={n}>{n}</option>)}</select></p>
             </div>
           </div>
-          <label id="swinging"><span><span id="swing-name">Swing</span>: <output id="swing-is" for="swing"></output></span><input id="swing" type="range" aria-labelledby="swing-name" min={SWING.least} max={SWING.most} value={SWING.least} /></label>
+          <div id="swinging"><span><label for="swing">Swing</label>: <output id="swing-is" for="swing"></output></span><input id="swing" type="range" min={SWING.least} max={SWING.most} value={SWING.least} /></div>
         </section>
       </div>
 
@@ -132,7 +132,7 @@ const steps = [-1, 1, -5, 5];
             <input id="name" type="text" maxlength="40" autocomplete="off" aria-label="Name" />
             <button id="save-name" class="btn go" type="submit">Save</button>
             <button id="unname" class="btn" type="button">Cancel</button>
-            <p id="full" role="alert" hidden>There's no more room. Delete one first.</p>
+            <p id="full" role="alert" hidden>There’s no more room. Delete one first.</p>
           </form>
           <ul id="saved" hidden></ul>
         </section>
@@ -144,12 +144,12 @@ const steps = [-1, 1, -5, 5];
       </div>
     </div>
   </div>
-</LockedPage>
 
-<script>
-  import { openMetronome } from '../../lib/metronome/page';
-  openMetronome();
-</script>
+  <script>
+    import { openMetronome } from '../../lib/metronome/page';
+    openMetronome();
+  </script>
+</LockedPage>
 
 <style is:global>
   body:has(#metronome) header { position: relative; z-index: 5; } /* the bar that sticks to the top of a phone's screen starts right under it */

@@ -20,7 +20,7 @@ import { STRING_NAMES } from '../lib/theory';
     <div class="vl-row">
       <button class="btn go" type="button" data-do="play" data-part="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span>Play</span></button>
       <label class="toggle"><input type="checkbox" role="switch" data-part="on" checked /><span class="track"></span>Voice leading</label>
-      <label class="tempo"><span class="sr-only">Tempo</span><input type="range" min={TEMPO.least} max={TEMPO.most} step={TEMPO.step} value={TEMPO.usual} data-part="tempo" /><output data-part="bpm"></output></label>
+      <div class="tempo"><input type="range" aria-label="Tempo" min={TEMPO.least} max={TEMPO.most} step={TEMPO.step} value={TEMPO.usual} data-part="tempo" /><output data-part="bpm"></output></div>
       <svg id="vl-neck" class="neck" data-part="neck" role="img" aria-label="The chord on the neck"></svg>
       <label class="pick"><span>Key</span><select data-part="key"></select></label>
       <div class="pick strings" role="group" aria-labelledby="vl-strings">

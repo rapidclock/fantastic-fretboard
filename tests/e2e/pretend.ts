@@ -60,6 +60,9 @@ export async function deleteAccount(page: Page): Promise<void> {
   await startDeleting(page);
   await page.getByRole('button', { name: 'Delete forever' }).click();
   await expect(page.locator('#settings-say')).toHaveText(DELETED);
+  // first that it is done, then the way back in
+  const [said, button] = await Promise.all([page.locator('#settings-say'), page.locator('main').getByRole('button', { name: 'Sign in with Google' })].map((e) => e.boundingBox()));
+  expect(said!.y).toBeLessThan(button!.y);
 }
 
 /**

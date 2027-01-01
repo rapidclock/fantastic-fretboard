@@ -65,7 +65,7 @@ export const theory: readonly SitePage[] = [
   {
     slug: 'circle-of-fifths',
     name: 'Circle of Fifths',
-    summary: 'Point at any key to see its notes, its chords and its relative minor around the circle.',
+    summary: 'Press any key to see its notes, its chords and its relative minor around the circle.',
     locked: true,
   },
   {

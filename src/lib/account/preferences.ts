@@ -71,13 +71,13 @@ export function forgetPreferences(account: Account): void {
 }
 
 /** Puts these choices together with the account's own, stores the result there and gives it back. */
-async function exchange(account: Account, mine: () => Choices): Promise<Choices> {
+async function exchange(account: Account, mine: () => Choices, look = false): Promise<Choices> {
   let merged = mine();
   await updateStored('preferences', account, (text) => {
     const online = readChoices(text);
     merged = fitting(mergeChoices(online, mine()));
     return isSame(merged, online) ? null : writeChoices(merged);
-  });
+  }, look);
   return merged;
 }
 
@@ -107,7 +107,7 @@ export class Preferences {
   /** Reads someone's choices from their account, or from this browser if that doesn't work. */
   static async of(account: Account): Promise<Preferences> {
     const p = (current = new Preferences(account));
-    await Promise.race([p.save(), new Promise((done) => setTimeout(done, LONGEST))]);
+    await Promise.race([p.save(true), new Promise((done) => setTimeout(done, LONGEST))]);
     document.addEventListener('visibilitychange', () => document.hidden && p.timer && void p.save());
     return p;
   }
@@ -139,14 +139,14 @@ export class Preferences {
     await this.saving;
   }
 
-  private save(): Promise<void> {
+  private save(look = false): Promise<void> {
     clearTimeout(this.timer);
     this.timer = undefined;
-    return (this.saving = this.send());
+    return (this.saving = this.send(look));
   }
-  private async send(): Promise<void> {
+  private async send(look: boolean): Promise<void> {
     try {
-      const merged = await exchange(this.account, () => this.choices);
+      const merged = await exchange(this.account, () => this.choices, look);
       this.choices = mergeChoices(merged, this.choices);
       keepHere(this.account, this.choices);
     } catch (e) {

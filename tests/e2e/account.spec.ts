@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { approve, deleteAccount, googleWindow, logOut, newEmail, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress, signInAs, startDeleting, unapprove } from './pretend';
+import { devices, expect, test, type Page } from '@playwright/test';
+import { approve, deleteAccount, googleWindow, inside, logOut, newEmail, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress, signInAs, startDeleting, unapprove } from './pretend';
 
 const TRAINER = 'tools/fretboard-trainer/';
 const spot = (more = {}) => ({ lv: 1, n: 3, k: 3, rt: 2000, born: '2026-01-04', d: '2026-01-04', need: 0, miss: 0, due: '2026-01-05', u: 1000, ...more });
@@ -49,7 +49,7 @@ test('someone who is not on the list sees a message, and gets in once they are a
   const email = newEmail();
   await page.goto(TRAINER);
   await signInAs(page, email);
-  await expect(page.getByRole('heading', { name: "You're not on the list yet" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "You’re not on the list yet" })).toBeVisible();
   await expect(page.locator('.gate-email')).toHaveText(email);
   await expect(page.locator('#board')).toBeHidden();
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -127,7 +127,7 @@ test('keeps going without a connection and saves when it is back', async ({ page
   await page.route('http://127.0.0.1:8080/**', (r) => r.abort());
   await learnFirst(page);
   await page.clock.runFor(16_000);
-  await expect(page.locator('#save-note')).toContainText("can't be reached right now", { timeout: 20_000 });
+  await expect(page.locator('#save-note')).toContainText("can’t be reached right now", { timeout: 20_000 });
   expect(Object.keys((await saved(page)).it)).toEqual(['0-0']);
   await page.reload(); // still nothing: go on from the copy in this browser
   await expect(page.locator('#ask')).toHaveText('Ready for today?', { timeout: 20_000 });
@@ -142,7 +142,7 @@ test('a first save that cannot check the account is tried again', async ({ page 
   await page.route('http://127.0.0.1:9099/**', (r) => r.abort());
   await learnFirst(page);
   await button(page, 'Stop').click();
-  await expect(page.locator('#save-note')).toContainText("can't be reached right now");
+  await expect(page.locator('#save-note')).toContainText("can’t be reached right now");
   expect(await onlineProgress(uid)).toBeNull();
   await page.unroute('http://127.0.0.1:9099/**');
   await page.evaluate(() => dispatchEvent(new Event('online')));
@@ -169,7 +169,7 @@ test('someone new without a connection is told so, and can try again', async ({ 
   await page.goto(TRAINER);
   await page.route('http://127.0.0.1:8080/**', (r) => r.abort());
   await signInAs(page, email);
-  await expect(page.locator('#trouble-why')).toContainText("couldn't be reached", { timeout: 20_000 });
+  await expect(page.locator('#trouble-why')).toContainText("couldn’t be reached", { timeout: 20_000 });
   await page.unroute('http://127.0.0.1:8080/**');
   await button(page, 'Try again').click();
   await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
@@ -181,10 +181,10 @@ test('someone taken off the list keeps what they have here, but it is not saved 
   await unapprove(email);
   await learnFirst(page);
   await page.clock.runFor(16_000);
-  await expect(page.locator('#save-note')).toContainText("can't save online anymore");
+  await expect(page.locator('#save-note')).toContainText("can’t save online anymore");
   expect(await onlineProgress(uid)).toBeNull();
   await page.reload();
-  await expect(page.getByRole('heading', { name: "You're not on the list yet" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "You’re not on the list yet" })).toBeVisible();
 });
 
 test('progress from before there were accounts is kept even if the account was started over since', async ({ page }) => {
@@ -244,6 +244,69 @@ test('signs out even when the connection hangs, and keeps what was not saved', a
   expect(Object.keys((await saved(page)).it)).toEqual(['0-0']);
 });
 
+test('signs out without a connection, also where the account menu was never opened', async ({ page, context }) => {
+  await openTrainer(page);
+  await page.reload();
+  await inside(page).waitFor();
+  await page.waitForLoadState('networkidle');
+  await context.setOffline(true);
+  const again = page.waitForEvent('requestfailed', (r) => r.isNavigationRequest()); // a clean page for whoever comes next
+  await logOut(page);
+  await again;
+  await context.setOffline(false);
+  await page.goto(TRAINER);
+  await expect(button(page, 'Sign in with Google')).toBeVisible();
+});
+
+test('"Use another account" leaves nothing of the first person behind', async ({ page }) => {
+  const { email } = await openTrainer(page);
+  await unapprove(email);
+  await page.reload();
+  await expect(page.locator('.gate-email')).toHaveText(email);
+  await expect(button(page, 'Use another account')).toBeVisible();
+  const next = newEmail();
+  await approve(next);
+  await signInAs(page, next);
+  await inside(page).waitFor();
+  await logOut(page);
+  await expect(button(page, 'Sign in with Google')).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('fantastic-fretboard')))).toEqual([]);
+});
+
+test('a tab that turned someone away forgets them once they are on the list', async ({ page, context }) => {
+  const email = newEmail();
+  await page.goto(TRAINER);
+  await signInAs(page, email);
+  await expect(page.locator('.gate-email')).toHaveText(email);
+  await approve(email);
+  const other = await context.newPage();
+  await other.goto(TRAINER);
+  await inside(other).waitFor();
+  await learnFirst(other);
+  await other.route('http://127.0.0.1:8080/**', (r) => r.abort());
+  await logOut(other);
+  await expect(button(other, 'Sign in with Google')).toBeVisible({ timeout: 15_000 });
+  expect(await saved(page)).not.toBeNull(); // the only copy
+  await expect(button(page, 'Sign in with Google')).toBeVisible();
+  const next = newEmail();
+  await approve(next);
+  await signInAs(page, next);
+  await inside(page).waitFor();
+  expect(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.startsWith('fantastic-fretboard.trainer.') && v.includes('"0-0"')))).toBe(true);
+});
+
+test("on an iPhone, a page opens for someone who was in before without waiting for Google's window, and saves nothing", async ({ browser }) => {
+  const phone = await (await browser.newContext(devices['iPhone 15'])).newPage();
+  await openTrainer(phone);
+  const asked: string[] = [];
+  phone.on('request', (r) => asked.push(r.url()));
+  await phone.goto('theory/scales/');
+  await inside(phone).waitFor();
+  await phone.waitForLoadState('networkidle');
+  expect(asked.filter((url) => /apis\.google\.com|auth\/iframe|:commit/.test(url))).toEqual([]);
+  await phone.context().close();
+});
+
 test('signing out in one tab closes the trainer in the other', async ({ page, context }) => {
   await openTrainer(page);
   const other = await context.newPage();
@@ -289,6 +352,7 @@ test('asks for the sign-in again before deleting, and deletes nothing if it is r
   await startDeleting(page);
   await page.evaluate(() => (Date.now = ((now) => () => now() + 10 * 60_000)(Date.now)));
   const google = await googleWindow(page, () => button(page, 'Delete forever').click());
+  await expect(page.locator('#delete-say')).toHaveText('Confirm in Google’s window that it’s you.');
   await google.close();
   await expect(page.locator('#delete-say')).toHaveText('Nothing was deleted.', { timeout: 15_000 });
   await expect(button(page, 'Delete forever')).toBeEnabled();

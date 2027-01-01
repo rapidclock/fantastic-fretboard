@@ -93,7 +93,7 @@ test('takes a double press for one', async ({ page }) => {
   await page.clock.runFor(600);
   const before = (await saved(page)).it;
   await page.getByRole('button', { name: 'Next' }).dblclick(); // "I don't know" comes up in the same place
-  await expect(page.getByRole('button', { name: "I don't know" })).toBeVisible();
+  await expect(page.getByRole('button', { name: "I don’t know" })).toBeVisible();
   expect((await saved(page)).it).toEqual(before);
 });
 
@@ -469,7 +469,7 @@ test.describe('with a microphone', () => {
     await microphone(page, 'busy');
     await use(page).click();
     await decide(page);
-    await expect(page.locator('#tip')).toContainText("The microphone can't be used right now.");
+    await expect(page.locator('#tip')).toContainText("The microphone can’t be used right now.");
     await expect(use(page)).toBeVisible();
     await page.getByRole('button', { name: 'Show me' }).click();
     await page.getByRole('button', { name: 'I missed it' }).click();
@@ -478,6 +478,19 @@ test.describe('with a microphone', () => {
     await decide(page);
     await expect(listening(page)).toBeVisible();
     await expect(page.locator('#tip')).toBeHidden();
+  });
+
+  test('is turned off again when its sound cannot be used', async ({ page }) => {
+    await microphone(page, 'allow');
+    await use(page).click();
+    await pretend(page, (w) => {
+      w.decide();
+      AudioContext.prototype.createMediaStreamSource = () => {
+        throw new DOMException('another sample rate', 'NotSupportedError'); // as in Firefox
+      };
+    });
+    await expect(page.locator('#tip')).toContainText('The microphone can’t be used right now.');
+    expect(await live(page)).toEqual(['ended']);
   });
 
   test('says what it heard when the note is wrong, and counts the answer as slow', async ({ page }) => {
@@ -736,7 +749,7 @@ test('fits every question on a phone without scrolling', async ({ page, isMobile
         // wide enough for a finger, and a miss with its hint still fits
         const least = await page.locator('#board .nk-press').evaluateAll((all) => Math.min(...all.map((e) => e.getBoundingClientRect()).map((r) => Math.max(r.width, r.height) === r.width ? r.height : r.width)));
         expect(least, `a fret at ${width} by ${height}`).toBeGreaterThanOrEqual(width < height && height < 600 ? 25 : 28);
-        await page.getByRole('button', { name: "I don't know" }).click();
+        await page.getByRole('button', { name: "I don’t know" }).click();
         await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
         expect(await lowest(), `after a miss at ${width} by ${height}`).toBeLessThanOrEqual(height);
       }

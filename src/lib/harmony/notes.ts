@@ -61,6 +61,8 @@ export function degreeBetween(root: NoteName, note: NoteName): Degree {
 /** Both ways to write each pitch as the root of something, the more usual one for a major chord first. */
 const ROOTS: readonly (readonly NoteName[])[] = [['C'], ['D♭', 'C♯'], ['D'], ['E♭', 'D♯'], ['E'], ['F'], ['F♯', 'G♭'], ['G'], ['A♭', 'G♯'], ['A'], ['B♭', 'A♯'], ['B']];
 export const rootNames = (pitch: PitchClass): readonly NoteName[] => ROOTS[pitch];
+/** The same as a list of buttons shows them: the sharp first. */
+export const buttonNames = (pitch: PitchClass): readonly NoteName[] => [...ROOTS[pitch]].sort((a, b) => Number(b.includes('♯')) - Number(a.includes('♯')));
 
 /** How a bass note is written after a slash: Fdim7/D, although D is E♭♭ in that chord. */
 export const plainly = (note: NoteName): NoteName => (Math.abs(read(note).alter) > 1 ? ROOTS[pitchOf(note)][0] : note);
@@ -108,15 +110,3 @@ export function bestRoot(pitch: PitchClass, degrees: readonly Degree[]): NoteNam
 const SPOKEN: Record<string, string> = { '♭♭': ' double flat', '♭': ' flat', '♮': ' natural', '♯': ' sharp', '𝄪': ' double sharp' };
 /** A note, a degree or a chord's symbol as a screen reader should say it. */
 export const spoken = (text: string): string => text.replace(/♭♭|♭|♮|♯|𝄪/g, (s) => `${SPOKEN[s]} `).replace(/ +/g, ' ').trim();
-
-const QUALITY = ['minor', 'major'];
-const NUMBERS = ['unison', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'];
-/** "minor third" for ♭3, "perfect fifth" for 5, "augmented fourth" for ♯4. For degrees 1 to 7. */
-export function intervalName(degree: Degree): string {
-  const { step, alter } = readDegree(degree);
-  const perfect = [0, 3, 4].includes(step);
-  if (!step && !alter) return NUMBERS[0];
-  const quality = perfect ? { '-1': 'diminished', 0: 'perfect', 1: 'augmented' }[alter] : { '-2': 'diminished', '-1': QUALITY[0], 0: QUALITY[1], 1: 'augmented' }[alter];
-  if (!quality || step > 6) throw new Error(`No name for ${degree}`);
-  return `${quality} ${NUMBERS[step]}`;
-}

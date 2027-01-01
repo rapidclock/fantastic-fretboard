@@ -247,9 +247,6 @@ export function relativeOf(s: Scale | string): { scale: Scale; degree: Degree } 
 export const inText = (name: string): string => (/^(Major|Minor|Melodic|Harmonic|Double|Whole|Half|Jazz|Dominant)/.test(name) ? name[0].toLowerCase() + name.slice(1) : name);
 export const nameInText = (s: Scale): string => inText(s.name);
 
-/** The root of the chord on a step of a scale in a key. */
-export const stepRoot = (key: NoteName, degree: Degree): NoteName => noteAt(key, degree);
-
 /** The keys that people write music in: 7 flats to 7 sharps, in the order of the circle of fifths. */
 export const MAJOR_KEYS: readonly NoteName[] = ['C♭', 'G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯'];
 export const MINOR_KEYS: readonly NoteName[] = MAJOR_KEYS.map((k) => noteAt(k, '6'));

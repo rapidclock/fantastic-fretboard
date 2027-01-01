@@ -7,7 +7,7 @@ import { forgetPreferences, tidyPreferences } from './preferences';
 export interface Inside {
   /** Saves everything to the account and removes this browser's copy. */
   leave?(): Promise<void>;
-  /** Stops saving. Settles once nothing is on its way any more. */
+  /** Stops saving. Settles once nothing is on its way anymore. */
   stop?(): Promise<void>;
 }
 let page: Inside = {};
@@ -20,7 +20,7 @@ const LONGEST = 5000;
 async function tidy(account: Account): Promise<void> {
   await page.leave?.();
   const [approved] = await Promise.all([isApproved(account).catch(() => true), tidyProgress(account), tidyPreferences(account)]);
-  if (!approved) forgetAll(account); // what is left can't be saved any more
+  if (!approved) forgetAll(account); // what is left can't be saved anymore
 }
 
 /** Signs out, and leaves nothing behind on a shared computer unless it is the only copy. */
@@ -31,7 +31,7 @@ export async function logOut(account: Account): Promise<void> {
 }
 
 /** Removes this browser's copies without saving them. */
-function forgetAll(account: Account): void {
+export function forgetAll(account: Account): void {
   forgetProgress(account);
   forgetPreferences(account);
 }
@@ -42,10 +42,11 @@ export class HalfDeleted extends Error {}
 /**
  * Deletes everything saved for someone, this browser's copies, and then their
  * sign-in. May open Google's window first, so call it straight from a press.
- * Only for a page that saves nothing itself, or that could bring some of it back.
+ * `confirmed` is called once that is done. Only for a page that saves nothing itself, or that could bring some of it back.
  */
-export async function deleteEverything(account: Account): Promise<void> {
+export async function deleteEverything(account: Account, confirmed: () => void): Promise<void> {
   await confirmAccount();
+  confirmed();
   await deleteStored(account);
   forgetAll(account);
   try {

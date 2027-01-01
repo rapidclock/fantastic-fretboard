@@ -6,8 +6,8 @@
  */
 import type { Account } from './firebase';
 
-/** Base.astro reads this too, before the page is drawn. */
-const KEY = 'fantastic-fretboard.account';
+/** Base.astro and AccountMenu.astro read this too, before the page is drawn. */
+export const KEY = 'fantastic-fretboard.account';
 
 export interface AccountNote {
   name: string | null;

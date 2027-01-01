@@ -176,7 +176,7 @@ export class StringScene {
   /** Null when this browser can't draw it. */
   static on(canvas: HTMLCanvasElement): StringScene | null {
     try {
-      const gl = canvas.getContext('webgl2', { depth: false });
+      const gl = canvas.getContext('webgl2', { depth: false, antialias: false }); // the strings have soft edges of their own
       return gl && new StringScene(canvas, gl);
     } catch {
       return null;

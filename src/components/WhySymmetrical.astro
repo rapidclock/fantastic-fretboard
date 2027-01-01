@@ -35,6 +35,6 @@ const rows = ['major', 'whole-tone', 'half-whole-diminished', 'whole-half-dimini
   .octave { display: flex; gap: 3px; }
   .octave > span { flex: var(--w) 1 0; display: flex; border-radius: 5px; overflow: hidden; background: var(--ink); color: var(--raised); }
   i { flex: var(--w) 1 0; font-style: normal; font-weight: 700; font-size: 0.8125rem; line-height: 24px; text-align: center; }
-  i + i { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--raised) 45%, transparent); }
+  i + i { box-shadow: inset 1px 0 0 light-dark(#e8f3ed73, #163a3573); }
   @media (forced-colors: active) { .octave > span { border: 1px solid CanvasText; } }
 </style>
