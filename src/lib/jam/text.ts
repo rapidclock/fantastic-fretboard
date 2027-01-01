@@ -11,7 +11,7 @@
 import { CHORD_TYPES } from '../harmony/chords';
 import { keysOn, type Key } from '../harmony/keys';
 import { pitchOf, type NoteName } from '../harmony/notes';
-import { MOST_BARS, alike, piecesOf, type Bar, type Jam, type Slot } from './jam';
+import { MOST_BARS, piecesOf, type Bar, type Jam, type Slot } from './jam';
 import { STYLES, likeIn, type Style } from './styles';
 import { TIMES, type Time } from './times';
 
@@ -40,15 +40,8 @@ function slotFrom(text: string): Slot | null {
 }
 
 /** A chord that goes on over a bar line is written once. */
-function barsText({ bars, per }: Jam): string {
-  const runs: { slot: Slot | null; len: number }[] = [];
-  for (const { slot, len } of bars.flatMap(piecesOf)) {
-    const last = runs.at(-1);
-    if (last && alike(last.slot, slot)) last.len += len;
-    else runs.push({ slot, len });
-  }
-  return runs.map(({ slot, len }) => `${slot ? slotText(slot) : 0}${len === per ? '' : `:${len}`}`).join('.');
-}
+const barsText = ({ bars, per }: Jam): string =>
+  piecesOf(bars.flat()).map(({ slot, len }) => `${slot ? slotText(slot) : 0}${len === per ? '' : `:${len}`}`).join('.');
 function barsFrom(text: string, per: number): Bar[] | null {
   const beats: (Slot | null)[] = [];
   for (const part of text ? text.split('.') : []) {

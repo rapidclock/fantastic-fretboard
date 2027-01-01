@@ -6,6 +6,7 @@ import { noteAt, pitchOf, semitonesOf, type Degree, type NoteName } from '../har
 import { isMinorStep } from '../harmony/palette';
 import { romanOf, scaleNotes } from '../harmony/scales';
 import { isOdd, spelledIn } from '../harmony/suggest';
+import { cost } from '../progressions/keys';
 import { barsOf } from '../progressions/related';
 
 export interface Slot {
@@ -39,12 +40,13 @@ export const sameSlot = (a: Slot, b: Slot): boolean => a.degree === b.degree && 
 export const alike = (a: Slot | null, b: Slot | null): boolean => (a && b ? sameSlot(a, b) : a === b);
 export const sameBars = (a: readonly Bar[], b: readonly Bar[]): boolean => a.length === b.length && a.every((bar, i) => bar.length === b[i].length && bar.every((slot, n) => alike(slot, b[i][n])));
 
-/** A bar in one piece for each chord and each rest. */
+/** A chord or a rest, with its beats. */
 export interface Piece {
   slot: Slot | null;
   from: number;
   len: number;
 }
+/** A bar in one piece for each chord and each rest, or several bars in a row, where a chord that goes on over the bar line is one piece. */
 export function piecesOf(bar: Bar): Piece[] {
   const pieces: Piece[] = [];
   bar.forEach((slot, from) => {
@@ -71,7 +73,6 @@ export const jamOf = (p: Progression): Jam => ({
 
 /* The key, and how its chords are counted */
 
-const cost = (name: string): number => (name.length === 1 ? 0 : /𝄪|♭♭/u.test(name) ? 9 : /^(C♭|F♭|E♯|B♯)$/.test(name) ? 2 : 1);
 /** Nobody says A♯ minor, whatever chords it has. */
 const namesOn = (pitch: number, mode: Mode): Key[] => keysOn(pitch, mode).filter(({ tonic }) => tonic !== 'A♯');
 /** The key on this pitch, under the name that makes these chords easiest to read. */

@@ -3,29 +3,19 @@ import { MOST_BARS, alike, fill, piecesOf, sameSlot, type Bar, type Jam, type Pi
 
 const inBars = (beats: Bar, per: number): Bar[] => Array.from({ length: beats.length / per }, (_, b) => beats.slice(b * per, (b + 1) * per));
 
-/** The same chord before and after a bar line counts as one. Lengths are in beats. */
-function runsOf({ bars, times = 1 }: Pick<Jam, 'bars' | 'times'>): { slot: Slot | null; beats: number }[] {
-  const runs: { slot: Slot | null; beats: number }[] = [];
-  for (const { slot, len } of bars.flatMap(piecesOf)) {
-    const last = runs.at(-1);
-    if (last && alike(last.slot, slot)) last.beats += len * times;
-    else runs.push({ slot, beats: len * times });
-  }
-  return runs;
-}
 /** The bars that every chord lasts, if all last the same and nothing rests. */
-export function evenLength(jam: Pick<Jam, 'bars' | 'per' | 'times'>): number | null {
-  const runs = runsOf(jam);
-  return runs.length && runs.every((r) => r.slot && r.beats === runs[0].beats) ? runs[0].beats / jam.per : null;
+export function evenLength({ bars, per, times = 1 }: Pick<Jam, 'bars' | 'per' | 'times'>): number | null {
+  const runs = piecesOf(bars.flat());
+  return runs.length && runs.every((r) => r.slot && r.len === runs[0].len) ? (runs[0].len * times) / per : null;
 }
 /** Can every chord last this long, in bars? Two or four in a bar only work out for so many chords that the last bar is full, too. And there is an end to how many bars there can be. */
 export function canLast(jam: Jam, each: number): boolean {
-  const { length } = runsOf(jam);
+  const { length } = piecesOf(jam.bars.flat());
   return Number.isInteger(each * jam.per) && (each >= 1 ? each * length <= MOST_BARS : length % (1 / each) === 0);
 }
 /** The same chords, each this many bars long. */
 export function evenedOut(jam: Jam, each: number): Jam {
-  const slots = runsOf(jam).map((r) => r.slot);
+  const slots = piecesOf(jam.bars.flat()).map((r) => r.slot);
   return { ...jam, bars: inBars(slots.flatMap((slot) => fill(slot, Math.min(1, each) * jam.per)), jam.per), times: Math.max(1, each) };
 }
 

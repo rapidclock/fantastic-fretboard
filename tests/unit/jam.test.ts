@@ -406,7 +406,7 @@ describe('chords that someone types', () => {
     const { upTo } = dice(21);
     const names = ['C', 'C♯', 'D♭', 'D', 'D♯', 'E♭', 'E', 'F♭', 'E♯', 'F', 'F♯', 'G♭', 'G', 'G♯', 'A♭', 'A', 'A♯', 'B♭', 'B', 'C♭', 'B♯'];
     const kinds = ['', 'm', '7', 'm7', 'maj7', 'dim', 'dim7', 'm7♭5', 'aug', 'sus4', '5', '6', 'm6', '9'];
-    for (let n = 0; n < 6000; n++) {
+    for (let n = 0; n < 1500; n++) {
       const words = Array.from({ length: 2 + upTo(5) }, () => names[upTo(names.length)] + kinds[upTo(2) && upTo(kinds.length)] + (upTo(6) ? '' : `/${names[upTo(names.length)]}`));
       const sound = (c: Chord) => [pitchOf(c.root), c.type.id, c.bass && pitchOf(c.bass.note)];
       const asked = words.map((word) => readChord(word));

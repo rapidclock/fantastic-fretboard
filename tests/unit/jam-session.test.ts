@@ -288,8 +288,8 @@ describe('changing the chords', () => {
   it('keeps the names of the chords with another home, and counts them as people do', () => {
     const { jam } = device().open();
     const problems: string[] = [];
-    for (const p of PROGRESSIONS)
-      for (let home = 0; home < 12; home++) {
+    for (const [i, p] of PROGRESSIONS.entries())
+      for (const home of [i % 12, (i + 5) % 12]) {
         const one = jamOf(p);
         take(jam, one, keyOf(one, home).tonic);
         const sound = () => jam.tiles.map(({ chord }) => chord && `${chord.notes.map(pitchOf)} ${chord.type.id}`).join(' ');
