@@ -270,7 +270,7 @@ export function readChords(words: string): { chords: Typed[]; named: boolean } |
   if (named) return { chords: named, named: true };
   const degrees = all((word) => {
     const [, sign, number, minor] = /^([b#]?)([1-7])(m)?$/.exec(word) ?? [];
-    if (number) return { at: (NUMBERS[Number(number) - 1] + BEND[sign] + 12) % 12, ...(minor ? { minor: true } : {}) };
+    if (number) return { at: (NUMBERS[Number(number) - 1] + BEND[sign] + 12) % 12, ...(minor ? { minor: true } : {}), ...(!sign && /[367]/.test(number) ? { inMinor: NUMBERS[Number(number) - 1] - 1 } : {}) };
     try {
       const numeral = readNumeral(word);
       const { degree, semitones, bassSemitones } = numeral;

@@ -1,4 +1,5 @@
 /** The Harmonizer page: a key and all its chords, or a few chords and what fits them. */
+import { keepInAddress } from '../address';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
 import { silence } from '../audio';
@@ -47,7 +48,7 @@ function start(kept: Preferences): void {
   /** The key that the chords are read in. */
   const keyOfChords = () => picked ?? guessKeys(chords)[0] ?? key;
   const chip = (i: number) => $('mine').querySelectorAll<HTMLElement>('.chip')[i];
-  const address = () => history.replaceState(null, '', view === 'key' ? keyHash(key) : chordsHash({ chords, key: picked }));
+  const address = () => keepInAddress(() => view === 'key' ? keyHash(key) : chordsHash({ chords, key: picked }));
   function remember() {
     address();
     kept.set(LAST, view === 'key' ? keptHash(key, { chords, key: picked }) : chordsHash({ chords, key: picked }));

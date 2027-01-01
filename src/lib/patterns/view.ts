@@ -109,6 +109,8 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
   let lit: Promise<WakeLockSentinel | void> | undefined;
   /** Nobody has scrolled the page since it began to play. */
   let follows = false;
+  /** Until when a scrolling page is its own doing. */
+  let moving = 0;
   let steps: Steps | undefined;
 
   const svg = $<SVGSVGElement>('pattern-neck');
@@ -137,7 +139,10 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
       if (down - up > innerHeight) break;
       [top, bottom] = [up, down];
     }
-    if (Number.isFinite(top)) scrollGently(Math.max(0, bottom - innerHeight) + Math.min(0, top));
+    const by = Number.isFinite(top) ? Math.max(0, bottom - innerHeight) + Math.min(0, top) : 0;
+    if (!by) return;
+    moving = performance.now() + 1000;
+    scrollGently(by);
   }
   function sound(string: number, fret: number) {
     silence(); // one note at a time, as in a solo
@@ -259,7 +264,11 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
     silence();
   });
   document.addEventListener('visibilitychange', () => document.hidden && stop());
+  // someone who moves the page, or goes to another part of it by keyboard, is left alone there
   for (const type of ['wheel', 'touchmove']) addEventListener(type, () => (follows = false), { passive: true });
+  addEventListener('keydown', (e) => /^(Page(Up|Down)|Home|End)$/.test(e.key) && (follows = false));
+  addEventListener('scroll', () => performance.now() > moving && (follows = false), { passive: true });
+  document.addEventListener('focusin', (e) => e.target !== button && (e.target as Element).matches(':focus-visible') && (follows = false));
 
   /** Both notes of a step, where Play has them on its way up from the lowest root. */
   const spotsOf = (step: number): Spot[] => route().slice(step, step + 2);

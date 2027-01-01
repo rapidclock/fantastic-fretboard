@@ -39,8 +39,10 @@ export function start(page: HTMLElement, kept: Preferences): void {
   let left = 0; // how far down the list was when a progression was opened on a phone
   /** Half steps that links to another key have moved the key by, up to this point in the browser's history. */
   let moved = Number(history.state?.moved) || 0;
-  /** Whether the key was chosen by hand since. Back keeps such a key, and otherwise brings the old one back. */
-  let byHand = false;
+  /** When the key was last chosen by hand. Back keeps such a key, and otherwise brings the old one back. */
+  let hand = Number(history.state?.hand) || 0;
+  /** What an entry of the browser's history has to know. */
+  const here = () => ({ moved, home, hand });
   let voicings: Voicing[] = [];
   let allSongs = false;
 
@@ -286,14 +288,13 @@ export function start(page: HTMLElement, kept: Preferences): void {
 
   function choose(progression: Progression, at: number, stay: boolean): void {
     if (!open) left = scrollY;
-    history.replaceState({ moved, home }, '');
+    history.replaceState(here(), '');
     allSongs = false;
     chosen = progression;
     open = true;
     if (at !== GENERIC && home !== GENERIC) moved += at - home;
     if (at !== home) setHome(at);
-    byHand = false;
-    history.pushState({ moved, home }, '', `#${progression.id}`);
+    history.pushState(here(), '', `#${progression.id}`);
     show();
     if (phone.matches) keys.scrollIntoView();
     else detail.scrollTo(0, 0);
@@ -311,13 +312,14 @@ export function start(page: HTMLElement, kept: Preferences): void {
   addEventListener('popstate', (event) => {
     const next = byId(location.hash.slice(1));
     if (location.hash && !next) return; // a link to a part of the page, such as "Skip to content"
-    if (!event.state) history.replaceState({ moved, home }, ''); // typed in the address bar
+    if (!event.state) history.replaceState(here(), ''); // typed in the address bar
     const to = Number(history.state.moved) || 0;
     const before = Number(history.state.home ?? home);
-    if (!byHand) {
+    if ((Number(history.state.hand) || 0) === hand) {
       if (before !== home) setHome(before);
     } else if (to !== moved && home !== GENERIC) setHome((((home + to - moved) % 12) + 12) % 12);
     moved = to;
+    history.replaceState(here(), '');
     if (next !== chosen) allSongs = false;
     chosen = next ?? (phone.matches ? chosen : PROGRESSIONS[0]); // what the address shows when it is opened
     if (!next && open && phone.matches) return backToList();
@@ -345,7 +347,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
         break;
       case 'back':
         event.preventDefault();
-        history.pushState({ moved, home }, '', location.pathname + location.search);
+        history.pushState(here(), '', location.pathname + location.search);
         backToList();
         break;
       case 'songs': {
@@ -391,8 +393,9 @@ export function start(page: HTMLElement, kept: Preferences): void {
     detail.querySelector<HTMLInputElement>('[name="position"]:checked')?.focus({ preventScroll: true });
   });
   keys.addEventListener('change', () => {
-    byHand = true;
+    hand = Date.now();
     setHome(Number(keys.querySelector<HTMLInputElement>('input:checked')!.value));
+    history.replaceState(here(), '');
     redraw();
   });
   filters.addEventListener('input', drawFound);

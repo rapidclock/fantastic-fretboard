@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bracketsFrom, brief, pairsIn, tonesOf, upTo } from '../../src/lib/chord-lookup/brackets';
 import { soundOf } from '../../src/lib/chord-lookup/places';
 import { chord, CHORD_TYPES, chordOn, over, symbolOf, type Chord } from '../../src/lib/harmony/chords';
-import { betweenNotes, degreeOf, interval, isEveryday, noteAbove, soundsLike, tintAt, tintOf, turned, TWELVE, upFrom, withArticle, type Interval } from '../../src/lib/harmony/intervals';
+import { betweenNotes, degreeOf, interval, isEveryday, noteAbove, soundsLike, tintAt, tintOf, turned, TWELVE, upFrom, withArticle } from '../../src/lib/harmony/intervals';
 import { intervalFromHash, intervalHash, mapFromHash, mapHash, pairHash } from '../../src/lib/harmony/links';
 import { bestRoot, noteAt, pitchOf, rootNames, semitonesOf } from '../../src/lib/harmony/notes';
 import { SCALES, scaleOf } from '../../src/lib/harmony/scales';

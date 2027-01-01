@@ -84,7 +84,7 @@ export function mountChordCard(host: HTMLElement, c: Chord, { kept, labels = 'fi
     const s = shapes[index];
     // without a key there are no notes to name, and no frets to count
     const voices = pattern ? voicesOfPattern(s) : voicesOf(c, s.frets);
-    box.innerHTML = `<span class="sr-only">Play this shape. ${pattern ? spokenPattern(s.frets) : spokenBox(s.frets)}</span>${drawBox({ ...s, voices, labels: pattern && labels === 'notes' ? 'degrees' : labels, moveable: pattern })}`;
+    box.innerHTML = `<span class="sr-only">Play this shape. ${pattern ? spokenPattern(s.frets) : spokenBox(s.frets)}</span>${drawBox({ ...s, voices, labels: pattern && labels === 'notes' ? 'degrees' : labels, moveable: pattern, steady: true })}`;
     place.textContent = [`${s.group === 'open' ? 'Open chord' : groupOf(s)}${pattern ? '' : `, ${fretsOf(s).replaceAll(' ', '\u00a0')}`}`, s.bass === '1' || c.bass ? '' : slashOf(c, s), without(s.missing)].filter(Boolean).join(', ');
     count.textContent = `${index + 1} of ${shapes.length}`;
     for (const b of host.querySelectorAll<HTMLButtonElement>('.cc-step')) b.disabled = shapes.length < 2;

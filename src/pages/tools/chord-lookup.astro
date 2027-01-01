@@ -127,7 +127,7 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
   h1 { font-size: var(--t-7); }
   h1:focus { outline: none; }
-  fieldset:not(.modes) { border: 0; margin: 0; padding: 0; min-width: 0; }
+  fieldset:where(:not(.modes)) { border: 0; margin: 0; padding: 0; min-width: 0; }
 
   /* picking a chord */
   .chart { display: grid; grid-template: auto auto 1fr / 340px minmax(0, 1fr); gap: 0 clamp(28px, 3.4vw, 60px); align-items: start; padding-top: clamp(14px, 1.6vw, 24px); }
@@ -227,7 +227,8 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
     #bass { margin: 0; grid-template-columns: repeat(12, minmax(0, 1fr)); } #bass-word { display: none; } #bass label span { min-height: 44px; }
     .head { margin-top: 12px; }
   }
-  @media (max-width: 359px) { .kinds span { font-size: 0.8125rem; } }
+  @media (max-width: 392px) { .kinds span { font-size: 0.875rem; } }
+  @media (max-width: 359px) { .kinds span { font-size: 0.75rem; } }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .bar .modes { display: grid; width: 100%; grid-auto-columns: 1fr; }
@@ -242,6 +243,9 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
     .chart :global(.chord-card) { display: grid; }
     .chart :global(.cc-box) { display: block; }
     .chart :global(.cc-place) { order: 0; padding: 0; text-align: center; }
+    /* always two lines, which the longest texts need */
+    @media (max-width: 540px) { .chart :global(.cc-place) { min-height: 2.6em; } }
+    @media (max-width: 343px) { .chart :global(.cc-place) { font-size: 0.9375rem; } }
     .doing { display: grid; grid-template-columns: 1fr 3fr; } .doing .btn { padding-inline: 4px; gap: 6px; } .doing #favorite { min-width: 0; }
     @media (max-width: 380px) { .doing .btn { min-height: 63px; } } /* two lines, before and after a press */
     #reverse .doing { grid-template-columns: 1fr 1fr 1.7fr; } #reverse .doing .btn { min-height: 48px; }

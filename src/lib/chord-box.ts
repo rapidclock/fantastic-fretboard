@@ -19,6 +19,8 @@ export interface BoxOptions {
   more?: readonly { string: number; fret: number; degree: Degree; note: NoteName }[];
   /** A pattern has no fret number: uses the room for that to draw the rest larger. */
   large?: boolean;
+  /** As high as a drawing of four frets, also with more of them. */
+  steady?: boolean;
   /** Other frets to have in the drawing. It then shows more of the neck in the same space. */
   room?: readonly number[];
 }
@@ -33,7 +35,7 @@ const TOP = 27;
 const RADIUS = 10.2;
 const MOST_ROWS = 8;
 
-export function drawBox({ frets, fingers, voices, labels, moveable = false, large = false, more = [], room = [] }: BoxOptions): string {
+export function drawBox({ frets, fingers, voices, labels, moveable = false, large = false, steady = false, more = [], room = [] }: BoxOptions): string {
   const LEFT = moveable && large ? DOT : NUMBER;
   const WIDTH = 2 * LEFT + 5 * GAP;
   const rowsFor = (all: readonly (number | null)[]) => {
@@ -53,7 +55,7 @@ export function drawBox({ frets, fingers, voices, labels, moveable = false, larg
   const bottom = TOP + rows * ROW;
   const nut = !moveable && first === 1;
   // more rows get smaller, so that the drawing keeps its height
-  const width = (WIDTH * (bottom + 3)) / (TOP + own.rows * ROW + 3);
+  const width = (WIDTH * (bottom + 3)) / (TOP + (steady ? 4 : own.rows) * ROW + 3);
 
   let h = `<rect class="cb-wood" x="${LEFT - 5}" y="${TOP}" width="${5 * GAP + 10}" height="${rows * ROW}"/>`;
   for (let i = nut ? 1 : 0; i <= rows; i++) h += `<path class="cb-fret" d="M${LEFT - 5} ${TOP + i * ROW}h${5 * GAP + 10}"/>`;

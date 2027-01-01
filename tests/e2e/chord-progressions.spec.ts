@@ -87,6 +87,27 @@ test('Back and Forward keep a key that was chosen by hand', async ({ page }) => 
   await expect(cells(page)).toHaveText(['vi', 'IV', 'V']);
 });
 
+test('a key that was chosen by hand stays through several steps back, and after a reload', async ({ page }) => {
+  const { uid } = await open(page, '#vi-IV-V');
+  await expect(cells(page)).toHaveText(['vi', 'IV', 'V']);
+  const other = sectionOf(page, 'Try instead').getByRole('link').first();
+  await other.click();
+  await key(page, 'G');
+  await expect.poll(() => onlineChoices(uid)).toMatchObject({ 'progressions.key': 7 });
+  await other.click();
+  await page.goBack();
+  await expect(keyNow(page)).toHaveValue('7');
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['Em', 'C', 'D']);
+  await expect(keyNow(page)).toHaveValue('7');
+  await page.goForward();
+  await page.reload();
+  await expect(keyNow(page)).toHaveValue('7');
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['Em', 'C', 'D']);
+  expect(await onlineChoices(uid)).toMatchObject({ 'progressions.key': 7 });
+});
+
 test('an address that names no progression does no harm', async ({ page, isMobile }) => {
   await open(page, '#%');
   await expect(page.locator('.list li').first()).toBeVisible();

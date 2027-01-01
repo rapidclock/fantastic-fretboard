@@ -5,6 +5,7 @@ import { drawShape, drawString, drawSwap, drawWave, drawWider, fretsUp, FRETS, p
 import { hear, hush, lowOf, pairFrom, pairOn } from './hear';
 import { either, nameCard, NAMES, topOf, upTo } from './names';
 import { mountTwoNotes } from './two';
+import { keepInAddress } from '../address';
 import { openGate } from '../account/gate';
 import { $, choose, chosen } from '../chord-lookup/parts';
 import { halfSteps, isEveryday, tintOf, turned, withArticle, type Interval } from '../harmony/intervals';
@@ -48,6 +49,7 @@ function start(): void {
   /** Each sound is one column: its fret above, and its two names below. */
   function paintNames(): void {
     grid.style.gridTemplateColumns = FRETS.map((share) => `minmax(0, ${share.toFixed(4)}fr)`).join(' ');
+    grid.classList.toggle('past', wide === 1);
     grid.innerHTML = NAMES[wide].map((two, i) => {
       const cells = two.map((n) => `<span aria-hidden="true" class="nm ${tintOf(n)} ${isEveryday(n) ? 'iv' : 'second'}"><b>${n.short}</b><span>${n.name.replace(/ (?=\S+$)/, '<br>')}</span></span>`).join('');
       return `<button type="button" class="col" data-step="${i}"><small class="sr-only">${halfSteps(two[0].semis)}: ${either(two.map((n) => n.name))}</small>${cells}<i aria-hidden="true">${two[0].semis}</i></button>`;
@@ -157,7 +159,7 @@ function start(): void {
   /* Any two notes */
 
   const isTwo = () => chosen($('iv-view')) === 'two';
-  const remember = () => history.replaceState(history.state, '', isTwo() ? pairHash(two.from(), two.to()) : intervalHash(root, names()[0].semis));
+  const remember = () => keepInAddress(() => isTwo() ? pairHash(two.from(), two.to()) : intervalHash(root, names()[0].semis));
   const two = mountTwoNotes(remember, (from, semis) => {
     root = rootNames(pitchOf(from)).includes(from) ? from : rootNames(pitchOf(from))[0];
     [wide, step] = semis > 12 ? [1, semis - 12] : [0, semis];
