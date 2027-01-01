@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import PageList from '../../components/PageList.astro';
 import { sections } from '../../data/pages';
 import '../../styles/intervals.css';
+import { stillJam } from '../../lib/jam/still';
 import { noteMarks, type Mark } from '../../lib/neck';
 import { tintAt, TWELVE } from '../../lib/harmony/intervals';
 import { midiAt } from '../../lib/theory';
@@ -21,16 +22,18 @@ const views = {
   'interval-map': { marks: map },
   'chord-lookup': { marks: shape },
   'fretboard-trainer': { marks: asked, litString: 2 },
+  'jam-mode': stillJam(),
   'strobe-tuner': stillStrobe(),
   // a bar of four, on one string
   metronome: { marks: [1, 2, 3, 4].map((beat): Mark => ({ string: 2, fret: beat, kind: beat === 1 ? 'hit' : 'tone', label: String(beat) })), litString: 2 },
 };
 ---
-<Base title="Tools | Fantastic Fretboard" description="A guitar neck you can hear, a map of every interval, every common chord, a trainer for notes and intervals, a strobe tuner and a metronome. Most are in limited release.">
+<Base title="Tools | Fantastic Fretboard" description="A guitar neck you can hear, a map of every interval, every common chord, a trainer for notes and intervals, a band to play along with, a strobe tuner and a metronome. Most are in limited release.">
   <div class="wrap page">
     <PageList section={tools} {views} />
   </div>
 </Base>
 <style>
   .page { padding-top: clamp(28px, 5vw, 72px); }
+  .page :global(.jam-still .nk-root .nk-dot) { stroke-width: 2.2; } /* its notes are smaller than the others' */
 </style>
