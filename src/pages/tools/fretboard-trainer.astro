@@ -60,10 +60,10 @@ const doi = (id: string) => `https://doi.org/${id}`;
     <div class="wrap">
       <h2 id="map-title"><Either notes="Your neck so far" intervals="Your intervals so far" /></h2>
       <dl class="counts">
-        <div><dd id="count-unmet">72</dd><dt><i class="un"></i>not met yet</dt></div>
-        <div><dd id="count-met">0</dd><dt><i class="met"></i>coming back</dt></div>
-        <div><dd id="count-locked">0</dd><dt><i class="lock"></i>locked in</dt></div>
-        <div><dd id="count-time">–</dd><dt>typical answer on screen</dt></div>
+        <div><dt><i class="un"></i>not met yet</dt><dd id="count-unmet">72</dd></div>
+        <div><dt><i class="met"></i>coming back</dt><dd id="count-met">0</dd></div>
+        <div><dt><i class="lock"></i>locked in</dt><dd id="count-locked">0</dd></div>
+        <div><dt>typical answer on screen</dt><dd id="count-time">–</dd></div>
       </dl>
     </div>
     <div class="band" data-of="notes"><NeckBand id="map" label="Map of every note, marked by how well you know it" options={{ marks: [] }} /></div>
@@ -176,12 +176,12 @@ const doi = (id: string) => `https://doi.org/${id}`;
       <p data-of="intervals">Just want to look an interval up? <a href={to('/tools/interval-map/')}>Open the Interval Map</a>.</p>
     </div>
   </section>
-</LockedPage>
 
-<script>
-  import { openTrainer } from '../../lib/trainer/door';
-  openTrainer();
-</script>
+  <script>
+    import { openTrainer } from '../../lib/trainer/door';
+    openTrainer();
+  </script>
+</LockedPage>
 
 <style>
   .band { margin-inline: auto; }

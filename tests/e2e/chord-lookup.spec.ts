@@ -556,6 +556,24 @@ test('steps through the shapes, on the arrows and in the list', async ({ page })
   await button(page, 'Strum').click();
 });
 
+test('the word below the lowest note stays on its white label on a phone', async ({ page }) => {
+  await open(page, '#chord=C-13-Fs');
+  for (const width of [320, 375, 393, 430]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const chord of ['C-13-Fs', 'C-maj13-E', 'C-9sus4-D', 'C-maj-E']) {
+      await page.evaluate((c) => (location.hash = `#chord=${c}`), chord);
+      await expect(page.locator('#formula .bass i')).toHaveText(/^bass$/i);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const over = await page.locator('#formula .bass i').evaluate((label) => {
+        const word = document.createRange();
+        word.selectNodeContents(label);
+        return word.getBoundingClientRect().width - label.clientWidth;
+      });
+      expect(over, `${chord} at ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 test('puts any note in the bass, from the chord or not', async ({ page }) => {
   await open(page, '#chord=D-maj');
   await pickBass(page, 'F♯');

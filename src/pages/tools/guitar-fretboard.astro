@@ -6,14 +6,15 @@ import { to } from '../../lib/url';
 <Base title="Guitar Fretboard: every note in standard tuning | Fantastic Fretboard" description="An interactive guitar fretboard in standard tuning, open strings to fret 12. Press any note to hear a real guitar play it. Turn sharps and flats on or off.">
   <div class="wrap top">
     <h1>Guitar Fretboard</h1>
-    <div class="show" role="group" aria-labelledby="show">
+    <div class="show needs-script" role="group" aria-labelledby="show">
       <span id="show">Show</span>
       <label class="toggle"><input type="checkbox" id="sharps" role="switch" /><span class="track" aria-hidden="true"></span>Sharps <span class="sign" aria-hidden="true">♯</span></label>
       <label class="toggle"><input type="checkbox" id="flats" role="switch" /><span class="track" aria-hidden="true"></span>Flats <span class="sign" aria-hidden="true">♭</span></label>
     </div>
   </div>
   <div class="band"><NeckBand id="note-neck" label="Guitar neck in standard tuning, open strings to fret 12. Use the arrow keys to move between notes." /></div>
-  <p class="wrap say" id="say" aria-live="polite">Press any note to hear it.</p>
+  <p class="wrap say needs-script" id="say" aria-live="polite">Press any note to hear it.</p>
+  <noscript><p class="wrap">To hear the notes, turn JavaScript on in your browser and reload.</p></noscript>
 
   <section class="wrap notes" aria-labelledby="read-title">
     <h2 id="read-title">Reading the diagram</h2>
@@ -25,19 +26,19 @@ import { to } from '../../lib/url';
     </dl>
     <p class="next">Ready to learn them? <a href={to('/tools/fretboard-trainer/')}>The Fretboard Trainer</a> teaches you a few spots a day and brings them back until they stick.</p>
   </section>
-</Base>
 
-<script>
-  import { mountNoteNeck } from '../../lib/note-neck';
-  const neck = mountNoteNeck(document.querySelector<SVGSVGElement>('#note-neck')!, document.getElementById('say'));
-  const sharps = document.querySelector<HTMLInputElement>('#sharps')!;
-  const flats = document.querySelector<HTMLInputElement>('#flats')!;
-  const show = () => neck.set({ sharps: sharps.checked, flats: flats.checked });
-  sharps.addEventListener('change', show);
-  flats.addEventListener('change', show);
-  show();
-  addEventListener('pageshow', show); // a browser may restore the switches when someone comes back to the page, and Chrome does so later than this
-</script>
+  <script>
+    import { mountNoteNeck } from '../../lib/note-neck';
+    const neck = mountNoteNeck(document.querySelector<SVGSVGElement>('#note-neck')!, document.getElementById('say'));
+    const sharps = document.querySelector<HTMLInputElement>('#sharps')!;
+    const flats = document.querySelector<HTMLInputElement>('#flats')!;
+    const show = () => neck.set({ sharps: sharps.checked, flats: flats.checked });
+    sharps.addEventListener('change', show);
+    flats.addEventListener('change', show);
+    show();
+    addEventListener('pageshow', show); // a browser may restore the switches when someone comes back to the page, and Chrome does so later than this
+  </script>
+</Base>
 
 <style>
   .top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 40px; padding-block: clamp(18px, 3.2vw, 48px) clamp(20px, 2.4vw, 34px); }

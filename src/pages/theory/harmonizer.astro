@@ -3,10 +3,10 @@ import LockedPage from '../../layouts/LockedPage.astro';
 import ChordPanel from '../../components/ChordPanel.astro';
 import { pageOf, theory } from '../../data/pages';
 import { keyName, keysOn } from '../../lib/harmony/keys';
-import { rootNames, spoken } from '../../lib/harmony/notes';
+import { buttonNames, spoken } from '../../lib/harmony/notes';
 import { SONG_COUNT } from '../../lib/harmony/songs';
 
-const roots = Array.from({ length: 12 }, (_, pitch) => [...rootNames(pitch)].sort((a) => (a.includes('♯') ? -1 : 1)));
+const roots = Array.from({ length: 12 }, (_, pitch) => buttonNames(pitch));
 const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.flatMap((_, pitch) => keysOn(pitch, mode)) }));
 ---
 <LockedPage page={pageOf(theory, 'harmonizer')} title="Harmonizer: every chord in a key, and what goes with your chords | Fantastic Fretboard" description="Pick a key and get all its chords, from the main ones to borrowed chords and substitutes, each with guitar shapes. Or pick your chords and find what goes with them, and why. In limited release.">
@@ -84,12 +84,12 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
     <div class="side"><ChordPanel id="chord"><button id="add" type="button" class="btn go">Add</button></ChordPanel></div>
     <p class="source soft">How common a chord is was counted in {SONG_COUNT} songs, all moved to the same home note: the <a href="https://rockcorpus.midside.com">Rolling Stone corpus</a> by Trevor de Clercq and David Temperley (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and the <a href="https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/">McGill Billboard</a> annotations by John Ashley Burgoyne, Jonathan Wild and Ichiro Fujinaga (CC0). Fmaj7 and F7 count for F too, and F9 counts for F7. The Rolling Stone corpus doesn’t always write the 7 of a dominant chord, so the figures for those are rather low. All diminished chords on a note count as one. Sus chords aren’t counted.</p>
   </div>
-</LockedPage>
 
-<script>
-  import { openHarmonizer } from '../../lib/harmonizer/page';
-  openHarmonizer();
-</script>
+  <script>
+    import { openHarmonizer } from '../../lib/harmonizer/page';
+    openHarmonizer();
+  </script>
+</LockedPage>
 
 <style>
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }

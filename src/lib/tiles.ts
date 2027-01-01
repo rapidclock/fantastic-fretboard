@@ -1,5 +1,5 @@
 /**
- * Chords to press, the same on both Theory pages. Pointing at one, or going to
+ * Chords to press, the same on the Circle of Fifths and the Harmonizer. Pointing at one, or going to
  * it with the Tab key, shows it for as long as that lasts. Pressing it keeps it,
  * so that it is still there on the way to its shapes.
  */

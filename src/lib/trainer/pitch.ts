@@ -82,8 +82,14 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
   const every = Math.min(MOST / size, 2 ** Math.max(0, Math.round(Math.log2(context.sampleRate / 48000))));
   const analyser = context.createAnalyser();
   analyser.fftSize = size * every;
-  const source = context.createMediaStreamSource(stream);
-  source.connect(analyser);
+  let source: MediaStreamAudioSourceNode;
+  try {
+    source = context.createMediaStreamSource(stream);
+    source.connect(analyser);
+  } catch (e) {
+    for (const track of stream.getTracks()) track.stop(); // or it stays on, and the page says that it can't be used
+    throw e;
+  }
   const all = new Float32Array(size * every);
   const buffer = new Float32Array(size);
   const start = () => (root ? new IntervalFollower(root) : new NoteFollower());

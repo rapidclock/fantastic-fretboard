@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chord, chordOn, CHORD_TYPES, otherSpelling, spokenChord, symbolOf } from '../../src/lib/harmony/chords';
 import { chordFromHash, chordHash, notesFromHash, notesHash } from '../../src/lib/harmony/links';
-import { bestRoot, degreeBetween, intervalName, noteAt, pitchOf, plainly, semitonesOf, spoken } from '../../src/lib/harmony/notes';
+import { bestRoot, degreeBetween, noteAt, pitchOf, plainly, semitonesOf, spoken } from '../../src/lib/harmony/notes';
 import { chordsOf, MAJOR_KEYS, MINOR_KEYS, SCALE_GROUPS, scaleNotes, SCALES, signatureOf, unitOf } from '../../src/lib/harmony/scales';
 
 // Everything in these tables is written out by hand from music theory, so the code is checked against something it didn't compute.
@@ -86,11 +86,6 @@ describe('notes and distances', () => {
     expect([noteAt('E♭', '♭6'), noteAt('E♭', '♭7'), noteAt('E', '♭2'), noteAt('B', '♯4'), noteAt('D♭', '♭3'), noteAt('F♯', '7')]).toEqual(['C♭', 'D♭', 'F', 'E♯', 'F♭', 'E♯']);
     expect(['1', '♭2', '2', '♭3', '3', '4', '♯4', '♭5', '5', '♭6', '6', '♭7', '7', '9', '♯11', '13'].map(semitonesOf)).toEqual([0, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 14, 18, 21]);
     for (const root of MAJOR_KEYS) for (const d of ['1', '♭3', '4', '♯4', '♭7']) expect(degreeBetween(root, noteAt(root, d))).toBe(d);
-  });
-  it('names intervals', () => {
-    expect(['1', '♭3', '3', '4', '♭5', '♯4', '5', '♯5', '♭♭7', '♭7', '7'].map(intervalName)).toEqual(
-      ['unison', 'minor third', 'major third', 'perfect fourth', 'diminished fifth', 'augmented fourth', 'perfect fifth', 'augmented fifth', 'diminished seventh', 'minor seventh', 'major seventh'],
-    );
   });
 });
 

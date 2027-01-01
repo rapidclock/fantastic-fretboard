@@ -174,7 +174,7 @@ function start(kept: Preferences): Inside {
     else go.removeAttribute('aria-busy');
   }
   async function turnOn() {
-    if (!navigator.mediaDevices?.getUserMedia) return void say("This browser can't use a microphone.");
+    if (!navigator.mediaDevices?.getUserMedia) return void say("This browser can’t use a microphone.");
     const mine = (power = new AbortController());
     say('');
     paintGo();
@@ -215,7 +215,7 @@ function start(kept: Preferences): Inside {
       if (mine.signal.aborted) return;
       turnOff();
       const why = e instanceof DOMException ? e.name : '';
-      say(why === 'NotAllowedError' ? 'Allow the microphone in your browser, then press Start.' : why === 'NotFoundError' ? 'No microphone was found.' : "The microphone can't be used right now.");
+      say(why === 'NotAllowedError' ? 'Allow the microphone in your browser, then press Start.' : why === 'NotFoundError' ? 'No microphone was found.' : "The microphone can’t be used right now.");
     }
   }
   function turnOff() {

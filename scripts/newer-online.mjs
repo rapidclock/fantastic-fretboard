@@ -15,7 +15,7 @@ const RUN = 'run.txt';
  * @param {string} dir
  * @param {string} online
  * @param {number} run
- * @param {{ wait?: number, fetcher?: (url: string) => Promise<Response> }} [options]
+ * @param {{ wait?: number, fetcher?: (url: string, options?: RequestInit) => Promise<Response> }} [options]
  */
 export async function newerOnline(dir, online, run, { fetcher = fetch, wait = 2000 } = {}) {
   await writeFile(`${dir}/${RUN}`, `${run}\n`);

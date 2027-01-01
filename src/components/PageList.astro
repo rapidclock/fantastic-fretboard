@@ -1,5 +1,5 @@
 ---
-/** The pages of a section, each with a small neck or drawing that shows what it is about. */
+/** The name of a section and its pages, each with a small neck or drawing that shows what it is about. */
 import NeckBand from './NeckBand.astro';
 import Padlock from './Padlock.astro';
 import type { Section } from '../data/pages';
@@ -7,7 +7,10 @@ import type { NeckOptions } from '../lib/neck';
 import { to } from '../lib/url';
 interface Props { section: Section; /** What each page's neck shows, by slug, or a drawing of its own as SVG. */ views: Record<string, Partial<NeckOptions> | string> }
 const { section, views } = Astro.props;
+const some = section.pages.some((p) => !p.locked);
 ---
+<h1>{section.name}</h1>
+{section.pages.some((p) => p.locked) && <p class="limited">{some ? 'Those with a padlock are in' : 'In'} limited release, for approved Google accounts.</p>}
 <ul class="pages">
   {section.pages.map((p) => (
     <li>
@@ -20,20 +23,21 @@ const { section, views } = Astro.props;
         <strong>{p.name}{p.locked && <Padlock size={28} />}</strong>
       </a>
       <p>{p.summary}</p>
-      {p.locked && <p class="small">In limited release, for approved Google accounts.</p>}
     </li>
   ))}
 </ul>
 <style>
-  .pages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 48px clamp(24px, 3.4vw, 56px); }
+  .limited { margin-top: 14px; color: var(--soft); }
+  :global(:root[data-inside]) .limited { display: none; }
+  .pages { list-style: none; margin: clamp(28px, 4vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 48px clamp(24px, 3.4vw, 56px); }
   a { display: block; text-decoration: none; }
   .view { display: block; overflow: hidden; border-radius: 10px; margin-bottom: 20px; }
   .view :global(.neck) { transition: scale 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
   a:hover .view :global(.neck) { scale: 1.035; }
   strong { font: 800 var(--t-7) / 1.1 var(--display); font-stretch: 112%; letter-spacing: -0.012em; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: 0.16em; }
   a:hover strong { text-decoration-color: var(--accent-line); }
-  strong :global(.padlock) { margin-left: 0.3em; }
-  p { margin-top: 10px; color: var(--soft); max-width: 52ch; }
+  strong :global(.padlock) { margin: -4px 0 -4px 0.3em; }
+  li p { margin-top: 10px; color: var(--soft); max-width: 52ch; }
   /* the longest name and its padlock share a line on phones */
   @media (max-width: 480px) { strong { font-size: calc(var(--t-7) * 0.86); } }
   @media (prefers-reduced-motion: reduce) { .view :global(.neck) { transition: none; } a:hover .view :global(.neck) { scale: 1; } }

@@ -4,7 +4,7 @@ import type { Saved } from '../trainer/engine';
 import { lookUpProgress } from '../trainer/online';
 import { countMet, inWords, isPracticed } from '../trainer/storage';
 import { takeFarewell } from './farewell';
-import { codeOf, signIn, signInProblem, watchAccount, type Account } from './firebase';
+import { codeOf, hasToConfirm, signIn, signInProblem, watchAccount, type Account } from './firebase';
 import { deleteEverything, HalfDeleted } from './leaving';
 import { greet } from './session';
 
@@ -19,6 +19,9 @@ const box = $<HTMLDialogElement>('delete-box');
 const [first, last] = box.querySelectorAll('form');
 const words = $<HTMLInputElement>('delete-words');
 const now = $<HTMLButtonElement>('delete-now');
+/** Says what the backup is, and then what it is called. */
+const saving = $('delete-backup').nextElementSibling!;
+const offer = saving.textContent;
 
 let current: Account | null = null;
 /** The trainer's progress, for the backup. Null while it isn't known, or when there is none. */
@@ -79,6 +82,7 @@ function step(form: HTMLFormElement) {
   box.setAttribute('aria-labelledby', form.querySelector('h2')!.id);
   words.value = '';
   $('delete-say').textContent = '';
+  saving.textContent = offer;
   now.disabled = true;
 }
 const isTyped = () => words.value.trim().replace(/\s+/g, ' ').toLowerCase() === WORDS;
@@ -88,8 +92,8 @@ $('delete-start').addEventListener('click', () => {
   step(first);
   box.showModal();
 });
-$('delete-backup').addEventListener('click', (e) => {
-  if (progress) (e.currentTarget as HTMLElement).nextElementSibling!.textContent = `Saving it as ${downloadBackup(progress)}.`;
+$('delete-backup').addEventListener('click', () => {
+  if (progress) saving.textContent = `Saving it as ${downloadBackup(progress)}.`;
 });
 $('delete-next').addEventListener('click', () => {
   step(last);
@@ -108,13 +112,14 @@ function problem(e: unknown): string {
 now.addEventListener('click', async () => {
   if (!current || !isTyped()) return;
   const { uid } = current;
-  const going = deleteEverything(current); // first, because it may open a window
+  const asks = hasToConfirm();
+  const going = deleteEverything(current, () => tell('Deleting your account.')); // first, because it may open a window
   deleting = true;
   const parts = [...last.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')];
   for (const part of parts) part.disabled = true;
   const tell = (text: string) => (box.open ? void ($('delete-say').textContent = text) : say(text));
-  tell('Deleting your account.');
-  const late = setTimeout(() => tell("Still waiting. Finish in Google's window if it is open, or check your connection."), LONG_DELETE);
+  tell(asks ? "Confirm in Google’s window that it’s you." : 'Deleting your account.');
+  const late = setTimeout(() => tell("Still waiting. Finish in Google’s window if it is open, or check your connection."), LONG_DELETE);
   let trouble = '';
   try {
     await going;

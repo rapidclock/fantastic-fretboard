@@ -29,7 +29,10 @@ const here = Astro.url.pathname;
   <AccountMenu />
 </header>
 <style>
-  header { display: flex; align-items: center; gap: 12px clamp(14px, 3vw, 40px); padding-block: 14px; }
+  /* how high it is, for a page that fills the rest of the screen */
+  :global(:root) { --header: 78px; }
+  /* Without overflow-anchor, a press on the page would miss: it closes the open menu, and Chrome, which kept the page in place by an entry of that menu, moves the page before the button is let go. */
+  header { overflow-anchor: none; display: flex; align-items: center; gap: 12px clamp(14px, 3vw, 40px); padding-block: 14px; }
   .mark { display: grid; gap: 4px; width: 132px; flex: none; color: var(--ink); padding-block: 6px; }
   nav { display: flex; gap: clamp(12px, 2.4vw, 32px); margin-left: auto; font-weight: 550; }
   details { position: relative; }
@@ -45,10 +48,13 @@ const here = Astro.url.pathname;
   li a:hover { background: var(--page-2); }
   li a[aria-current] { border-color: var(--accent-line); background: var(--page-2); font-weight: 700; }
   li:last-child { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-  /* phones: the theme switch is in the footer, and the menus open under the whole bar */
-  @media (max-width: 640px) { .theme { display: none; } header { position: relative; } nav details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }
+  @media (forced-colors: active) { summary:not(.here), li a:not([aria-current]) { border-color: Canvas; } }
+  /* phones: the theme switch is in the footer, and the menus open under the whole bar. On their side, in two columns */
+  @media (max-width: 640px) { .theme { display: none; } }
+  @media (max-width: 640px), (max-height: 520px) { header { position: relative; } nav details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }
+  @media (max-height: 520px) and (min-width: 540px) { ul { display: grid; grid-template-columns: auto auto; } li:last-child { grid-column: 1 / -1; } }
   /* two menus don't fit beside the name and the account: they get a row of their own */
-  @media (max-width: 480px) { header { flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding-block: 8px 4px; } .mark { width: 112px; } nav { order: 1; width: 100%; margin: 0; gap: 28px; } ul { top: calc(100% - 1px); right: auto; left: var(--gutter); } }
+  @media (max-width: 480px) { :global(:root) { --header: 106px; } header { flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding-block: 8px 4px; } .mark { width: 112px; } nav { order: 1; width: 100%; margin: 0; gap: 28px; } ul { top: calc(100% - 1px); right: auto; left: var(--gutter); } }
   @media (prefers-reduced-motion: reduce) { .arrow { transition: none; } }
 </style>
 <script>

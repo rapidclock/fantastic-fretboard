@@ -49,10 +49,15 @@ const sounds = [
       <p class="credit small soft">A decade badge is given only where a progression was at least twice as common in that decade’s US hits as, on average, in the counted decades without one, and not by chance. The count covers 1958 to 1989 (McGill Billboard), and 1990 to 2016 only for I–V–vi–IV, the same loop from its other chords, and I–iii–vi–IV (<a href="https://mtosmt.org/issues/mto.17.23.3/mto.17.23.3.richards.html">Mark Richards</a>). vi–IV–I–V and i–♭VI–♭III–♭VII share one count, because their chords are the same. The 1950s of I–vi–IV–V come from <a href="https://viva.pressbooks.pub/openmusictheory/chapter/4-chord-schemas/">Open Music Theory</a>, not from the count.</p></div>
   </div>
   <VoiceLeading />
+
+  <script>
+    import { openChordProgressions } from '../../lib/progressions/page';
+    openChordProgressions();
+  </script>
 </LockedPage>
 
 <style is:global>
-  .page { --cell: var(--raised); --on-cell: var(--ink); padding-bottom: clamp(36px, 5vw, 72px); }
+  .page { padding-bottom: clamp(36px, 5vw, 72px); }
   .page .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 40px; padding-block: clamp(4px, 1.2vw, 18px) clamp(16px, 2vw, 30px); }
   .page h1 { font-size: var(--t-7); line-height: 1.2; }
   .page h1:focus { outline: none; }
@@ -84,7 +89,7 @@ const sounds = [
   .page .legend .out { background: var(--wood-2); border: 1.5px dashed var(--wood-edge); }
 
   /* A progression: as wide as it is long */
-  .page { --wood-edge: color-mix(in oklab, var(--ink), var(--wood-2) 25%); }
+  .page { --wood-edge: light-dark(#414939, #bebcb4); }
   .page .strip { display: flex; flex-wrap: wrap; gap: 0; width: 100%; font-family: var(--display); }
   .page .cell { flex: none; width: calc(100% * var(--u) / 48); min-width: 0; display: grid; place-content: center; justify-items: center; height: 40px; padding: 0 2px; border: 0; background: none; color: var(--ink); font: 750 1.0625rem / 1 var(--display); font-stretch: 94%; position: relative; isolation: isolate; white-space: nowrap; }
   .page .cell::before { content: ''; position: absolute; z-index: -1; inset: 1.5px; border-radius: 4px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
@@ -126,6 +131,7 @@ const sounds = [
   .page .detail h2:focus-visible { outline: none; }
   .page .back { display: none; }
   .page .big .cell { height: 78px; padding-bottom: 5px; font-size: clamp(1.125rem, 1.9vw, 1.592rem); font-weight: 800; font-stretch: 100%; gap: 7px; cursor: pointer; touch-action: manipulation; }
+  .page .big .cell:not(:has(i)) { padding-bottom: 0; }
   .page .big .cell i { font: 600 0.9375rem / 1 var(--text); opacity: 0.82; }
   .page .big .part { font-size: 1.125rem; gap: 5px; }
   .page .big .part i { font-size: 0.8125rem; }
@@ -246,7 +252,3 @@ const sounds = [
     .page .big .part { font-size: 1rem; font-stretch: 82%; }
   }
 </style>
-<script>
-  import { openChordProgressions } from '../../lib/progressions/page';
-  openChordProgressions();
-</script>

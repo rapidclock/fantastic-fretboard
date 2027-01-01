@@ -74,7 +74,7 @@ google.addEventListener('click', async () => {
     if (press !== presses) return; // they pressed again, which gives up the first window
     entering = false;
     google.removeAttribute('aria-busy');
-    if (!session) say("That didn't load. Check your connection, then load the page again.");
+    if (!session) say("That didn’t load. Check your connection, then load the page again.");
     else if (early && session.codeOf(e) === 'auth/popup-blocked') say('It is ready now. Press the button once more.');
     else say(session.signInProblem(e));
   }
@@ -95,7 +95,7 @@ out.addEventListener('click', async () => {
     if (!document.getElementById('account-say')!.textContent) menu.open = false;
     summary.focus();
   } catch {
-    say("You're still logged in. Check your connection, then load the page again.");
+    say("You’re still logged in. Check your connection, then load the page again.");
   }
   out.removeAttribute('aria-busy');
   out.textContent = 'Log out';

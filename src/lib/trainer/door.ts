@@ -57,7 +57,7 @@ async function opener(account: Account, { state, brought = 0, took = false, reac
 export function openTrainer(): void {
   openGate({
     async load(account) {
-      let state = await exchangeProgress(account, () => load(placeFor(account.uid)));
+      let state = await exchangeProgress(account, () => load(placeFor(account.uid)), true);
       const earlier = loadBeforeAccounts();
       if (!earlier) return opener(account, { state, reached: true });
       // after the account's own copy is in, so that starting over elsewhere doesn't erase it

@@ -103,12 +103,12 @@ const ends = [
       <div id="pair-cards" class="wrap names"></div>
     </div>
   </div>
-</LockedPage>
 
-<script>
-  import { openIntervals } from '../../lib/intervals/page';
-  openIntervals();
-</script>
+  <script>
+    import { openIntervals } from '../../lib/intervals/page';
+    openIntervals();
+  </script>
+</LockedPage>
 
 <style is:global>
   .ivs { padding-bottom: 64px; }
@@ -125,7 +125,7 @@ const ends = [
   .ivs .root-line { display: flex; align-items: center; gap: 10px 18px; margin-bottom: 14px; } #iv-keys { flex: 0 1 720px; } #iv-respell { white-space: nowrap; }
 
   /* the string, and under each fret both names of its sound: one column to press */
-  #iv-string { --string: 100px; display: block; border-radius: 8px; pointer-events: none; }
+  #iv-string { display: block; border-radius: 8px; pointer-events: none; }
   #iv-string .nk-interval.half .nk-dot { stroke-width: 3; }
   #iv-names { display: grid; margin-top: 3px; }
   .ivs .col { position: relative; display: grid; gap: 3px; align-content: start; padding: 0 1.5px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }

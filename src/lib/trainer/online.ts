@@ -4,8 +4,8 @@ import { AccountGone, leave, readStored, updateStored, type Account } from '../a
 import type { Saved } from './engine';
 import { forget, isSame, isUntouched, load, mergeDevices, parseState, placeFor, placesOf, rememberMicrophone, toText } from './storage';
 
-/** Merges `mine` with the account's copy, stores the result there and gives it back. */
-export async function exchangeProgress(account: Account, mine: () => Saved): Promise<Saved> {
+/** Merges `mine` with the account's copy, stores the result there and gives it back. `look`: see updateStored(). */
+export async function exchangeProgress(account: Account, mine: () => Saved, look = false): Promise<Saved> {
   let merged = mine();
   try {
     await updateStored('progress', account, (text) => {
@@ -13,7 +13,7 @@ export async function exchangeProgress(account: Account, mine: () => Saved): Pro
       merged = online ? mergeDevices(mine(), online) : mine();
       const nothingNew = online ? isSame(merged, online) : isUntouched(merged);
       return nothingNew ? null : toText(merged);
-    });
+    }, look);
   } catch (e) {
     if (e instanceof AccountGone) {
       forget(placeFor(account.uid));

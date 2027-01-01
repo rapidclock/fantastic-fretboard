@@ -11,12 +11,13 @@ import type { SitePage } from '../data/pages';
 import { to } from '../lib/url';
 interface Props { page: SitePage; title: string; description: string }
 const { page, title, description } = Astro.props;
-if (!page.locked) throw new Error(`${page.name} isn't marked as locked in src/data/pages.ts`);
+if (!page.locked) throw new Error(`${page.name} isn’t marked as locked in src/data/pages.ts`);
 ---
 <Base {title} {description} noindex>
   <div id="gate" class="wrap">
     <h1>{page.name}</h1>
-    <div class="door">
+    <noscript><p>This page needs JavaScript. Turn it on in your browser and reload.</p></noscript>
+    <div class="door needs-script">
       <div class="lock" aria-hidden="true"><Padlock size={132} /></div>
       <div>
         <div data-door="checking">
@@ -30,24 +31,19 @@ if (!page.locked) throw new Error(`${page.name} isn't marked as locked in src/da
           <p class="small soft"><a href={to('/privacy/')}>What the site stores about you</a></p>
         </div>
         <div data-door="denied" hidden>
-          <h2 tabindex="-1">You're not on the list yet</h2>
-          <p>This is in a limited release, and <strong class="gate-email"></strong> isn't one of the approved accounts. If you were invited, send that exact address to the person who invited you.</p>
+          <h2 tabindex="-1">You’re not on the list yet</h2>
+          <p>This is in a limited release, and <strong class="gate-email"></strong> isn’t one of the approved accounts. If you were invited, send that exact address to the person who invited you.</p>
           <p class="group"><button class="btn go open-google" type="button">Use another account</button><button class="btn check-again" type="button">Check again</button></p>
           <p class="small soft">The <a href={to('/tools/guitar-fretboard/')}>Guitar Fretboard</a> is open to everyone.</p>
         </div>
         <div data-door="trouble" hidden>
-          <h2 tabindex="-1">It didn't open</h2>
+          <h2 tabindex="-1">It didn’t open</h2>
           <p id="trouble-why"></p>
           <p class="group"><button class="btn go check-again" type="button">Try again</button></p>
         </div>
         <p id="gate-note" role="status"></p>
       </div>
     </div>
-  </div>
-  <noscript><style is:inline>#gate .door { display: none !important; }</style><p class="wrap">This page needs JavaScript. Turn it on in your browser and reload.</p></noscript>
-
-  <div id="inside" hidden>
-    <slot />
   </div>
   <script is:inline>
     // While a new version is published, a script can be missing for a moment, and without it the page stays closed.
@@ -73,15 +69,23 @@ if (!page.locked) throw new Error(`${page.name} isn't marked as locked in src/da
         if (failed || target.tagName !== 'SCRIPT' || !target.src.startsWith(location.origin)) return;
         failed = true;
         setTimeout(() => {
-          if (closed()) document.getElementById('gate-note').textContent = "This is taking longer than usual. If it doesn't open, check your connection and load the page again.";
+          if (closed()) document.getElementById('gate-note').textContent = "This is taking longer than usual. If it doesn’t open, check your connection and load the page again.";
         }, 3000);
         setTimeout(look, 3000 * 4 ** times, target.src, 5000, Date.now() + 20 * MINUTE);
       }, true);
     }
   </script>
+
+  <div id="inside" hidden>
+    <slot />
+  </div>
 </Base>
 <style>
   #gate { padding-block: clamp(18px, 3.2vw, 48px) clamp(20px, 4vw, 64px); }
+  /* While it opens, the page below stays empty: nothing jumps, and a press can't hit the footer. Whoever was in before sees no words unless it takes long. */
+  #gate:has([data-door='checking']:not([hidden])) { min-height: 100svh; }
+  :global(:root[data-inside]) #gate:not([data-seen]):has([data-door='checking']:not([hidden])) { animation: late 0s 0.5s backwards; }
+  @keyframes late { from { visibility: hidden; } }
   .door { display: flex; align-items: center; gap: clamp(28px, 6vw, 96px); min-height: 380px; margin-top: clamp(8px, 2vw, 28px); }
   .door [data-door] { display: grid; gap: 18px; justify-items: start; }
   .lock { padding: clamp(8px, 2vw, 32px); }

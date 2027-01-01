@@ -46,12 +46,12 @@ import { STRING_NAMES } from '../../lib/theory';
       <div class="tail"><div id="map-says" class="wrap" aria-live="polite"></div></div>
     </div>
   </div>
-</LockedPage>
 
-<script>
-  import { openIntervalMap } from '../../lib/intervals/map';
-  openIntervalMap();
-</script>
+  <script>
+    import { openIntervalMap } from '../../lib/intervals/map';
+    openIntervalMap();
+  </script>
+</LockedPage>
 
 <style is:global>
   .map { padding-bottom: 40px; }
@@ -102,7 +102,7 @@ import { STRING_NAMES } from '../../lib/theory';
   @media (max-width: 1330px) { #map-strings span { padding-inline: 10px; } }
   @media (max-width: 1279px) { .map .right { flex: 1 0 100%; } }
   @media (max-width: 1080px) { .map .cell .full { display: none; } }
-  @media (max-width: 900px) { .map .cell span { font-size: 0.75rem; } .map .cell.half em { font-size: 0.9375rem; font-stretch: 78%; } }
+  @media (max-width: 900px) { .map .cell span { font-size: 0.75rem; } .map .cell.half em { font-family: var(--display); font-size: 0.875rem; font-stretch: 72%; } }
   @media (max-width: 760px) {
     .map { padding-bottom: 0; }
     .map .bar { gap: 0 10px; padding-block: 0 10px; }
@@ -121,6 +121,6 @@ import { STRING_NAMES } from '../../lib/theory';
     .map .tail { margin-top: -590px; pointer-events: none; } .map .tail::before { content: ''; display: block; height: 590px; } /* of a neck 800px high */
     #map-says { position: sticky; bottom: 0; background: var(--page); box-shadow: 0 -8px 24px -8px #0005; pointer-events: auto; }
   }
-  @media (max-width: 389px) { .map h1 { font-size: calc(0.82 * var(--t-7)); } .map .cell span { font-stretch: 84%; } }
-  @media (max-width: 359px) { .map h1 { font-size: calc(0.78 * var(--t-7)); } #map-respell { min-width: 6.6em; } .map .cell span { font-size: 0.6875rem; } .map .cell.half em { font-size: 0.875rem; } }
+  @media (max-width: 389px) { .map h1 { font-size: calc(0.82 * var(--t-7)); } .map .cell span { font-family: var(--display); font-stretch: 72%; font-weight: 500; } }
+  @media (max-width: 359px) { .map h1 { font-size: calc(0.78 * var(--t-7)); } #map-respell { min-width: 6.6em; } .map .cell.half b { font-size: 0.875rem; } }
 </style>

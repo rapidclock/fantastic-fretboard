@@ -31,12 +31,12 @@ const groups = CHART.map(({ title, ids }) => ({
       <div id="chart-rows"></div>
     </div>
   </div>
-</LockedPage>
 
-<script>
-  import { openChordChart } from '../../lib/patterns/chart';
-  openChordChart();
-</script>
+  <script>
+    import { openChordChart } from '../../lib/patterns/chart';
+    openChordChart();
+  </script>
+</LockedPage>
 
 <style>
   /* the keys stay in reach all the way down the chart */
@@ -93,5 +93,11 @@ const groups = CHART.map(({ title, ids }) => ({
     .chart :global(.what) { grid-template-columns: minmax(0, 1fr); }
     .chart :global(.also) { justify-self: start; text-align: left; }
     .chart :global(.links) { grid-column: 1; grid-row: auto; }
+  }
+  /* on paper: the chart alone, and no kind of chord split over two pages */
+  @media print {
+    .bar, .heads { position: static; height: auto; background: none; } .bar h1 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+    .bar :global(fieldset), .panes :global(.pick), .chart :global(.links) { display: none; } .heads fieldset { visibility: hidden; }
+    .panes { grid-template-columns: minmax(0, 1fr); } .chart :global(.kind) { break-inside: avoid; }
   }
 </style>

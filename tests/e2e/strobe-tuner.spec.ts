@@ -411,7 +411,7 @@ test('moves nothing when it starts, and shows the whole name of a tuning', async
       const look = getComputedStyle(list);
       const copy = document.body.appendChild(document.createElement('span'));
       copy.textContent = list.selectedOptions[0].textContent;
-      Object.assign(copy.style, { position: 'absolute', whiteSpace: 'nowrap', font: look.font, fontStretch: look.fontStretch });
+      Object.assign(copy.style, { position: 'absolute', whiteSpace: 'nowrap', font: look.font, letterSpacing: look.letterSpacing });
       const room = list.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
       const needs = copy.getBoundingClientRect().width;
       copy.remove();

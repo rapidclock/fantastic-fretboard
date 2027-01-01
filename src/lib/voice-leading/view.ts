@@ -241,7 +241,7 @@ export function mountVoiceLeading(root: HTMLElement, around: Around) {
   key.addEventListener('keydown', (event) => {
     const at = [...key.options].indexOf(event.target as HTMLOptionElement);
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[event.key];
-    if (at < 0 || !step) return;
+    if (at < 0 || !step || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     key.options[at + step]?.focus();
   });

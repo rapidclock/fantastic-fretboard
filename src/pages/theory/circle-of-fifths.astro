@@ -4,7 +4,7 @@ import ChordPanel from '../../components/ChordPanel.astro';
 import { pageOf, theory } from '../../data/pages';
 import { drawCircle } from '../../lib/circle/draw';
 ---
-<LockedPage page={pageOf(theory, 'circle-of-fifths')} title="Circle of Fifths: every key, its chords and its relative minor | Fantastic Fretboard" description="An interactive circle of fifths and fourths for guitarists. Point at a key to see its notes, chords, key signature and relative minor. In limited release.">
+<LockedPage page={pageOf(theory, 'circle-of-fifths')} title="Circle of Fifths: every key, its chords and its relative minor | Fantastic Fretboard" description="An interactive circle of fifths and fourths for guitarists. Press a key to see its notes, chords, key signature and relative minor. In limited release.">
   <div class="wrap bar">
     <h1>Circle of <span id="title-word">Fifths</span></h1>
     <fieldset id="direction" class="modes">
@@ -50,12 +50,12 @@ import { drawCircle } from '../../lib/circle/draw';
       <a id="harmonize" class="more" href=""></a>
     </div>
   </div>
-</LockedPage>
 
-<script>
-  import { openCircle } from '../../lib/circle/page';
-  openCircle();
-</script>
+  <script>
+    import { openCircle } from '../../lib/circle/page';
+    openCircle();
+  </script>
+</LockedPage>
 
 <style>
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
@@ -64,7 +64,7 @@ import { drawCircle } from '../../lib/circle/draw';
   .round { position: sticky; top: 14px; width: 100%; max-width: max(420px, min(100%, 100dvh - 190px)); margin-inline: auto; }
 
   /* the circle */
-  #circle { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; user-select: none; -webkit-user-select: none; --turn-time: 0s; }
+  #circle { display: block; width: 100%; height: auto; overflow: visible; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   #circle :global(.cf-spoke) { --turn: var(--a); rotate: var(--turn); transform-origin: 500px 500px; }
   #circle:global(.is-fourths .cf-spoke) { --turn: var(--b); }
   #circle :global(.cf-up) { rotate: calc(-1 * var(--turn)); }
@@ -74,8 +74,8 @@ import { drawCircle } from '../../lib/circle/draw';
   }
   #circle :global(text) { text-anchor: middle; dominant-baseline: central; font-family: var(--text); pointer-events: none; }
   #circle :global(.cf-cell) { fill: var(--page-2); stroke: var(--page); stroke-width: 5; }
-  #circle :global(.cf-minor .cf-cell) { fill: color-mix(in oklab, var(--page-2), var(--page) 35%); }
-  #circle :global(.cf-dim .cf-cell) { fill: color-mix(in oklab, var(--page-2), var(--page) 70%); }
+  #circle :global(.cf-minor .cf-cell) { fill: light-dark(#cbe1d6, #0e2c29); }
+  #circle :global(.cf-dim .cf-cell) { fill: light-dark(#d0e5da, #0c2926); }
   #circle :global(.cf-key), #circle :global(.cf-dim), #circle :global(.cf-note.is-in) { cursor: pointer; }
   #circle :global(.cf-key:focus) { outline: none; }
   #circle :global(.cf-ring) { fill: none; stroke: transparent; stroke-width: 5; pointer-events: none; }

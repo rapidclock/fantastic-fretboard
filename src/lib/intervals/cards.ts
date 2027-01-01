@@ -30,7 +30,7 @@ function caseOf(c: Case, root: NoteName, level: number, index: number): string {
     from += row.notes.length;
     return html;
   });
-  return `<span class="case"><span class="top"><b>${c.title}</b><button type="button" data-play="${level}-${index}" aria-label="Play ${c.title.toLowerCase()}">${PLAY}Play</button></span><span>${inKey(c.words, root)}</span><span class="rows" style="--rows:${rows.length}">${rows.join(THEN)}</span></span>`;
+  return `<span class="case"><span class="top"><b>${c.title}</b><button type="button" data-play="${level}-${index}" aria-label="Play ${c.title.toLowerCase()}">${PLAY}Play</button></span><span>${inKey(c.words, root)}</span><span class="rows">${rows.join(THEN)}</span></span>`;
 }
 /** The name of a level, which opens its card. */
 export function levelName(index: number, root: NoteName): string {
