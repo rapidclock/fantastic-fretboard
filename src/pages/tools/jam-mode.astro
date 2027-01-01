@@ -86,7 +86,7 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
 
     fieldset:not(.modes) { border: 0; margin: 0; padding: 0; min-width: 0; }
     svg { flex: none; }
-    h1 { font-size: var(--t-7); line-height: 1.2; } h1:focus { outline: none; }
+    h1 { flex: none; font-size: var(--t-7); line-height: 1.2; white-space: nowrap; } h1:focus { outline: none; }
     [aria-disabled='true'] { opacity: 0.55; cursor: default; }
     .short { display: none; }
 
@@ -338,14 +338,14 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
     }
     html:has(#list:not([hidden])) { overflow: hidden; }
   }
-  @media (max-width: 380px) { #jam { .top { gap: 7px; } .doing { gap: 6px; } .top .btn { padding-inline: 11px; } #start { flex-basis: 56px; padding-inline: 4px; } #start svg { display: none; } #start[aria-busy] { font-size: 0.875rem; padding-inline: 2px; } .tempo { grid-template-columns: 34px auto 34px; } .view { gap: 5px; } .view .modes span { padding-inline: 5px; font-size: 0.875rem; } } }
+  @media (max-width: 380px) { #jam { #title { font-size: 0.9375rem; } .top { gap: 7px; } .doing { gap: 6px; } .top .btn { padding-inline: 11px; } #start { flex-basis: 56px; padding-inline: 4px; } #start svg { display: none; } #start[aria-busy] { font-size: 0.875rem; padding-inline: 2px; } .tempo { grid-template-columns: 34px auto 34px; } .view { gap: 5px; } .view .modes span { padding-inline: 5px; font-size: 0.875rem; } } }
   @media (max-width: 340px) { #jam { .top, .doing { gap: 5px; } .top .btn { padding-inline: 7px; font-size: 0.9375rem; } #kind { font-size: 0.6875rem; } #start { font-size: 0.875rem; padding-inline: 3px; } .tempo { grid-template-columns: 26px auto 26px; } .music { gap: 5px; } .music .two { padding-inline: 7px; font-size: 0.875rem; background-position: right 5px top 13px; } .view { gap: 4px; } .view .modes span { padding-inline: 3px; font-size: 0.8125rem; } .pop { padding-inline: 14px; } .pop .modes span { padding-inline: 7px; font-size: 0.875rem; } .tools .btn { padding-inline: 5px; font-size: 0.9375rem; } } }
 
   /* A phone on its side: once the header has scrolled away, the chords, the neck and the bar fill the screen */
   @media (max-height: 500px) and (min-width: 501px) {
     #jam {
       height: auto; min-height: 0; max-height: none;
-      .top { min-height: 50px; } .top .btn { min-height: 44px; } .two { min-height: 46px; }
+      h1 { font-size: 1.375rem; } .top { min-height: 50px; } .top .btn { min-height: 44px; } .two { min-height: 46px; }
       .sheet { flex: none; margin-block: 2px 0; } .chart { height: auto; max-height: none; grid-template-rows: none; grid-auto-rows: 44px; gap: 4px; }
       &[data-rows] .chart .cell { --size: 1.1875rem; --em: 0.75rem; gap: 2px; padding: 2px 4px 8px; } .beats { bottom: 4px; } .beats i { height: 3px; }
       &:is([data-rows='2'], [data-rows='3'], [data-rows='4'], [data-rows='many']) .sheet { height: 100px; }

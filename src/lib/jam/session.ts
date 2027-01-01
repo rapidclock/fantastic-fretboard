@@ -264,14 +264,16 @@ export class Session {
   }
   /**
    * How another progression is played from here: in the time signature that is on, each
-   * chord as long as they picked for the last one, and by the band that goes with it. One
-   * of their own comes back with the time, the tempo and the band that it was saved with.
+   * chord as long as they picked for the last one, and by the band that goes with it. With
+   * a time signature of its own it comes as it is written, such as one of their own, which
+   * also brings back the tempo and the band that it was saved with.
    */
-  tuneFor(jam: Jam, home: number, { time = this.s.time, bpm = this.s.bpm, style }: Partial<Omit<Tune, 'jam' | 'home'>> = {}): { tune: Tune; written?: Jam } {
+  tuneFor(jam: Jam, home: number, how: Partial<Omit<Tune, 'jam' | 'home'>> = {}): { tune: Tune; written?: Jam } {
+    const { time = this.s.time, bpm = this.s.bpm, style } = how;
     const { each, styled, style: now } = this.s;
     const { beats } = timeOf(time);
     const made = fitted(jam, beats);
-    const even = !jam.own && each && evenLength(made) !== null && canLast(made, each) ? evenedOut(made, each) : null;
+    const even = !how.time && each && evenLength(made) !== null && canLast(made, each) ? evenedOut(made, each) : null;
     // a blues brings its band, unless they picked one themselves
     const usual: Style = jam.blues ? likeIn('blues', time) : time === '4/4' ? 'rock' : time === '12/8' ? 'ballad12' : likeIn(now, time);
     return { tune: { jam: even ?? made, home, time, bpm, style: style ?? (styled ? likeIn(now, time) : usual) }, ...(even || jam.per === beats ? {} : { written: jam }) };

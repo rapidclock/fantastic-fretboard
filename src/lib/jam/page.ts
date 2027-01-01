@@ -10,6 +10,7 @@ import { setLevel } from '../audio';
 import { strumFrets } from '../chord-card';
 import type { Chord } from '../harmony/chords';
 import { isTall } from '../screen';
+import { askedFor } from './asked';
 import { Band } from './band';
 import { Builder } from './builder';
 import { Cards } from './cards';
@@ -100,7 +101,21 @@ export class JamPage {
     addEventListener('visibilitychange', () => document.hidden && this.keepAll(), true);
     addEventListener('pagehide', () => this.keepAll(), true);
     this.refresh();
+    this.answer();
+    addEventListener('hashchange', () => this.answer());
     void this.band.load().catch(() => {}); // it tries again at the first press
+  }
+
+  /** Opens what the address asks for, as it is where someone comes from. From then on the page goes its own way, so the address doesn't keep it. */
+  private answer(): void {
+    const asked = askedFor(location.hash);
+    if (!asked) return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    const { jam, home, bpm } = asked;
+    this.saving.leave(() => {
+      if (bpm) this.s.paced = true;
+      this.take(jam, home, { time: '4/4', bpm });
+    });
   }
 
   /** What the band has to play, and the bar to begin with. */
@@ -188,8 +203,7 @@ export class JamPage {
 
   /** While the band plays, it comes in at the next bar, once its sounds are there. */
   take(jam: Jam, home: number, how: Partial<Tune> = {}): void {
-    const { time, bpm, style } = how;
-    const { tune, written } = this.jam.tuneFor(jam, home, { time, bpm, style });
+    const { tune, written } = this.jam.tuneFor(jam, home, how);
     this.coming = null;
     if (!this.band.playing || this.transport.counting || this.jam.editing) {
       this.root.classList.remove('is-waiting');

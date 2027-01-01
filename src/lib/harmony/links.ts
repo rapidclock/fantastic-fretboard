@@ -62,6 +62,14 @@ export function intervalFromHash(hash: string): { root: NoteName; semis: number 
   return low ? { from: signed(low, lowSign), to: signed(high, highSign) } : null;
 }
 
+/** "#progression=I-V-vi-IV&key=G&bpm=100" for one of the site's progressions in Jam Mode. */
+export const jamHash = (progression: string, home: NoteName, bpm: number): string => `#progression=${progression}&key=${plain(home)}&bpm=${bpm}`;
+export const jamLink = (progression: string, home: NoteName, bpm: number): string => to('/tools/jam-mode/') + jamHash(progression, home, bpm);
+export function jamFromHash(hash: string): { progression: string; home: NoteName; bpm: number } | null {
+  const [, progression, letter, sign, bpm] = /^#progression=([\w-]+)&key=([A-G])(b|s|)&bpm=(\d{2,3})$/.exec(hash) ?? [];
+  return progression ? { progression, home: signed(letter, sign), bpm: Number(bpm) } : null;
+}
+
 /** The Theory pages that show patterns, and what their addresses call them. */
 const PATTERN_PAGES = { scale: '/theory/scales/', arpeggio: '/theory/arpeggios/', chart: '/theory/chord-chart/' };
 export type PatternPage = keyof typeof PATTERN_PAGES;
