@@ -74,6 +74,8 @@ export async function deleteAccount(page: Page): Promise<void> {
  */
 export async function googleWindow(page: Page, press: () => Promise<void>): Promise<Page> {
   test.slow();
+  const stopped: string[] = [];
+  page.on('console', (m) => m.text().includes('Content Security Policy') && stopped.push(m.text()));
   await page.evaluate(() => {
     const { open } = window;
     window.open = () => ((window.open = open), null);
@@ -82,6 +84,7 @@ export async function googleWindow(page: Page, press: () => Promise<void>): Prom
   await expect(page.getByText('Allow pop-ups for this site')).toBeVisible({ timeout: 40_000 });
   const loaded = () => page.frames().find((f) => f.url().includes('/emulator/auth/iframe'))?.evaluate(() => 'parentContainer' in window && !!window.parentContainer);
   await expect.poll(loaded, { timeout: 40_000 }).toBe(true);
+  expect(stopped, 'the policy from scripts/policy.mjs lets in all that signing in needs').toEqual([]);
   const opened = page.waitForEvent('popup');
   await press();
   const google = await opened;

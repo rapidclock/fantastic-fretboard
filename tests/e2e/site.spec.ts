@@ -81,6 +81,26 @@ test('the built pages are sound, and phones and older browsers can draw them', a
   }
 });
 
+test("a stranger's script that got into a page doesn't run", async ({ page }) => {
+  for (const path of ['', 'settings/', 'tools/chord-lookup/']) {
+    await page.goto(path);
+    if (needsLogin(path)) await expect(signIn(page)).toBeVisible();
+    expect(problems.splice(0), path).toEqual([]);
+    const stopped = await page.evaluate(async () => {
+      const stopped: string[] = [];
+      document.addEventListener('securitypolicyviolation', (e) => stopped.push(e.effectiveDirective));
+      const ran = window as unknown as { ran?: string };
+      document.body.insertAdjacentHTML('beforeend', `<img src="data:," onerror="ran = 'from a picture'"><iframe src="https://example.com/"></iframe>`);
+      for (const more of [{ textContent: "ran = 'from the page'" }, { src: 'https://example.com/a.js' }]) document.body.append(Object.assign(document.createElement('script'), more));
+      const sent = await fetch('https://example.com/?all-your-progress').then(() => true, () => false);
+      await new Promise((done) => setTimeout(done, 200));
+      return { ran: ran.ran, sent, stopped: [...new Set(stopped)].sort() };
+    });
+    expect(stopped, path).toEqual({ ran: undefined, sent: false, stopped: ['connect-src', 'frame-src', 'script-src-attr', 'script-src-elem'] });
+    problems.length = 0; // the browser says each time what it stopped
+  }
+});
+
 test('no page mentions where the code is', async ({ request }) => {
   for (const path of PAGES) expect(await (await request.get(path)).text(), path).not.toContain('github.com/rapidclock');
 });

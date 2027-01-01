@@ -38,6 +38,8 @@ async function watchButton(page: Page): Promise<() => Promise<string>> {
 type Block = [frame: number, loud: number[], first: number[]];
 type Ears = { heard?: Block[]; rate: number };
 async function listen(page: Page): Promise<void> {
+  // the page's policy would stop this listener too, as it isn't one of the site's own scripts
+  await (await page.context().newCDPSession(page)).send('Page.setBypassCSP', { enabled: true });
   await page.addInitScript(() => {
     const ear = `registerProcessor('ear', class extends AudioWorkletProcessor {
       process(inputs) {
