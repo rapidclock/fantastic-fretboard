@@ -110,7 +110,7 @@ test('starting over clears the account too, and a backup still brings it back', 
   await button(page, 'Save a backup').click();
   const file = await (await download).path();
   await button(page, 'Start over').click();
-  await button(page, 'Yes, erase my progress').click();
+  await button(page, 'Yes, erase my note progress').click();
   await expect.poll(async () => (await onlineProgress(uid)).it).toEqual({});
   await page.reload();
   await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
@@ -155,7 +155,7 @@ test('progress from before there were accounts is taken only once', async ({ pag
   await page.reload();
   await expect(page.locator('#count-met')).toHaveText('1');
   await button(page, 'Start over').click();
-  await button(page, 'Yes, erase my progress').click();
+  await button(page, 'Yes, erase my note progress').click();
   await expect.poll(async () => (await onlineProgress(uid)).it).toEqual({});
   await page.reload();
   await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
@@ -190,7 +190,7 @@ test('progress from before there were accounts is kept even if the account was s
   const email = newEmail();
   const { uid } = await openTrainer(page, email);
   await button(page, 'Start over').click();
-  await button(page, 'Yes, erase my progress').click();
+  await button(page, 'Yes, erase my note progress').click();
   await learnFirst(page);
   await logOut(page);
   await expect(button(page, 'Sign in with Google')).toBeVisible();

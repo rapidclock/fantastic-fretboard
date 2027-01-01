@@ -130,7 +130,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const width = Math.round(svg.getBoundingClientRect().width) || 1100;
     const forBoard = svg === boardSvg;
     if (!isTall()) return { width, across: forBoard && isShort() ? Math.max(120, room - 28) : undefined };
-    const length = forBoard ? Math.max(board.press ? 300 : 250, Math.min(600, room)) : 560;
+    const length = forBoard ? Math.max(board.press === 'frets' ? 300 : 250, Math.min(600, room)) : 560;
     // on a short screen, even the frets out so that the last ones can still be tapped
     const taper = [12, 18, 30, 60].find((t) => {
       const widths = Array.from({ length: 13 }, (_, i) => 2 ** (-i / t));
@@ -207,8 +207,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const line = $('ask');
     line.style.removeProperty('--fit');
     if (!line.classList.contains('about')) return;
-    const fits = line.clientWidth / line.scrollWidth;
-    if (fits < 1) line.style.setProperty('--fit', String(Math.max(0.6, fits * 0.99)));
+    // more than once where needed: some systems round every letter to whole pixels, so smaller ones don't shrink evenly
+    for (let fit = 1, again = 3; again && fit > 0.6 && line.scrollWidth > line.clientWidth; again--) {
+      fit = Math.max(0.6, ((fit * line.clientWidth) / line.scrollWidth) * 0.99);
+      line.style.setProperty('--fit', String(fit));
+    }
   }
   const sub = (t: string, aside = '') => {
     $('sub').textContent = t;
@@ -331,7 +334,9 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const stop = $<HTMLButtonElement>('stop');
     stop.hidden = !active;
     stop.textContent = view === 'length' ? 'Back' : 'Stop';
-    document.documentElement.classList.toggle('practicing', active && started && view !== 'length');
+    const { classList } = document.documentElement;
+    const before = classList.contains('practicing');
+    const practicing = classList.toggle('practicing', active && started && view !== 'length');
     const n = engine.answersLeft();
     const { run } = engine;
     $('left').textContent = run
@@ -342,6 +347,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
         ? ''
         : `${plural(n, 'right answer')} to go${engine.lesson ? '' : ' today'}`;
     fit();
+    // without the header everything fits, and whoever scrolled down to the button would otherwise miss the question
+    if (practicing && !before && (isTall() || isShort())) scrollTo(0, 0);
   }
 
   /* ---------- a round ---------- */

@@ -341,12 +341,12 @@ const doi = (id: string) => `https://doi.org/${id}`;
   @media (min-width: 761px) and (max-width: 1010px) { [data-side='intervals'] #answers { small { font-size: clamp(0.71875rem, 1.42vw, 0.8125rem); } .half b { font-size: 1.05rem; } } }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     [data-side='intervals'] {
-      #practice:not(.resting) .mid { min-height: 106px; }
+      #practice .mid { min-height: 0; } &.practicing #practice .mid { min-height: 106px; }
       #answers .note.iv { min-height: 50px; gap: 1px; padding: 3px 1px; --edge: 3px; }
       #answers b { font-size: var(--t-3); } #answers .half b { font-size: 1rem; } #answers small { font-size: 0.75rem; }
     }
   }
-  @media (max-width: 760px) and (max-height: 600px) and (orientation: portrait) { [data-side='intervals'] { #practice:not(.resting) .mid, #answers .note.iv { min-height: 44px; } } }
+  @media (max-width: 760px) and (max-height: 600px) and (orientation: portrait) { [data-side='intervals'] { &.practicing #practice .mid, #answers .note.iv { min-height: 44px; } } }
   @media (max-width: 392px) { [data-side='intervals'] #answers small { font-size: 0.71875rem; } }
   @media (max-width: 374px) { [data-side='intervals'] #answers small { font-size: 0.6875rem; } }
   @media (max-width: 350px) { [data-side='intervals'] #answers small { display: none; } }

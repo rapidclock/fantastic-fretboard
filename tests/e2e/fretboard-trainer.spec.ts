@@ -28,7 +28,7 @@ async function answer(page: Page, right = true) {
     });
     const pc = (OPEN[string] + fret) % 12;
     const choice = right ? pc : pc === 0 ? 2 : 0;
-    await page.locator(`#answers [data-pc="${choice}"]`).click();
+    await page.locator(`#answers [data-key="${choice}"]`).click();
   }
 }
 /** Goes on until a question of the wanted kind, or the end of the day. */
@@ -118,7 +118,7 @@ test('saves a backup and brings it back after everything was erased', async ({ p
   expect(JSON.parse(readFileSync(file, 'utf8')).it).toEqual((await saved(page)).it);
 
   await page.getByRole('button', { name: 'Start over' }).click();
-  await page.getByRole('button', { name: 'Yes, erase my progress' }).click();
+  await page.getByRole('button', { name: 'Yes, erase my note progress' }).click();
   await expect(page.locator('#count-unmet')).toHaveText('72');
   await page.locator('#restore-file').setInputFiles(file);
   await expect.poll(spots).toEqual(before);
@@ -532,7 +532,7 @@ test.describe('in two tabs', () => {
     const other = await context.newPage();
     await other.goto('tools/fretboard-trainer/');
     await other.getByRole('button', { name: 'Start over' }).click();
-    await other.getByRole('button', { name: 'Yes, erase my progress' }).click();
+    await other.getByRole('button', { name: 'Yes, erase my note progress' }).click();
     await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
     await expect(page.locator('#count-unmet')).toHaveText('72');
     expect(errors).toEqual([]);

@@ -50,12 +50,12 @@ export const intervals: Course = {
   ask({ id, kind, place }, byHand) {
     const { semis, lower } = shapeOf(id);
     const [root, note] = pairOf(place);
-    const where = `The root is ${placeName(...root)}.`;
+    const where = `Root: ${placeName(...root)}.`;
     if (kind === 'name')
       return {
         ask: { text: 'Name this interval' },
         sub: lower ? `${LOWER} Count up to name it.` : 'Pick its name below.',
-        aside: `${where} The other note is ${placeName(...note)}.`,
+        aside: `${where} Other note: ${placeName(...note)}.`,
         board: { marks: [rootMark(root), { string: note[0], fret: note[1], kind: 'hit', label: '?' }], pair: [root, note] },
       };
     const find = kind === 'find';
