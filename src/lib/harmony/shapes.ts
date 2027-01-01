@@ -25,6 +25,8 @@ export interface Shape {
   bass: Degree;
   /** Degrees of the formula that this shape leaves out. */
   missing: Degree[];
+  /** Over another bass: how hard or unusual it is. Lower is better. */
+  cost?: number;
 }
 
 /** The last fret any shape reaches. */
@@ -408,7 +410,7 @@ export function shapesFor(c: Chord): Shape[] {
     const { bass, ...plain } = c;
     const own = shapesFor(plain);
     const kind = `${c.type.like ?? c.type.id}/${(pitchOf(bass.note) - pitchOf(c.root) + 12) % 12}`;
-    const shapes = slashShapes(c, pitchOf(bass.note), own.filter((s) => s.group !== 'inversion').map((s) => s.frets)).map(({ group, frets }) => describe(c, `${kind}:${frets.map((f) => f ?? 'x').join('.')}`, group, { frets, fingers: fingersOf(frets)! }));
+    const shapes: Shape[] = slashShapes(c, pitchOf(bass.note), own.filter((s) => s.group !== 'inversion').map((s) => s.frets)).map(({ group, frets, cost }) => ({ ...describe(c, `${kind}:${frets.map((f) => f ?? 'x').join('.')}`, group, { frets, fingers: fingersOf(frets)! }), cost }));
     // the small shapes on neighboring strings that have this bass
     if (shapes.length) shapes.push(...own.filter((s) => s.group === 'inversion' && s.bass === bass.degree && !shapes.some((o) => s.frets.every((f, i) => f == null || f === o.frets[i]))));
     cache.set(key, shapes);

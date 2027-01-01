@@ -1,7 +1,7 @@
 /** The twelve keys, and how a progression's chords are named in each of them. */
 import type { Progression } from '../../data/progressions';
-import { chord, type Chord } from '../harmony/chords';
-import { noteAt } from '../harmony/notes';
+import { chord, over, type Chord } from '../harmony/chords';
+import { noteAt, pitchOf } from '../harmony/notes';
 import { changesOf } from './related';
 import type { Numeral } from './roman';
 
@@ -54,3 +54,8 @@ export function homeName(progression: Progression, home: number): string {
 
 export const chordIn = (home: string, numeral: Numeral): Chord => chord(noteAt(home, numeral.degree), numeral.quality);
 export const bassIn = (home: string, numeral: Numeral): string | undefined => (numeral.bass ? noteAt(home, numeral.bass) : undefined);
+/** The chord over its own bass note, if it has one. */
+export const wholeIn = (home: string, numeral: Numeral): Chord => {
+  const bass = bassIn(home, numeral);
+  return bass ? over(chordIn(home, numeral), pitchOf(bass)) : chordIn(home, numeral);
+};

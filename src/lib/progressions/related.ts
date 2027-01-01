@@ -1,18 +1,20 @@
 import { DECADES } from '../../data/progression-decades';
 import { PROGRESSIONS, SONGS, type Genre, type Part, type Progression, type Use } from '../../data/progressions';
-import { chordKey, readNumeral, romanName, type Numeral } from './roman';
+import { chordKey, isMinor, plainName, readNumeral, romanName, seventhName, type Numeral } from './roman';
 
 /** The chords of each bar. */
 export const barsOf = (progression: Progression): Numeral[][] =>
   progression.bars.map((bar) => bar.split(' ').map(readNumeral));
 
-/** The loop as a list of changes: a chord held for several bars counts once. */
+/** The loop as a list of changes: a chord held for several bars counts once. A new seventh or bass note is a change too. */
 export function changesOf(progression: Progression): Numeral[] {
-  const all = barsOf(progression).flat();
-  const changes = all.filter((chord, i) => i === 0 || chordKey(chord) !== chordKey(all[i - 1]));
-  if (changes.length > 1 && chordKey(changes[0]) === chordKey(changes.at(-1)!)) changes.pop();
+  const changes = apart(barsOf(progression).flat(), ({ text }) => text);
+  if (changes.length > 1 && changes[0].text === changes.at(-1)!.text) changes.pop();
   return changes;
 }
+
+/** Leaves out what is the same as the one before it. */
+const apart = <T>(all: T[], name: (one: T) => string): T[] => all.filter((one, i) => !i || name(one) !== name(all[i - 1]));
 
 /* What a progression is known for */
 
@@ -24,7 +26,7 @@ function counted<T extends string>(items: T[]): T[] {
   return [...totals].filter(([, n]) => n >= TWO).sort((a, b) => b[1] - a[1]).map(([item]) => item);
 }
 
-/** Genres with at least two checked songs, the commonest first. The blues forms are blues by definition. */
+/** Genres with at least two checked songs, the commonest first. The blues forms are blues by definition, whoever plays them. */
 export function genresOf(progression: Progression): Genre[] {
   const genres = counted(progression.uses.flatMap((use) => SONGS[use.song].genres));
   return progression.blues ? ['blues', ...genres.filter((genre) => genre !== 'blues')] : genres;
@@ -43,6 +45,11 @@ function placesIn(use: Use, { blues }: Progression): Place[] {
 /** Song parts with at least two checked songs. */
 export const placesOf = (progression: Progression): Place[] =>
   counted(progression.uses.flatMap((use) => placesIn(use, progression)));
+
+const hasGenre = ({ song }: Use, { blues }: Progression, genre: Genre) => SONGS[song].genres.includes(genre) || (genre === 'blues' && !!blues);
+/** Whether a song has the genre, and in this part, that were asked for. */
+const fits = (use: Use, progression: Progression, { genre, place }: Search) =>
+  (!genre || hasGenre(use, progression, genre)) && (!place || placesIn(use, progression).includes(place));
 
 /** The decades in which it was unusually common, for example "1980s" or "2000s–2010s". They always follow one another. */
 export function decadesOf(progression: Progression): string {
@@ -66,11 +73,24 @@ const keysOf = (progression: Progression, shift = 0) =>
   changesOf(progression).map((chord) => chordKey({ ...chord, semitones: (chord.semitones + shift) % 12 }));
 
 const turned = (loop: string[], by: number) => [...loop.slice(by), ...loop.slice(0, by)];
-const same = (a: string[], b: string[]) => a.length === b.length && a.every((chord, i) => chord === b[i]);
+const same = <T>(a: T[], b: T[]) => a.length === b.length && a.every((one, i) => one === b[i]);
 const sameSet = (a: string[], b: string[]) => same([...new Set(a)].sort(), [...new Set(b)].sort());
 /** One name for a loop, wherever it starts. */
 const loopOf = (keys: string[]) => keys.map((_, by) => turned(keys, by).join(' ')).sort()[0];
-const hasOwnBass = (progression: Progression) => changesOf(progression).some((chord) => chord.bass);
+/** Whether a line that moves inside or below the chords is the point of it: I, Imaj7, I7, or I, V over 7, vi. */
+const hasLine = (progression: Progression) => keysOf(progression).some((key, i, all) => key === all[i - 1]) || changesOf(progression).some((chord) => chord.bass);
+/** How long each chord is held, in twelfths of a bar. */
+function lengthsOf(progression: Progression): number[] {
+  const all = barsOf(progression).flatMap((bar) => bar.map(({ text }) => ({ text, units: 12 / bar.length })));
+  return all.reduce<number[]>((lengths, { text, units }, i) => {
+    if (text === all[i - 1]?.text) lengths[lengths.length - 1] += units;
+    else lengths.push(units);
+    return lengths;
+  }, []);
+}
+/** The chords that only one of the two has, sevenths included. */
+const onlyIn = (one: Progression, other: Progression): Numeral[] =>
+  changesOf(one).filter(({ text }, i, all) => all.findIndex((chord) => chord.text === text) === i && !changesOf(other).some((chord) => chord.text === text));
 
 type Close = Swap & {
   /** Smaller is closer. */
@@ -81,19 +101,24 @@ type Close = Swap & {
 
 function closeness(from: Progression, to: Progression): Close | undefined {
   const a = keysOf(from);
-  if (hasOwnBass(from) !== hasOwnBass(to)) return undefined; // a walking bass is the point of those
+  if (hasLine(from) !== hasLine(to)) return undefined;
   if (from.mode === to.mode) {
     const b = keysOf(to);
     if (same(a, b)) return { to, why: 'Same chords, other timing', shift: 0, rank: 3, family: to.id };
     for (let by = 1; by < a.length; by++) {
       if (same(turned(a, by), b)) return { to, why: `Same loop, starting on ${romanName(changesOf(to)[0])}`, shift: 0, rank: 0, family: to.id };
     }
-    if (a.length > 2 && sameSet(a, b)) return { to, why: 'Same chords, other order', shift: 0, rank: 4, family: `order ${loopOf(b)}` };
+    if (a.length > 2 && sameSet(a, b)) {
+      const [[now], [before]] = [onlyIn(to, from), onlyIn(from, to)];
+      const why = now && before ? `${plainName(now)} instead of ${plainName(before)}, other order` : 'Same chords, other order';
+      return { to, why, shift: 0, rank: 4, family: `order ${loopOf(b)}` };
+    }
     if (a.length === b.length) {
       const changed = a.flatMap((chord, i) => (chord === b[i] ? [] : [i]));
       if (changed.length === 1) {
         const [i] = changed;
-        return { to, why: `${romanName(changesOf(to)[i])} instead of ${romanName(changesOf(from)[i])}`, shift: 0, rank: 2, family: to.id };
+        const why = `${romanName(changesOf(to)[i])} instead of ${romanName(changesOf(from)[i])}${same(lengthsOf(from), lengthsOf(to)) ? '' : ', other timing'}`;
+        return { to, why, shift: 0, rank: 2, family: to.id };
       }
     }
     return undefined;
@@ -181,47 +206,81 @@ const plain = (text: string) =>
     .replace(/&/g, ' and ').replace(/[-–—/]/g, ' ').replace(/[^\w ]/g, '').replace(/\s+/g, ' ').trim();
 
 const textOf = ({ song }: Use) => `${SONGS[song].title} ${SONGS[song].artist}`;
-/** AC/DC and Blink-182 are also found as one word. */
-const plainly = (text: string) => [plain(text), plain(text.replace(/[-/]/g, ''))];
+/** What is known about a progression besides its songs. */
+const aboutIt = (progression: Progression) => [progression.name ?? '', ...(DECADES[progression.id] ?? []).map((decade) => `${decade}s`)].join(' ');
 
-/** What can be typed to find it. */
-const wordsOf = (progression: Progression) => [
-  progression.name ?? '',
-  ...(DECADES[progression.id] ?? []).map((decade) => `${decade}s`),
-  ...progression.uses.map(textOf),
-].flatMap(plainly);
+const plainly = new Map<string, string[]>(); // the search runs again with every letter that is typed
+/** How well a text answers what was typed: 2 when it is in there as it stands, 1 when every word is, in any order, 0 when not. */
+function says(text: string, typed: string): number {
+  // AC/DC and Blink-182 are also found as one word
+  const texts = plainly.get(text) ?? [plain(text), plain(text.replace(/[-/]/g, ''))];
+  plainly.set(text, texts);
+  if (texts.some((one) => one.includes(typed))) return 2;
+  const words = typed.split(' ').filter((word) => !/^(the|by)$/.test(word));
+  return words.length && texts.some((one) => words.every((word) => ` ${one}`.includes(` ${word}`))) ? 1 : 0;
+}
 
 interface Typed {
   /** Half steps above C for a chord name, above the key's first note otherwise. */
   at: number;
-  /** Left out when it could be either: 6 can mean VI or vi, and AM is often Am in capitals. */
+  /** The same in a minor key, where VI usually means ♭VI. */
+  inMinor?: number;
+  /** Left out when it could be either: 6 can mean VI or vi, AM is often Am in capitals, and A5 has no third. */
   minor?: boolean;
+  /** As seventhName has it. Left out for what the progressions here don't tell apart, such as a 6 or a sus4. */
+  seventh?: string;
+  /** Half steps above C, or above the key's first note, of the note after a slash. */
+  bass?: number;
 }
 
 const LETTERS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const NUMBERS = [0, 2, 4, 5, 7, 9, 11];
 const BEND: Record<string, number> = { '': 0, b: -1, '#': 1 };
+const pitchIn = (name: string) => (LETTERS[name[0].toUpperCase()] + BEND[name.slice(1)] + 12) % 12;
+
+/** Reads a chord name in the spellings that are common: Am7, Amin7, A-7, CMaj7, CΔ, E7#9, Am(add9), F5, c/e. */
+function readName(word: string): Typed | undefined {
+  const [, root, kind, bass] = /^([A-Ga-g][b#]?)(.*?)(?:\/([A-Ga-g][b#]?))?$/.exec(word.replace(/[()]/g, '').replace(/[Δ△]7?/, 'maj7')) ?? [];
+  if (!root) return undefined;
+  const [, third, more] = /^(5$|[Mm](?:in?|IN)|m(?!aj)|M(?![\daA]))?(.*)$/.exec(kind)!;
+  if (!/^(?:maj|Maj|MAJ|M|dom|sus|add|aug|\+|[b#]?\d+|\/\d)*$/.test(more)) return undefined;
+  const [, major, seventh] = /^(?:(maj|M)|dom)?(7|9|11|13)?(?!\d)/i.exec(more) ?? [];
+  const open = third === 'M' || third === '5';
+  return {
+    at: pitchIn(root),
+    ...(open ? {} : { minor: !!third }),
+    ...(seventh ? { seventh: major ? 'maj7' : '7' } : open || (more && !major) ? {} : { seventh: '' }),
+    ...(bass ? { bass: pitchIn(bass) } : {}),
+  };
+}
 
 /** Reads typed text as chords, or gives nothing when it isn't all chords. One word alone is a search for a song, unless it is like 1564. */
 export function readChords(words: string): { chords: Typed[]; named: boolean } | undefined {
-  const parts = words.trim().replace(/♭/g, 'b').replace(/♯/g, '#').split(/[\s,|>→–—-]+/).filter(Boolean);
+  const written = words.trim().replace(/♭/g, 'b').replace(/♯/g, '#').replace(/−/g, '-');
+  // a minus after a root means minor in A-7, and in "A- F C G" where no chord has an m. Elsewhere it parts two chords
+  const minus = /[A-Ga-g][b#]?m(?!aj)/.test(written) ? /(?<![\w#])([A-Ga-g][b#]?)-(?=\d)/g : /(?<![\w#])([A-Ga-g][b#]?)-(?=\d|\s|$)/g;
+  const parts = written.replace(minus, '$1m').split(/[\s,|>→–—-]+/).filter(Boolean);
   const typed = parts.length === 1 && /^[1-7]{3,}$/.test(parts[0]) ? [...parts[0]] : parts;
   if (typed.length < 2) return undefined;
   const all = (read: (word: string) => Typed | undefined) => {
     const chords = typed.map(read);
     return chords.every((chord) => chord !== undefined) ? (chords as Typed[]) : undefined;
   };
-  const named = all((word) => {
-    const [, letter, sign, minor] = /^([A-G])([b#]?)(M(?!\d)|min|m(?!aj))?(?:maj|sus|add|M|\d)*(?:\/[A-G][b#]?)?$/.exec(word[0].toUpperCase() + word.slice(1)) ?? [];
-    return letter ? { at: (LETTERS[letter] + BEND[sign] + 12) % 12, ...(minor === 'M' ? {} : { minor: !!minor }) } : undefined;
-  });
+  const named = all(readName);
   if (named) return { chords: named, named: true };
   const degrees = all((word) => {
     const [, sign, number, minor] = /^([b#]?)([1-7])(m)?$/.exec(word) ?? [];
     if (number) return { at: (NUMBERS[Number(number) - 1] + BEND[sign] + 12) % 12, ...(minor ? { minor: true } : {}) };
     try {
-      const { semitones, quality } = readNumeral(word);
-      return { at: semitones, minor: quality.startsWith('m') && quality !== 'maj' && quality !== 'maj7' };
+      const numeral = readNumeral(word);
+      const { degree, semitones, bassSemitones } = numeral;
+      return {
+        at: semitones,
+        ...(/^[367]$/.test(degree) ? { inMinor: semitones - 1 } : {}),
+        minor: isMinor(numeral),
+        seventh: seventhName(numeral),
+        ...(bassSemitones === undefined ? {} : { bass: bassSemitones }),
+      };
     } catch {
       return undefined;
     }
@@ -229,33 +288,52 @@ export function readChords(words: string): { chords: Typed[]; named: boolean } |
   return degrees && { chords: degrees, named: false };
 }
 
-/** Where typed chords sit in a loop: 0 is the whole loop from its start, 1 the whole loop from another chord, 2 a part of it. */
-function fit(progression: Progression, { chords, named }: NonNullable<ReturnType<typeof readChords>>): { home?: number; rank: number } | undefined {
-  const typed = chords.filter((chord, i) => i === 0 || chord.at !== chords[i - 1].at || chord.minor !== chords[i - 1].minor);
-  const loop = changesOf(progression).map((chord) => ({ at: chord.semitones, minor: chordKey(chord).endsWith('m') }));
-  for (let start = 0; start < loop.length; start++) {
-    const home = named ? (typed[0].at - loop[start].at + 12) % 12 : 0;
-    const fits = typed.every((chord, i) => {
-      const mine = loop[(start + i) % loop.length];
-      return (mine.at + home) % 12 === chord.at && (chord.minor === undefined || chord.minor === mine.minor);
-    });
-    if (fits) return { ...(named ? { home } : {}), rank: typed.length < loop.length ? 2 : start ? 1 : 0 };
-  }
-  return undefined;
+type Chords = NonNullable<ReturnType<typeof readChords>>;
+/**
+ * Where typed chords sit in a loop: 0 is the whole loop from its start, 1 the
+ * whole loop from another chord, 2 a part of it. Loops with the very sevenths
+ * and bass notes that were typed come before the others, at 3 less.
+ */
+function fit(progression: Progression, { chords, named }: Chords): { home?: number; rank: number } | undefined {
+  const at = ({ at, inMinor }: Typed) => (progression.mode === 'minor' ? (inMinor ?? at) : at);
+  const place = (typed: Typed[], loop: Numeral[], exactly: boolean) => {
+    for (let start = 0; start < loop.length; start++) {
+      const home = named ? (at(typed[0]) - loop[start].semitones + 12) % 12 : 0;
+      const fits = typed.every((chord, i) => {
+        const mine = loop[(start + i) % loop.length];
+        if ((mine.semitones + home) % 12 !== at(chord) || (chord.minor ?? isMinor(mine)) !== isMinor(mine)) return false;
+        const low = mine.bassSemitones === undefined ? undefined : (mine.bassSemitones + home) % 12;
+        return !exactly || ((chord.seventh ?? seventhName(mine)) === seventhName(mine) && chord.bass === low);
+      });
+      if (fits) return { ...(named ? { home } : {}), rank: (typed.length < loop.length ? 2 : start ? 1 : 0) - (exactly ? 3 : 0) };
+    }
+    return undefined;
+  };
+  const exactly = chords.some(({ seventh, bass }) => seventh || bass !== undefined)
+    ? place(apart(chords, (chord) => JSON.stringify(chord)), changesOf(progression), true)
+    : undefined;
+  return exactly ?? place(apart(chords, ({ at, minor }) => `${at} ${minor}`), plainLoop(progression), false);
 }
 
+/** The loop without what only changes a seventh or the bass. */
+function plainLoop(progression: Progression): Numeral[] {
+  const loop = apart(changesOf(progression), chordKey);
+  return loop.length > 1 && chordKey(loop[0]) === chordKey(loop.at(-1)!) ? loop.slice(0, -1) : loop;
+}
+
+/** One song that fits everything asked for is enough. Progressions that are known for the genre and the part come first. */
 export function find({ sound, genre, place, words = '' }: Search): Found[] {
   const chords = readChords(words);
-  const typed = plain(words);
+  const typed = chords ? '' : plain(words);
   const found = PROGRESSIONS.flatMap((progression) => {
     if (sound === 'blues' ? !progression.blues : sound && (progression.mode !== sound || progression.blues)) return [];
-    if (genre && !genresOf(progression).includes(genre)) return [];
-    if (place && !placesOf(progression).includes(place)) return [];
-    if (chords) {
-      const place = fit(progression, chords);
-      return place ? [{ progression, ...place }] : [];
-    }
-    return !typed || wordsOf(progression).some((text) => text.includes(typed)) ? [{ progression, rank: 0 }] : [];
+    const about = typed ? says(aboutIt(progression), typed) : 2;
+    const answers = progression.uses.filter((use) => fits(use, progression, { genre, place })).map((use) => Math.max(about, typed ? says(textOf(use), typed) : 0));
+    const best = Math.max(0, ...answers);
+    const where = best && chords ? fit(progression, chords) : { rank: -best };
+    if (!best || !where) return [];
+    const known = (!genre || genresOf(progression).includes(genre)) && (!place || placesOf(progression).includes(place));
+    return [{ ...where, progression, rank: where.rank * 2 + (known ? 0 : 1) }];
   });
   return found.sort((a, b) => a.rank - b.rank).map(({ rank: _, ...rest }) => rest);
 }
@@ -264,8 +342,8 @@ export function find({ sound, genre, place, words = '' }: Search): Found[] {
 export function usesFor(progression: Progression, { genre, place, words = '' }: Search): Use[] {
   const typed = readChords(words) ? '' : plain(words);
   const worth = (use: Use) =>
-    (typed && plainly(textOf(use)).some((text) => text.includes(typed)) ? 4 : 0)
-    + (genre && SONGS[use.song].genres.includes(genre) ? 2 : 0)
+    (typed ? says(textOf(use), typed) * 4 : 0)
+    + (genre && hasGenre(use, progression, genre) ? 2 : 0)
     + (place && placesIn(use, progression).includes(place) ? 1 : 0);
   return [...progression.uses].sort((a, b) => worth(b) - worth(a));
 }

@@ -38,12 +38,12 @@ export function readNumeral(text: string): Numeral {
   };
 }
 
-const isMinor = (quality: Quality) => quality === 'm' || quality === 'm7';
+export const isMinor = ({ quality }: Numeral) => quality === 'm' || quality === 'm7';
 
 /** ♭VII, iv, V: without the seventh or the bass, which the page sets smaller. */
 export function romanName(numeral: Numeral): string {
   const roman = ROMAN[Number(numeral.degree.at(-1)) - 1];
-  return numeral.degree.slice(0, -1) + (isMinor(numeral.quality) ? roman.toLowerCase() : roman);
+  return numeral.degree.slice(0, -1) + (isMinor(numeral) ? roman.toLowerCase() : roman);
 }
 
 export const seventhName = (numeral: Numeral) => ({ maj: '', m: '', '7': '7', m7: '7', maj7: 'maj7' })[numeral.quality];
@@ -52,7 +52,7 @@ export const seventhName = (numeral: Numeral) => ({ maj: '', m: '', '7': '7', m7
 export const plainName = (numeral: Numeral) => romanName(numeral) + seventhName(numeral) + (numeral.bass ? ` over ${numeral.bass}` : '');
 
 /** Root and third only: what decides whether two chords do the same job in a loop. */
-export const chordKey = (numeral: Numeral) => `${numeral.semitones}${isMinor(numeral.quality) ? 'm' : ''}`;
+export const chordKey = (numeral: Numeral) => `${numeral.semitones}${isMinor(numeral) ? 'm' : ''}`;
 
 const IN_KEY = {
   major: ['0', '2m', '4m', '5', '7', '9m'],
