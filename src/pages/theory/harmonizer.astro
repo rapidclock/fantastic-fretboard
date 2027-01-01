@@ -44,6 +44,7 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
         <ol id="mine" aria-label="My chords" hidden></ol>
         <div id="mine-doing" class="doing" hidden>
           <button id="play" type="button" class="btn go"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span id="play-says">Play</span></button>
+          <a id="jam" class="btn">Jam<span class="sr-only"> with a band</span></a>
           <button id="undo" type="button" class="btn">Undo</button>
           <button id="clear" type="button" class="btn">Clear</button>
         </div>
