@@ -38,7 +38,7 @@ test('shows a key: its notes, chords, signature and relatives', async ({ page })
   expect(await rim(page)).toBe('6 C, 3 G, 7 D, 4 A♭, 1 E♭, 5 B♭, 2 F');
   await expect(page.locator('#chords-major .tile b')).toHaveText(['E♭', 'A♭', 'B♭', 'B♭7']);
   await expect(page.locator('#chords-minor .tile b')).toHaveText(['Fm', 'Gm', 'Cm']);
-  await expect(page.locator('#chords-dim .tile b')).toHaveText(['D°']);
+  await expect(page.locator('#chords-dim .tile b')).toHaveText(['Ddim']);
 
   await page.locator('#relative-go').click();
   await expect(keyName(page)).toHaveText('C minor');
@@ -54,6 +54,57 @@ test('pointing at a key previews it, and leaving goes back', async ({ page, isMo
   await expect(cell(page, 'G major')).toBeChecked(); // still the one that is kept
   await page.locator('#inside h1').hover();
   await expect(keyName(page)).toHaveText('G major');
+});
+
+test('a chord opens the key that it names, if there is one', async ({ page }) => {
+  await open(page, '#key=Db-major');
+  const names = () => page.locator('#circle .cf-key').evaluateAll((all) => all.map((k) => `${k.getAttribute('aria-label')!.split(',')[0]} | ${k.querySelector('.cf-name')!.textContent}`));
+  /** "G flat major | G♭": what it says aloud is what stands on it. */
+  const wrong = async () => (await names()).filter((n) => { const [aloud, written] = n.split(' | '); return aloud !== `${written.replace('m', '').replace('♭', ' flat').replace('♯', ' sharp')} ${written.endsWith('m') ? 'minor' : 'major'}`; });
+  await expect(keyName(page)).toHaveText('D♭ major');
+  expect(await wrong()).toEqual([]);
+  await cell(page, 'G flat major').click();
+  await expect(keyName(page)).toHaveText('G♭ major');
+  await page.goto(`${PATH}#key=Fs-major`);
+  await expect(keyName(page)).toHaveText('F♯ major');
+  expect(await wrong()).toEqual([]);
+  await cell(page, 'C sharp major').click();
+  await expect(keyName(page)).toHaveText('C♯ major');
+  await expect(page).toHaveURL(/#key=Cs-major$/);
+});
+
+test('a chord stays chosen while other keys are shown', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await open(page, '#key=A-minor');
+  await expect(page.locator('#raised')).toHaveText('Raised 7: G♯');
+  await tile(page, 'E dominant 7').click();
+  await cell(page, 'G major').hover();
+  await expect(keyName(page)).toHaveText('G major');
+  await expect(shown(page)).toHaveText('D7'); // its dominant 7
+  await expect(page.locator('#raised')).toHaveText('');
+  await page.locator('#inside h1').hover();
+  await expect(keyName(page)).toHaveText('A minor');
+  await expect(shown(page)).toHaveText('E7');
+  await expect(tile(page, 'E dominant 7')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('takes a held arrow key, and an address that says nothing', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await open(page, '#key=Es-minor'); // has no key signature
+  await expect(page).toHaveURL(/#key=C-major$/);
+  await page.evaluate(() => {
+    const real = history.replaceState.bind(history);
+    Object.assign(window, { writes: 0 });
+    history.replaceState = (...args) => { (window as unknown as { writes: number }).writes++; real(...args); };
+  });
+  await cell(page, 'C major').focus();
+  await page.evaluate(() => { for (let i = 0; i < 130; i++) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); });
+  await expect(keyName(page)).toHaveText('B♭ major'); // 130 fifths up
+  await expect(cell(page, 'B flat major')).toBeFocused();
+  await expect(page).toHaveURL(/#key=Bb-major$/);
+  expect(await page.evaluate(() => (window as unknown as { writes: number }).writes)).toBe(1);
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(keyName(page)).toHaveText('B♭ major');
 });
 
 test('a chord lights its notes on the circle and shows how to play it', async ({ page, isMobile }) => {
@@ -132,7 +183,7 @@ test('the diminished chords get their own names back', async ({ page }) => {
 test('writes a key in either way', async ({ page }) => {
   await open(page, '#key=Fs-major');
   await expect(page.locator('#signs')).toHaveText('6 sharps: F♯, C♯, G♯, D♯, A♯ and E♯');
-  await page.getByRole('button', { name: 'Write it as G♭' }).click();
+  await page.getByRole('button', { name: 'Write it as G♭ major' }).click();
   await expect(keyName(page)).toHaveText('G♭ major');
   await expect(page.locator('#signs')).toHaveText('6 flats: B♭, E♭, A♭, D♭, G♭ and C♭');
   expect(await rim(page)).toBe('4 C♭, 1 G♭, 5 D♭, 2 A♭, 6 E♭, 3 B♭, 7 F');

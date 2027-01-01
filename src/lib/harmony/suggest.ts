@@ -56,10 +56,11 @@ export function spelledIn(key: Key, c: Chord): Chord {
     .sort((a, b) => Number(a.group === 'further') - Number(b.group === 'further')) // F♯ in C, as in F♯dim7, and not G♭
     .map((e) => ({ e, o: entryChord(key, e) }));
   // a major chord is spelled like the dominant 7 that it could be: A♯ in G♯ minor, where A♯7 leads to D♯
-  const near = there.find(({ o }) => o.type.id === c.type.id) ?? there.find(({ o }) => kindOf(o) === kindOf(c)) ?? there.find(({ e, o }) => e.group === 'leads' && sameBase(o, c));
+  const near = there.find(({ o }) => o.type.id === c.type.id) ?? there.find(({ o }) => kindOf(o) === kindOf(c)) ?? (kindOf(c) ? there.find(({ e, o }) => e.group === 'leads' && sameBase(o, c)) : undefined);
   // the key may have the note under this name for another kind of chord: D♯dim7 in A minor, but E♭ major
   const other = there.find(({ o }) => (!ODD.test(o.root) || keyNotes(key).includes(o.root)) && isPlain(o.root, c));
-  const root = (near ?? other)?.o.root ?? bestRoot(pitchOf(c.root), c.type.formula);
+  // without a third it is named like the major chord on that note: G5 in E major, although F𝄪dim7 is there too
+  const root = near || kindOf(c) ? ((near ?? other)?.o.root ?? bestRoot(pitchOf(c.root), c.type.formula)) : spelledIn(key, chordOn(pitchOf(c.root), 'maj')).root;
   for (const name of [root, ...rootNames(pitchOf(c.root))])
     try {
       return chord(name, c.type);
@@ -121,6 +122,8 @@ export interface Swap extends Idea {
   closeness: Closeness;
 }
 
+/** What a chord without a third becomes with one, where the key has no chord on its root to go by. */
+const WITH_THIRD: Record<string, readonly string[]> = { '7sus4': ['7', 'm7'], '9sus4': ['9', 'm9', '7'], '13sus4': ['13', 'm13', '7'] };
 /** Notes to add to a chord, most usual first. Only those that fit the key are offered, if there are any. */
 const RICHER: Record<'major' | 'dominant' | 'minor' | 'diminished', readonly string[]> = {
   major: ['maj7', 'add9', '6', 'maj9', 'sus4'],
@@ -148,7 +151,7 @@ export function swapsFor(key: Key, c: Chord): Swap[] {
   const isLeading = !!here?.target;
   const isSub = here?.group === 'further' && here.type === '7';
   /** Its 1, 3, 5 and 7. What is on top of those says little about what it does: G13 has an E, but doesn't rest like C. */
-  const core = like.notes.filter((_, i) => Number(like.type.formula[i].replace(/\D/g, '')) < 8);
+  const core = c.notes.filter((_, i) => Number(c.type.formula[i].replace(/\D/g, '')) < 8);
 
   // the same chord with other notes on top
   const family = (g: Group) => (g === 'seventh' || g === 'color' ? 'main' : g);
@@ -170,7 +173,8 @@ export function swapsFor(key: Key, c: Chord): Swap[] {
     if (seventh && c.type.formula.some((d) => /7$/.test(d))) color(seventh);
   }
   const most = count('color') ? 5 : 4;
-  for (const type of richer.length ? richer : kind ? RICHER[kind].slice(0, 2) : ['maj', 'm']) {
+  if (!kind) for (const type of WITH_THIRD[c.type.id] ?? ['maj', 'm']) color(type);
+  for (const type of richer.length ? richer : kind ? RICHER[kind].slice(0, 2) : []) {
     const next = onRoot(type);
     // a dominant keeps its ♭7, and a substitute its 3 as well: those two are what pulls
     if (kind === 'dominant' && (!next.type.formula.includes('♭7') || (isSub && !next.type.formula.includes('3')))) continue;
@@ -183,17 +187,18 @@ export function swapsFor(key: Key, c: Chord): Swap[] {
     if (shared(under, c).length === 3) add('shares', under, `Shares ${sharedNotes(under, c)} with ${called(c)}.`);
   }
   /** How many notes to share. A chord with a 6 is another one upside down: C6 has the notes of Am7. */
-  const enough = like.type.formula.includes('6') ? 4 : core.length > 3 ? 3 : 2;
-  const groups: Group[] = core.length > 3 ? ['seventh', 'raised', 'main'] : ['main', 'raised'];
+  const enough = c.type.formula.includes('6') ? 4 : core.length > 3 ? 3 : 2;
+  const groups: Group[] = c.notes.length > 3 ? ['seventh', 'raised', 'main'] : ['main', 'raised'];
   if (here?.group === 'borrowed') groups.push('borrowed');
   const near = groups
     .flatMap((group) => entries.filter((o) => o.e.group === group))
     .filter(({ chord: next }) => {
       const apart = (pitchOf(next.root) - pitchOf(c.root) + 12) % 12;
       const kept = next.notes.filter((n) => core.some((o) => pitchOf(o) === pitchOf(n))).length;
-      return ![0, 1, 11].includes(apart) && next.type.id !== 'aug' && (core.length > 3 || next.notes.length === 3) && kept >= enough;
+      // and more than half of all its notes
+      return ![0, 1, 11].includes(apart) && next.type.id !== 'aug' && (c.notes.length > 3 || next.notes.length === 3) && kept >= enough && 2 * shared(next, c).length > c.notes.length;
     });
-  for (const { e, chord: next } of near) if (count('shares') < 4 && !swaps.some((s) => s.closeness === 'shares' && sameBase(s.chord, next))) add('shares', next, `${relation(like, next)}Shares ${sharedNotes(next, like)} with ${called(like)}.`, e.roman);
+  for (const { e, chord: next } of near) if (count('shares') < 4 && !swaps.some((s) => s.closeness === 'shares' && sameBase(s.chord, next))) add('shares', next, `${relation(c, next)}Shares ${sharedNotes(next, c)} with ${called(c)}.`, e.roman);
 
   /** The palette's own chord with its own reason. */
   const fromPalette = (closeness: Closeness, is: (e: Entry) => boolean, why?: (made: Chord, e: Entry) => string) => {
@@ -227,14 +232,18 @@ export function swapsFor(key: Key, c: Chord): Swap[] {
   if (aim) {
     const to = noteAt(c.root, isSub ? '7' : '4');
     if (isHome) fromPalette(key.mode === 'minor' ? 'borrowed' : 'bold', (e) => e.degree === '♭7' && (key.mode === 'minor' ? e.group === 'main' : e.type === '7'));
-    fromPalette('bold', (e) => e.group === 'leads' && e.type === 'dim7' && e.target === aim, isSub ? undefined : () => `All of it is in ${symbolOf(onRoot('7b9'))}, so it pulls to ${to} the same way.`);
+    fromPalette('bold', (e) => e.group === 'leads' && e.type === 'dim7' && e.target === aim, isSub ? undefined : (dim) => {
+      // it stands on the 3 of the dominant. Going by its name finds E♯7♭9 for G𝄪dim7, also in place of F7♯9
+      const whole = chord(noteAt(dim.root, '♭6'), '7b9');
+      return `All of it is in ${symbolOf(whole)}, so it pulls to ${noteAt(whole.root, '4')} the same way.`;
+    });
     if (isHome) fromPalette('bold', (e) => e.type === 'aug');
     if (!isSub) fromPalette('bold', (e) => e.group === 'further' && e.type === '7' && e.target === aim, (sub) => `A tritone away from ${symbolOf(onRoot('7'))}: both have ${tritone(onRoot('7'), sub)}. Falls a half step to ${to}.`);
   } else {
     // with a major 3 and a ♭7 it becomes the dominant of the chord a fifth below
-    if (kind !== 'dominant') fromPalette('bold', (e) => e.group === 'leads' && e.type === '7' && !!here && e.degree === here.degree, (lead, e) => `${difference(like, lead)} That makes it the dominant of ${symbolOf(targetOf(key, e)!)}.`);
+    if (kind !== 'dominant') fromPalette('bold', (e) => e.group === 'leads' && e.type === '7' && !!here && e.degree === here.degree, (lead, e) => `${difference(c, lead)} That makes it the dominant of ${symbolOf(targetOf(key, e)!)}.`);
     if (here?.group === 'blues') fromPalette('bold', (e) => e.group === 'leads' && e.type === 'dim7' && e.target === '5', (dim) => `Shares ${sharedNotes(dim, like)} with ${symbolOf(like)}. A half step above it, and a half step below ${noteAt(key.tonic, '5')}.`);
-    else if (here && !isLeading && ['2', '4'].includes(here.degree)) fromPalette('bold', (e) => e.degree === '♭2' && e.type === 'maj', () => `The Neapolitan chord, a half step above ${key.tonic}. Like ${symbolOf(like)}, it moves on to ${noteAt(key.tonic, '5')}.`);
+    else if (here && !isLeading && ['2', '4'].includes(here.degree)) fromPalette('bold', (e) => e.degree === '♭2' && e.type === 'maj', () => `The Neapolitan chord, a half step above ${key.tonic}. In classical music it moves on to ${noteAt(key.tonic, '5')}, like ${symbolOf(like)}.`);
   }
   return swaps;
 }

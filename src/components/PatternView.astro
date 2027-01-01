@@ -93,9 +93,6 @@ const roots = [0, 1, 2].map((string) => ({ string, name: `${STRING_NAMES[string]
   .formula :global(.fs-left b) { font-weight: 550; font-size: var(--t-3); color: var(--soft); text-decoration: line-through; text-decoration-thickness: 1.5px; }
 
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
-  #pattern-play { min-width: 112px; }
-  #pattern-play path { fill: currentColor; }
-  #pattern-play:not(.is-playing) .stop, #pattern-play.is-playing .play { display: none; }
   .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 22px; margin-left: auto; } .end:not(:has(> :not([hidden]))) { display: none; }
   .root-on { display: flex; align-items: center; gap: 8px; } .root-on > span { font-weight: 600; color: var(--soft); white-space: nowrap; } .root-on .modes label { min-width: 38px; }
   .tools b { font-weight: inherit; } .tools i { font-style: normal; }
