@@ -284,12 +284,13 @@ function start(kept: Preferences): Inside {
   });
 
   const setPitch = (hz: number, chosen = true) => {
+    const before = a4;
     a4 = Math.min(HIGHEST_A4, Math.max(LOWEST_A4, Math.round((Number.isFinite(hz) ? hz : a4) * 10) / 10));
     pitch.value = String(a4);
     // not really disabled, or the one that has the focus would lose it there
     $('a4-down').ariaDisabled = String(a4 <= LOWEST_A4);
     $('a4-up').ariaDisabled = String(a4 >= HIGHEST_A4);
-    if (!chosen) return;
+    if (!chosen || a4 === before) return;
     for (const label of cells()) nameString(label, false); // they were in tune with another A
     kept.set('tuner.a4', a4);
   };

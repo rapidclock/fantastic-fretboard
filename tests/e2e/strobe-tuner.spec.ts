@@ -77,7 +77,7 @@ const start = async (page: Page) => {
   await expect(page.locator('#waiting')).toBeVisible();
 };
 const note = (page: Page) => page.locator('#note');
-const cents = async (page: Page) => Number((await page.locator('#cents').innerText()).trim().replace('−', '-'));
+const cents = async (page: Page) => Number((await page.locator('#cents .sr-only').innerText()).trim().replace('−', '-'));
 const advice = (page: Page) => page.locator('#advice');
 const off = (hz: number, by: number) => hz * 2 ** (by / 1200);
 const open = (page: Page, email?: string) => openLocked(page, 'tools/strobe-tuner/', email);
@@ -101,7 +101,7 @@ test('hears any note and says how far off it is', async ({ page }) => {
   await expect(note(page)).toHaveText('A');
   await expect(page.locator('#octave')).toHaveText('2');
   await expect.poll(async () => Math.abs((await cents(page)) + 12.6)).toBeLessThan(0.15);
-  await expect(page.locator('#hertz')).toHaveText('109.20 Hz');
+  await expect(page.locator('#hertz .sr-only')).toHaveText('109.20 Hz');
   await expect(page.locator('#spoken')).toHaveText('A, 13 cents flat');
 
   await pluck(page, off(369.994, 7.3));
@@ -396,7 +396,7 @@ test('moves nothing when it starts, and shows the whole name of a tuning', async
   await open(page);
   const longest = await page.locator('#tuning option').evaluateAll((all) => all.map((o) => o.textContent!).sort((a, b) => b.length - a.length)[0]);
   await page.getByLabel('Tuning').selectOption({ label: longest });
-  for (const [width, height] of [[1280, 720], [430, 739], [393, 760], [375, 667], [360, 700]]) {
+  for (const [width, height] of [[1280, 720], [430, 739], [393, 760], [375, 667], [360, 700], [320, 568]]) {
     await page.setViewportSize({ width, height });
     const places = () => page.evaluate(() => ['strobe', 'strings', 'go'].map((id) => document.getElementById(id)!.getBoundingClientRect()).map((r, i) => (i < 2 ? [r.x, r.y, r.width, r.height] : [r.x, r.width, r.height]).map(Math.round)));
     await expect.poll(async () => (await places())[0][2]).toBeLessThan(width);
@@ -404,7 +404,7 @@ test('moves nothing when it starts, and shows the whole name of a tuning', async
     await start(page);
     await pluck(page, 98);
     await expect(note(page)).toHaveText('G');
-    expect(await places(), `${width} by ${height}`).toEqual(before);
+    if (height > 640) expect(await places(), `${width} by ${height}`).toEqual(before); // on the smallest, the top bar makes room for the strings
     await page.locator('#go').click();
     await expect(page.locator('#go')).toHaveText('Start');
     const cut = await page.locator('#tuning').evaluate((list: HTMLSelectElement) => {

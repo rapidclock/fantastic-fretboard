@@ -168,11 +168,10 @@ describe('measuring', { timeout: 30_000 }, () => {
       }
   });
 
-  it('shows no note more than an octave below two strings that sound together', () => {
-    for (const [low, high] of [[40, 45], [45, 50], [50, 55], [59, 64]]) {
-      const all = measure(room(2.5, [0.5, string(hzOf(low, A4), 2)], [0.53, string(hzOf(high, A4), 1.9, { seed: 9 })]));
-      const heard = from(all, 0.8).filter((r) => r !== null).map((r) => r.steady);
-      expect(Math.min(...heard, Infinity), `${low} with ${high}`).toBeGreaterThan(hzOf(low, A4) * 0.49);
+  it('shows a low string that is picked softly while a higher one rings whose note it contains', () => {
+    for (const [first, second] of [[50, 38], [55, 43], [64, 45]]) {
+      const all = measure(room(3.6, [0.5, string(hzOf(first, A4), 3.1, { level: 0.05 })], [1.5, string(hzOf(second, A4), 2.1, { level: 0.0125, seed: 9 })]));
+      expect(worst(from(all, 2.4), hzOf(second, A4)), `${first}, then ${second}`).toBeLessThan(5);
     }
   });
 

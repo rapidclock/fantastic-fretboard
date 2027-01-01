@@ -142,8 +142,6 @@ export function guess(now: Spectrum, before: Spectrum | null): number {
     }
     return found;
   };
-  // Two strings a fourth apart repeat together at a note far below both. Only every third and fourth of its partials is there
-  const real = (found: ReturnType<typeof partials>) => found.some((f) => f.n < 3) || found.filter((f) => f.n < 8).length > 3;
   let best = { hz: 0, score: 0, found: [] as ReturnType<typeof partials> };
   const strong = [...peaks].sort((a, b) => b.size - a.size).slice(0, 10);
   for (const p of strong)
@@ -153,7 +151,7 @@ export function guess(now: Spectrum, before: Spectrum | null): number {
       const found = partials(hz);
       // loudness as the ear has it, more or less: a small microphone hides how strong the low partials are
       const score = found.reduce((sum, f) => sum + Math.sqrt(f.size / top) / (f.n + 1.5), 0);
-      if (score > best.score && real(found)) best = { hz, score, found };
+      if (score > best.score) best = { hz, score, found };
     }
   if (!best.hz) return 0;
   // It is the note an octave down, or an octave and a fifth, when the partials that only that one has are there: they are often weak
@@ -161,7 +159,7 @@ export function guess(now: Spectrum, before: Spectrum | null): number {
     lower = false;
     for (const k of [3, 2]) {
       const found = best.hz / k >= LOWEST ? partials(best.hz / k) : [];
-      if (real(found) && found.filter((f) => f.n % k && f.size > top / BELOW[k]).length > 1) {
+      if (found.filter((f) => f.n % k && f.size > top / BELOW[k]).length > 1) {
         best = { hz: best.hz / k, score: 0, found };
         lower = true;
         break;
