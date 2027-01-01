@@ -27,7 +27,7 @@ export interface Spot {
   d: string;
   /** Right answers still needed on day `d`. */
   need: number;
-  /** 1 if it was missed on day `d`. */
+  /** 1 if it was missed on day `d`, or before and hasn't been made good since. */
   miss: number;
   /** Day it comes back. */
   due: string;
@@ -136,7 +136,7 @@ export class Engine {
   }
   stateOf(id: SpotId): 'unmet' | 'met' | 'locked' {
     const r = this.state.it[id];
-    return !r ? 'unmet' : r.lv >= LOCKED ? 'locked' : 'met';
+    return !r ? 'unmet' : r.lv >= LOCKED && !(r.miss && r.need) ? 'locked' : 'met'; // one that was missed has to come back first
   }
 
   /** Right answers this spot still needs today. */
@@ -145,7 +145,7 @@ export class Engine {
     if (!r) return 0;
     if (r.d === this.today) return r.need;
     if (r.lv === 0) return 3;
-    return r.due <= this.today ? 1 : 0;
+    return r.due <= this.today || (r.miss && r.need) ? 1 : 0; // a miss that wasn't made good comes back the next day
   }
   owed(): number {
     return this.met().filter((id) => this.pending(id) > 0).length;
@@ -163,15 +163,17 @@ export class Engine {
     const extra = x && x.d === this.today ? x.n : 0;
     return Math.min(Math.max(0, set.per + extra - met), this.unmetCount());
   }
-  /** Right answers still to go today, for the counter under the neck. */
-  answersLeft(): number {
-    let n = this.newLeft() * 3;
-    for (const id of this.met()) if (!this.lesson || this.lesson.includes(id)) n += this.pending(id);
-    return n;
+  /** Spots still to do today, or in this lesson, for the counter under the neck. Right answers wouldn't do: known spots are asked in between, and theirs don't count. */
+  spotsLeft(): number {
+    return this.newLeft() + this.met().filter((id) => this.pending(id) > 0 && (!this.lesson || this.lesson.includes(id))).length;
   }
   dueTomorrow(): number {
     const tomorrow = this.world.day(1);
     return this.met().filter((id) => this.state.it[id].due <= tomorrow).length;
+  }
+  /** The next day on which a spot comes back. */
+  nextDue(): string | undefined {
+    return this.met().map((id) => this.state.it[id].due).sort()[0];
   }
 
   /** The time for a change, always later than what it changes: devices whose clocks disagree still agree on what is newest. */
@@ -237,6 +239,7 @@ export class Engine {
 
   /** Start remembering a spot after its introduction. */
   meet(id: SpotId, known: boolean): void {
+    this.refreshDay();
     const T = this.today;
     this.state.it[id] = { lv: 0, n: 0, k: 0, rt: 0, born: T, d: T, need: known ? 1 : 3, miss: 0, due: T, u: this.stamp(), ...(known ? { kn: 1 } : {}) };
     this.lesson?.push(id);
@@ -249,13 +252,15 @@ export class Engine {
    * how many wrong notes the microphone heard first. Returns whether it was slow.
    */
   grade(id: SpotId, ok: boolean, ms: number | null, kind: Kind, slips = 0): boolean {
+    this.refreshDay(); // it may have been asked just before midnight
     const r = this.state.it[id];
     const goal = kind === 'play' ? PLAY_GOAL_MS : NAME_GOAL_MS;
     const slow = (ms != null && ms > goal) || slips > 0;
     if (r.d !== this.today) {
+      const open = r.lv > 0 && r.need > 0; // missed on an earlier day, and not made good since
       r.need = this.pending(id);
       r.d = this.today;
-      r.miss = 0;
+      if (!open) r.miss = 0;
     }
     r.n++;
     r.u = this.stamp(r.u);
@@ -269,11 +274,14 @@ export class Engine {
       }
       this.notBefore[id] = this.turn + (slow ? 4 : 7);
       if (r.need > 0 && --r.need === 0) {
-        if (r.miss && r.lv) r.lv = Math.max(1, r.lv - 1);
+        // a miss is never better than a slow right answer: on a locked-in spot, both take that away and bring it back in three days
+        const sooner = slow || (!!r.miss && r.lv >= LOCKED);
+        if (r.miss && r.lv) r.lv = Math.max(1, Math.min(LOCKED, r.lv) - 1);
         else if (!r.lv) r.lv = r.kn && !slow && !r.miss ? 2 : 1;
-        else if (slow) r.lv = Math.max(r.lv >= LOCKED ? LOCKED - 1 : 1, Math.min(LOCKED - 1, r.lv + 1));
+        else if (slow) r.lv = Math.min(LOCKED - 1, r.lv + 1);
+        else if (ms == null) r.lv = Math.max(r.lv, Math.min(LOCKED - 1, r.lv + 1)); // nobody knows how quick it was
         else r.lv = Math.min(5, r.lv + 1);
-        r.due = this.world.day(slow && r.lv > 1 ? GAPS[r.lv - 1] : GAPS[r.lv]);
+        r.due = this.world.day(sooner && r.lv > 1 ? GAPS[r.lv - 1] : GAPS[r.lv]);
       }
     } else {
       r.miss = 1;

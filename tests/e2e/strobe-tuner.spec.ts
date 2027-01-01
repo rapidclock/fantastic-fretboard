@@ -77,7 +77,7 @@ const start = async (page: Page) => {
   await expect(page.locator('#waiting')).toBeVisible();
 };
 const note = (page: Page) => page.locator('#note');
-const cents = async (page: Page) => Number((await page.locator('#cents').innerText()).trim().replace('−', '-'));
+const cents = async (page: Page) => Number((await page.locator('#cents .sr-only').innerText()).trim().replace('−', '-'));
 const advice = (page: Page) => page.locator('#advice');
 const off = (hz: number, by: number) => hz * 2 ** (by / 1200);
 const open = (page: Page, email?: string) => openLocked(page, 'tools/strobe-tuner/', email);
@@ -101,7 +101,7 @@ test('hears any note and says how far off it is', async ({ page }) => {
   await expect(note(page)).toHaveText('A');
   await expect(page.locator('#octave')).toHaveText('2');
   await expect.poll(async () => Math.abs((await cents(page)) + 12.6)).toBeLessThan(0.15);
-  await expect(page.locator('#hertz')).toHaveText('109.20 Hz');
+  await expect(page.locator('#hertz .sr-only')).toHaveText('109.20 Hz');
   await expect(page.locator('#spoken')).toHaveText('A, 13 cents flat');
 
   await pluck(page, off(369.994, 7.3));
@@ -265,6 +265,19 @@ test('takes only sensible pitches for A', async ({ page }) => {
   await pitch.fill('466');
   await pitch.press('Enter');
   await expect(page.getByRole('button', { name: 'Raise by 1 Hz' })).toBeDisabled();
+  // the last press leaves the focus on the button, and a screen reader hears each new A
+  await pitch.fill('417');
+  await pitch.press('Enter');
+  const lower = page.getByRole('button', { name: 'Lower by 1 Hz' });
+  await lower.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#spoken')).toHaveText('416 Hz');
+  await page.keyboard.press('Enter');
+  await expect(lower).toBeDisabled();
+  await expect(lower).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(pitch).toHaveValue('415');
+  await expect(page.locator('#spoken')).toHaveText('415 Hz');
 });
 
 test('has the microphone on only while it is used', async ({ page }) => {
@@ -320,12 +333,17 @@ test('turns the microphone off when nobody has played for five minutes, also whe
   await expect.poll(() => live(page)).toBe(0);
 });
 
-test('says so when the microphone is refused', async ({ page }) => {
+test('says so in sight when the microphone is refused', async ({ page }) => {
   await pretend(page, 'refuse');
   await open(page);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#trouble')).toHaveText('Allow the microphone in your browser, then press Start.');
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
+  for (const [width, height] of [[1280, 720], [393, 660], [375, 553], [320, 568], [667, 331], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(page.locator('#trouble'), `${width} by ${height}`).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('leaves the microphone off when Start is taken back before the browser has its answer', async ({ page }) => {
@@ -368,6 +386,39 @@ test('says so when the microphone is muted', async ({ page }) => {
   await pluck(page, 110);
   await expect(note(page)).toHaveText('A');
   await expect(page.locator('#trouble')).toHaveText('');
+  await pluck(page, 0); // and the note makes room when it happens again
+  await expect(page.locator('#trouble')).toHaveText('No sound is coming from the microphone.', { timeout: 15_000 });
+  await expect(page.locator('#readout')).toBeHidden();
+});
+
+test('moves nothing when it starts, and shows the whole name of a tuning', async ({ page }) => {
+  await pretend(page);
+  await open(page);
+  const longest = await page.locator('#tuning option').evaluateAll((all) => all.map((o) => o.textContent!).sort((a, b) => b.length - a.length)[0]);
+  await page.getByLabel('Tuning').selectOption({ label: longest });
+  for (const [width, height] of [[1280, 720], [430, 739], [393, 760], [375, 667], [360, 700], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    const places = () => page.evaluate(() => ['strobe', 'strings', 'go'].map((id) => document.getElementById(id)!.getBoundingClientRect()).map((r, i) => (i < 2 ? [r.x, r.y, r.width, r.height] : [r.x, r.width, r.height]).map(Math.round)));
+    await expect.poll(async () => (await places())[0][2]).toBeLessThan(width);
+    const before = await places();
+    await start(page);
+    await pluck(page, 98);
+    await expect(note(page)).toHaveText('G');
+    if (height > 640) expect(await places(), `${width} by ${height}`).toEqual(before); // on the smallest, the top bar makes room for the strings
+    await page.locator('#go').click();
+    await expect(page.locator('#go')).toHaveText('Start');
+    const cut = await page.locator('#tuning').evaluate((list: HTMLSelectElement) => {
+      const look = getComputedStyle(list);
+      const copy = document.body.appendChild(document.createElement('span'));
+      copy.textContent = list.selectedOptions[0].textContent;
+      Object.assign(copy.style, { position: 'absolute', whiteSpace: 'nowrap', font: look.font, fontStretch: look.fontStretch });
+      const room = list.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
+      const needs = copy.getBoundingClientRect().width;
+      copy.remove();
+      return needs - room;
+    });
+    expect(cut, `${longest} at ${width}`).toBeLessThanOrEqual(0);
+  }
 });
 
 test('is accessible while it listens, in both themes', async ({ page }) => {

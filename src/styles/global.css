@@ -225,6 +225,7 @@ select:hover { border-color: var(--ink); }
 .nk-ghost-blue .nk-dot { fill: var(--dot-open); fill-opacity: 0.7; stroke: var(--blue-note); stroke-width: 2; } .nk-ghost-blue text { fill: var(--dot); font-weight: 550; }
 .nk-root .nk-dot { fill: var(--root); stroke: var(--dot); stroke-width: 3.5; } .nk-root text { fill: var(--on-root); font-weight: 850; }
 .nk-hit .nk-dot, .nk-locked .nk-dot, .is-on:is(.nk-natural, .nk-accidental) .nk-dot { fill: var(--accent); stroke: light-dark(var(--accent-edge), var(--accent)); }
+.nk-ring { fill: none; stroke: light-dark(var(--accent-edge), var(--accent)); stroke-width: 1.6; }
 .nk-hit text, .nk-locked text, .is-on:is(.nk-natural, .nk-accidental) text { fill: var(--on-accent); }
 /* in a chord or a scale, what sounds gets a ring by night, and the root swaps its red and white */
 .is-on:is(.nk-tone, .nk-ghost, .nk-ghost-root, .nk-blue, .nk-ghost-blue) .nk-dot { stroke: var(--accent); stroke-opacity: 1; stroke-width: 6; }
@@ -248,7 +249,7 @@ rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; } rec
   @keyframes struck { from { scale: 1.32; } }
 }
 @media (forced-colors: active) {
-  .nk-num, .nk-mark text { fill: CanvasText; } .nk-mark .nk-dot { fill: Canvas; stroke: CanvasText; }
+  .nk-num, .nk-mark text { fill: CanvasText; } .nk-mark .nk-dot { fill: Canvas; stroke: CanvasText; } .nk-ring { stroke: CanvasText; }
   .nk-mark.nk-root .nk-dot { fill: Highlight; } .nk-mark.nk-root text { fill: HighlightText; }
   .nk-mark:is(.nk-ghost, .nk-ghost-root, .nk-ghost-blue) .nk-dot { stroke-dasharray: 3 3; }
   .nk-mark.nk-mark.is-on .nk-dot { stroke: Highlight; stroke-width: 6; }
@@ -278,3 +279,6 @@ rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; } rec
 .cc-count { margin-left: 8px; font-weight: 400; color: var(--soft); white-space: nowrap; }
 
 @media (forced-colors: active) { .cb-dot circle { fill: Canvas; stroke: CanvasText; } .cb-dot text { fill: CanvasText; } .cb-root rect { fill: Highlight; stroke: CanvasText; } .cb-dot.cb-root text { fill: HighlightText; } .cb-string, .cb-fret { stroke: CanvasText; } }
+
+/* One digit of a number that changes while one looks at it: see src/lib/digits.ts */
+.digit { display: inline-block; width: 0.63em; font-style: normal; text-align: center; }

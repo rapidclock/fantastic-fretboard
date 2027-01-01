@@ -87,7 +87,9 @@ export function measure(state: State, width: number, low = false): Geometry {
   // the dial still has to go under it
   if (small && rows.length > 1) look = { ...look, pad: 17, gap: 30, under: 30, count: 23 };
   if (!small && low) look = { ...look, pad: 25, gap: 42, under: 42, count: 30 };
-  return { ...look, width, rows, unit, inset: Math.min(unit / dense / 2, small ? 22 : 32), lanes, wood: look.pad * 2 + look.gap * (lanes - 1) };
+  // in one row, two strings lie on a board as high as that for three, so that nothing below it moves when the pattern changes
+  const pad = rows.length > 1 ? look.pad : look.pad + (look.gap * (3 - lanes)) / 2;
+  return { ...look, pad, width, rows, unit, inset: Math.min(unit / dense / 2, small ? 22 : 32), lanes, wood: pad * 2 + look.gap * (lanes - 1) };
 }
 
 /** What a player counts on each step, and whether it is one of the numbers that the bar is felt in. */
@@ -353,7 +355,7 @@ export class BarView {
   }
   private key(e: KeyboardEvent): void {
     const spot = (e.target as Element).closest<SVGElement>('.mt-press');
-    if (!spot || !this.state) return;
+    if (!spot || !this.state || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (!e.repeat) spot.dispatchEvent(new MouseEvent('click', { bubbles: true }));

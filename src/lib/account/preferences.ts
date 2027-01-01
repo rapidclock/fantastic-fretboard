@@ -39,10 +39,10 @@ export function mergeChoices(a: Choices, b: Choices): Choices {
   for (const [key, entry] of Object.entries(b)) if (!merged[key] || entry[1] > merged[key][1]) merged[key] = entry;
   return merged;
 }
-/** Without the oldest favorite shapes, if there are too many for the database. */
+/** If there are too many for the database: without the oldest marks of deleted rhythms, and then without the oldest favorite shapes. */
 export function fitting(choices: Choices, most = MOST): Choices {
-  const isShape = (key: string) => Number(key.startsWith('shape.'));
-  const kept = Object.entries(choices).sort(([a, [, at]], [b, [, bt]]) => isShape(a) - isShape(b) || bt - at);
+  const spare = ([key, [value]]: [string, Choices[string]]) => (key.startsWith('metronome.saved.') && value === '' ? 2 : Number(key.startsWith('shape.')));
+  const kept = Object.entries(choices).sort((a, b) => spare(a) - spare(b) || b[1][1] - a[1][1]);
   while (writeChoices(Object.fromEntries(kept)).length > most) kept.pop();
   return Object.fromEntries(kept);
 }
@@ -115,6 +115,11 @@ export class Preferences {
   get<T extends Choice>(key: string, otherwise: T, allowed?: readonly T[]): T {
     const value = this.choices[key]?.[0] as T | undefined;
     return value !== undefined && typeof value === typeof otherwise && (!allowed || allowed.includes(value)) ? value : otherwise;
+  }
+
+  /** Every choice whose key begins like this, by the rest of its key. The newest first. */
+  under(prefix: string): [rest: string, value: Choice][] {
+    return Object.entries(this.choices).filter(([key]) => key.startsWith(prefix)).sort(([, [, a]], [, [, b]]) => b - a).map(([key, [value]]) => [key.slice(prefix.length), value]);
   }
 
   set(key: string, value: Choice): void {

@@ -86,14 +86,27 @@ describe('the clock', () => {
     expect(new Set(run.hits.map((h) => h.at)).size).toBe(run.hits.length);
   });
 
-  it('starts a new bar when a pattern gets shorter than where it was', () => {
-    const run = record();
-    run.sequencer.start(bar(4), 60, 0);
-    run.play(3.5);
-    run.sequencer.change(bar(3), run.at());
-    expect(run.places.at(-1)!.beat).toBe(0);
-    run.play(1);
-    expect(run.places.at(-1)!.beat).toBe(1);
+  it('keeps its place in the bar when a pattern changes, and a shorter bar ends in time', () => {
+    const two = (beats: number): Program => ({ beats: [...bar(beats).beats, ...bar(beats).beats] });
+    /** How many beats there are between one "1" and the next if the pattern changes in this beat. */
+    const apart = (from: Program, to: Program, beat: number): number => {
+      const run = record();
+      run.sequencer.start(from, 60, 0);
+      run.play(beat + 0.5);
+      run.sequencer.change(to, run.at());
+      run.play(16);
+      const ones = run.places.filter((x, i, all) => x.bar !== all[i - 1]?.bar).map((x) => Math.round(x.frame / RATE));
+      const next = ones.findIndex((at) => at > beat);
+      return ones[next] - ones[next - 1];
+    };
+    for (let beat = 0; beat < 8; beat++) {
+      expect(apart(two(4), bar(4), beat), `two bars to one in beat ${beat + 1}`).toBe(4);
+      expect(apart(two(4), two(4), beat), `two bars to two in beat ${beat + 1}`).toBe(4);
+      if (beat < 4) expect(apart(bar(4), two(4), beat), `one bar to two in beat ${beat + 1}`).toBe(4);
+    }
+    // three beats or more of the old bar have gone by: the new one has had its three
+    expect([0, 1, 2, 3].map((beat) => apart(bar(4), bar(3), beat))).toEqual([3, 3, 3, 4]);
+    expect([0, 1, 2].map((beat) => apart(bar(3), bar(4), beat))).toEqual([4, 4, 4]);
   });
 
   it('climbs from tempo to tempo at the start of a bar, and stays at the last', () => {
@@ -339,6 +352,11 @@ describe('time signatures', () => {
     const counted = (top: number, bottom: Bottom) => spokenNote(countedNotes(meterOf(top, bottom))[0], bottom);
     expect([counted(6, 8), counted(7, 8), counted(3, 4), counted(2, 2), counted(6, 16)]).toEqual(['dotted quarter note', 'quarter note', 'quarter note', 'half note', 'dotted eighth note']);
     expect(beatsOf(meterOf(7, 8)).map((b) => b.length)).toEqual([2, 2, 3]);
+    // simple ones, by their lower number, with the longer note as the other choice
+    expect([counted(2, 8), counted(3, 8), counted(4, 8), counted(3, 16), counted(1, 8)]).toEqual(['eighth note', 'eighth note', 'eighth note', 'sixteenth note', 'eighth note']);
+    expect(countedNotes(meterOf(3, 8))).toEqual([1, 3]);
+    expect(p.withMeter(state({ bpm: 120 }), meterOf(3, 8))).toMatchObject({ bpm: 120, counted: 1 });
+    for (const [top, bottom] of [[2, 8], [3, 8], [4, 8], [3, 16]] as [number, Bottom][]) expect(beatsOf(meterOf(top, bottom))).toEqual(beatsOf(meterOf(top, 4)));
     expect(beatsOf(meterOf(5, 4)).map((b) => b.weight)).toEqual([0, 1, 1, 1, 1]);
     expect(beatsOf(meterOf(5, 4, [3, 2])).map((b) => b.weight)).toEqual([0, 2, 2, 1, 2]);
   });
@@ -402,6 +420,31 @@ describe('patterns', () => {
     }
   });
 
+  it('takes each eighth of a short bar for a beat, whatever figure goes over them', () => {
+    const of = (top: number, bottom: Bottom = 8) => Object.fromEntries(p.figuresFor(meterOf(top, bottom)).map((f) => [f.name, p.gridOf(meterOf(top, bottom), f).map((steps) => steps.join('')).join(' ')]));
+    expect(of(3)).toEqual({ Eighths: '1 2 2', Sixteenths: '14 24 24', 'Dotted quarters': '1 0 0', 'Long, short': '1 0 2', Siciliana: '10 04 20' });
+    expect(of(2)).toEqual({ Eighths: '1 2', Sixteenths: '14 24', Quarters: '1 0' });
+    expect(of(4)).toEqual({ Eighths: '1 2 2 2', Sixteenths: '14 24 24 24', Quarters: '1 0 2 0' });
+    expect(of(3, 16)).toEqual({ Sixteenths: '1 2 2', '32nds': '14 24 24', 'Dotted eighths': '1 0 0', 'Long, short': '1 0 2', Dotted: '10 04 20' });
+    expect(of(1)).toEqual({ Eighths: '1', Sixteenths: '14' });
+  });
+
+  it('reads the short bars of the time when their beats were groups', () => {
+    const now = (text: string) => p.toText(p.fromText(text)!);
+    expect(now('120 click 3/8 3 3 e1 144 50 3 wood')).toBe('120 click 3/8 3 3 e1 1.2.2 50 3 wood');
+    expect(now('90 click 3/8 3 1 siciliana 100440 50 3 wood')).toBe('90 click 3/8 3 1 siciliana 10.04.20 50 3 wood');
+    expect(now('90 click 4/8 2+2 2 e2 1444.2444 60 3 beep')).toBe('90 click 4/8 2+2 2 e2 14.24.24.24 60 3 beep');
+    expect(now('90 click 3/16 3 1 beat 100 50 3 wood')).toBe('90 click 3/16 3 1 beat 1.0.0 50 3 wood');
+    expect(now('90 click 1/8 1 1 beat 1 50 3 wood')).toBe('90 click 1/8 1 1 e1 1 50 3 wood');
+    for (const text of ['120 click 3/8 3 3 e1 144 50 3 wood', '90 click 4/8 2+2 2 beat 10.20 50 3 wood', '90 click 3/8 3 1 lilt 104 50 3 wood']) expect(p.isEdited(p.fromText(text)!)).toBe(false);
+    // one that was changed stays changed
+    expect(now('90 click 3/8 3 1 e1 104 50 3 wood')).toBe('90 click 3/8 3 1 e1 1.0.2 50 3 wood');
+    expect(p.isEdited(p.fromText('90 click 3/8 3 1 e1 104 50 3 wood')!)).toBe(true);
+    // three against the two quarters of 4/8, as fast as they were
+    expect(now('90 poly 4/8 2+2 2 - 1.1 50 3 wood')).toBe('90 poly 2/4 2 1 - 1.1 50 3 wood');
+    expect(now('180 poly 4/8 2+2 1 - 1.1 50 3 wood')).toBe('90 poly 2/4 2 1 - 1.1 50 3 wood');
+  });
+
   it('swings the second of two, and nothing else', () => {
     const places = (steps: number, units: number, swing: number) => Array.from({ length: steps }, (_, i) => +p.placeOf(i, steps, units, swing).toFixed(4));
     expect(places(2, 1, 50)).toEqual([0, 0.5]);
@@ -425,14 +468,27 @@ describe('patterns', () => {
 
   it('keeps two rhythms at once in another time signature, or goes back to clicks', () => {
     const three = p.withPolyrhythm(state(), 3, 2);
-    for (const meter of [meterOf(3, 4), meterOf(4, 4), meterOf(2, 2), meterOf(6, 8), meterOf(9, 4), meterOf(16, 4), meterOf(7, 8), meterOf(1, 4), meterOf(3, 8)]) {
+    for (const meter of [meterOf(3, 4), meterOf(4, 4), meterOf(2, 2), meterOf(6, 8), meterOf(9, 4), meterOf(16, 4), meterOf(7, 8), meterOf(1, 4), meterOf(1, 8), meterOf(3, 8)]) {
       const s = p.withMeter(three, meter);
       expect(p.fromText(p.toText(s)), `${meter.top}/${meter.bottom}`).toEqual(s);
       expect(s.grid).toHaveLength(beatsOf(meter).length);
       if (s.kind === 'poly') expect(s.across).not.toBe(s.grid.length);
-      else expect([[16, 4], [7, 8], [1, 4], [3, 8]]).toContainEqual([meter.top, meter.bottom]);
+      else expect([[16, 4], [7, 8], [1, 4], [1, 8]]).toContainEqual([meter.top, meter.bottom]);
     }
-    expect(p.withMeter(three, meterOf(3, 4)).across).toBe(4);
+    expect([meterOf(3, 4), meterOf(3, 8)].map((m) => p.withMeter(three, m).across)).toEqual([4, 4]);
+  });
+
+  it('lasts as long as before when its beats are grouped in another way', () => {
+    /** How long a bar lasts, in seconds. */
+    const long = (s: p.State) => (p.beatsToPlay(s).reduce((sum, beat) => sum + beat.length, 0) * 60) / s.bpm;
+    for (const [top, bottom] of [[5, 8], [7, 8], [8, 8], [11, 8], [5, 4], [7, 4]] as [number, Bottom][]) {
+      const all = groupings(top, bottom).map((groups) => meterOf(top, bottom, groups));
+      for (const first of all)
+        for (const counted of countedNotes(first)) {
+          const s = p.withCounted(p.withMeter(state({ bpm: 100 }), first), counted);
+          for (const other of all) expect(long(p.withMeter(s, other)) / long(s), `${top}/${bottom} in ${first.groups} to ${other.groups}`).toBeCloseTo(1, 1);
+        }
+    }
   });
 
   it('keeps the speed when another note is counted', () => {
@@ -531,6 +587,20 @@ describe('tapping', () => {
     expect(taps.tap(5000)).toBeNull();
     expect(taps.tap(5400)).toBeCloseTo(150, 9);
     expect(tapAll(taps, [5600, 5800])).toBeCloseTo(300, 9);
+  });
+  it('follows a change of speed from the second tap on, and no single bad tap', () => {
+    for (const [from, to] of [[500, 600], [600, 500], [500, 360], [1000, 1300]]) {
+      const taps = new Taps();
+      const before = tapAll(taps, [0, 1, 2, 3, 4, 5].map((i) => i * from));
+      expect(before).toBeCloseTo(60_000 / from, 9);
+      const now = 5 * from;
+      expect(tapAll(taps, [1, 2, 3].map((i) => now + i * to)), `${from} to ${to}`).toBeCloseTo(60_000 / to, 9);
+    }
+    // a late one and then back in time: about the same tempo throughout
+    for (const at of [[0, 500, 1000, 1590, 2000, 2500], [0, 500, 1000, 1410, 2000, 2500]]) expect(Math.abs(tapAll(new Taps(), at)! - 120)).toBeLessThan(4);
+  });
+  it('knows the slowest beats too', () => {
+    for (const bpm of [10, 12, 15, 19, 25]) expect(tapAll(new Taps(), [0, 1, 2, 3].map((i) => (i * 60_000) / bpm)), `${bpm}`).toBeCloseTo(bpm, 9);
   });
 });
 

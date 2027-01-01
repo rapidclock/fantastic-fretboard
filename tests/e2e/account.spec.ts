@@ -79,6 +79,7 @@ test('saves in groups while practicing, and at once at the end of a round', asyn
   let writes = 0;
   page.on('request', (r) => r.url().includes(':commit') && writes++);
   await learnFirst(page);
+  await page.clock.runFor(600); // a second press at once would count as a double click
   await learnFirst(page);
   await page.locator('#answers button').first().click();
   expect(writes).toBe(0);
@@ -180,7 +181,7 @@ test('someone taken off the list keeps what they have here, but it is not saved 
   await unapprove(email);
   await learnFirst(page);
   await page.clock.runFor(16_000);
-  await expect(page.locator('#save-note')).toContainText("can't save online any more");
+  await expect(page.locator('#save-note')).toContainText("can't save online anymore");
   expect(await onlineProgress(uid)).toBeNull();
   await page.reload();
   await expect(page.getByRole('heading', { name: "You're not on the list yet" })).toBeVisible();

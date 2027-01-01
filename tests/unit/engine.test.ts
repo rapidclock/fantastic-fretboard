@@ -68,13 +68,24 @@ describe('the course', () => {
 });
 
 describe('a first day', () => {
+  it('counts spots that are left, and each is done once it was right three times', () => {
+    const left: number[] = [];
+    for (let i = 0; i < 100 && e.spotsLeft(); i++) {
+      const n = e.next();
+      if (n.view === 'intro') e.meet(n.id, false);
+      else if (n.view === 'question') e.grade(n.id, true, 1500, 'name');
+      left.push(e.spotsLeft());
+    }
+    expect([...new Set(left)]).toEqual([4, 3, 2, 1, 0]);
+  });
+
   it('introduces four spots and asks for three right answers on each', () => {
     const asked = finishDay();
     expect(e.met()).toEqual(expect.arrayContaining(ORDER.slice(0, 4)));
     expect(e.met()).toHaveLength(4);
     for (const id of e.met()) expect(asked.filter((a) => a === id).length).toBeGreaterThanOrEqual(3); // known ones may fill gaps
     for (const id of e.met()) expect(e.state.it[id]).toMatchObject({ lv: 1, need: 0, due: t.world.day(1) });
-    expect(e.answersLeft()).toBe(0);
+    expect(e.spotsLeft()).toBe(0);
     expect(e.dueTomorrow()).toBe(4);
   });
 
@@ -139,6 +150,60 @@ describe('coming back', () => {
     e.grade(id, true, 1000, 'name');
     e.grade(id, true, 1000, 'name');
     expect(e.state.it[id]).toMatchObject({ lv: 2, due: t.world.day(3) });
+  });
+
+  /** What one visit makes of a spot at this level: its new level, and the days until it is back. */
+  const after = (lv: number, visit: (id: string) => void) => {
+    const id = ORDER[0];
+    Object.assign(only(id), { lv, due: t.world.day() });
+    t.wait(1);
+    e.refreshDay();
+    visit(id);
+    const r = e.state.it[id];
+    return [r.lv, Math.round((Date.parse(r.due) - Date.parse(t.world.day())) / 864e5)];
+  };
+  it('never treats a miss better than a slow right answer', () => {
+    const missed = (id: string) => {
+      e.grade(id, false, 1000, 'name');
+      while (e.pending(id)) e.grade(id, true, 1000, 'name');
+    };
+    for (const lv of [1, 2, 3, 4, 5]) {
+      const [miss, slow] = [after(lv, missed), after(lv, (id) => e.grade(id, true, 3500, 'name'))];
+      expect(miss[0], `level ${lv}`).toBeLessThanOrEqual(slow[0]);
+      expect(miss[1], `level ${lv}`).toBeLessThanOrEqual(slow[1]);
+      expect(miss[0], `level ${lv}`).toBeLessThan(LOCKED);
+    }
+    expect(after(5, missed)).toEqual([3, 3]);
+  });
+
+  it('brings a missed spot back the next day when it was not made good, and then lowers it', () => {
+    const miss = (id: string) => void e.grade(id, false, 1000, 'name');
+    const nextDay = (id: string) => {
+      t.wait(1);
+      e.refreshDay();
+      expect(e.pending(id)).toBe(1);
+      e.grade(id, true, 1000, 'name');
+    };
+    expect(after(3, (id) => (miss(id), nextDay(id)))).toEqual([2, 3]);
+    // the same in extra practice, long before it was due
+    expect(after(5, (id) => ((e.state.it[id].due = t.world.day(20)), miss(id), nextDay(id)))).toEqual([3, 3]);
+  });
+
+  it('locks nothing in when it does not know how long the answer took', () => {
+    const unknown = (id: string) => void e.grade(id, true, null, 'name');
+    expect(after(2, unknown)).toEqual([3, 7]);
+    expect(after(3, unknown)).toEqual([3, 7]);
+    expect(after(4, unknown)).toEqual([4, 14]); // and takes nothing away
+  });
+
+  it('counts an answer given just after midnight for the new day', () => {
+    const id = ORDER[0];
+    Object.assign(only(id), { lv: 5, due: t.world.day(1) });
+    t.wait(1);
+    e.refreshDay();
+    t.wait(1); // the question is still on the screen
+    e.grade(id, true, 1000, 'name');
+    expect(e.state.it[id]).toMatchObject({ d: t.world.day(), due: t.world.day(30) });
   });
 
   it('allows five seconds on a real guitar and three on screen', () => {
@@ -244,6 +309,19 @@ describe('saved progress', () => {
     const { state, restored } = mergeBackup(here, backup);
     expect(restored).toBe(2);
     expect([state.it['0-0'].lv, state.it['0-5'].lv, '0-7' in state.it]).toEqual([3, 2, true]);
+  });
+
+  it('leaves the settings alone when a backup is restored, unless nobody has practiced or chosen any here', () => {
+    const here = freshState();
+    const backup = freshState();
+    backup.set = { per: 10, snd: 'off', hand: 'l', mode: 'play', u: 50 };
+    expect(mergeBackup(here, backup).state.set).toEqual(backup.set);
+    here.set = { ...here.set, per: 2, u: 20 };
+    expect(mergeBackup(here, backup).state.set).toEqual(here.set);
+    // somebody who practices with the settings as they came wants them that way
+    const practiced = freshState();
+    practiced.it['0-0'] = { lv: 1, n: 1, k: 1, rt: 900, born: '2027-01-04', d: '2027-01-04', need: 0, miss: 0, due: '2027-01-05', u: 5 };
+    expect(mergeBackup(practiced, backup).state.set).toEqual(practiced.set);
   });
 
   it('starts clean after erasing', () => {

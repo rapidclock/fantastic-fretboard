@@ -36,6 +36,7 @@ async function step(page: Page, right = true): Promise<string> {
   const ask = (await page.locator('#ask').textContent())!;
   if (ask.startsWith('New spot')) {
     await page.getByRole('button', { name: 'Got it, test me' }).click();
+    await page.clock.runFor(600); // a second press at once would count as a double click
     return 'intro';
   }
   if (/^Done for today/.test(ask)) return 'done';
@@ -59,7 +60,7 @@ test.beforeEach(async ({ page }) => {
 
 test('teaches a first day from the first spot to done, and picks up tomorrow', async ({ page }) => {
   await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
-  await expect(page.locator('#left')).toContainText('12 right answers to go today');
+  await expect(page.locator('#left')).toContainText('4 spots to go today');
   for (let i = 0; i < 60 && (await step(page)) !== 'done'; i++);
   await expect(page.locator('#ask')).toHaveText('Done for today');
   await expect(page.locator('#sub')).toHaveText('4 spots come back tomorrow.');
@@ -80,6 +81,71 @@ test('shows the right answer after a miss and asks again', async ({ page }) => {
   await expect(page.locator('#sub')).toHaveText('Not C. This is E, the open string.');
   await page.locator('#actions [data-act="next"]').click();
   expect((await saved(page)).it['0-0']).toMatchObject({ n: 1, k: 0, need: 3, miss: 1 });
+});
+
+test('takes a double press for one', async ({ page }) => {
+  await page.getByRole('button', { name: 'Got it, test me' }).dblclick();
+  await expect(page.locator('#ask')).toHaveText('New spot: A on the low E string'); // the second press would have skipped this one
+  await expect(page.locator('#count-met')).toHaveText('1');
+  await page.clock.runFor(600);
+  await firstQuestion(page);
+  await answer(page, false);
+  await page.clock.runFor(600);
+  const before = (await saved(page)).it;
+  await page.getByRole('button', { name: 'Next' }).dblclick(); // "I don't know" comes up in the same place
+  await expect(page.getByRole('button', { name: "I don't know" })).toBeVisible();
+  expect((await saved(page)).it).toEqual(before);
+});
+
+/** How many questions were answered so far. */
+const asked = async (page: Page) => Object.values((await saved(page)).it as Record<string, { n: number }>).reduce((sum, { n }) => sum + n, 0);
+
+test('takes the next press after one that just missed its button', async ({ page }) => {
+  await firstQuestion(page);
+  await page.clock.runFor(600);
+  const [a, b] = await Promise.all([0, 1].map((i) => page.locator('#answers .note').nth(i).boundingBox()));
+  const y = b!.y + b!.height / 2;
+  await page.mouse.click((a!.x + a!.width + b!.x) / 2, y);
+  await expect(page.locator('#answers .note').first()).toBeEnabled();
+  await page.mouse.click(b!.x + 6, y);
+  await expect.poll(() => asked(page)).toBe(1);
+});
+
+test('takes letters for an answer only where the question is in sight', async ({ page }) => {
+  await firstQuestion(page);
+  await page.clock.runFor(600);
+  const far = page.locator('#inside').getByRole('heading').last(); // no link
+  await far.scrollIntoViewIfNeeded();
+  await far.click();
+  await expect(page.locator('#answers')).not.toBeInViewport();
+  await page.keyboard.press('b');
+  expect(await asked(page)).toBe(0);
+  await page.evaluate(() => document.getElementById('practice')!.scrollIntoView({ behavior: 'instant' }));
+  await page.keyboard.press('b');
+  await expect.poll(() => asked(page)).toBe(1);
+});
+
+test('keeps the names off the map while a question waits, and says what its colors mean', async ({ page }) => {
+  const name = page.locator('#map .nk-mark text').first();
+  const meaning = page.getByText('A spot is locked in once you have recalled it');
+  await firstQuestion(page);
+  await expect(page.locator('html')).toHaveClass(/practicing/);
+  await expect(name).toBeHidden();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(name).toBeVisible();
+  await page.locator('#map').getByRole('button', { name: 'E, open low E string, coming back' }).click();
+  await expect(page.locator('#map-say')).toHaveText(/^E, open low E string\. Right /);
+  await expect(meaning).toBeVisible();
+});
+
+test('marks a locked-in spot with more than its color', async ({ page }) => {
+  const spot = { lv: 4, n: 9, k: 9, rt: 2000, born: '2026-12-01', d: '2027-01-03', need: 0, miss: 0, due: '2027-02-01', u: 1 };
+  await practiceFrom(page, uid, { v: 1, rs: 0, it: { '0-3': spot, '0-5': { ...spot, lv: 2 }, '0-7': { ...spot, miss: 1, need: 1 } }, set: { per: 4, snd: 'off', hand: 'r', mode: 'mix', u: 1 }, x: null });
+  await expect(page.locator('#count-locked')).toHaveText('1'); // the one that was missed has to come back first
+  await expect(page.locator('#map .nk-mark:has(.nk-ring)')).toHaveCount(1);
+  await expect(page.locator('#map [data-at="0-3"] .nk-ring')).toHaveCount(1);
+  await expect(page.locator('#map').getByRole('button', { name: 'G, low E string, fret 3, locked in' })).toHaveCount(1);
+  await expect(page.locator('#map').getByRole('button', { name: 'A, low E string, fret 5, coming back' })).toHaveCount(1);
 });
 
 test('can ask to find a note, or to play it on a guitar', async ({ page }) => {
@@ -103,7 +169,7 @@ test('keeps settings and draws the neck for left-handers', async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel('Neck drawn for')).toHaveValue('l');
   await expect(page.locator('#pace')).toContainText('10 new spots a day');
-  await expect(page.locator('#left')).toContainText('30 right answers');
+  await expect(page.locator('#left')).toContainText('10 spots to go today');
 });
 
 test('saves a backup and brings it back after everything was erased', async ({ page }) => {
@@ -139,6 +205,19 @@ test('works from the keyboard alone', async ({ page, isMobile }) => {
   await page.getByRole('radio', { name: 'Find it' }).check({ force: true });
   const fret = page.locator('#board .nk-press[data-f="0"]');
   while (!(await page.locator('#ask').textContent())!.startsWith('Find')) await step(page);
+  // a letter typed with the focus somewhere else on the page is no answer, and neither is a shortcut of the browser
+  await page.getByRole('radio', { name: 'Name it' }).check({ force: true });
+  const asked = (await page.locator('#ask').textContent())!;
+  expect(asked).toMatch(/^Name this note/);
+  await page.getByLabel('New spots a day').focus();
+  await page.keyboard.press('c');
+  await page.getByRole('link', { name: 'Open the Guitar Fretboard' }).focus();
+  await page.keyboard.press('c');
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('Alt+c');
+  await expect(page.locator('#ask')).toHaveText(asked);
+  await expect(page.locator('#sub')).toContainText('Pick its name below.');
+  await page.getByRole('radio', { name: 'Find it' }).check({ force: true });
   await expect(page.locator('#board .nk-press[tabindex="0"]')).toHaveCount(1);
   await fret.focus();
   const { note, string } = await question(page);
@@ -208,7 +287,7 @@ test.describe('with a microphone', () => {
     loudness: () => number;
   }
   /** A pretend microphone that is silent until pick(), hears the page's own speakers, and waits to be allowed. */
-  const microphone = async (page: Page, answer: 'allow' | 'refuse' | 'busy', snd = 'off') => {
+  const microphone = async (page: Page, answer: 'allow' | 'refuse' | 'busy', snd = 'off', second = '2027-01-09') => {
     await page.addInitScript((answer) => {
       const w = window as unknown as Pretend;
       let busy = answer === 'busy'; // only the first time
@@ -267,9 +346,9 @@ test.describe('with a microphone', () => {
         });
     }, answer);
     const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
-    await practiceFrom(page, uid, { v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: '2027-01-09' }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd, hand: 'r', mode: 'play', u: 1 }, x: null });
+    await practiceFrom(page, uid, { v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: second }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd, hand: 'r', mode: 'play', u: 1 }, x: null });
     await page.getByRole('button', { name: 'Start today' }).click();
-    await expect(page.locator('#ask')).toHaveText('Play C on the A string');
+    await expect(page.locator('#ask')).toHaveText(second < '2027-01-05' ? /^Play [CD] on the A string$/ : 'Play C on the A string');
   };
   const pretend = <T,>(page: Page, fn: (w: Pretend) => T) => page.evaluate(`(${fn})(window)`) as Promise<T>;
   const live = (page: Page) => pretend(page, (w) => w.tracks.map((t) => t.readyState));
@@ -330,7 +409,7 @@ test.describe('with a microphone', () => {
     await expect(page.locator('#map-say')).toContainText('C, ');
     expect(await pretend(page, (w) => w.played.length)).toBe(3);
     await hears(page, async () => void (await page.locator('#snd').selectOption('crunch'))); // a sample of the sound
-    while ((await page.locator('#ask').textContent())!.startsWith('New spot')) await press('Got it, test me');
+    while ((await page.locator('#ask').textContent())!.startsWith('New spot')) await step(page);
     await expect(page.locator('#ask')).toContainText('Play ');
     await decide(page); // it came back by itself
     await expect(listening(page)).toBeVisible();
@@ -434,6 +513,65 @@ test.describe('with a microphone', () => {
     await expect(listening(page)).toBeHidden();
     await expect(page.locator('#sub')).toHaveText('The microphone was turned off.');
     await expect(use(page)).toBeVisible();
+  });
+
+  test('is off while nobody sees the page, and on again when they come back', async ({ page }) => {
+    await microphone(page, 'allow');
+    await use(page).click();
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+    const look = (away: boolean) =>
+      page.evaluate((away) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: away });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, away);
+    await look(true);
+    await expect(listening(page)).toBeHidden();
+    expect(await live(page)).toEqual(['ended']);
+    await look(false);
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+    expect(await live(page)).toEqual(['ended', 'live']);
+    await pick(page, C);
+    await expect(page.locator('#sub')).toHaveText('Right, C.'); // no time, because nobody knows how long they looked
+  });
+
+  test('does not come on for the next question while nobody sees the page', async ({ page }) => {
+    await microphone(page, 'allow', 'off', '2027-01-04');
+    await use(page).click();
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+    await page.clock.runFor(600);
+    const isC = (await page.locator('#ask').textContent())!.includes('C');
+    await pick(page, isC ? C : 146.832);
+    await expect(page.locator('#sub')).toContainText(`Right, ${isC ? 'C' : 'D'}`);
+    const look = (away: boolean) =>
+      page.evaluate((away) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: away });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, away);
+    await look(true);
+    await page.clock.runFor(3000);
+    await expect(page.locator('#ask')).toContainText('Play ');
+    await expect(page.locator('#sub')).not.toContainText('Turning');
+    expect(await live(page)).toEqual(['ended']);
+    await look(false);
+    await page.clock.runFor(400);
+    await expect(page.locator('#sub')).toHaveText('Turning the microphone on.');
+    await decide(page);
+    await expect(listening(page)).toBeVisible();
+  });
+
+  test('costs no time when it is refused', async ({ page }) => {
+    await microphone(page, 'refuse');
+    await use(page).click();
+    await page.clock.runFor(6000); // the browser's question stays open
+    await decide(page);
+    await expect(page.locator('#tip')).toContainText('The microphone is not available.');
+    await page.getByRole('button', { name: 'Show me' }).click();
+    await page.clock.runFor(600);
+    await page.getByRole('button', { name: 'I had it' }).click();
+    await expect(page.locator('#sub')).toHaveText(/^Right, [A-G] in [0-2]\.\d s\.$/);
   });
 
   test('turns off when the learner stopped or changed mode before allowing it', async ({ page }) => {
@@ -582,6 +720,7 @@ test('gives each idea in a hint a line of its own', async ({ page }) => {
 
 test('fits every question on a phone without scrolling', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phones only');
+  test.slow(); // 24 questions
   await page.addInitScript(() => (navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream));
   for (const [width, height] of [[390, 664], [375, 553], [320, 568], [568, 320], [667, 331], [740, 360]]) {
     await page.setViewportSize({ width, height });
@@ -593,6 +732,14 @@ test('fits every question on a phone without scrolling', async ({ page, isMobile
       await fitsOneLine(page, `${mode} at ${width}`);
       const lowest = () => page.evaluate(() => Math.max(...[...document.querySelectorAll<HTMLElement>('#low button, #board')].filter((e) => e.getBoundingClientRect().height).map((e) => e.getBoundingClientRect().bottom)));
       expect(await lowest(), `${mode}${sharps ? ' with sharps' : ''} at ${width} by ${height}`).toBeLessThanOrEqual(height);
+      if (mode === 'find') {
+        // wide enough for a finger, and a miss with its hint still fits
+        const least = await page.locator('#board .nk-press').evaluateAll((all) => Math.min(...all.map((e) => e.getBoundingClientRect()).map((r) => Math.max(r.width, r.height) === r.width ? r.height : r.width)));
+        expect(least, `a fret at ${width} by ${height}`).toBeGreaterThanOrEqual(width < height && height < 600 ? 25 : 28);
+        await page.getByRole('button', { name: "I don't know" }).click();
+        await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+        expect(await lowest(), `after a miss at ${width} by ${height}`).toBeLessThanOrEqual(height);
+      }
       if (mode === 'play') {
         await page.getByRole('button', { name: 'Use microphone' }).click();
         await expect(page.locator('#ear-on')).toBeVisible();
@@ -603,5 +750,41 @@ test('fits every question on a phone without scrolling', async ({ page, isMobile
       await page.getByRole('button', { name: 'Stop', exact: true }).click();
       await expect(page.getByRole('link', { name: 'Tools' }).first()).toBeVisible(); // the menu is back
     }
+  }
+});
+
+test('shows all of the first spot on a small phone, and begins each round at its question', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.reload();
+  await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
+  await expect(page.getByRole('button', { name: 'Got it, test me' })).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }));
+  await page.getByRole('button', { name: 'Got it, test me' }).click();
+  await expect(page.locator('#ask')).toHaveText('New spot: A on the low E string');
+  await expect(page.locator('#ask')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Got it, test me' })).toBeInViewport({ ratio: 1 });
+});
+
+test('shows the button of the first spot on a phone that lies on its side', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  for (const [width, height] of [[667, 331], [734, 343], [814, 382]]) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await expect(page.locator('#ask')).toHaveText('New spot: E on the low E string');
+    await expect(page.locator('#ask')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Got it, test me' }), `${width} by ${height}`).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('keeps every button between two rounds on a narrow screen', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  await page.setViewportSize({ width: 320, height: 568 });
+  const spot = { lv: 2, n: 3, k: 3, rt: 2000, born: '2027-01-02', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
+  await practiceFrom(page, uid, { v: 1, rs: 0, it: { '0-0': spot, '0-5': spot }, set: { per: 10, snd: 'off', hand: 'r', mode: 'mix', u: 1 }, x: null });
+  await expect(page.locator('#actions button')).toHaveText(['Start today', 'Learn 10 new', 'Keep mixing']);
+  for (const b of await page.locator('#actions button').all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
   }
 });
