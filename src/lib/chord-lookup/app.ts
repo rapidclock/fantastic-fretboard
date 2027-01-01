@@ -1,5 +1,5 @@
-/** Chord Lookup: the chart, the reverse lookup, and the address that remembers where you are. */
-import { mountChart } from './chart';
+/** Chord Lookup: the chart, the inversions, the reverse lookup, and the address that remembers where you are. */
+import { mountChart, type View } from './chart';
 import { $, choose, chosen } from './parts';
 import { mountReverse } from './reverse';
 import { openGate } from '../account/gate';
@@ -8,16 +8,16 @@ import { chordFromHash, notesFromHash } from '../harmony/links';
 import { SHAPE_FRETS } from '../harmony/shapes';
 import { hush } from '../intervals/hear';
 
-type Mode = 'chart' | 'reverse';
+type Mode = View | 'reverse';
 
 function start(kept: Preferences): void {
   let mode: Mode = 'chart';
   let ready = false;
   /** The address follows what is on the page, so that it can be shared, bookmarked and reloaded. */
-  const remember = () => ready && history.replaceState(null, '', mode === 'chart' ? chart.hash() : reverse.hash());
+  const remember = () => ready && history.replaceState(null, '', mode === 'reverse' ? reverse.hash() : chart.hash());
   const chart = mountChart(kept, remember);
   const reverse = mountReverse(kept, remember, (c) => {
-    chart.open(c);
+    chart.open(c, 'chart');
     show('chart');
     scrollTo({ top: 0 });
     $('lookup-title').focus({ preventScroll: true });
@@ -27,16 +27,19 @@ function start(kept: Preferences): void {
     if (next !== mode) hush();
     mode = next;
     choose($('modes'), mode);
-    $('chart').hidden = mode !== 'chart';
+    $('chart').hidden = mode === 'reverse';
     $('reverse').hidden = mode !== 'reverse';
+    if (mode === 'reverse') chart.quiet();
+    else chart.view(mode);
     remember();
   }
   function follow() {
-    const c = chordFromHash(location.hash);
+    const turned = chordFromHash(location.hash, 'inversions');
+    const c = turned ?? chordFromHash(location.hash);
     const frets = notesFromHash(location.hash, SHAPE_FRETS);
-    if (c) chart.open(c);
+    if (c) chart.open(c, turned ? 'inversions' : 'chart');
     if (frets) reverse.open(frets);
-    show(frets || location.hash === '#notes' ? 'reverse' : 'chart');
+    show(frets || location.hash === '#notes' ? 'reverse' : turned ? 'inversions' : 'chart');
   }
   follow();
   ready = true;

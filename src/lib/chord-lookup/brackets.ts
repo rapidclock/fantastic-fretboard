@@ -97,6 +97,8 @@ const NOTES_PHONE = 62;
 /** Below the notes: one line of brackets, or all of them. */
 const LINE = 33;
 const BELOW = 123;
+/** The words below the name, where the notes come under them: two lines in small letters, or one. */
+const WORDS = 40;
 /** Where a line of brackets starts, and how high it is: never less than the 24 that a finger needs. */
 function lineOf(level: number, count: number): { at: number; high: number } {
   const high = count > 3 ? 24 : 27;
@@ -176,7 +178,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     const least = parseFloat(getComputedStyle(fold).minHeight);
     kind.style.fontSize = '';
     for (const size of ['0.9375rem', '0.875rem', '0.8125rem', '0.75rem']) if (isPhone() && fold.offsetHeight > least + 0.5) kind.style.fontSize = size;
-    for (const size of ['1rem', '0.9375rem', '0.875rem']) if (text.offsetHeight > high) words.style.fontSize = size;
+    for (const size of ['1rem', '0.9375rem', '0.875rem', '0.8125rem', '0.75rem']) if (text.offsetHeight > high) words.style.fontSize = size;
   }
 
   function draw(): void {
@@ -186,8 +188,8 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     name.style.fontSize = ''; // a long name before this one may have made it smaller
     const title = parseFloat(getComputedStyle(name).fontSize);
     if (inChart && !beside) text.style.minHeight = '';
-    fit(room, hasRoof ? ROOF + NOTES + LINE - down : beside ? NOTES + BELOW : title + (isPhone() ? 40 : 30));
-    if (inChart && !beside) text.style.minHeight = `${title + (isPhone() ? 40 : 30)}px`; // a phone needs two lines for the longest names
+    fit(room, hasRoof ? ROOF + NOTES + LINE - down : beside ? NOTES + BELOW : title + WORDS);
+    if (inChart && !beside) text.style.minHeight = `${title + WORDS}px`; // the longest names need two lines
     box.classList.toggle('empty', !tones.length);
     box.classList.toggle('many', tones.length > 5);
     notes.style.minHeight = `${isPhone() ? NOTES_PHONE : NOTES}px`;
