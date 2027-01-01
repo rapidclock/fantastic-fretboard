@@ -14,13 +14,16 @@ function start(kept: Preferences): void {
   let mode: Mode = 'chart';
   let ready = false;
   /** The address follows what is on the page, so that it can be shared, bookmarked and reloaded. */
+  let later: ReturnType<typeof setTimeout>;
   function remember() {
+    clearTimeout(later);
     const hash = mode === 'reverse' ? reverse.hash() : chart.hash();
     if (!ready || hash === location.hash) return;
     try {
       history.replaceState(null, '', hash);
     } catch {
-      // Safari takes no more than 100 new addresses in 10 seconds, which a key that is held down can exceed. The next one comes soon
+      // Safari takes no more than 100 new addresses in 10 seconds, which a key that is held down can exceed
+      later = setTimeout(remember, 2000);
     }
   }
   const chart = mountChart(kept, remember);

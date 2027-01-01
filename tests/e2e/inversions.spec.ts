@@ -230,13 +230,16 @@ test('opens where an address points', async ({ page }) => {
   await expect(name(page)).toHaveText('D/A');
   // a browser can refuse a new address when they follow each other too fast. The page goes on
   await page.evaluate(() => {
+    const replace = history.replaceState.bind(history);
     history.replaceState = () => {
+      history.replaceState = replace;
       throw new DOMException('Attempt to use history.replaceState() more than 100 times per 10 seconds', 'SecurityError');
     };
   });
   await button(page, 'Next shape').click();
   await expect(name(page)).toHaveText('D');
   await expect(page.locator('#formula .bass')).toHaveCount(0);
+  await expect(page).toHaveURL(/#inversions=D-maj$/);
   await page.evaluate(() => (location.hash = '#chord=A-m7-G'));
   await page.reload();
   await inside(page).waitFor();
