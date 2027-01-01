@@ -519,6 +519,69 @@ test.describe('with a microphone', () => {
     await expect(page.locator('#sub')).toHaveText('Say it, play it, then check.'); // it doesn't ask again by itself
     await expect(use(page)).toBeVisible();
   });
+
+  test.describe('for intervals', () => {
+    const sub = (page: Page) => page.locator('#sub');
+    /** Starts a round with these shapes, and nothing else. From here on only the test moves the clock. */
+    const round = async (page: Page, ids: string[], snd = 'off') => {
+      await microphone(page, 'allow');
+      const shape = (born: string, due: string) => [1, 3, 3, 2000, born, '2027-01-03', 0, 0, due, 1];
+      const today = Object.fromEntries(['3/0', '4/0'].map((id) => [id, shape('2027-01-04', '2027-01-09')])); // the two new ones
+      const it = { ...today, ...Object.fromEntries(ids.map((id) => [id, shape('2026-12-20', '2027-01-04')])) };
+      await practiceFrom(page, uid, { v: 1, rs: 0, it: {}, set: { per: 4, snd, hand: 'r', mode: 'mix', u: 1 }, x: null, iv: { rs: 0, it, set: { per: 2, mode: 'play', u: 1 }, x: null } });
+      await page.clock.pauseAt(new Date('2027-01-04T11:00:00'));
+      await page.getByRole('radio', { name: 'Intervals', exact: true }).check({ force: true });
+      await page.getByRole('button', { name: 'Start today' }).click();
+      await use(page).click();
+    };
+
+    test('knows the root when it is played first, and names a wrong note as seen from it', async ({ page }) => {
+      await round(page, ['7/1', '12/2']);
+      for (const slip of [false, true]) {
+        await decide(page);
+        await expect(listening(page)).toBeVisible();
+        await page.clock.runFor(600); // a note that comes at once was meant for the last question
+        const [, degree] = /^Play the (5|8) on the .+ string$/.exec((await page.locator('#ask').textContent())!)!;
+        const [id, semis, name] = degree === '5' ? ['7/1', 7, 'perfect 5th'] : ['12/2', 12, 'octave'];
+        const [string, fret] = (await page.locator('#board .nk-mark').getAttribute('data-at'))!.split('-').map(Number);
+        const pickUp = (semis: number) => pick(page, 440 * 2 ** (([40, 45, 50, 55, 59, 64][string] + fret + semis - 69) / 12));
+        await pickUp(0);
+        await expect(sub(page)).toHaveText(`That is the root. Now the ${degree}.`);
+        if (slip) {
+          await pickUp(5);
+          await expect(sub(page)).toHaveText('That was the 4. Try again.');
+        }
+        await pickUp(semis);
+        await expect(sub(page)).toContainText(`Right, ${name} in`);
+        // the root first is no slip, so it can wait for three days
+        const [level, asked, right, , , , , , due] = (await saved(page)).iv.it[id];
+        expect([level, asked, right, due]).toEqual([2, 4, 4, slip ? '2027-01-05' : '2027-01-07']);
+        await page.clock.runFor(1600);
+      }
+      await expect(page.locator('#ask')).toHaveText('Done for today');
+    });
+
+    test('is off for both notes of a shape on the map, and for the notes of the other side', async ({ page, isMobile }) => {
+      await round(page, ['7/1'], 'acoustic');
+      await decide(page);
+      await expect(listening(page)).toBeVisible();
+      const question = (await page.locator('#ask').textContent())!;
+      await hears(page, () => page.locator('#plank-0 .nk-mark[data-at="1-10"]').click()); // the very interval it asks for
+      await expect(listening(page)).toBeHidden();
+      await expect.poll(async () => (await page.clock.runFor(60), sub(page).textContent()), { timeout: 15_000 }).toBe('Turning the microphone on.');
+      await decide(page);
+      await expect(listening(page)).toBeVisible();
+      await page.clock.runFor(2000);
+      expect(await pretend(page, (w) => w.played)).toEqual([false, false]);
+      await expect(page.locator('#ask')).toHaveText(question);
+      await expect(sub(page)).toHaveText('Listening. Let the note ring.');
+
+      if (isMobile) return; // phones put the switch away during a round
+      await page.getByRole('radio', { name: 'Notes', exact: true }).check({ force: true });
+      await expect(listening(page)).toBeHidden();
+      expect(await live(page)).toEqual(['ended', 'ended']);
+    });
+  });
 });
 
 test.describe('in two tabs', () => {

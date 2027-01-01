@@ -26,7 +26,7 @@ const views = {
   metronome: { marks: [1, 2, 3, 4].map((beat): Mark => ({ string: 2, fret: beat, kind: beat === 1 ? 'hit' : 'tone', label: String(beat) })), litString: 2 },
 };
 ---
-<Base title="Tools | Fantastic Fretboard" description="Interactive tools for learning the guitar fretboard: a neck you can hear, a map of every interval, every common chord, a trainer that teaches every note, a strobe tuner, and a metronome.">
+<Base title="Tools | Fantastic Fretboard" description="Interactive tools for learning the guitar fretboard: a neck you can hear, a map of every interval, every common chord, a trainer that teaches every note and interval, a strobe tuner, and a metronome.">
   <div class="wrap page">
     <h1>Tools</h1>
     <PageList section={tools} {views} />
