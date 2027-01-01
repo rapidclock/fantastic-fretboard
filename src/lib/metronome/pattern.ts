@@ -223,8 +223,10 @@ const figureOf = (meter: Meter, id: string): Figure => figuresFor(meter).find((f
 
 export function withMeter(state: State, meter: Meter): State {
   const [first, ...others] = countedNotes(meter);
-  const kept = others.includes(state.counted) && meter.top === state.meter.top && meter.bottom === state.meter.bottom ? state.counted : first;
-  const bpm = kept === first ? clampTempo(beatTempo(state)) : state.bpm;
+  // the same bar in other groups lasts as long as before
+  const isSame = meter.top === state.meter.top && meter.bottom === state.meter.bottom;
+  const kept = isSame && others.includes(state.counted) ? state.counted : first;
+  const bpm = clampTempo(isSame ? tempoIn(state, kept) : beatTempo(state));
   const beats = beatsOf(meter);
   // two rhythms at once need a few beats of one length, and two numbers that differ
   if (state.kind === 'poly' && beats.length > 1 && beats.length <= MOST_ACROSS && new Set(beats.map((b) => b.length)).size === 1) {

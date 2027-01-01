@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { fitting, mergeChoices, readChoices, writeChoices } from '../../src/lib/account/preferences';
+import { fitting, mergeChoices, readChoices, writeChoices, type Choice } from '../../src/lib/account/preferences';
+import { toText, usual } from '../../src/lib/metronome/pattern';
+import { readSaved, SavedRhythms } from '../../src/lib/metronome/saved';
 
 describe('preferences', () => {
   it('come back as they were saved', () => {
@@ -22,5 +24,76 @@ describe('preferences', () => {
   });
   it('keep the newer choice of two devices', () => {
     expect(mergeChoices({ a: ['old', 1], b: ['here', 9] }, { a: ['new', 2], b: ['there', 8], c: [true, 3] })).toEqual({ a: ['new', 2], b: ['here', 9], c: [true, 3] });
+  });
+});
+
+describe('saved rhythms', () => {
+  let now = 0;
+  /** What one device holds, as `Preferences` keeps it. */
+  function device(from: Parameters<typeof writeChoices>[0] = {}) {
+    let choices = { ...from };
+    const saved = new SavedRhythms({
+      get: <T extends Choice>(key: string, otherwise: T) => (choices[key]?.[0] as T | undefined) ?? otherwise,
+      set: (key, value) => void (choices = { ...choices, [key]: [value, ++now] }),
+      under: (prefix) => Object.entries(choices).filter(([key]) => key.startsWith(prefix)).sort(([, [, a]], [, [, b]]) => b - a).map(([key, [value]]) => [key.slice(prefix.length), value]),
+    });
+    return {
+      saved,
+      names: () => saved.all().map(([name]) => name),
+      choices: () => choices,
+      /** Both go through the account. */
+      meet(other: { choices(): typeof choices; take(all: typeof choices): void }) {
+        choices = fitting(mergeChoices(other.choices(), choices));
+        other.take(choices);
+      },
+      take: (all: typeof choices) => void (choices = { ...all }),
+    };
+  }
+  const text = (bpm: number) => toText({ ...usual(), bpm });
+
+  it('keep what two devices save and delete at the same time', () => {
+    const [a, b] = [device(), device()];
+    a.saved.add('Warm up', text(60));
+    a.saved.add('Solo', text(140));
+    a.meet(b);
+    a.saved.add('Here', text(80));
+    b.saved.add('There', text(90));
+    b.saved.drop('Solo');
+    b.meet(a);
+    expect(a.names().sort()).toEqual(['Here', 'There', 'Warm up']);
+    expect(b.names()).toEqual(a.names());
+    // a name that was used before, and one that is replaced
+    a.saved.add('Solo', text(150));
+    b.saved.add('Here', text(85));
+    a.meet(b);
+    expect(Object.fromEntries(a.saved.all())).toMatchObject({ Solo: text(150), Here: text(85) });
+    expect(a.names()).toHaveLength(4);
+    expect(a.names()[0]).toBe('Here'); // the newest first
+  });
+  it('take over the list of before, from which one can be deleted or replaced', () => {
+    const list = [['Old', text(70)], ['Older', text(72)], ['Oldest', text(74)]];
+    const [a, b] = [device({ 'metronome.saved': [JSON.stringify(list), 1] }), device({ 'metronome.saved': [JSON.stringify(list), 1] })];
+    expect(a.saved.all()).toEqual(list);
+    a.saved.drop('Older');
+    b.saved.add('Old', text(99));
+    b.meet(a);
+    expect(Object.fromEntries(a.saved.all())).toEqual({ Old: text(99), Oldest: text(74) });
+    expect(readSaved(String(a.choices()['metronome.saved'][0])).length).toBeLessThan(3);
+  });
+  it('say so when there is no room, and lose no saved one to the marks of deleted ones', () => {
+    const a = device();
+    let count = 0;
+    while (a.saved.add(`${count}`.padEnd(40, 'x'), text(100 + (count % 300)))) count++;
+    expect(count).toBeGreaterThan(20);
+    expect(a.names()).toHaveLength(count);
+    for (const name of a.names().slice(0, 5)) a.saved.drop(name);
+    expect(a.saved.add('One more', text(60))).toBe(true);
+    for (let i = 0; i < 300; i++) {
+      a.saved.add(`Gone ${i}`, text(60));
+      a.saved.drop(`Gone ${i}`);
+    }
+    const kept = fitting(a.choices());
+    expect(writeChoices(kept).length).toBeLessThanOrEqual(9000);
+    expect(device(kept).names()).toEqual(a.names());
   });
 });

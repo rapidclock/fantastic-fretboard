@@ -184,10 +184,11 @@ test('sets any tempo from 10 to 500, and names it', async ({ page, isMobile }) =
   await expect(button(page, '+5 beats a minute')).toBeDisabled();
   await button(page, '+1 beat a minute').press('Enter');
   await expect(bpm(page)).toHaveValue('500');
-  for (const typed of ['7', '900', '']) {
+  // what can't be played becomes the nearest that can
+  for (const [typed, now] of [['900', '500'], ['7', '10'], ['', '10'], ['5000', '500'], ['', '500']]) {
     await bpm(page).fill(typed);
     await bpm(page).press('Enter');
-    await expect(bpm(page)).toHaveValue('500');
+    await expect(bpm(page), typed).toHaveValue(now);
   }
   await bpm(page).fill('10');
   await expect(name).toBeEmpty(); // slower than the scale the names are from
@@ -204,6 +205,49 @@ test('sets any tempo from 10 to 500, and names it', async ({ page, isMobile }) =
   await page.keyboard.press('ArrowDown');
   await expect(bpm(page)).toHaveValue('10');
   await start(page).click();
+});
+
+test('leaves the keys alone once its shortcuts are turned off', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'phones have no keyboard');
+  await open(page);
+  const keys = page.getByRole('switch', { name: 'Shortcuts' });
+  const press = async () => {
+    await page.getByRole('heading', { level: 1 }).click();
+    for (const key of ['ArrowUp', 't', 't', 't', ' ']) await page.keyboard.press(key);
+  };
+  await tab(page, 'options');
+  await expect(keys).toBeChecked();
+  await page.keyboard.press('Tab');
+  await keys.press(' '); // a key is enough, and it isn't taken for Start
+  await expect(keys).not.toBeChecked();
+  await expect(start(page).locator('#start-word')).toHaveText('Start');
+  await press();
+  await expect(bpm(page)).toHaveValue('120');
+  await expect(start(page).locator('#start-word')).toHaveText('Start');
+  await dial(page).press('ArrowUp'); // the dial's own keys still work
+  await expect(bpm(page)).toHaveValue('121');
+  // the choice is still there on the next visit
+  await page.reload();
+  await inside(page).waitFor();
+  await press();
+  await expect(bpm(page)).toHaveValue('121');
+  await tab(page, 'options');
+  await page.keyboard.press('Tab');
+  await keys.press(' ');
+  await page.getByRole('heading', { level: 1 }).click();
+  await page.keyboard.press('ArrowDown');
+  await expect(bpm(page)).toHaveValue('120');
+  await page.keyboard.press(' ');
+  await expect(start(page).locator('#start-word')).toHaveText('Stop');
+});
+
+test('counts the eighths of 3/8, and the dotted quarter when that is chosen', async ({ page }) => {
+  await open(page);
+  await sign(page, '3/8');
+  await expect(bpm(page)).toHaveValue('120');
+  await expect.poll(() => steps(page)).toBe('0 2 2');
+  await count(page, 'dotted quarter notes');
+  await expect(bpm(page)).toHaveValue('40');
 });
 
 /** Where the hand of the dial points, as a tempo from 0 to 60. */
@@ -362,14 +406,14 @@ test('has time signatures with their beats, and any other up to 16', async ({ pa
   expect(await steps(page)).toBe('0 2 2 1 2 1 2');
 
   await button(page, 'Other').click();
-  await page.getByLabel('Beats in a bar').selectOption('11');
-  await page.getByLabel('Note that is counted').selectOption('4');
+  await page.getByLabel('Upper number').selectOption('11');
+  await page.getByLabel('Lower number').selectOption('4');
   await expect(page.locator('#other')).toHaveText(/11\s*4/);
   expect(await steps(page)).toBe('0 1 1 1 1 1 1 1 1 1 1');
   await page.getByLabel('Felt as').selectOption('3 + 3 + 3 + 2');
   expect(await steps(page)).toBe('0 2 2 1 2 2 1 2 2 1 2'); // only the first is loud
   await sign(page, '4/4');
-  await expect(page.getByLabel('Beats in a bar')).toBeHidden();
+  await expect(page.getByLabel('Upper number')).toBeHidden();
 });
 
 test('plays figures, grooves, claves and polyrhythms, one after the other without stopping', async ({ page }) => {
@@ -429,11 +473,11 @@ test('swings where notes come in pairs', async ({ page }) => {
   const swing = page.getByRole('slider', { name: 'Swing' });
   await expect(swing).toBeHidden();
   await button(page, 'Eighths').click();
-  await expect(page.locator('#swing-is')).toHaveText('Straight');
+  await expect(page.locator('#swing-is')).toHaveText('straight');
   const second = () => page.locator('.mt-dot[data-b="0"]').nth(1).getAttribute('data-at').then(Number);
   expect(await second()).toBe(0.5);
   await swing.fill('67');
-  await expect(page.locator('#swing-is')).toHaveText('Triplet feel');
+  await expect(page.locator('#swing-is')).toHaveText('triplet feel');
   expect(await second()).toBeCloseTo(2 / 3, 9);
   await button(page, 'Triplets').click();
   await expect(swing).toBeHidden();
@@ -956,8 +1000,120 @@ test('keeps the settings and saved ones in the account', async ({ page, browser 
   await tab(phone, 'saved');
   await button(phone, 'Delete 7/8 · 96 · Eighths').click();
   await expect(phone.locator('#saved .load')).toHaveCount(3);
-  await expect.poll(async () => String((await onlineChoices(uid))['metronome.saved']), { timeout: 20_000 }).not.toContain('Eighths"');
+  await phone.goto('theory/scales/'); // it could be brought back until now
+  await expect.poll(async () => (await onlineChoices(uid))['metronome.saved.7/8 · 96 · Eighths'], { timeout: 20_000 }).toBe('');
   await phone.context().close();
+});
+
+test('brings back a deleted one, says when one is replaced, and can leave it all as it was', async ({ page }) => {
+  const { uid } = await open(page);
+  await tab(page, 'saved');
+  const names = page.locator('#saved .load b');
+  const name = page.getByLabel('Name', { exact: true });
+  for (const one of ['Warm up', 'Solo', 'Slow blues']) {
+    await button(page, 'Save this').click();
+    await name.fill(one);
+    await page.keyboard.press('Enter');
+  }
+  await expect(names).toHaveText(['Slow blues', 'Solo', 'Warm up']);
+
+  // the one that goes leaves its place to Undo, so that a second press deletes nothing else
+  const undo = button(page, 'Undo: keep Solo');
+  await button(page, 'Delete Solo').click();
+  await expect(names).toHaveText(['Slow blues', 'Warm up']);
+  await expect(page.locator('#saved li').nth(1)).toHaveText('Deleted SoloUndo');
+  await expect(page.locator('#saved-is')).toHaveText('2');
+  await expect(undo).toBeFocused();
+  await page.waitForTimeout(600); // sooner, it would be the second half of a double click
+  await undo.press('Enter');
+  await expect(names).toHaveText(['Slow blues', 'Solo', 'Warm up']);
+  await expect(page.locator('#saved li').nth(1).locator('.load')).toBeFocused();
+  await button(page, 'Delete Solo').dblclick();
+  await expect(undo).toBeVisible();
+  await button(page, 'Delete Warm up').click();
+  await expect(names).toHaveText(['Slow blues']);
+  await expect(undo).toHaveCount(0);
+
+  // a name that is there already
+  await button(page, 'Save this').click();
+  await expect(page.locator('#naming').getByRole('button', { name: 'Save' })).toBeVisible();
+  await name.fill('Slow blues');
+  await expect(page.locator('#naming').getByRole('button', { name: 'Replace' })).toBeVisible();
+  await button(page, 'Cancel').click();
+  await expect(page.locator('#naming')).toBeHidden();
+  await expect(button(page, 'Save this')).toBeFocused();
+  await expect(names).toHaveText(['Slow blues']);
+  await expect.poll(async () => Object.entries(await onlineChoices(uid)).filter(([key, value]) => key.startsWith('metronome.saved') && value).map(([key]) => key), { timeout: 20_000 }).toEqual(['metronome.saved.Slow blues']);
+});
+
+test('two open pages keep what each of them saves', async ({ page, context }) => {
+  const { uid } = await open(page);
+  const other = await context.newPage();
+  await other.goto(PATH);
+  await inside(other).waitFor();
+  for (const [one, name] of [[page, 'Here'], [other, 'There']] as const) {
+    await tab(one, 'saved');
+    await button(one, 'Save this').click();
+    await one.getByLabel('Name', { exact: true }).fill(name);
+    await one.keyboard.press('Enter');
+    await expect.poll(async () => Object.keys(await onlineChoices(uid)), { timeout: 20_000 }).toContain(`metronome.saved.${name}`);
+  }
+  await page.reload();
+  await inside(page).waitFor();
+  await tab(page, 'saved');
+  await expect(page.locator('#saved .load b')).toHaveText(['There', 'Here']);
+});
+
+test('a number that is taken away changes nothing else', async ({ page }) => {
+  await open(page);
+  await climb(page, 80, 120, 5, 4);
+  const field = (name: string) => page.getByRole('spinbutton', { name });
+  await field('Last tempo').fill('');
+  await expect(page.locator('#speed-is')).toHaveText('80–120');
+  await page.keyboard.press('Tab');
+  await expect(field('First tempo')).toHaveValue('80');
+  await expect(field('Last tempo')).toHaveValue('120');
+  await field('Bars at each tempo').fill('999');
+  await page.keyboard.press('Tab');
+  await expect(field('Bars at each tempo')).toHaveValue('64');
+});
+
+test('the time signature that is chosen already keeps its pattern', async ({ page }) => {
+  await open(page);
+  await kind(page, 'drums');
+  await button(page, 'Half time').click();
+  await sign(page, '4/4');
+  await expect(page.locator('#pattern-is')).toHaveText('Half time');
+  await sign(page, '3/4');
+  await expect(page.locator('#pattern-is')).not.toHaveText('Half time');
+});
+
+test('on a phone, what was pressed stays under the finger when the bar grows', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await open(page);
+  await page.setViewportSize({ width: 375, height: 553 });
+  await tab(page, 'pattern');
+  for (const name of ['32nds', 'Quarters', 'Sixteenths', 'Septuplets', 'Eighths']) {
+    const figure = button(page, name);
+    await figure.scrollIntoViewIfNeeded();
+    const before = (await figure.boundingBox())!.y;
+    await figure.click();
+    const top = await page.evaluate(() => scrollY);
+    // the page can't scroll further up than to its top
+    if (top > 0) expect(Math.abs((await figure.boundingBox())!.y - before), name).toBeLessThan(2);
+    await expect(figure).toBeInViewport({ ratio: 0.9 });
+  }
+});
+
+test('says the tempo after a button or a tap, once', async ({ page }) => {
+  await open(page);
+  const said = page.locator('#tempo-said');
+  await expect(said).toBeEmpty();
+  for (let i = 0; i < 3; i++) await button(page, '+5 beats a minute').press('Enter');
+  await expect(said).toHaveText('135 beats a minute');
+  await bpm(page).fill('90'); // a field says itself
+  await bpm(page).press('Enter');
+  await expect(said).not.toHaveText('90 beats a minute');
 });
 
 test('says so when there is no room for another saved one', async ({ page }) => {
@@ -1189,7 +1345,7 @@ for (const colorScheme of ['light', 'dark'] as const)
     await sign(page, '7/8');
     await button(page, 'Other').click();
     await check('time signature');
-    await page.getByLabel('Beats in a bar').selectOption('16');
+    await page.getByLabel('Upper number').selectOption('16');
     await tab(page, 'pattern');
     await button(page, 'Sixteenths').click();
     await check('clicks');

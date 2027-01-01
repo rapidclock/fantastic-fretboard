@@ -69,10 +69,11 @@ export function beatsOf({ top, bottom, groups }: Meter): Count[] {
 }
 
 /** The notes that the tempo can count, in the bottom number's note. The usual one first. */
-export function countedNotes({ bottom, groups }: Meter): number[] {
-  if (bottom < 8) return [1];
-  if (groups[0] === 1) return [1];
-  return [groups.every((g) => g === 3) ? 3 : 2, 1];
+export function countedNotes({ top, bottom, groups }: Meter): number[] {
+  if (bottom < 8 || top === 1) return [1];
+  const beat = groups.every((g) => g === 3) ? 3 : 2;
+  // 2/8, 3/8 and 4/8 are simple: each eighth is a beat. Only fast ones are felt in one or two
+  return top <= 4 ? [1, beat] : [beat, 1];
 }
 /** Such a note's value as a fraction of a whole note, and whether it has a dot. */
 export const noteOf = (length: number, bottom: Bottom): { value: number; dotted: boolean } =>

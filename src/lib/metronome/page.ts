@@ -1,5 +1,7 @@
 /** The Metronome page. */
+import { showSteady } from '../digits';
 import { openGate } from '../account/gate';
+import type { Inside } from '../account/leaving';
 import { Preferences } from '../account/preferences';
 import { BarView } from './bar-view';
 import { barsOf, ClimbView, clock, inWords, many, secondsTo, temposOf, type Climb } from './climb';
@@ -9,36 +11,26 @@ import { drawCounted, drawFigure } from './notes';
 import * as pattern from './pattern';
 import { canSwing, figuresFor, fromText, grooveOf, GROOVES, isEdited, SWING, toText, usual, type Kind, type State } from './pattern';
 import { Player } from './player';
+import { SavedRhythms } from './saved';
 import type { Program } from './sequencer';
 import { CLICK_SOUNDS, clickSounds, DRUMS, drumSounds, type ClickSound } from './sounds';
 import { Taps } from './tap';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const NOW = 'metronome.now';
-const SAVED = 'metronome.saved';
 const VOLUME = 'metronome.volume';
 const PRACTICE = 'metronome.practice';
-/** An account holds 9,000 characters for all pages together, so saved ones may take up this much. */
-const MOST_SAVED = 3000;
+const KEYS = 'metronome.keys';
 const KEEP_AFTER = 1500;
-
-type Saved = [name: string, text: string][];
-export function readSaved(text: string): Saved {
-  try {
-    const all = JSON.parse(text) as unknown;
-    return Array.isArray(all) ? (all as unknown[]).filter((one): one is [string, string] => Array.isArray(one) && one.length === 2 && one.every((x) => typeof x === 'string') && !!fromText(one[1])) : [];
-  } catch {
-    return [];
-  }
-}
+const SAY_AFTER = 500;
 
 const TABS = ['tempo', 'sign', 'pattern', 'speed', 'options', 'saved'] as const;
 type Tab = (typeof TABS)[number];
 
-function start(kept: Preferences): void {
+function start(kept: Preferences): Inside {
   let tab: Tab = 'tempo';
   let state: State = fromText(kept.get(NOW, '')) ?? usual();
-  let saved = readSaved(kept.get(SAVED, '[]'));
+  const rhythms = new SavedRhythms(kept);
   const tapped = new Taps();
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   // the layouts, with the same widths and heights as in the styles
@@ -68,9 +60,18 @@ function start(kept: Preferences): void {
 
   /** Whether Speed up is what plays. It has its own start, and the timer and the silent bars have no part in it. */
   let climbing = false;
+  /** What each field said last, for when someone leaves it empty. */
+  const said = new Map<string, number>();
   const number = (id: string) => {
     const input = $<HTMLInputElement>(id);
-    return Math.min(Number(input.max), Math.max(Number(input.min), Math.round(Number(input.value)) || Number(input.min)));
+    if (!input.value) return said.get(id) ?? Number(input.min);
+    return Math.min(Number(input.max), Math.max(Number(input.min), Math.round(Number(input.value))));
+  };
+  /** Writes out what counts for what was typed. */
+  const settle = (id: string) => {
+    const value = number(id);
+    $<HTMLInputElement>(id).value = String(value);
+    said.set(id, value);
   };
   const isOn = (id: string) => $<HTMLInputElement>(id).checked;
   const FIELDS = ['climb-from', 'climb-to', 'climb-add', 'climb-every', 'gap-play', 'gap-rest', 'timer-minutes', 'timer-bars'];
@@ -88,8 +89,8 @@ function start(kept: Preferences): void {
         const input = $<HTMLInputElement>(id);
         if (!FIELDS.includes(id)) return void (input.checked = !!value);
         input.value = String(value);
-        input.value = String(number(id));
       });
+    FIELDS.forEach(settle);
     climb = typed();
     paintOptions();
   }
@@ -208,8 +209,8 @@ function start(kept: Preferences): void {
     frame = requestAnimationFrame(tick);
     const heard = player.heard();
     if (!heard) return;
-    const { place, phase, held } = heard;
-    began ||= now;
+    const { place, phase, passed: since, held } = heard;
+    began ||= now - since * 1000; // a page that was hidden sees it only now
     view.move(place.bar, place.beat, phase, place.silent, now);
     let words: (string | number | false | undefined)[];
     if (climbing) {
@@ -236,7 +237,7 @@ function start(kept: Preferences): void {
       words = [time, `Bar ${place.bar + 1}`, place.left && `${many(place.left, 'bar')} left`, place.silent && 'Silent'];
     }
     const text = words.filter(Boolean).join(' · ');
-    if ($('passed').textContent !== text) $('passed').textContent = text;
+    showSteady($('passed'), text);
   }
   const paintStart = () => ($('start-word').textContent = $('start').classList.contains('is-playing') ? 'Stop' : forClimb() ? 'Speed up' : 'Start');
   function paintPlaying(on: boolean) {
@@ -244,6 +245,7 @@ function start(kept: Preferences): void {
     $('start').classList.toggle('is-playing', on);
     $('climb-start').classList.toggle('is-playing', climbing);
     paintStart();
+    paintTempo(false);
     if (!climbing) climbView.move(null);
     paintTaken();
     if (!on) $('passed').textContent = '';
@@ -264,8 +266,12 @@ function start(kept: Preferences): void {
     kept.set(NOW, toText(state));
   }
   // someone who leaves right after a change still finds it next time. Before Preferences hears of it, which then saves it online
-  addEventListener('visibilitychange', () => document.hidden && keeping && keep(), true);
-  addEventListener('pagehide', () => keeping && keep(), true);
+  const keepAll = () => {
+    if (keeping) keep();
+    dropGone();
+  };
+  addEventListener('visibilitychange', () => document.hidden && keepAll(), true);
+  addEventListener('pagehide', keepAll, true);
   /** By hand. */
   function setTempo(bpm: number) {
     const next = clampTempo(bpm);
@@ -276,6 +282,13 @@ function start(kept: Preferences): void {
       keepSoon();
     }
     paintTempo();
+  }
+  let saying: ReturnType<typeof setTimeout> | undefined;
+  /** For a screen reader, once the presses stop: the buttons don't say the number themselves. */
+  function sayTempo() {
+    clearTimeout(saying);
+    $('tempo-said').textContent = '';
+    saying = setTimeout(() => ($('tempo-said').textContent = `${state.bpm} beats a minute`), SAY_AFTER);
   }
   /** What each kind of pattern looked like when another one was chosen. */
   const left = new Map<Kind, State>();
@@ -306,11 +319,13 @@ function start(kept: Preferences): void {
     ring.setAttribute('aria-valuetext', `${bpm} beats a minute`);
     ring.style.setProperty('--turned', `${degreesOf(bpm)}deg`);
     $('tempo-is').textContent = String(bpm);
+    // a beat that lights up more than three times a second lights up less, for people with photosensitive epilepsy
+    $('bar').classList.toggle('is-fast', pattern.tempoIn(state, state.meter.top) > 3 * 60);
     // the name goes by the beat, also while smaller notes are counted
     $('tempo-name').textContent = tempoName(pattern.tempoIn(state, countedNotes(state.meter)[0]));
     for (const input of document.querySelectorAll<HTMLInputElement>('#counted input')) {
       const as = pattern.tempoIn(state, Number(input.value));
-      input.disabled = !input.checked && (as < TEMPO.least || as > TEMPO.most);
+      input.disabled = !input.checked && (climbing || as < TEMPO.least || as > TEMPO.most); // a climb has its numbers in this note
     }
     // not really disabled, or one that is held or has the focus would lose it there
     for (const b of steps) b.setAttribute('aria-disabled', String(bpm === (Number(b.dataset.by) < 0 ? TEMPO.least : TEMPO.most)));
@@ -365,7 +380,7 @@ function start(kept: Preferences): void {
     $('swinging').hidden = !canSwing(state);
     const swing = $<HTMLInputElement>('swing');
     swing.value = String(state.swing);
-    const words = state.swing === SWING.least ? 'Straight' : state.swing === SWING.triplet ? 'Triplet feel' : `${state.swing}%`;
+    const words = state.swing === SWING.least ? 'straight' : state.swing === SWING.triplet ? 'triplet feel' : `${state.swing}%`;
     $('swing-is').textContent = words;
     swing.setAttribute('aria-valuetext', words);
     // options
@@ -382,6 +397,13 @@ function start(kept: Preferences): void {
     view.show(state);
     paintClimb();
     paintSaved();
+  }
+  /** On a phone, a bar with more rows moves everything below it, but not what was just pressed. */
+  function inPlace(what: () => Element | null | undefined, act: () => void) {
+    const top = () => what()?.getBoundingClientRect().top ?? 0;
+    const before = top();
+    act();
+    if (phone.matches) scrollBy({ top: top() - before, behavior: 'instant' });
   }
   function openOther(open: boolean) {
     $('custom').hidden = !open;
@@ -431,6 +453,7 @@ function start(kept: Preferences): void {
     if (b) openTab(b.id.slice(4) as Tab);
   });
   $('tabs').addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const all = TABS.map((id) => $(`tab-${id}`)).filter((b) => b.getClientRects().length);
     const at = all.indexOf(document.activeElement as HTMLElement);
     const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1 }[e.key];
@@ -450,13 +473,29 @@ function start(kept: Preferences): void {
     const what = kind === 'poly' ? `${s.across} against ${s.grid.length}` : `${meter.top}/${meter.bottom}`;
     return [what, s.bpm, pattern.nameOf(s) + (isEdited(s) ? ', changed' : '')].filter(Boolean).join(' · ');
   };
+  /** One that is being deleted. Its place offers to bring it back until something else happens in the list, so that nothing moves under a finger. */
+  let gone: string | null = null;
+  let goneAt = 0;
+  function dropGone() {
+    if (gone !== null) rhythms.drop(gone);
+    gone = null;
+  }
   function paintSaved() {
     const list = $('saved');
     const now = toText(state);
+    const saved = rhythms.all();
     list.replaceChildren(
-      ...saved.map(([name, text], i) => {
+      ...saved.map(([name, text]) => {
         const row = document.createElement('li');
-        row.innerHTML = `<button type="button" class="load" data-i="${i}" aria-pressed="${text === now}"><b></b><small></small></button><button type="button" class="drop" data-i="${i}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>`;
+        row.dataset.name = name;
+        if (name === gone) {
+          row.className = 'gone';
+          row.innerHTML = '<p>Deleted <b></b></p><button type="button" class="undo">Undo</button>';
+          row.querySelector('b')!.textContent = name;
+          row.querySelector('.undo')!.setAttribute('aria-label', `Undo: keep ${name}`);
+          return row;
+        }
+        row.innerHTML = `<button type="button" class="load" aria-pressed="${text === now}"><b></b><small></small></button><button type="button" class="drop"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>`;
         row.querySelector('b')!.textContent = name;
         const what = about(fromText(text)!);
         row.querySelector('small')!.textContent = name.startsWith(what) ? '' : what;
@@ -465,56 +504,70 @@ function start(kept: Preferences): void {
       }),
     );
     list.hidden = !saved.length;
-    $('saved-is').textContent = String(saved.length || 'None');
+    $('saved-is').textContent = String(saved.length - Number(saved.some(([name]) => name === gone)) || 'None');
   }
-  function keepSaved(next: Saved): boolean {
-    const text = JSON.stringify(next);
-    if (text.length > MOST_SAVED) return false;
-    saved = next;
-    kept.set(SAVED, text);
-    paintSaved();
-    return true;
-  }
+  const nameField = $<HTMLInputElement>('name');
   $('save').addEventListener('click', () => {
+    dropGone();
+    paintSaved();
     $('save').hidden = true;
     $('naming').hidden = false;
-    const name = $<HTMLInputElement>('name');
-    name.value = '';
-    name.placeholder = about(state);
-    name.focus();
+    nameField.value = '';
+    nameField.placeholder = about(state);
+    nameField.dispatchEvent(new Event('input'));
+    nameField.focus();
   });
   const doneNaming = () => {
     $('naming').hidden = true;
     $('save').hidden = false;
-    $('full').hidden = true;
     $('save').focus();
   };
+  nameField.addEventListener('input', () => {
+    $('full').hidden = true;
+    $('save-name').textContent = rhythms.all().some(([name]) => name === nameField.value.trim()) ? 'Replace' : 'Save';
+  });
   $('naming').addEventListener('submit', (e) => {
     e.preventDefault();
-    const typed = $<HTMLInputElement>('name').value.trim();
+    dropGone();
+    const typed = nameField.value.trim();
+    const taken = new Set(rhythms.all().map(([name]) => name));
     let name = typed || about(state);
-    for (let n = 2; !typed && saved.some(([other]) => other === name); n++) name = `${about(state)} (${n})`;
-    // a name that is typed again takes the place of the old one
-    const others = saved.filter(([other]) => other !== name);
-    if (keepSaved([[name, toText(state)], ...others])) doneNaming();
+    for (let n = 2; !typed && taken.has(name); n++) name = `${about(state)} (${n})`;
+    const fits = rhythms.add(name, toText(state));
+    paintSaved();
+    if (fits) doneNaming();
     else $('full').hidden = false;
   });
+  $('unname').addEventListener('click', doneNaming);
   $('naming').addEventListener('keydown', (e) => e.key === 'Escape' && doneNaming());
   $('saved').addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button');
     if (!b) return;
-    const i = Number(b.dataset.i);
+    const { name } = b.closest('li')!.dataset;
     if (b.classList.contains('load')) {
+      const text = rhythms.all().find(([other]) => other === name)?.[1];
+      dropGone();
       stay();
-      return set(fromText(saved[i][1])!);
+      return text ? set(fromText(text)!) : paintSaved();
     }
-    keepSaved(saved.filter((_, at) => at !== i));
-    ($('saved').querySelectorAll<HTMLElement>('.drop')[Math.min(i, saved.length - 1)] ?? $('save')).focus();
+    const isBack = name === gone;
+    if (isBack && e.timeStamp - goneAt < 500) return; // the second half of a double click
+    if (isBack) gone = null;
+    else {
+      dropGone();
+      gone = name!;
+      goneAt = e.timeStamp;
+      $('full').hidden = true;
+    }
+    paintSaved();
+    [...$('saved').children].find((row) => (row as HTMLElement).dataset.name === name)?.querySelector<HTMLElement>(isBack ? '.load' : '.undo')?.focus();
   });
 
   /* Tempo */
 
   let typing: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the number in the dial is one that someone wrote. */
+  let written = false;
   /** Takes the number that is being typed. */
   function commit() {
     if (!typing) return;
@@ -526,6 +579,7 @@ function start(kept: Preferences): void {
   big.addEventListener('input', () => {
     clearTimeout(typing);
     typing = undefined;
+    written = true;
     const typed = Number(big.value);
     if (typed < TEMPO.least || typed > TEMPO.most) return;
     typing = setTimeout(commit, 600);
@@ -533,6 +587,9 @@ function start(kept: Preferences): void {
   });
   big.addEventListener('blur', () => {
     commit();
+    // one that is too high or too low becomes the nearest that can be played
+    if (written && big.value) setTempo(Number(big.value));
+    written = false;
     paintTempo();
   });
   big.addEventListener('keydown', (e) => {
@@ -542,7 +599,8 @@ function start(kept: Preferences): void {
       big.blur();
       toggle();
     }
-    if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // the browser's own
+    if (e.key.toLowerCase() === 't' && isOn('keys')) {
       e.preventDefault();
       commit();
       if (!e.repeat) tap(e.timeStamp);
@@ -556,7 +614,7 @@ function start(kept: Preferences): void {
   turnable($('dial'), ring, () => (commit(), state.bpm), setTempo);
   ring.addEventListener('keydown', (e) => {
     const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10, Home: -TEMPO.most, End: TEMPO.most }[e.key];
-    if (!by) return;
+    if (!by || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     e.stopPropagation();
     setTempo(state.bpm + by);
@@ -589,6 +647,7 @@ function start(kept: Preferences): void {
     };
     const step = () => {
       setTempo(state.bpm + by);
+      sayTempo();
       count++;
       again = setTimeout(step, count === 1 ? 420 : count < 12 ? slow : fast);
     };
@@ -601,7 +660,10 @@ function start(kept: Preferences): void {
   steps.forEach(hold);
   function tap(at: number) {
     const bpm = tapped.tap(at);
-    if (bpm) setTempo(bpm);
+    if (bpm) {
+      setTempo(bpm);
+      sayTempo();
+    }
     if (!calm.matches) $('tap').animate([{ scale: '0.95' }, { scale: '1' }], { duration: 140 });
   }
   quick($('tap'), tap);
@@ -625,7 +687,8 @@ function start(kept: Preferences): void {
     if (b.id === 'other') return openOther($('custom').hidden !== false);
     const [top, bottom] = b.dataset.sign!.split('/').map(Number);
     openOther(false);
-    set(pattern.withMeter(state, meterOf(top, bottom as Bottom)));
+    if (top === state.meter.top && bottom === state.meter.bottom) return; // it has its pattern already
+    inPlace(() => b, () => set(pattern.withMeter(state, meterOf(top, bottom as Bottom))));
   });
   for (const id of ['sign-top', 'sign-bottom'])
     $(id).addEventListener('change', () => set(pattern.withMeter(state, meterOf(Number($<HTMLSelectElement>('sign-top').value), Number($<HTMLSelectElement>('sign-bottom').value) as Bottom))));
@@ -634,23 +697,27 @@ function start(kept: Preferences): void {
     set(pattern.withMeter(state, meterOf(state.meter.top, state.meter.bottom, groups)));
   });
   $('kinds').addEventListener('change', (e) => {
-    const kind = (e.target as HTMLInputElement).value as Kind;
+    const input = e.target as HTMLInputElement;
+    const kind = input.value as Kind;
     const old = left.get(kind);
-    if (old) set(pattern.atTempoOf(old, state));
-    else if (kind === 'click') set(pattern.withFigure(state, ''));
-    else if (kind === 'poly') set(pattern.withPolyrhythm(state, 3, 2));
-    else set(pattern.withGroove(state, GROOVES.find((g) => g.kind === kind)!.id));
+    const next = old
+      ? pattern.atTempoOf(old, state)
+      : kind === 'click'
+        ? pattern.withFigure(state, '')
+        : kind === 'poly'
+          ? pattern.withPolyrhythm(state, 3, 2)
+          : pattern.withGroove(state, GROOVES.find((g) => g.kind === kind)!.id);
+    inPlace(() => input, () => set(next));
   });
   $('patterns').addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button');
     if (!b) return;
     const { figure, groove, poly } = b.dataset;
     if (figure) {
-      set(pattern.withFigure(state, figure));
-      // the list was drawn again
-      document.querySelector<HTMLElement>(`[data-figure="${figure}"]`)?.focus({ preventScroll: true });
-    } else if (groove) set(pattern.withGroove(state, groove));
-    else if (poly) set(pattern.withPolyrhythm(state, ...(poly.split(':').map(Number) as [number, number])));
+      const again = () => document.querySelector<HTMLElement>(`[data-figure="${figure}"]`); // the list is drawn again
+      inPlace(again, () => set(pattern.withFigure(state, figure)));
+      again()?.focus({ preventScroll: true });
+    } else inPlace(() => b, () => set(groove ? pattern.withGroove(state, groove) : pattern.withPolyrhythm(state, ...(poly!.split(':').map(Number) as [number, number]))));
   });
   for (const id of ['across', 'against'])
     $(id).addEventListener('change', () => set(pattern.withPolyrhythm(state, Number($<HTMLSelectElement>('across').value), Number($<HTMLSelectElement>('against').value))));
@@ -687,10 +754,13 @@ function start(kept: Preferences): void {
   $('panel-speed').addEventListener('input', () => !climbing && paintClimb(typed()));
   $('panel-speed').addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement;
-    input.value = String(number(input.id));
+    settle(input.id);
     // the last tempo is never below the first
-    const [from, to] = [$<HTMLInputElement>('climb-from'), $<HTMLInputElement>('climb-to')];
-    if (Number(from.value) > Number(to.value)) (input === from ? to : from).value = input.value;
+    if (number('climb-from') > number('climb-to')) {
+      const other = input.id === 'climb-from' ? 'climb-to' : 'climb-from';
+      $<HTMLInputElement>(other).value = input.value;
+      settle(other);
+    }
     climb = typed();
     if (climbing) player.change(program());
     paintClimb();
@@ -698,7 +768,8 @@ function start(kept: Preferences): void {
   });
   $('panel-options').addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement;
-    if (input.type === 'number') input.value = String(number(input.id));
+    if (input.id === 'keys') return;
+    if (input.type === 'number') settle(input.id);
     if (input.id === 'timer' || input.name === 'timer-by') timed = performance.now();
     if (!climbing) player.change(program());
     paintOptions();
@@ -706,13 +777,26 @@ function start(kept: Preferences): void {
     if (input.type === 'checkbox') reveal();
   });
 
-  /* Keys: space starts and stops, T taps, up and down change the tempo */
+  /* Keys: space starts and stops, T taps, up and down change the tempo. They can be turned off, for someone whose speech arrives as letters */
 
+  const keys = $<HTMLInputElement>('keys');
+  const paintKeys = () => {
+    $('metronome').classList.toggle('no-keys', !keys.checked);
+    for (const [id, key] of [['tap', 'T'], ['start', 'Space']])
+      if (keys.checked) $(id).setAttribute('aria-keyshortcuts', key);
+      else $(id).removeAttribute('aria-keyshortcuts');
+  };
+  keys.checked = kept.get<number>(KEYS, 1) !== 0;
+  paintKeys();
+  keys.addEventListener('change', () => {
+    kept.set(KEYS, Number(keys.checked));
+    paintKeys();
+  });
   document.addEventListener('pointerdown', () => (byPointer = true), true);
   const isTyping = (e: Element) => e.matches('input:not([type="radio"], [type="checkbox"], [type="range"]), textarea, [contenteditable]');
   const takes = (e: KeyboardEvent) => {
     const on = e.target as Element;
-    if (e.ctrlKey || e.metaKey || e.altKey || isTyping(on) || !$('metronome').isConnected) return false;
+    if (!keys.checked || e.ctrlKey || e.metaKey || e.altKey || isTyping(on) || !$('metronome').isConnected) return false;
     if (e.key.toLowerCase() === 't') return !on.matches('select');
     // something with the keyboard's focus gets its own keys, but not a button that was only clicked
     const free = !on.matches('a, button, input, select, summary, [role="button"]') || (byPointer && !!on.closest('#inside') && !on.matches('select'));
@@ -755,6 +839,7 @@ function start(kept: Preferences): void {
     player.setVolume(loudness());
     view.show(state);
   }).observe($('bar'));
+  return { leave: async () => keepAll() };
 }
 
 export function openMetronome(): void {
