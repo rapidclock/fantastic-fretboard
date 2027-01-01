@@ -1127,7 +1127,7 @@ export const PROGRESSIONS: Progression[] = [
     use('happy-together', 'verse'),
     use('hazy-shade', 'intro'),
     use('runaway', 'verse'),
-    use('before-he-cheats', ['intro', 'verse']),
+    use('before-he-cheats', 'verse'),
     use('ill-be-back', 'verse', 'then a major I'),
   ], { name: 'Andalusian cadence' }),
   progression('i-bVII-bVI-v', 'minor', 'i | bVII | bVI | v', [

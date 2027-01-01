@@ -20,12 +20,12 @@ export interface BoxOptions {
   more?: readonly { string: number; fret: number; degree: Degree; note: NoteName }[];
   /** A pattern has no fret number: uses the room for that to draw the rest larger. */
   large?: boolean;
+  /** As high as a drawing of four frets, also with more of them. */
+  steady?: boolean;
   /** Other frets to have in the drawing. It then shows more of the neck in the same space. */
   room?: readonly number[];
   /** The lowest note makes the inversion, so it gets the color of its interval. The strings that nobody plays are faint, because most of these shapes are small. */
   isInversion?: boolean;
-  /** A shape over five frets takes no more height than the others, for a drawing with something below it that must not move. */
-  isLevel?: boolean;
 }
 
 const GAP = 22;
@@ -37,10 +37,8 @@ const DOT = 15;
 const TOP = 27;
 const RADIUS = 10.2;
 const MOST_ROWS = 8;
-/** As many as most shapes need. */
-const LEAST_ROWS = 4;
 
-export function drawBox({ frets, fingers, voices, labels, moveable = false, large = false, more = [], room = [], isInversion = false, isLevel = false }: BoxOptions): string {
+export function drawBox({ frets, fingers, voices, labels, moveable = false, large = false, steady = false, more = [], room = [], isInversion = false }: BoxOptions): string {
   const LEFT = moveable && large ? DOT : NUMBER;
   const WIDTH = 2 * LEFT + 5 * GAP;
   const rowsFor = (all: readonly (number | null)[]) => {
@@ -48,7 +46,7 @@ export function drawBox({ frets, fingers, voices, labels, moveable = false, larg
     const low = Math.min(...pressed, Infinity);
     const high = Math.max(...pressed, 0);
     const first = moveable ? low : high <= 4 ? 1 : low;
-    return { first, rows: Math.max(LEAST_ROWS, high - first + 1) };
+    return { first, rows: Math.max(4, high - first + 1) };
   };
   const own = rowsFor(frets);
   const nutToo = !moveable && own.first === 1 ? [1] : [];
@@ -60,7 +58,7 @@ export function drawBox({ frets, fingers, voices, labels, moveable = false, larg
   const bottom = TOP + rows * ROW;
   const nut = !moveable && first === 1;
   // more rows get smaller, so that the drawing keeps its height
-  const width = (WIDTH * (bottom + 3)) / (TOP + (isLevel ? LEAST_ROWS : own.rows) * ROW + 3);
+  const width = (WIDTH * (bottom + 3)) / (TOP + (steady ? 4 : own.rows) * ROW + 3);
 
   let h = `<rect class="cb-wood" x="${LEFT - 5}" y="${TOP}" width="${5 * GAP + 10}" height="${rows * ROW}"/>`;
   for (let i = nut ? 1 : 0; i <= rows; i++) h += `<path class="cb-fret" d="M${LEFT - 5} ${TOP + i * ROW}h${5 * GAP + 10}"/>`;

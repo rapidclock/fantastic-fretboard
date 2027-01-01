@@ -1,6 +1,7 @@
 /** The Circle of Fifths page. Point at a key to see its notes and chords around the circle. Press it to keep it. */
 import { chordsOn, ringOf, spokeOf } from './chords';
 import { drawSignature, FLATS, pitchAt, placeOf, SHARPS, signs, spokenSigns } from './draw';
+import { keepInAddress } from '../address';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
 import { mountChordPanel } from '../chord-panel';
@@ -134,19 +135,13 @@ function start(kept: Preferences): void {
     paintWords();
     showChord(chordsOn(k)[placeOn()]);
   }
-  let writing: ReturnType<typeof setTimeout> | undefined;
-  /** Puts the key in the address. It waits until a held arrow key rests, because Safari takes only a hundred of these in ten seconds. */
-  function address() {
-    clearTimeout(writing);
-    writing = setTimeout(() => history.replaceState(null, '', keyHash(pinned)), 120);
-  }
   function keep(k: Key, focus = false) {
     pinned = k;
     show(k);
     light(null);
     paintCircle();
     if (focus) cellOf(k).focus();
-    address();
+    keepInAddress(() => keyHash(pinned));
   }
 
   const keyUnder = (e: Event): SVGElement | null => {
@@ -218,7 +213,7 @@ function start(kept: Preferences): void {
     else unread();
   });
   /** An address with a key that doesn't exist gives way to the one on show. */
-  const unread = () => void (location.hash.startsWith('#key=') && address());
+  const unread = () => void (location.hash.startsWith('#key=') && keepInAddress(() => keyHash(pinned)));
   if (!keyFromHash(location.hash)) unread();
   turn();
   show(pinned);

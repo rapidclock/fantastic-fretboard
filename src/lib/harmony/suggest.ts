@@ -59,8 +59,12 @@ export function spelledIn(key: Key, c: Chord): Chord {
   const near = there.find(({ o }) => o.type.id === c.type.id) ?? there.find(({ o }) => kindOf(o) === kindOf(c)) ?? (kindOf(c) ? there.find(({ e, o }) => e.group === 'leads' && sameBase(o, c)) : undefined);
   // the key may have the note under this name for another kind of chord: D♯dim7 in A minor, but E♭ major
   const other = there.find(({ o }) => (!ODD.test(o.root) || keyNotes(key).includes(o.root)) && isPlain(o.root, c));
-  // without a third it is named like the major chord on that note: G5 in E major, although F𝄪dim7 is there too
-  const root = near || kindOf(c) ? ((near ?? other)?.o.root ?? bestRoot(pitchOf(c.root), c.type.formula)) : spelledIn(key, chordOn(pitchOf(c.root), 'maj')).root;
+  // without a third it is named like the major chord on that note, or like its dominant 7: G5 in E major, although F𝄪dim7 is there too
+  const likeMajor = () => {
+    const names = (c.type.formula.includes('♭7') ? ['7', 'maj'] : ['maj', '7']).map((type) => spelledIn(key, chordOn(pitchOf(c.root), type)).root);
+    return names.find((name) => isPlain(name, c)) ?? names[0];
+  };
+  const root = near || kindOf(c) ? ((near ?? other)?.o.root ?? bestRoot(pitchOf(c.root), c.type.formula)) : likeMajor();
   for (const name of [root, ...rootNames(pitchOf(c.root))])
     try {
       return chord(name, c.type);

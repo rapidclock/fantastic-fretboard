@@ -2,6 +2,7 @@
 import { ARPEGGIOS } from './arpeggio-kinds';
 import { mountHeading } from './heading';
 import { foldAfterPress, mountPatternView } from './view';
+import { keepInAddress } from '../address';
 import { $, choose, chosen, write } from '../chord-lookup/parts';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
@@ -36,7 +37,7 @@ function start(kept: Preferences): void {
     fitHeading();
 
     view.show({ formula: type.formula, key });
-    history.replaceState(null, '', patternHash('arpeggio', key, type.id));
+    keepInAddress(() => patternHash('arpeggio', key, type.id));
   }
   function pick() {
     type = chordType(chosen(picks));

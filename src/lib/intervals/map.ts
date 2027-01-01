@@ -5,6 +5,7 @@
 import { PRESETS } from './facts';
 import { hear, hush, type Spot } from './hear';
 import { distanceUp, measure } from './measure';
+import { keepInAddress } from '../address';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
 import { preload } from '../audio';
@@ -15,7 +16,7 @@ import { bestRoot, noteAt, pitchOf, rootNames, spoken, type Degree, type NoteNam
 import { geometry, wideHalf, type Mark } from '../neck';
 import { arrowBetween, drawPair, outlineOf } from '../neck-pair';
 import { mountNeck, type NeckContent } from '../neck-view';
-import { isTall, scrollGently } from '../screen';
+import { isShort, isTall, scrollGently } from '../screen';
 import { LAST_FRET, midiAt, pitchClassAt, placeName, STRING_NAMES } from '../theory';
 
 const ALL = TWELVE.map((_, i) => i);
@@ -61,9 +62,9 @@ function start(kept: Preferences): void {
     return TWELVE[TRITONE][flat < sharp ? 1 : 0];
   };
   const firstRoot = (): Spot => (key ? [0, (rootPitch() - pitchClassAt(0, 0) + 12) % 12] : [rootString, HOME]);
-  const begin = () => from ?? (fromRoot ? firstRoot() : null);
+  const begin = () => from ?? (fromRoot && shown.size ? firstRoot() : null);
   /** Without the roots, the one that intervals start from still has to be somewhere. */
-  const isOnlyStart = (s: Spot) => fromRoot && !shown.has(0) && same(s, firstRoot());
+  const isOnlyStart = (s: Spot) => fromRoot && shown.size > 0 && !shown.has(0) && same(s, firstRoot());
 
   /* The neck */
 
@@ -136,7 +137,13 @@ function start(kept: Preferences): void {
   }
   /** On a phone the words lie over the lower end of the neck. They stay in view, and so does the note that was pressed. */
   function uncover(note: Element | null): void {
-    if (!note || getComputedStyle(says).position !== 'sticky') return;
+    if (!note) return;
+    if (getComputedStyle(says).position !== 'sticky') {
+      // on a phone on its side the name of the interval comes into view, as far as the neck can move up for it
+      const name = says.querySelector('h2')?.getBoundingClientRect();
+      if (isShort() && name) scrollGently(Math.max(0, Math.min(name.bottom + 8 - innerHeight, svg.getBoundingClientRect().top)));
+      return;
+    }
     // the words are never above their box. Where they are now can't be measured: with a new height, they stick in another place only after this
     const [lowest, highest] = [note.getBoundingClientRect().bottom + 12, says.parentElement!.getBoundingClientRect().top];
     scrollGently(Math.max(0, Math.max(lowest, highest) + says.offsetHeight - innerHeight));
@@ -199,9 +206,10 @@ function start(kept: Preferences): void {
     const next = key && fromRoot && up % 12 ? rootAt(to) : null;
     return `<div class="ends">${badge(first)}${ARROW}${badge(to)}</div><div class="words"><h2>${name}</h2><p>${lines.join(' ')}</p></div><div class="acts">${next ? button('root', `Make ${next} the root`) : ''}${button('again', 'Play again')}${button('clear', 'Clear')}</div>`;
   }
-  /** The name for a root there: the one on the neck, if it is one of the 17 roots. */
+  /** The name for a root there: the one on the neck, if it is one of the 17 roots. A tritone has two names there, so it gets the one that is easier to read as a root. */
   function rootAt(spot: Spot): NoteName {
     const pitch = pitchClassAt(...spot);
+    if (stepOf(spot) === TRITONE) return bestRoot(pitch, plainest);
     const here = noteAt(key!, degreeAt(stepOf(spot)));
     return rootNames(pitch).includes(here) ? here : bestRoot(pitch, plainest);
   }
@@ -240,7 +248,7 @@ function start(kept: Preferences): void {
     for (const [i, b] of [...presets.children].entries()) b.setAttribute('aria-pressed', String(PRESETS[i][1].length === shown.size && PRESETS[i][1].every((s) => shown.has(s))));
     neck.show(content);
     tell();
-    history.replaceState(history.state, '', mapHash(key, ALL.filter((i) => shown.has(i))));
+    keepInAddress(() => mapHash(key, ALL.filter((i) => shown.has(i))));
   }
   function setRoot(note: NoteName | null): void {
     hush();

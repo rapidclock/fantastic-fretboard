@@ -291,6 +291,9 @@ describe('finding', () => {
     expect(find({ words: 'Am E/G# Am/G' })[0]).toMatchObject({ progression: { id: 'descending-bass-minor' }, home: 9 });
     expect(ids(find({ words: 'I Imaj7 I7 IV' }))[0]).toBe('I-Imaj7-I7-IV');
     expect(ids(find({ words: 'I V/7 vi' }))[0]).toBe('descending-bass');
+    // in a minor key, 3, 6 and 7 are the ones of its scale
+    expect(ids(find({ words: '1 6 3 7' }))).toEqual(ids(find({ words: 'i VI III VII' })));
+    expect(ids(find({ words: '1 6 4 5' }))[0]).toBe('I-vi-IV-V');
     expect(ids(find({ words: 'C F' }))).toEqual(expect.arrayContaining(['I-IV', 'I-Imaj7-I7-IV'])); // the line may be left out
   });
 
@@ -485,6 +488,7 @@ describe('shapes', () => {
         const middle = (hands: number[]) => hands.reduce((sum, fret) => sum + fret, 0) / hands.length;
         expect(middle(at[0]), progression.id).toBeLessThanOrEqual(middle(at[1]));
         expect(middle(at[1]), progression.id).toBeLessThanOrEqual(middle(at[2]));
+        expect(middle(at[1]), `${progression.id} ${home}`).toBeGreaterThan(2.5); // not the open shapes of Low again
       }
     }
   });

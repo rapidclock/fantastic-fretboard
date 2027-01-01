@@ -519,8 +519,11 @@ test('Notes and Degrees can be changed while it plays', async ({ page }) => {
 test('on a phone, the notes that play are in view until someone scrolls', async ({ page, isMobile }) => {
   test.skip(!isMobile);
   await listen(page);
+  await openLocked(page, 'theory/scales/');
   for (const [path, height] of [['theory/scales/', 659], ['theory/scales/#scale=E-major', 553], ['theory/arpeggios/#arpeggio=C-maj7', 553]] as const) {
-    await openLocked(page, path);
+    await page.goto('about:blank'); // or a new hash would load nothing
+    await page.goto(path);
+    await inside(page).waitFor();
     await page.setViewportSize({ width: 393, height });
     await twoFrames(page);
     await choice(page, '#pattern-speed', 'Fast');
@@ -548,6 +551,26 @@ test('on a phone, the notes that play are in view until someone scrolls', async 
   });
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test('a page that is moved by keyboard or by its scrollbar stays there while notes play', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await listen(page);
+  await openLocked(page, 'theory/scales/#scale=E-major');
+  await page.setViewportSize({ width: 1280, height: 620 });
+  const top = () => page.evaluate(() => scrollY);
+  for (const move of [() => page.keyboard.press('End'), () => page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }))]) {
+    await button(page, 'Play').click();
+    await page.waitForTimeout(1100); // what it scrolls itself takes less
+    await move();
+    await page.waitForTimeout(600); // the End key scrolls there smoothly
+    const there = await top();
+    expect(there).toBeGreaterThan(500);
+    await page.waitForTimeout(2600); // two slow notes
+    await expect(page.locator('#pattern-play')).toHaveClass(/is-playing/);
+    expect(await top()).toBe(there);
+    await button(page, 'Stop').click();
+  }
 });
 
 test('picks the string of the root beside Play, with the chords right below the neck', async ({ page, isMobile }) => {
@@ -614,6 +637,7 @@ test('shows all ten arpeggios from three strings', async ({ page }) => {
   await openLocked(page, 'theory/arpeggios/');
   await expect(page.locator('#arpeggio-picks input')).toHaveCount(10);
   await expect(page.locator('#pattern-roots svg:has(.nk-mark)')).toHaveCount(3); // the small necks
+  expect(await page.locator('#pattern-roots').evaluate((e) => parseFloat(getComputedStyle(e).marginTop))).toBeGreaterThan(10); // clear of the neck above them
   await choice(page, '#pattern-sides', 'Higher frets');
   // a major arpeggio, with its root at a pretend fret 8 of each string
   for (const [string, where] of [['low E', '8 12, 10, 10, 9, 8, 8 12'], ['A', ', 8 12, 10, 10, 10, 8'], ['D', ', , 8 12, 10, 11, 10']]) {

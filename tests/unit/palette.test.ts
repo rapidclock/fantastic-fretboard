@@ -334,8 +334,14 @@ describe('what can take the place of a chord', () => {
     expect([in_('E', 'G5'), in_('A', 'C5'), in_('G', 'B♭5'), in_('D', 'Fsus4'), in_('C', 'A♭5')]).toEqual(['G5', 'C5', 'B♭5', 'Fsus4', 'A♭5']);
     for (const key of ALL)
       for (let pitch = 0; pitch < 12; pitch++)
-        for (const type of CHORD_TYPES.filter((t) => !t.formula.includes('3') && !t.formula.includes('♭3')))
-          expect(spelledIn(key, chordOn(pitch, type)).root, `${type.symbol} in ${keyName(key)}`).toBe(spelledIn(key, chordOn(pitch, 'maj')).root);
+        for (const type of CHORD_TYPES.filter((t) => !t.formula.includes('3') && !t.formula.includes('♭3'))) {
+          const named = spelledIn(key, chordOn(pitch, type));
+          const like = ['maj', '7'].map((id) => spelledIn(key, chordOn(pitch, id)).root);
+          expect(like, `${symbolOf(named)} in ${keyName(key)}`).toContain(named.root);
+          // double signs only where neither name does without
+          if (named.notes.some((n) => /𝄪|♭♭/u.test(n))) for (const root of like) expect(chordOn(pitch, type).root === root && root !== named.root, `${symbolOf(named)} in ${keyName(key)}`).toBe(false);
+        }
+    expect([in_('E♭', 'Bsus4'), in_('E♭', 'B7sus4'), in_('E♭', 'Esus4'), in_('A♭', 'E7sus4')]).toEqual(['C♭sus4', 'B7sus4', 'Esus4', 'E7sus4']);
   });
 });
 

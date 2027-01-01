@@ -90,7 +90,7 @@ export function mountChordCard(host: HTMLElement, c: Chord, { kept, labels = 'fi
     const s = shapes[index];
     // without a key there are no notes to name, and no frets to count
     const voices = pattern ? voicesOfPattern(s) : voicesOf(c, s.frets);
-    box.innerHTML = `<span class="sr-only">Play this shape. ${pattern ? spokenPattern(s.frets) : spokenBox(s.frets)}</span>${draw({ ...s, voices, labels: pattern && labels === 'notes' ? 'degrees' : labels, moveable: pattern })}`;
+    box.innerHTML = `<span class="sr-only">Play this shape. ${pattern ? spokenPattern(s.frets) : spokenBox(s.frets)}</span>${draw({ ...s, voices, labels: pattern && labels === 'notes' ? 'degrees' : labels, moveable: pattern, steady: true })}`;
     const own = wordsFor?.(s, index);
     place.textContent = own?.[0] ?? [`${s.group === 'open' ? 'Open chord' : groupOf(s)}${pattern ? '' : `, ${fretsOf(s).replaceAll(' ', '\u00a0')}`}`, s.bass === '1' || c.bass ? '' : slashOf(c, s), without(s.missing)].filter(Boolean).join(', ');
     count.textContent = own?.[1] ?? `${index + 1} of ${shapes.length}`;

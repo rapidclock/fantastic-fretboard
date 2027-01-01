@@ -1,6 +1,7 @@
 /** The Chord Chart: every basic kind of chord by the string that has its root, as moveable shapes or in a key. */
 import { ARPEGGIOS } from './arpeggio-kinds';
 import { CHART, CHART_IDS } from './chart-kinds';
+import { keepInAddress } from '../address';
 import { $, choose, chosen } from '../chord-lookup/parts';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
@@ -119,7 +120,7 @@ function start(kept: Preferences): void {
     const pitch = chosen(keys);
     key = pitch ? chordOn(Number(pitch), 'maj').root : null;
     paint();
-    history.replaceState(null, '', key || still() ? patternHash('chart', key, still()) : location.pathname);
+    keepInAddress(() => (key || still() ? patternHash('chart', key, still()) : location.pathname));
   });
   $('chart-labels').addEventListener('change', () => {
     labels = chosen($('chart-labels')) as BoxLabels;

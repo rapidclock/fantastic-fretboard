@@ -70,7 +70,7 @@ import { STRING_NAMES } from '../../lib/theory';
   .map .cell.i1[aria-pressed='true'] { box-shadow: inset 0 0 0 4px var(--rim); }
   .map .cell.alt[aria-pressed='true'] { background: var(--s); color: var(--on-s); box-shadow: inset 0 0 0 4px var(--c); }
   .map .cell.half[aria-pressed='true'] { background: linear-gradient(90deg, var(--s4) 50%, var(--s5) 50%) padding-box, linear-gradient(90deg, var(--c4) 50%, var(--c5) 50%) border-box; border: 4px solid transparent; color: var(--on-s); }
-  .map .cell[aria-pressed='false'] b { padding-inline: 4px; background: linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 0.9px) calc(50% + 0.9px), transparent calc(50% + 1px)) center / 100% 82% no-repeat; } /* a level line would lie on the bar of a 4 */
+  .map .cell[aria-pressed='false'] b { padding-inline: 4px; background: linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 0.9px) calc(50% + 0.9px), transparent calc(50% + 1px)) center / 100% 82% no-repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; } /* a level line would lie on the bar of a 4 */
   @media (hover: hover) { .map .cell[aria-pressed='false']:hover { box-shadow: inset 0 0 0 1.5px var(--strong-line); } .map .cell[aria-pressed='true']:not(:focus-visible):hover { outline: 2px solid var(--strong-line); outline-offset: 1px; } }
 
   .map .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 12px; min-height: 50px; }
@@ -117,7 +117,7 @@ import { STRING_NAMES } from '../../lib/theory';
     .map .badge { min-width: 50px; height: 50px; font-size: var(--t-3); } .map .badge:has(small) { font-size: 1.0625rem; } .map .badge small { font-size: 0.8125rem; } .map .badge.two { min-width: 84px; }
   }
   /* what it says stays at the bottom of the screen while the neck is pressed, from the moment a part of the neck is in view */
-  @media (max-width: 760px) and (min-height: 501px) {
+  @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     .map .tail { margin-top: -590px; pointer-events: none; } .map .tail::before { content: ''; display: block; height: 590px; } /* of a neck 800px high */
     #map-says { position: sticky; bottom: 0; background: var(--page); box-shadow: 0 -8px 24px -8px #0005; pointer-events: auto; }
   }

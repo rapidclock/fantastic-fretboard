@@ -150,6 +150,12 @@ test('the next root keeps the name it has on the neck, if it can', async ({ page
   await press(page, '1-4');
   await button(page, 'Make D♭ the root').click();
   await expect(title(page)).toHaveText('Start: D♭');
+  // a tritone has two names there, and the next map is easier to read from one of them
+  for (const [root, next] of [['E', 'B♭'], ['A', 'E♭'], ['D', 'A♭']]) {
+    await page.goto(`tools/interval-map/#map=${root}`);
+    await marks(page).and(page.locator('[aria-label*="tritone"]')).first().press('Enter');
+    await expect(button(page, `Make ${next} the root`)).toBeVisible();
+  }
 });
 
 test('on a phone, the neck shows at once, and what is said about a note never covers it', async ({ page, isMobile }) => {
@@ -171,10 +177,23 @@ test('on a phone, the neck shows at once, and what is said about a note never co
     expect(dot.bottom, at).toBeLessThan(says.top);
     expect(dot.top, at).toBeGreaterThan(0);
   }
-  // on its side there is no room for both, and the words stay below the neck
+  // the smallest windows too
+  await page.setViewportSize({ width: 320, height: 454 });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await button(page, 'Clear').click();
+  await page.evaluate(([y]) => scrollBy({ top: y, behavior: 'instant' }), [(await note('3-7')).top - 120]);
+  await press(page, '3-7');
+  expect((await box('#map-says h2')).bottom).toBeLessThan(454);
+  expect((await note('3-7')).bottom).toBeLessThan((await box('#map-says')).top);
+  // on its side there is no room for both: the words stay below the neck, and the page moves up to the name of the interval
   await page.setViewportSize({ width: 734, height: 343 });
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await button(page, 'Clear').click();
+  await page.evaluate(([y]) => scrollBy({ top: y, behavior: 'instant' }), [(await box('#map-neck')).bottom - 340]);
+  await press(page, '3-7');
   expect((await box('#map-says')).top).toBeGreaterThanOrEqual((await box('#map-neck')).bottom);
+  expect((await box('#map-says h2')).bottom).toBeLessThan(343);
+  expect((await note('3-7')).top).toBeGreaterThan(0);
 });
 
 test('plays one note after the other on a slow connection too', async ({ page }) => {

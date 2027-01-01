@@ -228,15 +228,18 @@ test('opens where an address points', async ({ page }) => {
   await inside(page).waitFor();
   await expect(tab(page, 'Inversions')).toBeChecked();
   await expect(name(page)).toHaveText('D/A');
-  // a browser can refuse a new address when they follow each other too fast. The page goes on
-  await page.evaluate(() => {
-    const replace = history.replaceState.bind(history);
-    history.replaceState = () => {
-      history.replaceState = replace;
-      throw new DOMException('Attempt to use history.replaceState() more than 100 times per 10 seconds', 'SecurityError');
+  // holding a key on an arrow doesn't write more addresses than Safari takes, and the last one is right
+  const writes = await page.evaluate(() => {
+    const real = history.replaceState.bind(history);
+    let count = 0;
+    history.replaceState = (...args) => {
+      count++;
+      real(...args);
     };
+    for (let i = 0; i < 121; i++) document.querySelector<HTMLElement>('#stepper .cc-step:last-of-type')!.click();
+    return count;
   });
-  await button(page, 'Next shape').click();
+  expect(writes).toBeLessThan(60);
   await expect(name(page)).toHaveText('D');
   await expect(page.locator('#formula .bass')).toHaveCount(0);
   await expect(page).toHaveURL(/#inversions=D-maj$/);

@@ -18,6 +18,7 @@
 /* The card: see src/lib/intervals/about.ts */
 .about { position: absolute; z-index: 5; display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 0 12px; width: min(18.75rem, 100vw - 2 * var(--gutter)); padding: 9px 15px 10px; border: 1.5px solid var(--strong-line); border-radius: 12px; background: var(--raised); color: var(--ink); font-size: var(--t-s); line-height: 1.35; box-shadow: 0 10px 34px rgb(0 0 0 / 0.4); }
 .about[hidden] { display: none; }
+.beside .about { width: 25rem; } /* fewer lines, or it would reach down to the neck */
 .about .chip { display: grid; place-items: center; min-width: 46px; height: 46px; padding: 0 7px; border-radius: 8px; font: 800 1.1875rem / 1 var(--display); --edge: 3px; }
 .about p > b { display: block; color: var(--ink); } .about .what > b { font: 800 1.0625rem / 1.25 var(--display); } .about .what > .long { font-size: 0.9375rem; font-stretch: 78%; line-height: 1.4; white-space: nowrap; }
 .about :is(.scale, .feel) { grid-column: 1 / -1; }

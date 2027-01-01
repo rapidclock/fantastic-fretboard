@@ -4,6 +4,7 @@ import { mountGroups } from './groups';
 import { mountHeading } from './heading';
 import { mountSteps } from './steps';
 import { foldAfterPress, mountPatternView } from './view';
+import { keepInAddress } from '../address';
 import { $, choose, chosen, write } from '../chord-lookup/parts';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
@@ -91,7 +92,7 @@ function start(kept: Preferences): void {
 
     view.show({ formula: scale.formula, key, blue: blueNoteOf(scale) });
     chords.show(scale, key);
-    history.replaceState(null, '', patternHash('scale', key, scale.id));
+    keepInAddress(() => patternHash('scale', key, scale.id));
   }
   function pick() {
     scale = scaleOf(chosen(picks));

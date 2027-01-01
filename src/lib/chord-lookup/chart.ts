@@ -54,7 +54,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     void card.play();
   });
   /** The large drawing, which a phone shows in place of the neck. */
-  const draw = (options: BoxOptions) => drawBox({ ...options, isInversion: isTurned(), isLevel: isTurned() });
+  const draw = (options: BoxOptions) => drawBox({ ...options, isInversion: isTurned() });
 
   /** The interval that was chosen, where it is heard. The shape may not have both of its notes there. */
   let pair: Pair | null = null;
@@ -144,7 +144,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     drawOnNeck(shown);
     const more = next?.filter(([string, fret]) => shown.frets[string] !== fret).map(([string, fret]) => ({ string, fret, ...voiceAt(string, fret, true)! })) ?? [];
     const box = $('stepper').querySelector<SVGSVGElement>('.box')!;
-    box.outerHTML = draw({ ...shown, voices: voicesOf(current, shown.frets), labels, more, room: around.map(([, fret]) => fret) });
+    box.outerHTML = draw({ ...shown, voices: voicesOf(current, shown.frets), labels, more, room: around.map(([, fret]) => fret), steady: true });
     markPair($('stepper').querySelector<SVGSVGElement>('.box')!, next);
   }
   /** What changes when another shape of the same chord is chosen. */

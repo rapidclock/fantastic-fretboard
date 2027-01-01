@@ -374,8 +374,8 @@ for (const view of ['chart', 'reverse'] as const)
         const all = <T extends HTMLElement>(q: string) => [...document.querySelectorAll<T>(`#${view} ${q}`)];
         const gap = (a: DOMRect, b: DOMRect) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
         const bad: string[] = [];
-        for (const chord of view === 'chart' ? ['C-maj', 'C-dim7', 'Fs-7s5b9', 'C-maj13', 'Cs-mmaj9-A'] : ['']) {
-          if (chord) location.hash = `#chord=${chord}`;
+        for (const chord of view === 'chart' ? ['C-maj', 'C-dim7', 'Fs-7s5b9', 'C-maj13', 'Cs-mmaj9-A'] : ['x-3-2-3-1-0', 'x-3-4-2-4-x', 'x-3-2-1-1-0']) {
+          location.hash = view === 'chart' ? `#chord=${chord}` : `#notes=${chord}`;
           for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
           for (let from = 0; from < all('.tone').length; from++) {
             if (from) all('.tone')[from].click();
@@ -488,13 +488,12 @@ for (const view of ['chart', 'reverse'] as const)
     });
 
 test('what stands below the neck keeps its place, however long the words beside it are', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'on a phone each has a row of its own');
   await open(page, '#chord=C-maj');
-  for (const width of [927, 1290, 1440]) {
+  for (const width of isMobile ? [320, 393, 440, 600] : [927, 1290, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const moved = await page.evaluate(async () => {
       const moved: string[] = [];
-      for (const hash of ['#chord=C-maj9', '#chord=D-m13', '#chord=B-m', '#chord=C-maj']) {
+      for (const hash of ['#chord=C-maj9', '#chord=D-m13', '#chord=Fs-mmaj9', '#chord=B-m', '#chord=C-maj']) {
         location.hash = hash;
         await new Promise((done) => addEventListener('hashchange', done, { once: true }));
         const seen = new Set<string>();

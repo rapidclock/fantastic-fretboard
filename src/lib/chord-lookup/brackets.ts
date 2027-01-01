@@ -262,6 +262,7 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     const gap = 12;
     const edge = 6;
     const [whole, tiles] = [box, notes].map((part) => part.getBoundingClientRect());
+    card.style.maxWidth = area.classList.contains('beside') ? `${whole.left - gap - edge}px` : '';
     const { offsetWidth: wide, offsetHeight: high } = card;
     let left = -wide - gap;
     // down to the lowest bracket, but clear of the page's switch

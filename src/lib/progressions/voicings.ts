@@ -38,7 +38,7 @@ function shapesOf(c: Chord): { shape: Shape; odd: number }[] {
   const whole = shapesFor(c).filter((s) => !s.missing.length && s.group !== 'inversion');
   if (c.bass) {
     const best = Math.min(...whole.map(({ cost }) => cost!));
-    return whole.map((shape) => ({ shape, odd: (shape.cost! - best) * 1.25 }));
+    return whole.map((shape) => ({ shape, odd: (shape.cost! - best) * 1.1 }));
   }
   return whole.filter((s) => s.bass === '1').map((shape) => ({ shape, odd: oddness(shape) }));
 }
