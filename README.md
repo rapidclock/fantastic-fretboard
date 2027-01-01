@@ -18,7 +18,7 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 - **Scales** 🔒: 42 of them in groups that fold: the major scale, melodic minor, harmonic minor, harmonic major and Hungarian minor, each with all its modes, then pentatonics and blues, and three symmetrical scales. Each comes as a pattern on both sides of its root or in any key, with its formula and the chords that belong to it. Brackets below the formula name the step from each note to the next, and play it.
 - **Arpeggios** 🔒: ten kinds, as patterns in the same way, from a root on the low E, A or D string.
 - **Chord Chart** 🔒: moveable shapes for 25 kinds of chord, side by side by the string of the root, with their formulas.
-- **Chord Progressions** 🔒: 106 progressions in Roman numerals or in any key, each with songs that use it and the part of the song, chord shapes that lie close together, sound, progressions that songs pair with it, and similar ones to try instead. Typing chords, such as Am F C G, finds the progression and its key.
+- **Chord Progressions** 🔒: 106 progressions in Roman numerals or in any key, each with songs that use it and the part of the song, chord shapes that lie close together, sound, progressions that songs pair with it, and similar ones to try instead. Typing chords, such as Am F C G, finds the progression and its key. The voice leading of each one shows, on three or four strings, which notes stay from chord to chord and where the others move.
 
 Pages with 🔒 are in a limited release: people sign in with Google, the owner approves the accounts, and progress and preferences are saved online.
 
@@ -86,6 +86,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/data/progression-decades.ts` | The decades in which a progression was unusually common, made by `scripts/build-progression-decades.py` |
 | `src/data/progressions.ts` | Every progression and song on the Chord Progressions page. The links between progressions are worked out from it |
 | `src/lib/progressions/` | The Chord Progressions page: `roman.ts` reads numerals, `related.ts` finds and links progressions, `voicings.ts` picks shapes that lie close together, `player.ts` plays the loop |
+| `src/lib/voice-leading/` | The voice leading of a progression, in `src/components/VoiceLeading.astro`: `paths.ts` finds the way through the chords with the least movement, `picture.ts` and `hand.ts` draw it above the neck and on it, `loudness.ts` brings out the notes that move, `tile.ts` draws the way in from the Chord Progressions page |
 | `src/lib/theory.ts` | Tuning, note names, frequencies |
 | `src/lib/neck.ts`, `neck-view.ts`, `neck-pair.ts` | Draws the neck, wide or tall, left- or right-handed, runs it on a page, and joins two notes on it |
 | `src/lib/strings/` | The moving strings on the home page: `motion.ts` works out how a plucked string moves, `scene.ts` draws it (WebGL 2), `mount.ts` runs it |
