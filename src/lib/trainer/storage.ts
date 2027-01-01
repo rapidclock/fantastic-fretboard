@@ -218,9 +218,12 @@ function addBackup<P extends Progress>(here: P, backup: P, { order }: Syllabus):
  * restoring an old file never undoes later practice. Unlike a merge, it also
  * brings back what was erased, since that is what the learner asked for. The
  * settings stay as they are here, unless nobody has practiced or chosen any yet.
+ * The notes and the intervals have their own, and share the sound and the hand.
  */
 export function mergeBackup(here: Saved, backup: Saved): { state: Saved; spots: number; shapes: number } {
   const notes = addBackup(here, backup, NOTES);
   const intervals = addBackup(here.iv, backup.iv, INTERVALS);
-  return { state: { ...notes.progress, iv: intervals.progress }, spots: notes.restored, shapes: intervals.restored };
+  const { snd, hand } = (isUntouched(here) ? backup : here).set;
+  const set = { ...notes.progress.set, snd, hand };
+  return { state: { ...notes.progress, set, iv: intervals.progress }, spots: notes.restored, shapes: intervals.restored };
 }

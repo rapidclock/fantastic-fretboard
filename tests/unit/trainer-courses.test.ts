@@ -184,14 +184,15 @@ describe('the map of intervals', () => {
       expect(marks[0]).toMatchObject({ string: plank.root[0], fret: plank.root[1], label: '1', spoken: 'The root' });
       expect(intervals.onMap([...plank.root], part)).toEqual({ place: [plank.root] });
       for (const mark of marks.slice(1)) {
-        const { id, place, words } = intervals.onMap([mark.string, mark.fret], part);
+        const { place, item } = intervals.onMap([mark.string, mark.fret], part);
         const away = midi(place[1]) - midi(place[0]);
         const number = numberOf(away);
-        found.push(id!);
+        const { id, words } = item!;
+        found.push(id);
         expect(place).toEqual([plank.root, [mark.string, mark.fret]]);
         expect([mark.label].flat().join('/')).toBe(DEGREES[number]);
         expect(away < 0).toBe(plank.lower);
-        expect(words!.startsWith(away < 0 ? `The ${DEGREES[number]}, lower than the root. ` : `${NAMES[number].replace(/^an? /, '').replace(/^./, (c) => c.toUpperCase())}. `), words).toBe(true);
+        expect(words.startsWith(away < 0 ? `The ${DEGREES[number]}, lower than the root. ` : `${NAMES[number].replace(/^an? /, '').replace(/^./, (c) => c.toUpperCase())}. `), words).toBe(true);
         expect(mark.spoken).toMatch(/, coming back$/);
       }
       // dots that lie on each other couldn't both be pressed
@@ -253,6 +254,6 @@ describe('questions about notes', () => {
     expect(marks).toHaveLength(78);
     expect([marks[0].spoken, marks.at(-1)!.spoken]).toEqual(['E, open low E string, not met yet', 'E, high E string, fret 12, not met yet']);
     expect(marks.filter((m) => m.kind === 'locked').map((m) => [m.string, m.fret, m.label])).toEqual([[1, 0, 'A'], [1, 12, 'A']]);
-    expect(notes.onMap([1, 12], -1)).toEqual({ id: '1-0', place: [[1, 12]], words: 'A, A string, fret 12.' });
+    expect(notes.onMap([1, 12], -1)).toEqual({ place: [[1, 12]], item: { id: '1-0', words: 'A, A string, fret 12.' } });
   });
 });

@@ -102,8 +102,13 @@ export interface Course extends Syllabus {
   verdict(question: Question, ok: boolean, said: Said | null): string;
   /** Ideas that help to remember it, after a miss. */
   tips(id: SpotId): string[];
-  /** A spot that was pressed on the map: what it is, if it is something to learn. `part` counts the necks of the map. */
-  onMap(spot: Spot, part: number): { id?: SpotId; place: Place; words?: string };
+  /** A spot that was pressed on the map: what to sound, and what it is, if it is something to learn. `part` counts the necks of the map. */
+  onMap(spot: Spot, part: number): { place: Place; item?: MapItem };
+}
+/** Something to learn on the map, and what to call it. */
+export interface MapItem {
+  id: SpotId;
+  words: string;
 }
 
 /** How well something on the map is known: how that looks, and in words. */

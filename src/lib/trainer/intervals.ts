@@ -145,6 +145,6 @@ export const intervals: Course = {
     const shape = shapeOn(plank, spot);
     if (!shape) return { place: [spot] }; // the root
     const what = shape.lower ? `The ${degreeOf(shape.semis)}, lower than the root` : capital(nameOf(shape.semis));
-    return { id: shape.id, place: [plank.root, spot], words: `${what}. ${moveLine(shape)}` };
+    return { place: [plank.root, spot], item: { id: shape.id, words: `${what}. ${moveLine(shape)}` } };
   },
 };

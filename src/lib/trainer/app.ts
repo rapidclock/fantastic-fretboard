@@ -4,7 +4,7 @@
  * courses, and each has an engine with a memory of its own.
  */
 import { downloadBackup } from './backup';
-import type { Board, Choice, Course, Headline, Place, Question, Said, Side } from './course';
+import type { Board, Choice, Course, Headline, MapItem, Place, Question, Said, Side } from './course';
 import { Engine, PLAY_GOAL_MS, realWorld, type Kind, type Saved, type Settings, type SpotId } from './engine';
 import { intervals } from './intervals';
 import { mapOfNotes, notes } from './notes';
@@ -185,8 +185,9 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     fitAsk();
     if (practice.classList.contains('resting')) return;
     const small = isTall() || isShort();
-    const top = practice.getBoundingClientRect().top + scrollY;
-    const around = practice.offsetHeight - boardSvg.getBoundingClientRect().height + (isPast || scrollY > top - 1 ? 0 : top);
+    const { top } = practice.getBoundingClientRect();
+    const above = isPast || Math.abs(top) < 1 ? 0 : top + scrollY; // the site's own header, unless it has been scrolled away
+    const around = practice.offsetHeight - boardSvg.getBoundingClientRect().height + above;
     const next = small ? innerHeight - around - 4 : 0;
     if (Math.abs(next - room) > 2) {
       room = next;
@@ -362,12 +363,23 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     fit();
     // on a phone the top bar has just gone and everything fits, but whoever had scrolled down to the button would miss the question
     if (begins && (isTall() || isShort() || $('ask').getBoundingClientRect().top < 0)) practice.scrollIntoView({ behavior: 'instant' });
-    // where the button of the very first one would be below the screen, as on one that lies on its side, all of it fits without the top bar
-    if (view === 'intro' && !started && !scrollY && $('low').getBoundingClientRect().bottom > innerHeight && practice.offsetHeight <= innerHeight) {
-      isPast = true;
-      fit();
-      practice.scrollIntoView({ behavior: isOpen && !calm() ? 'smooth' : 'instant' });
+    passHeader();
+  }
+  /** After the screen has changed its shape, as a phone's does when it is turned. */
+  function fitAgain() {
+    if (isPast) {
+      isPast = false;
+      if (practice.getBoundingClientRect().bottom > innerHeight / 2) scrollTo({ top: 0, behavior: 'instant' });
     }
+    fit();
+    passHeader();
+  }
+  /** Where the button of the very first one would be below the screen, as on a phone that lies on its side, all of it fits without the site's header. */
+  function passHeader() {
+    if (view !== 'intro' || started || scrollY || $('low').getBoundingClientRect().bottom <= innerHeight || practice.offsetHeight > innerHeight) return;
+    isPast = true;
+    fit();
+    practice.scrollIntoView({ behavior: isOpen && !calm() ? 'smooth' : 'instant' });
   }
 
   /* ---------- a round ---------- */
@@ -616,6 +628,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     paused = false;
     title = '';
     document.documentElement.dataset.side = side;
+    pressedThere = null;
     $('map-say').replaceChildren(...mapWords);
     askReset(false);
     fields();
@@ -725,10 +738,12 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   const mapWords = [...$('map-say').childNodes];
   /** The steps of each course, as they stand in the page. */
   const lines: Record<Side, NodeListOf<HTMLLIElement>> = { notes: document.querySelectorAll('#steps li'), intervals: document.querySelectorAll('#shape-steps li') };
-  function historyOf(id: SpotId): string {
+  /** What was last pressed on the map: the line below it tells how that goes. */
+  let pressedThere: MapItem | null = null;
+  function historyOf({ id, words }: MapItem): string {
     const r = engine.state.it[id];
-    if (!r) return "You haven’t met this one yet.";
-    return `Right ${r.k} of ${plural(r.n, 'time')}${r.rt ? `, typically in ${seconds(r.rt)}` : ''}. ${engine.pending(id) ? "It’s in today’s round." : `It comes back on ${dayName(r.due)}.`}`;
+    if (!r) return `${words} You haven’t met this one yet.`;
+    return `${words} Right ${r.k} of ${plural(r.n, 'time')}${r.rt ? `, typically in ${seconds(r.rt)}` : ''}. ${engine.pending(id) ? "It’s in today’s round." : `It comes back on ${dayName(r.due)}.`}`;
   }
   function paint() {
     const count = { unmet: 0, met: 0, locked: 0 };
@@ -742,6 +757,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       .sort((a, b) => a - b);
     $('count-time').textContent = times.length ? seconds(times[times.length >> 1]) : '–';
     showMap();
+    const line = pressedThere && historyOf(pressedThere);
+    if (line && $('map-say').textContent !== line) $('map-say').textContent = line;
     course.steps.forEach((ids, i) => {
       const li = lines[side][i];
       const met = ids.filter((id) => engine.stateOf(id) !== 'unmet').length;
@@ -782,18 +799,21 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (['question', 'self', 'right', 'miss'].includes(view)) next();
   });
   /*
-   * What is pressed gives its place to something else at once: another button, or
-   * the neck. The second half of a double click or double tap would press that,
-   * and so would a key that is held down.
+   * What is pressed gives its place to something else at once: another button, the
+   * neck, or the switch at the top. The second half of a double click or double
+   * tap would press that, and so would a key that is held down.
    */
   let pressed = { at: -1e4, x: 0, y: 0 };
   practice.addEventListener(
     'click',
     (e) => {
       const on = e.target as Element;
-      if (!e.detail || !on.closest('#low, #board, #stop')) return; // 0 is a key
+      if (!e.detail || !on.closest('#low, #board, #stop, .bar')) return; // 0 is a key
       const at = performance.now();
-      if (at - pressed.at < 500 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 30) return e.stopPropagation();
+      if (at - pressed.at < 500 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 30) {
+        e.preventDefault(); // the switch is a label, which passes a click on by itself
+        return e.stopPropagation();
+      }
       if (on.closest('#low button, #board .nk-press, #stop')) pressed = { at, x: e.clientX, y: e.clientY }; // one that just misses may be made good at once
     },
     true,
@@ -915,9 +935,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   for (const [part, svg] of [mapSvg, ...planks].entries())
     onPress(svg, (el) => {
       wakeAudio();
-      const { id, place, words } = course.onMap(spotOf(el), part - 1);
+      const { place, item } = course.onMap(spotOf(el), part - 1);
       pluck(place, svg);
-      if (id) $('map-say').textContent = `${words} ${historyOf(id)}`;
+      if (!item) return;
+      pressedThere = item;
+      $('map-say').textContent = historyOf(item);
     });
 
   addEventListener('keydown', (e) => {
@@ -1069,7 +1091,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     fitAsk();
     if (practice.classList.contains('resting')) return;
     show(board);
-    fit();
+    fitAgain();
     giveFocus();
   }).observe(practice);
   let height = innerHeight;
@@ -1077,7 +1099,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     // a phone browser's bars sliding in and out don't count
     if (Math.abs(innerHeight - height) > 100) {
       height = innerHeight;
-      fit();
+      fitAgain();
     }
   });
   void document.fonts?.ready.then(fit);

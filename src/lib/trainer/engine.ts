@@ -183,12 +183,16 @@ export class Engine {
   unmetCount(): number {
     return this.syllabus.order.filter((id) => !this.state.it[id]).length;
   }
-  /** New spots still to come today. Ones the learner already knew don't count. */
+  /** New spots met today. Ones the learner already knew don't count. */
+  private newToday(): number {
+    const { it } = this.state;
+    return this.met().filter((id) => it[id].born === this.today && !it[id].kn).length;
+  }
+  /** New spots still to come today. */
   newLeft(): number {
-    const { it, set, x } = this.state;
-    const met = this.met().filter((id) => it[id].born === this.today && !it[id].kn).length;
+    const { set, x } = this.state;
     const extra = x && x.d === this.today ? x.n : 0;
-    return Math.min(Math.max(0, set.per + extra - met), this.unmetCount());
+    return Math.min(Math.max(0, set.per + extra - this.newToday()), this.unmetCount());
   }
   /** Spots still to do today, or in this lesson, for the counter under the neck. Right answers wouldn't do: known spots are asked in between, and theirs don't count. */
   spotsLeft(): number {
@@ -285,7 +289,7 @@ export class Engine {
     const goal = kind === 'play' ? PLAY_GOAL_MS : NAME_GOAL_MS;
     const slow = (ms != null && ms > goal) || slips > 0;
     if (r.d !== this.today) {
-      const open = r.lv > 0 && r.need > 0; // missed on an earlier day, and not made good since
+      const open = r.need > 0; // not finished on an earlier day: if it was missed then, that still counts
       r.need = this.pending(id);
       r.d = this.today;
       if (!open) r.miss = 0;
@@ -332,10 +336,7 @@ export class Engine {
   /** The Learn button: today's new spots, or a further day's worth. */
   startLesson(): void {
     this.refreshDay();
-    if (!this.newLeft()) {
-      const { x, set } = this.state;
-      this.state.x = { d: this.today, n: (x && x.d === this.today ? x.n : 0) + set.per };
-    }
+    if (!this.newLeft()) this.state.x = { d: this.today, n: this.newToday() }; // a day's worth on top, however many there were
     this.lesson = [];
   }
   lessonSize(): { size: number; isExtra: boolean } {

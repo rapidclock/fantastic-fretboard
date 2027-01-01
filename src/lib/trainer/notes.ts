@@ -75,7 +75,7 @@ export const notes: Course = {
     return `${said?.name ? `That was ${said.name}. ` : ''}${name} is ${at}.`;
   },
   tips: (id) => hints(...parse(id)),
-  onMap: (spot) => ({ id: idOf(...spot), place: [spot], words: `${nameAt(spot)}, ${placeName(...spot)}.` }),
+  onMap: (spot) => ({ place: [spot], item: { id: idOf(...spot), words: `${nameAt(spot)}, ${placeName(...spot)}.` } }),
 };
 
 /** Every spot, marked by how well it is known. */

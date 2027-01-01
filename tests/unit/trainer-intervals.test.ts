@@ -224,6 +224,13 @@ describe('two devices and backups', () => {
     expect([inWords({ spots: 1, shapes: 0 }), inWords({ spots: 0, shapes: 1 }), inWords({ spots: 12, shapes: 5 })]).toEqual(['1 spot', '1 interval shape', '12 spots and 5 interval shapes']);
   });
 
+  it('a backup leaves the sound and the hand of somebody who practices only the intervals', () => {
+    const backup = state({ '0-0': spot(1) }, {}, { set: { per: 10, mode: 'find', snd: 'off', hand: 'l', u: 50 } });
+    const { snd, hand } = freshState().set;
+    expect(mergeBackup(state({}, { '7/1': spot(1) }), backup).state.set).toEqual({ ...backup.set, snd, hand });
+    expect(mergeBackup(freshState(), backup).state.set).toEqual(backup.set);
+  });
+
   it('a backup brings back both, and one from before there were intervals leaves them alone', () => {
     const here = state({ '0-0': spot(20, { lv: 3 }) }, { '7/1': spot(5) }, {}, { rs: 100 });
     const backup = state({ '0-0': spot(10), '0-5': spot(1) }, { '7/1': spot(9, { lv: 2 }), '12/2': spot(8) });

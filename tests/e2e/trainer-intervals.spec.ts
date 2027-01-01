@@ -248,6 +248,25 @@ test('a switch in the middle of a round ends it, and each side goes on where it 
   await expect(page.locator('#count-met')).toHaveText('4');
 });
 
+test('takes a double tap on Stop for one, though the switch comes up in its place', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  const { uid } = await openTrainer(page);
+  await practiceFrom(page, uid, progress({}, { it: { '0-0': spot() } }));
+  await button(page, 'Start today').click();
+  await page.clock.runFor(600);
+  const { x, y, width, height } = (await button(page, 'Stop').boundingBox())!;
+  const at = [x + width / 2, y + height / 2] as const;
+  await page.touchscreen.tap(...at);
+  await expect(ask(page)).toHaveText('Stopped for now');
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)!.closest('label')?.textContent, at)).toBe('Intervals');
+  await page.touchscreen.tap(...at);
+  await page.clock.runFor(600);
+  await expect(page.getByRole('radio', { name: 'Notes', exact: true })).toBeChecked();
+  await expect(ask(page)).toHaveText('Stopped for now');
+  await page.touchscreen.tap(...at);
+  await expect(page.getByRole('radio', { name: 'Intervals', exact: true })).toBeChecked();
+});
+
 test('works from the keyboard alone', async ({ page, isMobile }) => {
   test.skip(isMobile, 'phones have no keyboard');
   await open(page, due(['9/-1', '6/1', '8/2'], { mode: 'name' }));
@@ -293,6 +312,20 @@ test('the map says what a shape is and when it comes back', async ({ page }) => 
   await expect(await press(3, '3-7')).toHaveText("The 5, lower than the root. B to G, one fret back. You haven’t met this one yet.");
   await expect(page.locator('#plank-0 .nk-locked')).toHaveCount(1);
   await expect(page.locator('#plank-0 .nk-mark[data-at="1-10"]')).toHaveAttribute('aria-label', 'perfect 5th on the next higher string, locked in');
+});
+
+test('the line under the map keeps up with what is practiced and erased', async ({ page }) => {
+  await open(page, due(['7/1'], { mode: 'name' }));
+  const line = page.locator('#map-say');
+  await page.locator('#plank-0 .nk-mark[data-at="1-10"]').click();
+  await expect(line).toHaveText(/ Right 3 of 3 times, .* It’s in today’s round\.$/);
+  await button(page, 'Start today').click();
+  await page.clock.runFor(600);
+  await answer(page);
+  await expect(line).toHaveText(/ Right 4 of 4 times, .* It comes back on .*\.$/);
+  await button(page, 'Start over').click();
+  await button(page, 'Yes, erase my interval progress').click();
+  await expect(line).toHaveText('Perfect 5th. Next higher string, two frets up. You haven’t met this one yet.');
 });
 
 test('keeps the numbers off the map while a question waits, and marks what is locked in with more than its color', async ({ page }) => {
@@ -399,6 +432,36 @@ test('shows all of the first shape on a phone on its side, and keeps the switch 
   await expect(ask(page)).toHaveText(/^New shape/);
   expect(await place()).toMatchObject({ x, width });
   for (const part of ['#sides', '#ask', '#board', '#low']) await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
+});
+
+test('the very first lesson fits again after a phone was turned, and wherever the page is scrolled to', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  const [upright, onItsSide] = [{ width: 390, height: 664 }, { width: 740, height: 360 }];
+  await page.setViewportSize(upright);
+  await openTrainer(page);
+  const neck = async () => (await page.locator('#board').boundingBox())!.height;
+  for (const [side, one] of [['Notes', 'spot'], ['Intervals', 'shape']]) {
+    await choose(page, side);
+    await expect(ask(page)).toHaveText(new RegExp(`^New ${one}`));
+    const all = async (what: string) => {
+      for (const part of ['#ask', '#board', '#low button >> nth=0']) await expect(page.locator(part), `${side}, ${what}: ${part}`).toBeInViewport({ ratio: 1 });
+    };
+    await all('upright');
+    const before = await neck();
+    await page.setViewportSize(onItsSide);
+    await all('on its side');
+    await page.setViewportSize(upright);
+    await all('upright again');
+    await expect.poll(neck, side).toBe(before);
+
+    await page.getByLabel(`New ${one}s a day`).scrollIntoViewIfNeeded();
+    await expect(ask(page)).not.toBeInViewport();
+    await page.getByLabel(`New ${one}s a day`).selectOption('6');
+    await button(page, 'Start over').click();
+    await page.locator('#sure').click();
+    expect(await neck(), `${side}, scrolled down`).toBe(before);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  }
 });
 
 test('fits every question on a phone without scrolling', async ({ page, isMobile }) => {

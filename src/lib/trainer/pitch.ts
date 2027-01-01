@@ -64,6 +64,8 @@ export interface Heard {
 const LOOK = 4096;
 /** Samples kept to look back on: a third of a second. */
 const MEMORY = 4 * LOOK;
+/** The most samples that a browser gives at once. */
+const MOST = 32768;
 
 /**
  * Follows the microphone and offers each steady note. When `onNote` returns
@@ -75,11 +77,15 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   });
   for (const track of stream.getTracks()) track.addEventListener('ended', onEnd); // not sent for our own stop()
+  const size = root ? MEMORY : LOOK;
+  // a look is meant for 44.1 or 48 kHz: of a sound with more samples, every second or fourth says as much about a guitar
+  const every = Math.min(MOST / size, 2 ** Math.max(0, Math.round(Math.log2(context.sampleRate / 48000))));
   const analyser = context.createAnalyser();
-  analyser.fftSize = root ? MEMORY : LOOK;
+  analyser.fftSize = size * every;
   const source = context.createMediaStreamSource(stream);
   source.connect(analyser);
-  const buffer = new Float32Array(analyser.fftSize);
+  const all = new Float32Array(size * every);
+  const buffer = new Float32Array(size);
   const start = () => (root ? new IntervalFollower(root) : new NoteFollower());
   let follower = start();
   const timer = setInterval(() => {
@@ -88,8 +94,9 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
       follower = start();
       return;
     }
-    analyser.getFloatTimeDomainData(buffer);
-    follower.follow(buffer, context.sampleRate, onNote);
+    analyser.getFloatTimeDomainData(all);
+    for (let i = 0; i < size; i++) buffer[i] = all[i * every];
+    follower.follow(buffer, context.sampleRate / every, onNote);
   }, 60);
   return {
     stop() {
@@ -197,28 +204,34 @@ function overtone(sound: Float32Array, hz: number, sampleRate: number, ago: numb
   }
   return [x, y];
 }
-/** How far some overtones are from ringing on as they did before. A string that nobody touches keeps its swing. */
-function changeOf(numbers: number[], sound: Float32Array, hz: number, sampleRate: number): number {
-  let off = 0;
-  let was = 0;
-  for (const n of numbers) {
-    const [now, then, before] = [0, 2 * LOOK, 3 * LOOK].map((ago) => overtone(sound, n * hz, sampleRate, ago));
-    const size = Math.hypot(...then);
-    // from `then` to now is twice as long as from `before` to `then`
-    const angle = 3 * Math.atan2(then[1], then[0]) - 2 * Math.atan2(before[1], before[0]);
-    const left = size * Math.min(1, size / (Math.hypot(...before) || 1)) ** 2;
-    off += Math.hypot(now[0] - left * Math.cos(angle), now[1] - left * Math.sin(angle));
-    was += size;
-  }
-  return off / (was || 1);
+interface Change {
+  /** How far an overtone is from ringing on as it did before. A string that nobody touches keeps its swing. */
+  off: number;
+  /** How large it was. */
+  was: number;
 }
+function changeOf(hz: number, sound: Float32Array, sampleRate: number): Change {
+  const [now, then, before] = [0, 2 * LOOK, 3 * LOOK].map((ago) => overtone(sound, hz, sampleRate, ago));
+  const was = Math.hypot(...then);
+  // from `then` to now is twice as long as from `before` to `then`
+  const angle = 3 * Math.atan2(then[1], then[0]) - 2 * Math.atan2(before[1], before[0]);
+  const left = was * Math.min(1, was / (Math.hypot(...before) || 1)) ** 2;
+  return { off: Math.hypot(now[0] - left * Math.cos(angle), now[1] - left * Math.sin(angle)), was };
+}
+const sumOf = (list: number[]): number => list.reduce((sum, x) => sum + x, 0);
+/** How much some overtones have changed, for what they were. */
+const changed = (some: Change[]): number => sumOf(some.map(({ off }) => off)) / (sumOf(some.map(({ was }) => was)) || 1);
+/** What part of them all the first one is. */
+const partOfFirst = (sizes: number[]): number => sizes[0] / (sumOf(sizes) || 1);
+const ODD = [1, 3, 5];
+const EVEN = [2, 4, 6];
 
 /**
  * Hears an interval whose root rings on under its other note. Together the two
  * can sound like one much lower note, so it also listens to what is left
- * without the root. Only the octave is missing there, as all of its sound is
- * part of the root's. But whoever plays it changes every second overtone of the
- * root, and leaves the others alone.
+ * without the root. Only the root's octaves are missing there, as all of their
+ * sound is part of the root's. But whoever plays the next one up changes every
+ * second overtone of the root, and leaves the others alone.
  */
 export class IntervalFollower {
   private readonly all = new NoteFollower();
@@ -246,9 +259,11 @@ export class IntervalFollower {
     const away = rest.clear ? Math.round(12 * Math.log2(rest.clear / this.hz)) : null;
     const justPicked = rest.picked && (rest.since === 1 || rest.since === 2);
     if (justPicked && (away ?? 12) === 12 && this.hz * 2 < HIGHEST && share < 0.5 && all.louder > 1) {
-      const [odd, even] = [[1, 3, 5], [2, 4, 6]].map((numbers) => changeOf(numbers, sound, this.hz, sampleRate));
+      const [odd, even] = [ODD, EVEN].map((numbers) => numbers.map((n) => changeOf(n * this.hz, sound, sampleRate)));
       // a root that is played again changes all of them, and one that only rings on changes none
-      if (even > 0.3 && odd < 0.5 && odd < 0.15 * even) found.push({ midi: root + 12, sure: true, alone: false });
+      const isPlayed = changed(even) > 0.3 && changed(odd) < 0.5 && changed(odd) < 0.15 * changed(even);
+      // a note that is two octaves up changes the fourth, and hardly the second
+      if (isPlayed && partOfFirst(even.map(({ off }) => off)) > 0.1) found.push({ midi: root + 12, sure: true, alone: false });
     }
     if (whole) {
       const above = whole.midi - root;
@@ -257,9 +272,16 @@ export class IntervalFollower {
       const isNew = all.since > 1 && all.since < SOON;
       // two strings that are picked together can sound like a note that nobody played
       const isAlone = whole.alone && (away ?? above) === above;
-      if (isOctave ? isNew : isAlone || !above) found.push(whole);
+      if (isOctave ? isNew && (above > 12 || this.isOneOctaveUp(sound, sampleRate)) : isAlone || !above) found.push(whole);
     }
     return found;
+  }
+
+  /** Over a root that rings on, a note two octaves up can sound like its octave. But then the second overtone is small beside the fourth and the sixth. */
+  private isOneOctaveUp(sound: Float32Array, sampleRate: number): boolean {
+    const [odd, even] = [ODD, EVEN].map((numbers) => numbers.map((n) => Math.hypot(...overtone(sound, n * this.hz, sampleRate, 0))));
+    const isOverRoot = sumOf(odd) > 0.05 * sumOf(even);
+    return !isOverRoot || partOfFirst(even) > 0.3;
   }
 
   follow(sound: Float32Array, sampleRate: number, onNote: (note: Heard) => boolean): void {

@@ -1,9 +1,9 @@
 import { existsSync, statSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pluckedString } from '../../src/lib/audio';
 import { frequencyOf, midiAt } from '../../src/lib/theory';
 import { intervals } from '../../src/lib/trainer/intervals';
-import { IntervalFollower, NoteFollower, pitchOf, type Heard } from '../../src/lib/trainer/pitch';
+import { IntervalFollower, listen, NoteFollower, pitchOf, type Heard } from '../../src/lib/trainer/pitch';
 import { placeAt, rootFrets, SHAPES } from '../../src/lib/trainer/shapes';
 
 const RATE = 48000;
@@ -230,6 +230,25 @@ describe('listening', () => {
         }
     });
 
+    it('does not take a note two octaves above the ringing root for the next one up', () => {
+      for (let fret = 0; fret <= 10; fret++) {
+        const question = { ...ask('12/2'), place: placeAt(SHAPES.get('12/2')!, [0, fret]) };
+        for (const after of [0.4, 0.5]) {
+          const said = answersTo(question, play([0, fret], [5, fret], after));
+          expect(said, `root at fret ${fret}, after ${after} s`).not.toContain('right');
+        }
+      }
+    });
+
+    it('hears an octave without its root, also where its lowest tone is weak', () => {
+      // as from an electric guitar that isn't plugged in
+      const thin = (hz: number) => silence(0.7).map((_, i) => [0.1, 1, 0.7, 0.4].reduce((sum, size, h) => sum + size * Math.exp((-3 * i) / RATE) * Math.sin((2 * Math.PI * hz * (h + 1) * i) / RATE), 0));
+      for (const turn of [0, 1, 2]) {
+        const question = ask('12/2', turn);
+        expect(answersTo(question, over(quiet(0.5), at(-26, thin(frequencyOf(midiAt(...question.place[1])))), 0.4)), `from ${question.place[0]}`).toEqual(['right']);
+      }
+    });
+
     it('does not hear the octave when a root that has faded into it is played again', () => {
       for (const id of ['12/2', '12/2b']) {
         const question = ask(id, 1);
@@ -255,5 +274,55 @@ describe('listening', () => {
         expect(new Set(said), `root at ${question.place[0]}`).toEqual(new Set(['root']));
       }
     });
+  });
+});
+
+describe('a microphone', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** Opens one that gives this sound, with as many samples a second as its device likes, and lists what is heard. */
+  async function hear(rate: number, make: (rate: number) => Float32Array, root?: number): Promise<number[]> {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ addEventListener() {}, stop() {} }] }) } });
+    const sound = make(rate);
+    const start = Date.now();
+    const context = {
+      sampleRate: rate,
+      createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+      createAnalyser: () => ({
+        size: 2048,
+        set fftSize(size: number) {
+          if (size > 32768 || size < 32 || size % 1 || Math.log2(size) % 1) throw new RangeError(`${size} is more than a browser gives, or no power of two`);
+          this.size = size;
+        },
+        getFloatTimeDomainData(into: Float32Array) {
+          const end = Math.round(((Date.now() - start) / 1000) * rate);
+          into.set(sound.subarray(Math.max(0, end - this.size), end), Math.max(0, this.size - end));
+        },
+      }),
+    } as unknown as AudioContext;
+    const heard: number[] = [];
+    const listener = await listen(context, ({ midi, sure }) => sure && !!heard.push(midi), () => {}, root);
+    vi.advanceTimersByTime((sound.length / rate) * 1000);
+    listener.stop();
+    return heard;
+  }
+  /** Notes one after the other, each of which rings on. */
+  const ringing = (...notes: [string: number, fret: number, at: number][]) => (rate: number) => {
+    let seed = 7;
+    const sound = new Float32Array(2 * rate).map(() => ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * 1e-4);
+    for (const [s, f, at] of notes) pluckedString(frequencyOf(midiAt(s, f)), rate, 2 - at).forEach((x, i) => (sound[Math.round(at * rate) + i] += x * 0.1));
+    return sound;
+  };
+
+  it('hears the same, however many samples a second it has', async () => {
+    for (const rate of [44100, 48000, 96000, 192000]) {
+      for (const [s, f] of [[0, 0], [1, 3], [3, 7], [5, 12]]) expect(await hear(rate, ringing([s, f, 0.5])), `${s}-${f} at ${rate} Hz`).toEqual([midiAt(s, f)]);
+      // a root, and its 5th or octave while it rings
+      for (const [s, f] of [[1, 5], [2, 5]]) expect(await hear(rate, ringing([0, 3, 0.5], [s, f, 1]), midiAt(0, 3)), `${s}-${f} over its root at ${rate} Hz`).toEqual([midiAt(0, 3), midiAt(s, f)]);
+    }
   });
 });

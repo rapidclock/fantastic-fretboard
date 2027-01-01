@@ -258,6 +258,17 @@ describe('extra practice', () => {
     expect(e.met()).toHaveLength(8);
   });
 
+  it('adds as many as are set now, also after a day with more of them', () => {
+    e.state.set.per = 10;
+    finishDay();
+    e.state.set.per = 2;
+    expect(e.lessonSize()).toEqual({ size: 2, isExtra: true });
+    e.startLesson();
+    expect(e.newLeft()).toBe(2);
+    finishDay();
+    expect(e.met()).toHaveLength(12);
+  });
+
   it('asks a spot the learner already knew only once, and does not count it as new', () => {
     const n = e.next();
     if (n.view !== 'intro') throw new Error('expected an introduction');
@@ -265,6 +276,17 @@ describe('extra practice', () => {
     expect(e.newLeft()).toBe(4);
     e.grade(n.id, true, 1000, 'name');
     expect(e.state.it[n.id]).toMatchObject({ lv: 2, need: 0 });
+  });
+
+  it('gives no head start to one that the learner thought they knew, whenever it is finished', () => {
+    for (const [id, days] of [['0-0', 0], ['0-5', 1]] as const) {
+      e.meet(id, true);
+      e.grade(id, false, 1000, 'name');
+      t.wait(days);
+      e.refreshDay();
+      while (e.pending(id)) e.grade(id, true, 1000, 'name');
+      expect(e.state.it[id], `after ${days} days`).toMatchObject({ lv: 1, due: t.world.day(1) });
+    }
   });
 });
 
