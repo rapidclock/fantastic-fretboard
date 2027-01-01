@@ -104,6 +104,11 @@ function lineOf(level: number, count: number): { at: number; high: number } {
   const high = count > 3 ? 24 : 27;
   return { at: level * high, high };
 }
+/** How high so many lines are together. */
+function highOf(count: number): number {
+  const { at, high } = lineOf(count - 1, count);
+  return count ? at + high + 3 : 0;
+}
 
 export interface BracketSettings {
   /** What the brackets share with the name of the chord. */
@@ -118,14 +123,16 @@ export interface BracketSettings {
   onPair(pair: Pair | null, around: readonly Spot[]): void;
 }
 export interface Brackets {
-  /** Shows a chord. While it stays the same, so does what was chosen. No tones: there is no chord. */
-  show(tones: readonly Tone[]): void;
+  /** Shows a chord. While it stays the same, so does what was chosen. No tones: there is no chord. `most` is how many a step to another shape can bring: there is room for that many. */
+  show(tones: readonly Tone[], most?: number): void;
 }
 
 export function mountBrackets(box: HTMLElement, { area, text, name, words, frets, onPair }: BracketSettings): Brackets {
   const [above, notes, below] = ['.above', '.tones', '.below'].map((part) => box.querySelector<HTMLElement>(part)!);
   const inChart = area.id !== 'reverse';
   let tones: readonly Tone[] = [];
+  /** As many notes as another shape can bring. */
+  let most = 0;
   let from = 0;
   let pair: readonly [number, number] | null = null;
   let placesFor: ReturnType<typeof pairsIn>;
@@ -142,12 +149,16 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     const side = inChart ? 0 : parseFloat(getComputedStyle(text).paddingLeft);
     const inner = area.clientWidth - 2 * side;
     const beside = !isPhone() && inner >= 780;
-    const width = isPhone() ? inner : beside ? Math.max(440, Math.min(540, inner - 340)) : Math.min(inner, 540);
     const modes = $('modes').getBoundingClientRect();
     const here = area.getBoundingClientRect();
     const down = here.top - modes.top;
-    hasRoof = beside && here.right - side - width > modes.right + 20 && (!inChart || innerWidth > 980);
+    // beside the page's switch, with a little air between them
+    const free = here.right - side - modes.right - 21;
+    let width = isPhone() ? inner : beside ? Math.max(440, Math.min(540, inner - 340)) : Math.min(inner, 540);
+    if (beside && !inChart && free >= 425) width = Math.min(width, free);
+    hasRoof = beside && width <= free && (!inChart || innerWidth > 980);
     area.classList.toggle('beside', beside);
+    area.classList.toggle('tight', beside && inner - width < 510); // the other names don't fit beside the chord's own
     box.style.width = `${width}px`;
     if (inChart) area.style.minHeight = hasRoof ? `${ROOF + NOTES + LINE - down}px` : '';
     else text.style.minHeight = beside ? `${hasRoof ? ROOF + NOTES + LINE - down + 12 : NOTES + BELOW + 24}px` : '';
@@ -163,6 +174,12 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     const wide = Math.min(44, Math.min(...steps.slice(1).map((s, i) => s - steps[i])) * step - 2);
     for (const [what, value] of [['--step', `${step}px`], ['--end', String(end)], ['--wide', `${wide}px`]]) notes.style.setProperty(what, value);
     cells().forEach((c, i) => (c.style.marginLeft = !i ? '0' : i < steps.length ? `${(steps[i] - steps[i - 1]) * step - wide}px` : `${aside}px`));
+    // two notes a whole step apart leave little room on a phone: letters that are wider than their tile get smaller, in all tiles alike
+    for (const [what, part] of [['--degree', 'b'], ['--note', 'b + span']]) {
+      notes.style.removeProperty(what);
+      const widest = Math.max(...cells().map((c) => c.querySelector<HTMLElement>(part)!.offsetWidth));
+      if (widest > wide - 3) notes.style.setProperty(what, String(Math.max(0.6, (wide - 3) / widest)));
+    }
   }
   /** A long name gets smaller letters, and so do the words below it, so that they stay within this height. */
   function fit(room: number, high: number): void {
@@ -209,10 +226,9 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
     for (const rail of [above, below]) {
       const mine = all.filter((x) => x.above === (rail === above));
       const count = Math.max(0, ...mine.map((x) => x.level + 1));
-      const last = lineOf(count - 1, count);
-      const need = count ? last.at + last.high + 3 : 0;
+      const need = highOf(count);
       rail.hidden = rail === above && !count;
-      rail.style.height = `${rail === above ? need : Math.max(need, hasRoof ? LINE : BELOW)}px`;
+      rail.style.height = `${rail === above ? need : Math.max(need, hasRoof ? LINE : Math.max(BELOW, highOf(most - 1)))}px`;
       const had = rail.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : null;
       rail.innerHTML = mine.map(({ a, b, level, shift, above: up }) => {
         const [low, high] = upward(a, b);
@@ -307,9 +323,9 @@ export function mountBrackets(box: HTMLElement, { area, text, name, words, frets
   void document.fonts.ready.then(draw);
 
   return {
-    show(next) {
+    show(next, room = next.length) {
       const isSame = next.length === tones.length && next.every((t, i) => t.note === tones[i].note && t.degree === tones[i].degree && t.apart === tones[i].apart);
-      tones = next;
+      [tones, most] = [next, room];
       if (tones.length) placesFor = pairsIn(tones, frets());
       if (!isSame) {
         [from, pair] = [0, null];

@@ -24,7 +24,7 @@ const everyShape = everyChord.flatMap(({ c, root, bass }) => shapesFor(c).map((s
 
 describe('every chord over every other bass', () => {
   it('has thousands of shapes, and the usual chords have some over all twelve notes', () => {
-    expect(everyChord).toHaveLength(46 * 12 * 11);
+    expect(everyChord).toHaveLength(CHORD_TYPES.length * 12 * 11);
     expect(everyShape.length).toBeGreaterThan(25_000);
     for (const { c } of everyChord)
       if (c.type.formula.length < 5) expect(shapesFor(c).length, symbolOf(c)).toBeGreaterThan(c.type.formula.length === 3 ? 1 : 0);
@@ -113,7 +113,7 @@ it.each([
   ['G/B', 'x20003'], ['G/D', 'xx0003'], ['G/F', '120003'], ['G/F♯', '220003'], ['A/C♯', 'x42220'], ['A/E', '002220'], ['A/G', '302220'], ['A/D', 'xx0220'], ['E/G♯', '422100', '423100'], ['E/B', 'x22100'], ['E/D', 'xx0100'],
   ['F/A', 'x03211', 'x03211'], ['F/C', 'x33211', 'x34211'], ['F/G', '303211'], ['F/E♭', 'xx1211', 'xx1211'], ['C/F', 'xx3010'], ['B♭/F', '113331'], ['D♭/A♭', '446664'], ['Gm/F', 'xx3333', 'xx1111'], ['Bm/F♯', '224432', '113421'], ['D♭7/F', '123121', '124131'], ['B♭/C', 'x3333x', 'x1111x'], ['B♭/D', 'xx0331'], ['A♭/B♭', 'x1111x', 'x1111x'], ['B/D♯', 'x6444x', 'x3111x'],
   ['Am/G', '302210'], ['Am/E', '002210'], ['Am/C', 'x32210', 'x42310'], ['Am/F♯', '202210'], ['Am/F', 'xx3210'], ['Dm/A', 'x00231'], ['Dm/C', 'x30231'], ['Em/D', 'xx0000'], ['Em/B', 'x22000'], ['Em/G', '322000'], ['Bm/A', 'x00432'], ['Cm/G', '335543', '113421'],
-  ['D7/F♯', '200212'], ['G7/B', 'x20001'], ['Cmaj7/E', '032000'],
+  ['D7/F♯', '200212'], ['G7/B', 'x20001'], ['Cmaj7/E', '032000'], ['A♭maj7/C', 'x31113'],
 ])('shows %s as %s first', (name, frets, fingers?: string) => {
   const [first] = shapesFor(slash(name));
   expect(line(first.frets)).toBe(frets);
@@ -124,9 +124,16 @@ it.each([
   ['C/D', 'x5555x'], ['A/B', 'x2222x'], ['A/C♯', 'x4222x'], ['G/B', 'x20033'], ['G/D', 'xx0433'], ['F/G', 'x.10.10.10.10.x'], ['C/G', 'x.10.10.9.8.8'], ['Bm/F♯', '224432'], ['Bm/A', 'x04432'], ['Fm/A♭', '433111'], ['C7/B♭', 'x12310'], ['A7/C♯', 'x42223'], ['E7/G♯', '420100'], ['Am7/G', '302010'], ['Fmaj7/A', 'x03210'],
 ])('also has %s as %s', (name, frets) => expect(shapesFor(slash(name)).map((s) => line(s.frets))).toContain(frets));
 
+it('does not show a stretch before an easy shape', () => {
+  for (const name of ['E♭/B♭', 'E♭maj7/F', 'E♭maj7/B♭', 'A♭maj7/C', 'A♭maj7/G♭']) {
+    const pressed = shapesFor(slash(name))[0].frets.filter((f): f is number => !!f);
+    expect(Math.max(...pressed) - Math.min(...pressed), name).toBeLessThan(3);
+  }
+});
+
 describe('fingers', () => {
   it.each([
-    ['133211', '134211'], ['x35553', 'x12341'], ['x32010', 'x32010'], ['022100', '023100'], ['x24432', 'x13421'], ['xx0232', 'xx0132'], ['000000', '000000'], ['x5555x', 'x1111x'],
+    ['133211', '134211'], ['x35553', 'x12341'], ['x32010', 'x32010'], ['022100', '023100'], ['x24432', 'x13421'], ['xx0232', 'xx0132'], ['000000', '000000'], ['x5555x', 'x1111x'], ['x45555', 'x13333'], ['435555', '213333'],
   ])('hold %s with %s', (frets, fingers) => expect(line(fingering([...frets].map((f) => (f === 'x' ? null : Number(f))))!.fingers)).toBe(fingers));
   it('do not reach over six frets', () => expect(fingering([1, null, 6, null, null, null])).toBeNull());
 });

@@ -487,6 +487,60 @@ for (const view of ['chart', 'reverse'] as const)
       expect(await tour(page, view)).toEqual({ bad: [], moved: [] });
     });
 
+test('what stands below the neck keeps its place, however long the words beside it are', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'on a phone each has a row of its own');
+  await open(page, '#chord=C-maj');
+  for (const width of [927, 1290, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const moved = await page.evaluate(async () => {
+      const moved: string[] = [];
+      for (const hash of ['#chord=C-maj9', '#chord=D-m13', '#chord=B-m', '#chord=C-maj']) {
+        location.hash = hash;
+        await new Promise((done) => addEventListener('hashchange', done, { once: true }));
+        const seen = new Set<string>();
+        for (const shape of document.querySelectorAll('#shapes .shape').keys()) {
+          document.querySelectorAll<HTMLElement>('#shapes .shape')[shape].click();
+          await new Promise(requestAnimationFrame);
+          for (const id of ['strum', 'favorite', 'labels', 'shapes']) {
+            const { left, top } = document.getElementById(id)!.getBoundingClientRect();
+            seen.add(`${id} ${Math.round(left)} ${Math.round(top + scrollY)}`);
+          }
+        }
+        if (seen.size > 4) moved.push(`${hash}: ${[...seen].join(', ')}`);
+      }
+      return moved;
+    });
+    expect(moved, `at ${width}`).toEqual([]);
+  }
+});
+
+test('the other names of a chord stay clear of its notes, and everything lines up', async ({ page, isMobile }) => {
+  await open(page, '#notes=x-0-2-2-1-0');
+  for (const width of isMobile ? [320, 393, 430] : [852, 932, 1024, 1290, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const notes of ['x-3-2-2-1-0', 'x-3-2-2-3-3', 'x-3-4-2-4-2', 'x-3-3-3-1-1']) {
+      const found = await page.evaluate(async (notes) => {
+        location.hash = `#notes=${notes}`;
+        await new Promise((done) => addEventListener('hashchange', done, { once: true }));
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+        const boxes = (q: string) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect());
+        const [names, notes_] = [boxes('#others .name, #guess [aria-hidden]'), boxes('#reverse .tone')];
+        const [title, name, neck] = ['#lookup-title', '#guess', '#lookup-neck'].map((q) => boxes(q)[0]);
+        const buttons = boxes('#reverse .doing .btn');
+        return {
+          names: names.length,
+          touching: names.filter((a) => notes_.some((b) => a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top)).length,
+          askew: Math.abs(title.left - name.left) >= 1 || Math.abs(title.left - buttons[0].left) >= 1,
+          neckEnds: neck.right <= innerWidth,
+          rows: new Set(buttons.map((b) => `${b.top} ${b.height}`)).size,
+        };
+      }, notes);
+      expect(found.names, notes).toBeGreaterThan(1);
+      expect(found, `${notes} at ${width}`).toMatchObject({ touching: 0, askew: false, neckEnds: true, rows: 1 });
+    }
+  }
+});
+
 test('steps through the shapes, on the arrows and in the list', async ({ page }) => {
   await open(page, '#chord=F-maj');
   const count = await cards(page).count();
@@ -702,7 +756,7 @@ test('goes from the notes of a slash chord to its other shapes', async ({ page }
 
 test('opens where an address points, and says when no chord fits', async ({ page }) => {
   await open(page, '#notes=x-3-x-6-3-11');
-  await expect(page.locator('#guess-words')).toHaveText('No common chord has exactly these notes.');
+  await expect(page.locator('#guess-words')).toHaveText('This page knows no chord with exactly these notes.');
   await expect(button(page, 'All its shapes')).toBeDisabled();
   await page.evaluate(() => (location.hash = '#chord=Bb-7'));
   await expect(name(page)).toHaveText('B♭7');

@@ -14,7 +14,15 @@ function start(kept: Preferences): void {
   let mode: Mode = 'chart';
   let ready = false;
   /** The address follows what is on the page, so that it can be shared, bookmarked and reloaded. */
-  const remember = () => ready && history.replaceState(null, '', mode === 'reverse' ? reverse.hash() : chart.hash());
+  function remember() {
+    const hash = mode === 'reverse' ? reverse.hash() : chart.hash();
+    if (!ready || hash === location.hash) return;
+    try {
+      history.replaceState(null, '', hash);
+    } catch {
+      // Safari takes no more than 100 new addresses in 10 seconds, which a key that is held down can exceed. The next one comes soon
+    }
+  }
   const chart = mountChart(kept, remember);
   const reverse = mountReverse(kept, remember, (c) => {
     chart.open(c, 'chart');

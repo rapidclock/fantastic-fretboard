@@ -108,7 +108,7 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
   .pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 18px; }
   .roots { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
   .roots label, .roots button { position: relative; }
-  .roots input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .roots input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
   .roots input + span, .roots button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 0; border: 0; border-radius: 7px; background: var(--page-2); color: inherit; font: inherit; line-height: 1.15; cursor: pointer; }
   .roots .any { display: grid; justify-items: center; } .roots .is-own .any { display: none; }
   .roots b { font-weight: 750; font-size: var(--t-3); } .roots b + b, .roots b:has(+ b) { font-size: 0.9375rem; }
@@ -158,7 +158,7 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
   @media (forced-colors: active) { .kinds select, .kinds select:global(.is-on) { padding-right: 13px; background-image: none; } }
   /* a neighbor doesn't cover the outline */
   .roots button:focus-visible, .kinds :global(:focus-visible) { z-index: 1; }
-  #likely :global(label) { position: relative; } #likely :global(input) { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  #likely :global(label) { position: relative; } #likely :global(input) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
   #likely :global(input:focus-visible + span) { outline: 3px solid var(--accent-line); outline-offset: 2px; }
 
   /* what fits them */

@@ -160,7 +160,8 @@ select:hover { border-color: var(--ink); }
 /* A few choices side by side: a fieldset of labels, each with a radio button and a span */
 .modes { display: inline-grid; grid-auto-flow: column; grid-auto-columns: auto; border: 0; margin: 0; padding: 4px; min-width: 0; background: var(--page-2); border-radius: 9px; }
 .modes label { position: relative; cursor: pointer; }
-.modes input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+/* Safari draws a radio button or a checkbox at its own size unless it has a width and a height. A press beside it would only reach it through the label. */
+.modes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
 .modes span { display: grid; place-items: center; min-height: 42px; padding: 6px 16px; border-radius: 6px; font-weight: 600; color: var(--soft); white-space: nowrap; }
 .modes input:hover + span { color: var(--ink); }
 .modes input:checked + span { background: var(--ink); color: var(--page); }
@@ -169,13 +170,17 @@ select:hover { border-color: var(--ink); }
 
 /* A switch: a label with a checkbox and a .track */
 .toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; position: relative; }
-.toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.toggle input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
 .track { width: 50px; height: 28px; border-radius: 14px; background: var(--line); border: 1.5px solid var(--strong-line); position: relative; transition: background 0.15s; }
 .track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: var(--ink); transition: translate 0.18s; }
 .toggle input:checked + .track { background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); }
 .toggle input:checked + .track::after { translate: 22px 0; background: var(--on-accent); }
 .toggle input:focus-visible + .track { outline: 3px solid var(--accent-line); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .track, .track::after { transition: none; } }
+@media (forced-colors: active) {
+  .track, .track::after { forced-color-adjust: none; } .track { background: Canvas; border-color: CanvasText; } .track::after { background: CanvasText; }
+  .toggle input:checked + .track { background: Highlight; border-color: Highlight; } .toggle input:checked + .track::after { background: HighlightText; }
+}
 
 /* The drawn neck */
 .neck { display: block; width: 100%; height: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }

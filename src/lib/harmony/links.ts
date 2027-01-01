@@ -1,6 +1,6 @@
 /** Addresses of chords, scales and arpeggios, so that any page can lead to them, and they can be shared. */
 import { to } from '../url';
-import { chord, chordType, over, type Chord } from './chords';
+import { chord, chordOn, chordType, over, type Chord, type ChordType } from './chords';
 import { pitchOf, type NoteName } from './notes';
 import type { Frets } from './shapes';
 
@@ -17,11 +17,19 @@ export const chordLink = (c: Pick<Chord, 'root' | 'type' | 'bass'>): string => t
 /** "#notes=x-3-2-0-1-0". */
 export const notesHash = (frets: Frets): string => `#notes=${frets.map((f) => f ?? 'x').join('-')}`;
 
+/** The chord on this root. A few can't be written from there: A𝄪m6 would need a note with three sharps, so it is Bm6. */
+function chordFrom(root: NoteName, type: ChordType): Chord {
+  try {
+    return chord(root, type);
+  } catch {
+    return chordOn(pitchOf(root), type);
+  }
+}
 export function chordFromHash(hash: string, view: ChordView = 'chord'): Chord | null {
   const [, name, letter, sign, id, low, lowSign] = /^#(chord|inversions)=([A-G])(bb?|ss?|)-(\w+)(?:-([A-G])(bb?|ss?|))?$/.exec(hash) ?? [];
   if (name !== view) return null;
   try {
-    const c = chord(signed(letter, sign), chordType(id));
+    const c = chordFrom(signed(letter, sign), chordType(id));
     return low ? over(c, pitchOf(signed(low, lowSign))) : c;
   } catch {
     return null;

@@ -4,7 +4,7 @@ import { sideBySide } from '../../src/lib/chord-lookup/rungs';
 import { chord, chordOn, chordType, CHORD_TYPES, degreeOf, over, symbolOf, type Chord } from '../../src/lib/harmony/chords';
 import { chordFromHash, chordHash } from '../../src/lib/harmony/links';
 import { pitchOf, semitonesOf } from '../../src/lib/harmony/notes';
-import { SHAPE_FRETS, shapesFor } from '../../src/lib/harmony/shapes';
+import { fingersOf, SHAPE_FRETS, shapesFor } from '../../src/lib/harmony/shapes';
 
 const OPEN = [40, 45, 50, 55, 59, 64];
 const line = (list: readonly (number | null)[]) => list.map((v) => v ?? 'x').join(' ');
@@ -146,6 +146,12 @@ describe('every chord over a bass from outside', () => {
       if (c.type.formula.length === 3) expect(grid.rows.flatMap((r) => r.cells.flat()).length, symbolOf(c)).toBeGreaterThanOrEqual(4);
     }
   });
+});
+
+it('has the same fingers as the chart for the same frets', () => {
+  for (const { s, where } of [...inside, ...below]) expect(line(s.fingers), where).toBe(line(fingersOf(s.frets)!));
+  const over5 = gridOf(over(chord('C', 'maj'), pitchOf('A'))).rows[2].cells[0][0];
+  expect([line(over5.frets), line(over5.fingers)]).toEqual(['5 x 5 5 5 x', '2 x 3 3 3 x']); // the string between them can stay quiet
 });
 
 it('can be held: a finger for each note, none crossing, and not past the last fret', () => {

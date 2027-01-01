@@ -204,6 +204,17 @@ test('keeps the inversion and the strings for the next chord', async ({ page }) 
   await expect(titles(page)).toHaveText(['Root position G5', 'Inverted G5/D']);
   await box(page, 1, 0).click();
   await expect(words(page)).toHaveText('G power chord over D, inverted');
+  // over a bass from outside as well, as long as it is outside
+  await page.evaluate(() => (location.hash = '#inversions=C-maj-D'));
+  await box(page, 2, 1).click();
+  await pick(page, 'minor');
+  await expect(name(page)).toHaveText('Cm/D');
+  await expect(page.locator('.turn.on h3')).toHaveText('2nd inversion over D');
+  await pickBass(page, 'B♭');
+  await expect(page.locator('.turn.on h3')).toHaveText('2nd inversion over B♭');
+  await pick(page, 'minor 7'); // has the B♭
+  await expect(name(page)).toHaveText('Cm7/B♭');
+  await expect(words(page)).toContainText('3rd inversion');
 });
 
 test('opens where an address points', async ({ page }) => {
@@ -217,7 +228,18 @@ test('opens where an address points', async ({ page }) => {
   await inside(page).waitFor();
   await expect(tab(page, 'Inversions')).toBeChecked();
   await expect(name(page)).toHaveText('D/A');
+  // a browser can refuse a new address when they follow each other too fast. The page goes on
+  await page.evaluate(() => {
+    history.replaceState = () => {
+      throw new DOMException('Attempt to use history.replaceState() more than 100 times per 10 seconds', 'SecurityError');
+    };
+  });
+  await button(page, 'Next shape').click();
+  await expect(name(page)).toHaveText('D');
+  await expect(page.locator('#formula .bass')).toHaveCount(0);
   await page.evaluate(() => (location.hash = '#chord=A-m7-G'));
+  await page.reload();
+  await inside(page).waitFor();
   await expect(tab(page, 'Chord chart')).toBeChecked();
   await expect(name(page)).toHaveText('Am7/G');
   // the other tab takes the chord along, bass and all
@@ -277,6 +299,13 @@ test('plays them all, one after the other, and stops when asked', async ({ page 
   await box(page, 1, 0).click();
   await expect(all).toHaveText('Play all');
   await expectNotes(page, [52, 55, 60], true);
+  const note = page.locator('#chart .tone').nth(1);
+  for (const stop of [() => note.click(), () => page.keyboard.press('Escape')]) {
+    await all.click();
+    await expect(all).toHaveText('Stop');
+    await stop();
+    await expect(all).toHaveText('Play all');
+  }
   await all.click();
   await expect(all).toHaveText('Stop');
   await tab(page, 'Chord chart').check({ force: true });
@@ -371,8 +400,10 @@ const tour = (page: Page) =>
     const differ = (words: string, a: Where, b: Where) => a.forEach(({ what, at }, i) => at.some((n, j) => !(Math.abs(n - b[i]?.at[j]) < 1)) && bad.add(`${words}: ${what} ${say(at)}, then ${say(b[i]?.at)}`));
     type Where = ReturnType<typeof where>;
     let first: Where | undefined;
-    for (const [root, bass] of [[0, 0], [8, 10]])
+    // over C♭, a D♭maj13 has seven notes, and six in its own inversions
+    for (const [root, bass, only] of [[0, 0], [8, 10], [1, 11, 'maj13']] as const)
       for (const kind of [...document.querySelectorAll<HTMLInputElement>('#kinds input')].map((i) => i.value)) {
+        if (only && kind !== only) continue;
         press(`#roots input[value="${root}"]`);
         press(`#kinds input[value="${kind}"]`);
         if (root !== bass && !document.querySelector(`#bass input[value="${bass}"]:disabled`)) press(`#bass input[value="${bass}"]`);
@@ -399,7 +430,7 @@ const tour = (page: Page) =>
       }
     return [...bad].slice(0, 10);
   });
-for (const width of [1440, 1290, 927, 768, 412, 320])
+for (const width of [1440, 1290, 985, 927, 768, 412, 320])
   test(`nothing moves from inversion to inversion, and names keep apart: ${width}`, async ({ page, isMobile }) => {
     test.skip(isMobile !== width < 700);
     test.slow();
@@ -419,6 +450,37 @@ test('nothing moves while all of them play', async ({ page }) => {
   expect(await where()).toEqual(before);
   await expect(name(page)).not.toHaveText('Cmaj7', { timeout: 15_000 });
   expect(await where()).toEqual(before);
+});
+
+test('the reverse lookup has its brackets above the notes, clear of the three tabs', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await open(page, '#notes=x-3-2-0-1-0');
+  for (const width of [1200, 1290, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.locator('#reverse .above')).toBeVisible();
+    const [tabs, brackets] = await Promise.all(['#modes', '#reverse .spelled'].map((q) => page.locator(q).boundingBox()));
+    expect(brackets!.x - tabs!.x - tabs!.width, String(width)).toBeGreaterThan(20);
+    for (const part of await page.locator('#reverse .tone > :not(.sr-only)').all()) expect(await part.evaluate((e) => e.getBoundingClientRect().width <= e.parentElement!.getBoundingClientRect().width)).toBe(true);
+  }
+});
+
+test('the tabs fit on a phone with larger letters', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await open(page);
+  await page.addStyleTag({ content: 'html { font-size: 125% }' });
+  for (const width of [412, 390, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('the lowest note can be read in high contrast', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await open(page, '#inversions=C-maj-E');
+  const [low, other] = await Promise.all(['.nk-interval', '.nk-tone'].map((q) => page.locator(`#chart-neck ${q} .nk-dot`).first().evaluate((e) => [getComputedStyle(e).fill, getComputedStyle(e).stroke])));
+  expect(low).toEqual(other);
 });
 
 for (const colorScheme of ['light', 'dark'] as const)

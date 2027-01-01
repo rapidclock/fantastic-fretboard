@@ -46,6 +46,7 @@ export const CHORD_TYPES: readonly ChordType[] = [
   type('m11', 'minor', 'm11', 'minor 11', '1 ♭3 5 ♭7 9 11', 1.2, '5 9', 'min11 -11'),
   type('m13', 'minor', 'm13', 'minor 13', '1 ♭3 5 ♭7 9 11 13', 1.6, '5 9 11', 'min13 -13'),
   type('madd9', 'minor', 'm(add9)', 'minor add 9', '1 ♭3 5 9', 1, '5', 'min(add9)'),
+  type('madd11', 'minor', 'm(add11)', 'minor add 11', '1 ♭3 5 11', 2, '', 'min(add11) m(add4)'),
   type('mmaj7', 'minor', 'm(maj7)', 'minor major 7', '1 ♭3 5 7', 1.3, '5', 'mM7 -Δ7'),
   type('mmaj9', 'minor', 'm(maj9)', 'minor major 9', '1 ♭3 5 7 9', 1.6, '5', 'mM9 -Δ9'),
 

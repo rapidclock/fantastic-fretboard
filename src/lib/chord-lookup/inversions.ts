@@ -8,7 +8,7 @@
  */
 import { degreeOf, over, type Chord, type ChordType } from '../harmony/chords';
 import { pitchOf, semitonesOf, type Degree } from '../harmony/notes';
-import { isReachable, SHAPE_FRETS, shapesFor, type Frets, type Shape } from '../harmony/shapes';
+import { fingersOf, isReachable, SHAPE_FRETS, shapesFor, type Frets, type Shape } from '../harmony/shapes';
 import { fingering } from '../harmony/slash';
 import { OPEN_STRINGS } from '../theory';
 
@@ -80,8 +80,8 @@ function stacked({ root, type }: Chord, turn: number, low: number): Frets[] {
 
 type Way = Pick<Shape, 'frets' | 'fingers'> & Partial<Shape>;
 function held(frets: Frets): Way[] {
-  const found = fingering(frets);
-  return found && found.cost < Infinity && isReachable({ frets, fingers: found.fingers }) ? [{ frets, fingers: found.fingers }] : [];
+  const fingers = fingersOf(frets);
+  return fingers && isReachable({ frets, fingers }) ? [{ frets, fingers }] : [];
 }
 /** An inversion over a bass from outside the chord, one or two strings below it. The easiest one to hold, and low on the neck. */
 function withBass(c: Chord, turn: number, string: number): Way[] {
@@ -98,10 +98,11 @@ function withBass(c: Chord, turn: number, string: number): Way[] {
         const lowest = pressed.length ? Math.min(...pressed) : 0;
         if (Math.max(...pressed) - lowest > 3) continue;
         // an open bass leaves the hand free for the notes above it
-        const found = fingering(fret ? frets : above);
-        if (!found) continue;
-        const cost = found.cost + (low - string === 2 ? 0.6 : 0) + 0.06 * lowest;
-        if (cost < least) [best, least] = [[{ frets, fingers: found.fingers.map((g, s) => (s === string && !fret ? 0 : g)) }], cost];
+        const effort = fingering(fret ? frets : above);
+        const [way] = held(frets);
+        if (!effort || !way) continue;
+        const cost = effort.cost + (low - string === 2 ? 0.6 : 0) + 0.06 * lowest;
+        if (cost < least) [best, least] = [[way], cost];
       }
   }
   return best;

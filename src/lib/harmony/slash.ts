@@ -29,7 +29,7 @@ const MOST: readonly number[] = [4, 4, 3];
 const FAR = 3;
 /** A string more is worth this much, as long as the hand doesn't have to reach further for it. */
 const FULLER = 0.6;
-/** So are open strings up to the highest one, when it comes to which shape is shown first. */
+/** So are open strings in a shape up to the highest one, when it comes to which is shown first. A stretch takes half of that away, unless the highest one is open as well. */
 const RINGING = 1.2;
 /** Beyond this, nobody would play it. */
 const TOO_HARD = 6.5;
@@ -50,16 +50,20 @@ export function fingering(frets: Frets): { fingers: Fingers; cost: number } | nu
   // near the nut each finger has its own fret. Elsewhere the index finger is at the lowest one
   const first = frets.includes(0) ? Math.min(low, 1) : low;
   let best: { fingers: Fingers; cost: number } | null = null;
+  let least = Infinity;
   const used: number[] = [];
 
   function finish() {
     let cost = 0;
+    let odd = 0; // what makes one of two fingerings that are as easy the less usual one
     const by = [1, 2, 3, 4].map((g) => spots.filter((_, i) => used[i] === g));
     by.forEach((held, i) => {
       if (!held.length) return;
       const g = i + 1;
       cost += 0.35 + Math.abs(held[0].f - first + 1 - g) * 0.25;
+      if (frets.includes(0) && g < held[0].f) odd += 0.01;
       if (held.length < 2) return;
+      if (frets.includes(0) && g === 2) odd += 0.2;
       const [from, to] = [held[0].s, held[held.length - 1].s];
       for (let s = from; s <= to; s++) if (frets[s] === 0 || (frets[s] != null && frets[s]! < held[0].f)) cost = Infinity;
       // lying flat, a finger also stops what is above it. Only a fingertip on two strings can stay clear of that
@@ -67,7 +71,7 @@ export function fingering(frets: Frets): { fingers: Fingers; cost: number } | nu
       cost += (g === 1 ? 0.5 : g === 2 ? 1.5 : held.length === 2 ? 1 : 1.6) + (frets.includes(0) ? 0.4 : 0); // among open strings, single fingers are cleaner
       for (let s = from; s <= to; s++) if (frets[s] == null) cost += 0.8; // it has to be kept quiet
       // only the index finger can lie across strings that other fingers press higher up
-      if (g > 1 && (to - from + 1 > held.length || held.length > 3)) cost = Infinity;
+      if (g > 1 && (to - from + 1 > held.length || held.length > (g === 3 ? 4 : 3))) cost = Infinity;
     });
     // how far fingers next to each other have to spread. Lower on the neck the frets are wider
     const at = by.map((held) => held[0]?.f);
@@ -85,7 +89,8 @@ export function fingering(frets: Frets): { fingers: Fingers; cost: number } | nu
       before = i;
     });
     if (spots[spots.length - 1].f - low === 3) cost += low < 5 ? 1 : 0.8; // a finger's reach beyond three frets
-    if (cost < (best?.cost ?? Infinity)) best = { cost, fingers: frets.map((f, s) => (f == null ? null : f ? used[spots.findIndex((p) => p.s === s)] : 0)) };
+    if (by[2].length < 4) least = Math.min(least, cost); // the ring finger across four strings is usual, as in an A6, but makes no shape easier to choose
+    if (cost + odd < (best?.cost ?? Infinity)) best = { cost: cost + odd, fingers: frets.map((f, s) => (f == null ? null : f ? used[spots.findIndex((p) => p.s === s)] : 0)) };
   }
   (function give(i: number, from: number) {
     if (i === spots.length) return finish();
@@ -95,7 +100,13 @@ export function fingering(frets: Frets): { fingers: Fingers; cost: number } | nu
       give(i + 1, g);
     }
   })(0, 1);
-  return best;
+  return best && { fingers: (best as { fingers: Fingers }).fingers, cost: least };
+}
+
+/** How many frets the fingers are spread over, or two if it is less: that much is never a stretch. */
+function reach({ frets }: Pick<Held, 'frets'>): number {
+  const pressed = frets.filter((f): f is number => !!f);
+  return Math.max(2, Math.max(...pressed) - Math.min(...pressed));
 }
 
 /** `known` are the shapes that the chord has over its root: what the hand has learned already is easier to find. */
@@ -166,10 +177,6 @@ export function slashShapes(c: Chord, bass: PitchClass, known: readonly Frets[])
     // the same shape with a string more or less is no news, and the fuller one sounds better
     const alike = (a: Held, b: Held) => a.group === b.group && a.frets.every((f, s) => f == null || b.frets[s] == null || f === b.frets[s]);
     const strings = (h: Held) => h.frets.filter((f) => f != null).length;
-    const reach = (h: Held) => {
-      const pressed = h.frets.filter((f): f is number => !!f);
-      return Math.max(2, Math.max(...pressed) - Math.min(...pressed));
-    };
     for (const h of rated) {
       if (chosen.length === MOST[low] || h.cost > Math.min(rated[0].cost + FAR, TOO_HARD)) break;
       if (chosen.some((o) => alike(o, h))) continue;
@@ -179,7 +186,7 @@ export function slashShapes(c: Chord, bass: PitchClass, known: readonly Frets[])
   });
 
   // the group with the best shape comes first
-  const first = (h: Held) => h.cost - (h.group === 'open' && h.frets[5] != null ? RINGING : 0);
+  const first = (h: Held) => (h.group !== 'open' || h.frets[5] == null ? h.cost : h.cost - (h.frets[5] && reach(h) > 2 ? RINGING / 2 : RINGING));
   const best = (group: ShapeGroup) => Math.min(...all.filter((h) => h.group === group).map(first));
   return all.sort((a, b) => best(a.group) - best(b.group) || a.group.localeCompare(b.group) || first(a) - first(b));
 }

@@ -54,7 +54,7 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     void card.play();
   });
   /** The large drawing, which a phone shows in place of the neck. */
-  const draw = (options: BoxOptions) => drawBox({ ...options, isInversion: isTurned(), isLevel: true });
+  const draw = (options: BoxOptions) => drawBox({ ...options, isInversion: isTurned(), isLevel: isTurned() });
 
   /** The interval that was chosen, where it is heard. The shape may not have both of its notes there. */
   let pair: Pair | null = null;
@@ -156,14 +156,15 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
       current = turns.chord;
       paintName();
       if (pair && isOther) brackets.show([]); // or the other inversions would stay hidden
-      onChange();
     } else {
       for (const b of list.querySelectorAll<HTMLElement>('.shape')) b.setAttribute('aria-pressed', String(Number(b.dataset.i) === index));
       const star = $<HTMLButtonElement>('favorite');
       star.setAttribute('aria-pressed', String(favoriteOf(kept, current) === s.id));
       star.querySelector('span')!.textContent = favoriteLabel(kept, current, s);
     }
-    brackets.show(tonesOf(current, s.missing)); // this draws the neck as well
+    // over a bass from outside, a big chord has a note less in the inversions of its own
+    brackets.show(tonesOf(current, s.missing), isTurned() ? Math.max(...turns.grid.rows.map((r) => tonesOf(r.chord, []).length)) : undefined); // this draws the neck as well
+    if (isTurned()) onChange();
   }
 
   function small(s: Shape, i: number): string {
@@ -185,17 +186,20 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
       const inside = degreeOf(c, Number(input.value));
       const turn = isTurned() && inside ? turnOf(c.type, inside) : null;
       input.disabled = !(isTurned() ? isPlayable(c) : shapesFor(c).length);
-      input.ariaLabel = `${spoken(note)}, ${turn ? spoken(lower(turn.name)) : inside === '1' ? 'the root' : inside ? `${spoken(inside)} of the chord` : 'not in the chord'}`;
-      input.closest('label')!.className = inside ? 'in' : '';
+      input.ariaLabel = `${spoken(note)}, ${turn ? spoken(lower(turn.name)) : inside === '1' ? 'the root' : inside ? `${spoken(inside)} of the chord` : 'not in the chord'}${input.disabled ? ', no shape reaches it' : ''}`;
+      const label = input.closest('label')!;
+      label.className = inside ? 'in' : '';
+      label.title = input.disabled ? `No shape of ${symbolOf(current.bass ? over(current, pitchOf(current.root)) : current)} reaches ${note} in the bass` : '';
       input.nextElementSibling!.innerHTML = `${note}${turn?.short ? `<small>${turn.short}</small>` : ''}`;
     }
     choose(basses, String(pitchOf(low)));
     $('bass-now').textContent = low;
   }
-  /** "1st inversion", or another name for the same notes. */
+  /** "1st inversion", or another name for the same notes. A symbol stays on one line. */
   function alias(): string {
     const { type, root, bass } = current;
-    if (!bass && !isTurned()) return type.also.length ? `also ${type.also.slice(0, 2).map((a) => root + a).join(' or ')}` : '';
+    const whole = (symbol: string) => `<span>${symbol}</span>`;
+    if (!bass && !isTurned()) return type.also.length ? `also ${type.also.slice(0, 2).map((a) => whole(root + a)).join(' or ')}` : '';
     if (isOutside(current) && isTurned()) {
       // a long name needs the room of the reason
       const flip = otherSpelling(current);
@@ -204,14 +208,14 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     }
     const turn = isOutside(current) ? null : turnOf(type, bass?.degree ?? '1');
     const other = alsoCalled(current);
-    return [turn && (turn.short || isTurned()) && lower(turn.name), other && `also ${other}`].filter(Boolean).join(', ');
+    return [turn && (turn.short || isTurned()) && lower(turn.name), other && `also ${whole(other)}`].filter(Boolean).join(', ');
   }
 
   /** The name and the words below it. The brackets beside them are drawn after this, because they share the room. */
   function paintName() {
     const { type } = current;
     write($('chord-name'), symbolOf(current), spokenChord(current));
-    $('chord-words').textContent = [nameOf(current), alias()].filter(Boolean).join(', ');
+    $('chord-words').innerHTML = [nameOf(current), alias()].filter(Boolean).join(', ');
     const other = otherSpelling(current);
     const flip = $<HTMLButtonElement>('respell');
     flip.hidden = !other;
@@ -257,8 +261,10 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     if (isTurned() && !isOutside(current)) return turnLike(picked());
     // another kind of chord keeps its bass, if there is a way to play that
     const c = over(picked(), Number(chosen(basses)));
-    if (isTurned()) setTurn(c);
-    else setChord(c);
+    if (!isTurned()) return setChord(c);
+    const { rows, size } = gridOf(c);
+    const row = isOutside(c) && size ? rows.findIndex((r) => r.name === turns.grid.rows[turns.stop.row].name) : -1;
+    setTurn(c, row < 0 ? undefined : { row });
   });
   basses.addEventListener('change', () => {
     const c = over(current, Number(chosen(basses)));
@@ -345,7 +351,12 @@ export function mountChart(kept: Preferences, onChange: () => void): Chart {
     setRound(null);
     hush();
   });
-  for (const id of ['roots', 'kinds', 'bass', 'respell', 'stepper', 'strum', 'inversions']) $(id).addEventListener('click', quiet, true);
+  for (const id of ['roots', 'kinds', 'bass', 'respell', 'chart-spelled', 'stepper', 'strum', 'inversions']) $(id).addEventListener('click', quiet, true);
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !round) return;
+    quiet();
+    hush();
+  });
 
   /** The shape that the chart was left at. */
   let left: { chord: Chord; index: number } | undefined;
