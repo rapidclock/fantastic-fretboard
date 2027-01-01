@@ -2,6 +2,7 @@
 import { GENRES, PARTS, PROGRESSIONS, SONGS, type Progression, type Use } from '../../data/progressions';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
+import { keepInAddress } from '../address';
 import { preload, silence } from '../audio';
 import { drawBox, spokenBox } from '../chord-box';
 import { strumFrets } from '../chord-card';
@@ -10,6 +11,8 @@ import { favoriteOf } from '../harmony/favorites';
 import { chordLink } from '../harmony/links';
 import { rootNames, pitchOf, spoken } from '../harmony/notes';
 import { voicesOf } from '../harmony/shapes';
+import { tileHtml } from '../voice-leading/tile';
+import { mountVoiceLeading } from '../voice-leading/view';
 import { bassIn, chordIn, homeName, KEYS } from './keys';
 import { Player, TEMPO, tempoFrom } from './player';
 import { byId, decadesOf, find, genresOf, partnersOf, placesOf, swapsFor, usesFor, type Found, type Search } from './related';
@@ -22,6 +25,13 @@ const POSITIONS: Record<Position, string> = { low: 'Low', middle: 'Middle', high
 const GENERIC = -1;
 const SONGS_SHOWN = 8; // a longer list opens with a button
 
+/** The address of a progression is its id, and the one of its voice leading has this in front. */
+const LEADING = 'voice-leading=';
+function askedFor(hash: string): { asked?: Progression; isLeading: boolean } {
+  const isLeading = hash.startsWith(`#${LEADING}`);
+  return { asked: byId(hash.slice(isLeading ? LEADING.length + 1 : 1)), isLeading };
+}
+
 export function start(page: HTMLElement, kept: Preferences): void {
   const part = <T extends HTMLElement>(name: string) => page.querySelector<T>(`[data-part="${name}"]`)!;
   const keys = part<HTMLFieldSetElement>('keys');
@@ -33,9 +43,9 @@ export function start(page: HTMLElement, kept: Preferences): void {
 
   let home = kept.get('progressions.key', GENERIC, [GENERIC, ...KEYS.map((key) => key.home)]);
   let position = kept.get<Position>('progressions.position', 'low', ['low', 'middle', 'high']);
-  let chosen = byId(location.hash.slice(1));
-  let open = !!chosen;
-  let seen = open; // a phone marks a row only once it has been opened
+  let chosen: Progression | undefined;
+  let open = false;
+  let seen = false; // a phone marks a row only once it has been opened
   let left = 0; // how far down the list was when a progression was opened on a phone
   /** Half steps that links to another key have moved the key by, up to this point in the browser's history. */
   let moved = Number(history.state?.moved) || 0;
@@ -43,6 +53,9 @@ export function start(page: HTMLElement, kept: Preferences): void {
   let hand = Number(history.state?.hand) || 0;
   /** What an entry of the browser's history has to know. */
   const here = () => ({ moved, home, hand });
+  /** The same for the entry that is shown, which may know more. */
+  const known = () => ({ ...history.state, ...here() });
+  const note = () => history.replaceState(known(), '');
   let voicings: Voicing[] = [];
   let allSongs = false;
 
@@ -159,9 +172,9 @@ export function start(page: HTMLElement, kept: Preferences): void {
     inside ? `<section><h3>${title}</h3>${inside}</section>` : '';
   const cards = (inside: string) => (inside ? `<ul class="cards">${inside}</ul>` : '');
 
-  /** The home note that the shapes and the sound are in. Without a key that is C, or A for minor. */
-  const tonicOf = (progression: Progression) => (home === GENERIC ? (progression.mode === 'major' ? 'C' : 'A') : homeName(progression, home));
-  const shapesAt = (progression: Progression, at: Position) => voicingsFor(progression, tonicOf(progression), at, (chord) => favoriteOf(kept, chord));
+  /** The key that the shapes and the sound are in. In Generic that is C major or A minor. */
+  const soundsIn = (progression: Progression) => (home !== GENERIC ? home : progression.mode === 'major' ? 0 : 9);
+  const shapesAt = (progression: Progression, at: Position) => voicingsFor(progression, homeName(progression, soundsIn(progression)), at, (chord) => favoriteOf(kept, chord));
   const fretsIn = (all: Voicing[]) => all.map(({ shape }) => shape.frets.join()).join(' ');
 
   function shapeCard(voicing: Voicing, i: number, say: (chord: Numeral) => string): string {
@@ -175,7 +188,8 @@ export function start(page: HTMLElement, kept: Preferences): void {
   }
 
   function shapesHtml(progression: Progression): string {
-    if (home === GENERIC) return section('Roots from any fret', rootsHtml(progression));
+    const tile = tileHtml(progression, soundsIn(progression));
+    if (home === GENERIC) return section('Roots from any fret', `${rootsHtml(progression)}<ul class="shapes">${tile}</ul>`);
     // two places that come out the same are one choice
     const all = (Object.keys(POSITIONS) as Position[]).map((at) => ({ at, frets: fretsIn(shapesAt(progression, at)) }));
     const places = all.filter(({ frets }, i) => all.findIndex((other) => other.frets === frets) === i);
@@ -183,13 +197,16 @@ export function start(page: HTMLElement, kept: Preferences): void {
     const choice = places.length > 1
       ? `<fieldset class="modes" data-part="positions"><legend class="sr-only">Where on the neck</legend>${places.map(({ at }) => `<label><input type="radio" name="position" value="${at}"${at === now ? ' checked' : ''} /><span>${POSITIONS[at]}</span></label>`).join('')}</fieldset>`
       : '';
-    return `<section><div class="over"><h3>Shapes</h3>${choice}</div><ul class="shapes">${voicings.map((voicing, i) => shapeCard(voicing, i, sayIn(progression, home))).join('')}</ul></section>`;
+    return `<section><div class="over"><h3>Shapes</h3>${choice}</div><ul class="shapes">${voicings.map((voicing, i) => shapeCard(voicing, i, sayIn(progression, home))).join('')}${tile}</ul></section>`;
   }
 
   function popularity(progression: Progression): string {
     const decades = decadesOf(progression);
     return decades && `<p class="popular">Especially common in US hits of the <strong>${decades.replace('–', ' and ')}</strong></p>`;
   }
+
+  /** What a progression is called: its name, or else its chords. */
+  const titleOf = (progression: Progression) => progression.name ?? spansOf(progression).map(({ chord }) => plainName(chord)).join(' ');
 
   function drawDetail(): void {
     player.stop();
@@ -199,10 +216,9 @@ export function start(page: HTMLElement, kept: Preferences): void {
     voicings = shapesAt(progression, position);
     for (const { shape } of voicings) shape.frets.forEach((fret, string) => fret != null && preload(string, fret));
     const inKey = home !== GENERIC;
-    const title = progression.name ?? spansOf(progression).map(({ chord }) => plainName(chord)).join(' ');
     detail.innerHTML = `
       <a class="back" href="#" data-do="back"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.5 1.5 2 6l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>All progressions</a>
-      <h2 tabindex="-1" class="${progression.name ? '' : 'sr-only'}">${escape(title)}</h2>
+      <h2 tabindex="-1" class="${progression.name ? '' : 'sr-only'}">${escape(titleOf(progression))}</h2>
       ${stripHtml(progression, { face: faceIn(progression, home), under: inKey ? romanFace : undefined, press: say })}
       <div class="controls">
         <button class="btn go" type="button" data-do="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z"/><path class="stop" d="M2.5 2.5h11v11h-11z"/></svg><span>Play</span></button>
@@ -230,6 +246,11 @@ export function start(page: HTMLElement, kept: Preferences): void {
     },
     tempoFrom(kept.get('progressions.tempo', TEMPO.usual)),
   );
+
+  function setTempo(bpm: number): void {
+    player.bpm = bpm;
+    kept.set('progressions.tempo', bpm);
+  }
 
   const voicingOf = (span: number) => {
     const { chord } = spansOf(chosen!)[span];
@@ -285,10 +306,16 @@ export function start(page: HTMLElement, kept: Preferences): void {
     keys.querySelector<HTMLInputElement>(`input[value="${home}"]`)!.checked = true;
     drawList();
   }
+  /** A key that was chosen by hand. */
+  function rekey(to: number): void {
+    hand = Date.now();
+    setHome(to);
+    keepInAddress(() => location.href, known); // a held arrow key goes through many
+  }
 
   function choose(progression: Progression, at: number, stay: boolean): void {
     if (!open) left = scrollY;
-    history.replaceState(here(), '');
+    note();
     allSongs = false;
     chosen = progression;
     open = true;
@@ -302,6 +329,56 @@ export function start(page: HTMLElement, kept: Preferences): void {
     next?.focus({ preventScroll: true });
   }
 
+  /* Its voice leading, which takes the place of the whole page */
+
+  /** How far down the page and the chosen progression were when voice leading was opened from there, in which key and how wide. */
+  let wasAt: { page: number; detail: number; home: number; width: number } | null = null;
+  let isLeaving = false; // going back takes a moment, and a second press must not go back twice
+
+  const voiceLeading = mountVoiceLeading(document.getElementById('voice-leading')!, {
+    leave() {
+      if (isLeaving) return;
+      if (history.state?.isOpened) {
+        isLeaving = true;
+        history.back();
+        return;
+      }
+      history.pushState(here(), '', `#${chosen!.id}`);
+      unlead();
+      open = true;
+      show();
+      settle();
+    },
+    rekey,
+    tempo: setTempo,
+  });
+
+  function lead(progression: Progression): void {
+    if (page.hidden && progression === chosen) return voiceLeading.rekey(soundsIn(progression)); // it is open
+    hush();
+    wasAt = progression === chosen && (open || !phone.matches) ? { page: scrollY, detail: detail.scrollTop, home, width: innerWidth } : null;
+    chosen = progression;
+    page.hidden = true;
+    voiceLeading.open({ progression, title: titleOf(progression), home: soundsIn(progression), bpm: player.bpm });
+    scrollTo(0, 0);
+  }
+
+  function unlead(): void {
+    voiceLeading.close();
+    page.hidden = false;
+  }
+
+  /** After voice leading, the page is where it was. */
+  function settle(): void {
+    const tile = detail.querySelector<HTMLElement>('[data-do="lead"]')!;
+    if (wasAt) {
+      scrollTo(0, wasAt.page);
+      detail.scrollTop = wasAt.detail;
+    } else if (!phone.matches) rowOf(chosen)?.scrollIntoView({ block: 'center' });
+    if (wasAt?.home !== home || wasAt.width !== innerWidth) tile.scrollIntoView({ block: 'nearest' }); // it can be elsewhere now
+    tile.focus({ preventScroll: true });
+  }
+
   function backToList(): void {
     open = false;
     show();
@@ -310,21 +387,29 @@ export function start(page: HTMLElement, kept: Preferences): void {
   }
 
   addEventListener('popstate', (event) => {
-    const next = byId(location.hash.slice(1));
+    isLeaving = false;
+    const { asked: next, isLeading } = askedFor(location.hash);
     if (location.hash && !next) return; // a link to a part of the page, such as "Skip to content"
-    if (!event.state) history.replaceState(here(), ''); // typed in the address bar
+    if (!event.state) note(); // typed in the address bar
     const to = Number(history.state.moved) || 0;
     const before = Number(history.state.home ?? home);
     if ((Number(history.state.hand) || 0) === hand) {
       if (before !== home) setHome(before);
     } else if (to !== moved && home !== GENERIC) setHome((((home + to - moved) % 12) + 12) % 12);
     moved = to;
-    history.replaceState(here(), '');
+    note();
     if (next !== chosen) allSongs = false;
+    if (next && isLeading) {
+      lead(next);
+      return voiceLeading.focus();
+    }
+    const wasLeading = page.hidden;
+    if (wasLeading) unlead();
     chosen = next ?? (phone.matches ? chosen : PROGRESSIONS[0]); // what the address shows when it is opened
     if (!next && open && phone.matches) return backToList();
     open = !!next;
     show();
+    if (wasLeading) settle();
   });
 
   page.addEventListener('click', (event) => {
@@ -349,6 +434,12 @@ export function start(page: HTMLElement, kept: Preferences): void {
         event.preventDefault();
         history.pushState(here(), '', location.pathname + location.search);
         backToList();
+        break;
+      case 'lead':
+        note();
+        history.pushState({ ...here(), isOpened: true }, '', `#${LEADING}${chosen!.id}`);
+        lead(chosen!);
+        voiceLeading.focus();
         break;
       case 'songs': {
         const songs = detail.querySelector('[data-part="songs"]')!;
@@ -379,9 +470,8 @@ export function start(page: HTMLElement, kept: Preferences): void {
   detail.addEventListener('input', (event) => {
     const range = event.target as HTMLInputElement;
     if (range.type !== 'range') return;
-    player.bpm = Number(range.value);
+    setTempo(Number(range.value));
     detail.querySelector('output')!.textContent = `${player.bpm} bpm`;
-    kept.set('progressions.tempo', player.bpm);
   });
 
   detail.addEventListener('change', (event) => {
@@ -393,9 +483,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
     detail.querySelector<HTMLInputElement>('[name="position"]:checked')?.focus({ preventScroll: true });
   });
   keys.addEventListener('change', () => {
-    hand = Date.now();
-    setHome(Number(keys.querySelector<HTMLInputElement>('input:checked')!.value));
-    history.replaceState(here(), '');
+    rekey(Number(keys.querySelector<HTMLInputElement>('input:checked')!.value));
     redraw();
   });
   filters.addEventListener('input', drawFound);
@@ -405,7 +493,10 @@ export function start(page: HTMLElement, kept: Preferences): void {
   });
 
   setHome(home);
-  chosen ??= PROGRESSIONS[0];
+  const { asked, isLeading } = askedFor(location.hash);
+  if (asked && isLeading) return lead(asked);
+  chosen = asked ?? PROGRESSIONS[0];
+  open = !!asked;
   show();
   if (open && !phone.matches) rowOf(chosen)?.scrollIntoView({ block: 'center' });
 }

@@ -63,7 +63,7 @@ export function spokenNumeral(chord: Numeral): string {
 export const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-const faceHtml = ({ main, tail, bass }: Face) =>
+export const faceHtml = ({ main, tail, bass }: Face) =>
   `<b aria-hidden="true">${escape(main)}${tail ? `<small>${escape(tail)}</small>` : ''}${bass ? `<small class="bass">/${escape(bass)}</small>` : ''}</b>`;
 
 export interface StripOptions {

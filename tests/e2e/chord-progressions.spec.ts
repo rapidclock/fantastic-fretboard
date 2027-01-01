@@ -108,6 +108,20 @@ test('a key that was chosen by hand stays through several steps back, and after 
   expect(await onlineChoices(uid)).toMatchObject({ 'progressions.key': 7 });
 });
 
+test('takes a held arrow key on the keys', async ({ page }) => {
+  await open(page, '#I-vi-IV-V');
+  await page.evaluate(() => {
+    const real = history.replaceState.bind(history);
+    Object.assign(window, { writes: 0 });
+    history.replaceState = (...args) => { (window as unknown as { writes: number }).writes++; real(...args); };
+    const [c, e] = ['0', '4'].map((value) => document.querySelector<HTMLInputElement>(`.keys input[value="${value}"]`)!);
+    for (let i = 0; i < 60; i++) { c.click(); e.click(); }
+  });
+  await expect(cells(page)).toHaveText(['E', 'C♯m', 'A', 'B']);
+  await expect.poll(() => page.evaluate(() => history.state.home)).toBe(4);
+  expect(await page.evaluate(() => (window as unknown as { writes: number }).writes)).toBeLessThan(40); // Safari takes 100 in ten seconds
+});
+
 test('an address that names no progression does no harm', async ({ page, isMobile }) => {
   await open(page, '#%');
   await expect(page.locator('.list li').first()).toBeVisible();
@@ -221,7 +235,7 @@ test('plays the loop and shows where it is', async ({ page }) => {
   await open(page, '#I-IV');
   await key(page, 'E');
   await page.getByRole('slider', { name: 'Tempo' }).fill('200');
-  await expect(page.locator('.tempo output')).toHaveText('200 bpm');
+  await expect(page.locator('.detail .tempo output')).toHaveText('200 bpm');
   await button(page, 'Play').click();
   await expect(button(page, 'Stop')).not.toHaveAttribute('aria-pressed'); // the word says it
   await expect(button(page, 'Stop').locator('.stop')).toBeVisible();
@@ -326,7 +340,7 @@ test('keeps the tempo', async ({ page }) => {
   await page.getByRole('slider', { name: 'Tempo' }).fill('145');
   await expect.poll(() => onlineChoices(uid)).toMatchObject({ 'progressions.tempo': 145 });
   await page.reload();
-  await expect(page.locator('.tempo output')).toHaveText('145 bpm');
+  await expect(page.locator('.detail .tempo output')).toHaveText('145 bpm');
   await expect(page.getByRole('slider', { name: 'Tempo' })).toHaveValue('145');
 });
 

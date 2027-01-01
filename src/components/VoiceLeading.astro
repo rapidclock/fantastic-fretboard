@@ -1,0 +1,204 @@
+---
+/** The voice leading of a progression. It takes the place of the Chord Progressions page, and a tile there opens it. Runs with src/lib/voice-leading/view.ts. */
+import { TEMPO } from '../lib/progressions/player';
+import { STRING_NAMES } from '../lib/theory';
+---
+<div id="voice-leading" class="page vl" hidden>
+  <div class="wrap">
+    <h1 class="sr-only" tabindex="-1">Voice leading: <span data-part="title"></span></h1>
+    <div class="vl-top">
+      <button class="vl-back" type="button" data-do="leave"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.5 1.5 2 6l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>Chord Progressions</button>
+      <p class="vl-legend" aria-hidden="true">
+        <span><svg viewBox="0 0 26 12"><path class="stays" d="M2 6h22" /></svg>Stays</span>
+        <span><svg viewBox="0 0 26 12"><path class="moves" d="M2 6h15" /><path class="tip" d="M25 6 14 11.5v-11z" /></svg>Moves</span>
+      </p>
+    </div>
+    <div class="vl-box" data-part="scroller">
+      <div class="heads" data-part="heads" role="group" aria-label="Chords"></div>
+      <svg class="board" data-part="board" aria-hidden="true"></svg>
+    </div>
+    <div class="vl-row">
+      <button class="btn go" type="button" data-do="play" data-part="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span>Play</span></button>
+      <label class="toggle"><input type="checkbox" role="switch" data-part="on" checked /><span class="track"></span>Voice leading</label>
+      <label class="tempo"><span class="sr-only">Tempo</span><input type="range" min={TEMPO.least} max={TEMPO.most} step={TEMPO.step} value={TEMPO.usual} data-part="tempo" /><output data-part="bpm"></output></label>
+      <svg id="vl-neck" class="neck" data-part="neck" role="img" aria-label="The chord on the neck"></svg>
+      <label class="pick"><span>Key</span><select data-part="key"></select></label>
+      <div class="pick strings" role="group" aria-labelledby="vl-strings">
+        <span id="vl-strings">Strings</span>
+        <fieldset class="modes" data-part="count">
+          <legend class="sr-only">How many</legend>
+          <i class="pill"></i>
+          {[3, 4].map((count) => <label><input type="radio" name="vl-count" value={count} /><span>{count}</span></label>)}
+        </fieldset>
+        <div class="six" data-part="six"><input type="range" min="0" max="3" step="1" aria-label="Which strings" /><i class="pill"></i>{STRING_NAMES.map((name) => <b aria-hidden="true">{name.at(-1)}</b>)}</div>
+      </div>
+      <fieldset class="modes places" data-part="places"></fieldset>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  /* The way in: a tile after the shapes of a progression */
+  .page .roots + .shapes { margin-top: 8px; }
+  .page .lead-in button { display: grid; gap: 9px; width: 100%; padding: 7px 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+  .page .lead-in b { font: 750 var(--t-0) / 1.545 var(--text); white-space: nowrap; text-decoration: underline 1px var(--strong-line); text-underline-offset: 0.2em; }
+  .page .lead-in button:hover b { text-decoration-color: currentColor; }
+  .page .lead-in svg { display: block; width: 100%; overflow: visible; }
+  .lead-in circle { fill: var(--dot); }
+  .lead-in rect { fill: var(--root); stroke: var(--dot); stroke-width: 1.3; }
+  .lead-in .stays { stroke: var(--dot); stroke-width: 3; }
+  .lead-in .moves { stroke: var(--accent-line); stroke-width: 2; }
+  .lead-in .tip { fill: var(--accent-line); }
+
+  .page.vl { padding-block: 10px clamp(20px, 3vw, 40px); }
+  .vl .wrap { max-width: 1180px; }
+  .vl-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; }
+  .vl-back { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 10px 0 0; border: 0; background: none; color: var(--soft); font: 600 var(--t-s) / 1.2 var(--text); white-space: nowrap; cursor: pointer; }
+  .vl-back:hover { color: var(--ink); }
+  .vl-back svg { width: 8px; height: 12px; }
+  .vl-legend { display: flex; gap: 18px; color: var(--soft); font-size: var(--t-s); }
+  .vl-legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .vl-legend svg { width: 26px; height: 12px; }
+  .vl-legend .stays { stroke: var(--dot); stroke-width: 7; opacity: 0.5; }
+  .vl-legend .moves { stroke: var(--accent-line); stroke-width: 3; stroke-linecap: round; }
+  .vl-legend .tip { fill: var(--accent-line); }
+
+  /* The chords: the same cells as on the page. The one on the neck has an outline, and the one that sounds is yellow */
+  .vl-box { padding: 8px; margin: 0 -8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .vl-box::-webkit-scrollbar { display: none; }
+  .vl .heads { display: grid; }
+  .vl .heads .cell { width: auto; height: auto; min-height: 66px; padding: 6px 2px 9px; font-size: clamp(1.125rem, 1.9vw, 1.5rem); font-weight: 800; font-stretch: 100%; cursor: pointer; touch-action: manipulation; }
+  .vl .heads .cell > span:last-child { display: grid; justify-items: center; gap: 6px; }
+  .vl .heads .cell i { font: 600 0.9375rem / 1 var(--text); opacity: 0.82; }
+  .vl .heads .cell i small { font-size: 0.8em; }
+  .vl .heads .cell svg { display: block; width: 15px; height: 15px; }
+  .vl .heads .again { color: var(--soft); }
+  .vl .heads .again::before { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .vl .heads .again::after { display: none; }
+  .vl .heads .cell:focus-visible { z-index: 1; }
+  .vl .heads .is-here::before { background: var(--raised); }
+  .vl .heads :is(.is-here, .is-over)::before { box-shadow: inset 0 0 0 2px var(--accent-line); }
+  @media (hover: hover) { .vl .heads .cell:hover::before { box-shadow: inset 0 0 0 2px var(--accent-line); } }
+  .vl .heads .cell.is-on { color: var(--on-accent); }
+  .vl .heads .cell.is-on::before { background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
+
+  /* The notes below them, and on the neck */
+  .vl .board { display: block; cursor: pointer; touch-action: manipulation; }
+  .vl-now { fill: var(--page-2); transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.24s; }
+  .vl-link path { fill: none; }
+  .vl-link.stays path { stroke: var(--dot); stroke-width: 9; opacity: 0.5; }
+  .vl-link.moves path { stroke: var(--accent-line); stroke-width: 3.5; stroke-linecap: round; }
+  .vl-link.moves .tip { fill: var(--accent-line); stroke: none; }
+  .vl-note .nk-dot { transition: rx 0.24s; }
+  .vl-note.gone { visibility: hidden; }
+  /* the voice that only four strings have comes in and goes */
+  .vl .board :is(.vl-note, .vl-link), .vl .neck .vl-note:not(.nk-ghost, .nk-ghost-root) { transition: opacity 0.3s; }
+  .vl .spare { opacity: 0; }
+  .vl-shade { fill: var(--page); opacity: 0.5; }
+  .vl .neck .nk-dim { opacity: 0.3; }
+
+  .vl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 12px; reading-flow: flex-visual; }
+  .vl-row .neck { flex: 1 0 100%; }
+  .vl-row .toggle { white-space: nowrap; }
+  .vl-row .is-idle { visibility: hidden; } /* it keeps its room, so that nothing moves */
+  .page.vl .tempo { flex: 0 1 220px; margin-left: auto; }
+  .page.vl .tempo output { min-width: 7ch; text-align: right; white-space: nowrap; }
+  .vl .pick { display: inline-flex; align-items: center; gap: 10px; font-size: var(--t-s); font-weight: 600; }
+  .vl .pick select { width: 8.375rem; min-height: 44px; font-size: var(--t-0); white-space: nowrap; }
+
+  /* What is chosen lies on a pill that slides */
+  .vl :is(.modes, .six) { position: relative; }
+  .vl .pill { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 6px; background: var(--ink); transition: translate 0.26s cubic-bezier(0.3, 0.8, 0.3, 1), width 0.26s cubic-bezier(0.3, 0.8, 0.3, 1); }
+  .vl .modes input { z-index: 1; }
+  .vl .modes span { min-height: 36px; padding: 4px 13px; font-size: var(--t-s); }
+  .vl .modes span, .vl .six b { position: relative; transition: color 0.2s; }
+  .vl .modes input:checked + span { background: none; }
+  .vl .at-once :is(.pill, span, b) { transition: none; }
+  .vl .places { min-width: 204px; margin-left: auto; transition: opacity 0.2s; }
+  .vl .modes:has(:disabled:checked) { opacity: 0.4; }
+  .vl .modes :disabled { cursor: default; }
+
+  /* The six strings, with the pill on those that play */
+  .vl .strings { flex-wrap: wrap; gap: 8px; }
+  .vl .strings > span { margin-right: 2px; }
+  .vl .strings .modes span { width: 38px; padding-inline: 0; }
+  .vl .six { --cell: 31px; display: inline-flex; padding: 4px; border-radius: 9px; background: var(--page-2); cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .vl .six b { display: grid; place-items: center; width: var(--cell); min-height: 36px; color: var(--soft); font-weight: 600; }
+  .vl .six b:hover { color: var(--ink); }
+  .vl .six .is-off { opacity: 0.4; }
+  .vl .six .is-in { color: var(--page); cursor: grab; }
+  .vl .six .pill { left: 4px; width: calc(var(--count) * var(--cell)); translate: calc(var(--at) * var(--cell)) 0; }
+  .vl .six input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+  .vl .six:not(.is-pressed):has(:focus-visible) { outline: 3px solid var(--accent-line); outline-offset: 2px; }
+  .vl .is-dragged, .vl .is-dragged b { cursor: grabbing; }
+  .vl .is-dragged .pill { transition: none; }
+
+  /* The open list of keys has the look of the site where a browser can do that, and its own look elsewhere */
+  @supports (appearance: base-select) {
+    @media not (forced-colors: active) {
+      .vl select, .vl select::picker(select) { appearance: base-select; }
+      .vl select::picker-icon { display: none; }
+      .vl select:open { border-color: var(--ink); }
+      .vl select::picker(select) {
+        box-sizing: content-box; width: 200px; margin-block: 6px; padding: 3px; border: 1.5px solid var(--strong-line); border-radius: 10px;
+        background: var(--raised); color: var(--ink); box-shadow: 0 12px 32px light-dark(#0e272238, #00000080);
+      }
+      /* twelve keys at a glance. They float, because a grid would show while the list is closed */
+      .vl option { float: left; justify-content: center; width: 48px; min-height: 44px; margin: 1px; padding: 0; border-radius: 6px; font: 600 var(--t-0) / 1.2 var(--text); cursor: pointer; }
+      .vl option span, .vl option::checkmark { display: none; }
+      .vl option:hover { background: var(--page-2); }
+      .vl option:checked { background: var(--ink); color: var(--page); }
+      .vl option:focus-visible { outline: 3px solid var(--accent-line); outline-offset: -3px; }
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) { .vl select::picker(select) { animation: open-keys 0.14s ease-out; } }
+  @keyframes open-keys { from { opacity: 0; translate: 0 6px; } }
+
+  @media (prefers-reduced-motion: reduce) { .vl :is(.pill, .modes span, .six b, .vl-now, .vl-note, .vl-link, .nk-dot) { transition: none; } }
+  @media (forced-colors: active) {
+    .vl .heads .cell::before { outline: 1px solid CanvasText; }
+    .vl .heads .is-here::before, .vl .six .pill { outline: 3px solid Highlight; }
+    .page.vl .pick select { padding-inline: 10px 4px; } /* the browser's own arrow has its own room */
+  }
+
+  /* Where the choices need a second line, the tempo goes beside the place on the neck, and on a phone to a line of its own */
+  @media (max-width: 860px) { .vl-row { column-gap: 14px; } }
+  @media (max-width: 817px) {
+    .vl-row .pick { order: 1; }
+    .vl .places { order: 2; margin-left: 0; }
+    .page.vl .tempo { order: 3; }
+  }
+  @media (max-width: 620px) {
+    .page.vl { padding-top: 2px; }
+    .vl .heads .cell { min-height: 58px; font-size: 1.0625rem; }
+    .vl-row { gap: 12px 18px; margin-top: 8px; }
+    .vl .pick { gap: 8px; }
+    .vl .pick select { width: 7.75rem; padding-inline: 12px 32px; background-position: right 12px center; }
+    .vl .places { min-width: 190px; } .vl .places span { padding-inline: 10px; }
+  }
+  @media (max-width: 571px) {
+    .vl-row .pick:not(.strings) { order: 2; }
+    .vl .places { margin-left: auto; }
+    .page.vl .tempo { flex: 1 1 100%; }
+  }
+  @media (max-width: 420px) {
+    .vl-legend { gap: 14px; } .vl-legend span { gap: 5px; } .vl-legend svg { width: 22px; }
+    .vl-row { column-gap: 12px; }
+    .vl .pick select { width: 7.375rem; padding-inline: 10px 28px; background-position: right 9px center; }
+    .vl .places { min-width: 180px; } .vl .places span { padding-inline: 8px; }
+  }
+  @media (max-width: 388px) {
+    .vl-back, .vl-legend { font-size: 0.8125rem; }
+    .vl-row { column-gap: 10px; }
+    .vl .pick { gap: 6px; }
+    .vl .pick select { width: 7rem; padding-inline: 9px 23px; background-position: right 7px center; }
+    .vl .places { min-width: 168px; } .vl .places span { padding-inline: 7px; }
+    .vl .strings .modes span { width: 33px; } .vl .six { --cell: 28px; }
+  }
+  @media (max-width: 359px) {
+    .vl-row { column-gap: 8px; } .vl-row .btn.go { min-width: 98px; }
+    .vl .pick { gap: 8px; }
+    .vl .pick > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .vl .places { min-width: 160px; } .vl .places span { padding-inline: 6px; }
+  }
+</style>
