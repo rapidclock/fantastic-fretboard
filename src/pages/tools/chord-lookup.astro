@@ -20,17 +20,18 @@ const families: [Family, string][] = [
 const roots = Array.from({ length: 12 }, (_, pitch) => [...rootNames(pitch)].sort((a) => (a.includes('♯') ? -1 : 1)));
 const neck = { marks: [], lastFret: SHAPE_FRETS };
 ---
-<LockedPage page={pageOf(tools, 'chord-lookup')} title="Chord Lookup: every common guitar chord, and what your chord is called | Fantastic Fretboard" description="A guitar chord chart for every key, with shapes, formulas and sound. Or put notes on the fretboard and find out what the chord is called. In limited release.">
+<LockedPage page={pageOf(tools, 'chord-lookup')} title="Chord Lookup: every common guitar chord, and what your chord is called | Fantastic Fretboard" description="A guitar chord chart for every key, with shapes, inversions, formulas and sound. Or put notes on the fretboard and find out what the chord is called. In limited release.">
   <div class="wrap bar">
     <h1 id="lookup-title" tabindex="-1">Chord Lookup</h1>
     <fieldset id="modes" class="modes">
       <legend class="sr-only">What to look up</legend>
       <label><input type="radio" name="mode" value="chart" checked /><span>Chord chart</span></label>
+      <label><input type="radio" name="mode" value="inversions" /><span>Inversions</span></label>
       <label><input type="radio" name="mode" value="reverse" /><span>Reverse lookup</span></label>
     </fieldset>
   </div>
 
-  <div id="chart" class="wrap chart">
+  <div id="chart" class="wrap chart" data-view="chart">
     <div class="pick">
       <fieldset id="roots" class="keys">
         <legend class="sr-only">Root</legend>
@@ -69,23 +70,27 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
     </div>
     <div class="shown">
       <div class="plank"><NeckBand id="chart-neck" label="The shape on the neck" options={neck} /></div>
-      <div class="tools">
-        <div id="stepper"></div>
-        <div class="doing">
-          <button id="strum" class="btn go" type="button">Strum</button>
-          <button id="favorite" class="btn" type="button" aria-pressed="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.7.7-4.2 4 1.1 5.7L10 14.7 4.9 17.5 6 11.8l-4.2-4 5.7-.7z" /></svg><span>Mark preferred shape</span></button>
+      <div class="controls">
+        <div class="tools">
+          <div id="stepper"></div>
+          <div class="doing">
+            <button id="strum" class="btn go" type="button">Strum</button>
+            <button id="favorite" class="btn" type="button" aria-pressed="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.7.7-4.2 4 1.1 5.7L10 14.7 4.9 17.5 6 11.8l-4.2-4 5.7-.7z" /></svg><span>Mark preferred shape</span></button>
+            <button id="play-all" class="btn" type="button" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3.5 1.8v12.4L14 8z" /><path class="stop" d="M3 3h10v10H3z" /></svg><span>Play all</span></button>
+          </div>
+        </div>
+        <div class="looks">
+          <fieldset id="labels" class="modes">
+            <legend class="sr-only">What the dots say</legend>
+            <label><input type="radio" name="labels" value="fingers" checked /><span>Fingers</span></label>
+            <label><input type="radio" name="labels" value="degrees" /><span>Degrees</span></label>
+            <label><input type="radio" name="labels" value="notes" /><span>Notes</span></label>
+          </fieldset>
+          <label class="toggle wide-only"><input type="checkbox" id="everywhere" role="switch" /><span class="track" aria-hidden="true"></span>Every note of the chord</label>
         </div>
       </div>
-      <div class="looks">
-        <fieldset id="labels" class="modes">
-          <legend class="sr-only">What the dots say</legend>
-          <label><input type="radio" name="labels" value="fingers" checked /><span>Fingers</span></label>
-          <label><input type="radio" name="labels" value="degrees" /><span>Degrees</span></label>
-          <label><input type="radio" name="labels" value="notes" /><span>Notes</span></label>
-        </fieldset>
-        <label class="toggle wide-only"><input type="checkbox" id="everywhere" role="switch" /><span class="track" aria-hidden="true"></span>Every note of the chord</label>
-      </div>
       <div id="shapes"></div>
+      <div id="inversions" hidden></div>
     </div>
   </div>
 
@@ -158,6 +163,8 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   #bass label span { display: grid; place-items: center; min-height: 38px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; }
   #bass .in span { background: var(--page-2); box-shadow: none; }
   #bass input:disabled + span { opacity: 0.4; } #bass input:disabled { cursor: default; }
+  #bass label span:has(small) { align-content: center; line-height: 1.1; }
+  #bass :global(small) { margin-top: 1px; font-size: 0.6875rem; line-height: 1; color: var(--soft); } #bass input:checked + span :global(small) { color: inherit; }
 
   /* its name and formula */
   .head { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px 40px; } .head:global(.beside) { flex-direction: row; }
@@ -185,6 +192,8 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   #favorite path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
   #favorite[aria-pressed='true'] path { fill: var(--accent); stroke: light-dark(var(--accent-edge), var(--accent)); }
   .looks { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 26px; margin-top: 10px; }
+  #play-all { min-width: 128px; } /* it says "Stop" while it plays, and nothing beside it may move then */
+  #play-all path { fill: currentColor; } #play-all:not(:global(.is-playing)) .stop, #play-all:global(.is-playing) .play { display: none; }
 
   #shapes { display: flex; flex-wrap: wrap; gap: 26px clamp(28px, 3.4vw, 56px); margin-top: clamp(20px, 1.9vw, 28px); }
   #shapes :global(h3) { font: 600 var(--t-0) / 1.3 var(--text); margin-bottom: 10px; }
@@ -195,6 +204,33 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   #shapes :global(.cap) { display: grid; justify-items: center; padding-top: 8px; font-size: 0.875rem; line-height: 1.3; }
   #shapes :global(.cap b) { font-weight: 650; white-space: nowrap; } #shapes :global(.cap i) { font-style: normal; color: var(--soft); }
   #shapes :global(.star) { width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; fill: var(--accent); stroke: var(--accent-edge); stroke-width: 1.6; overflow: visible; }
+
+  /* the inversions: one section for each, and a drawing for each set of strings. As many side by side as leave their letters readable, which goes by the kind of chord and the room */
+  .shown { container-type: inline-size; }
+  #inversions { --per: 1; --across: 2; display: grid; grid-template-columns: repeat(var(--per), minmax(0, 1fr)); gap: 6px; margin: clamp(12px, 1.2vw, 18px) -10px 0; }
+  @container (min-width: 312px) { #inversions:not([data-notes='3']) { --across: 3; } }
+  @container (min-width: 416px) { #inversions[data-notes='3'] { --across: 4; } }
+  @container (min-width: 767px) { #inversions { --per: 2; } }
+  @container (min-width: 789px) { #inversions[data-notes='3'] { --per: 3; --across: 2; } }
+  @container (min-width: 1163px) { #inversions[data-notes='5'] { --per: 3; } }
+  /* headings in one line share their height, so that the drawings below them stay level */
+  #inversions :global(.turn) { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: 0; min-width: 0; padding: 11px 8px 8px; border-radius: 12px; }
+  #inversions :global(.turn.on) { background: var(--page-2); }
+  #inversions :global(h3) { display: flex; flex-wrap: wrap; align-content: start; gap: 0 8px; margin: 0 0 8px 4px; font: 650 var(--t-0) / 1.25 var(--text); letter-spacing: 0; white-space: nowrap; } #inversions :global(h3 span) { font-weight: 500; color: var(--soft); }
+  #inversions :global(.minis) { --most: 161px; display: grid; grid-template-columns: repeat(var(--across), minmax(0, var(--most))); align-items: start; gap: 2px clamp(0px, (100% - var(--across) * var(--most)) / (var(--across) - 1), 24px); }
+  #inversions :global(.mini) { padding: 5px 3px 4px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+  #inversions :global(.mini:hover) { background: var(--raised); }
+  #inversions :global(.mini[aria-pressed='true']) { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent-line); }
+  /* no long button here, so the sound has room beside the arrows for longer */
+  @container (min-width: 520px) { [data-view='inversions'] :global(.chord-card) { flex-basis: 0; } [data-view='inversions'] .doing { flex-basis: auto; margin: 0; } }
+  [data-view='inversions'] :global(.cc-place) { font-size: inherit; line-height: 1.25; } [data-view='inversions'] :global(.cc-count) { display: block; margin: 0; }
+  @container (min-width: 520px) and (max-width: 619px) { [data-view='inversions'] :global(.cc-place) { font-size: 0.9375rem; } [data-view='inversions'] .doing { margin-left: -12px; } }
+  /* where there is room, the arrows, what the dots say and the sound are in one row */
+  @container (min-width: 841px) {
+    [data-view='inversions'] .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 20px; padding-top: 10px; }
+    [data-view='inversions'] .tools { display: contents; container-type: normal; } [data-view='inversions'] .looks { order: 1; margin: 0; } [data-view='inversions'] .doing { order: 2; }
+    #inversions { margin-top: 16px; }
+  }
 
   /* the other way round */
   .band { width: 100%; margin-inline: auto; }
@@ -231,7 +267,8 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   @media (max-width: 359px) { .kinds span { font-size: 0.75rem; } }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .bar .modes { display: grid; width: 100%; grid-auto-columns: 1fr; }
+    .bar .modes { display: grid; width: 100%; grid-auto-columns: auto; } .bar .modes span { padding-inline: 8px; font-size: 0.9375rem; white-space: normal; line-height: 1.15; text-align: center; }
+    @media (max-width: 359px) { .bar .modes span { padding-inline: 4px; } }
     .chart { padding-top: 12px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
     .chart .keys, #bass { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .fold summary { padding-inline: 12px; } #bass-fold summary { white-space: nowrap; }
@@ -287,7 +324,22 @@ const neck = { marks: [], lastFret: SHAPE_FRETS };
   .cb-open.cb-ghost :is(circle, rect) { fill: none; } .cb-open.cb-ghost text { fill: var(--ink); }
   .picking .cb-dot.cb-ghost.chosen :is(circle, rect) { stroke-dasharray: 3.4 2.6; stroke-width: 3; }
 
+  /* the inversions of a chord on its neck: see src/lib/chord-lookup/rungs.ts */
+  .rung { fill: var(--dot); stroke: var(--dot); stroke-linejoin: round; opacity: 0.13; cursor: pointer; } .rung.near { opacity: 0.24; } .rung.on { opacity: 0.34; }
+  .rung-name { cursor: pointer; } .rung-name rect { fill: var(--page); opacity: 0.84; } .rung-name text { fill: var(--ink); font: 600 13.5px var(--text); }
+  .rung-name.near rect { opacity: 1; stroke: var(--strong-line); stroke-width: 1.5; } .rung-name.on rect { fill: var(--dot); opacity: 1; stroke: none; } .rung-name.on text { fill: var(--on-dot); font-weight: 700; }
+  @media (forced-colors: none) { .has-rungs .nk-mark.nk-interval .nk-dot { stroke: var(--dot); stroke-width: 2.5; } }
+  /* and in the small drawings, where the lowest note has the color of its interval */
+  .cb-idle { opacity: 0.3; } .mini .cb-number { font-stretch: 78%; }
+  @media (forced-colors: none) {
+    .cb-low circle { fill: var(--c); stroke: var(--c); } .cb-low text { fill: var(--on-c); }
+    .cb-low.alt circle { fill: var(--s); stroke-width: 2.4; } .cb-low.alt text { fill: var(--on-s); }
+    .cb-dot.cb-low.cb-open circle { fill: none; stroke-width: 2.4; } .cb-dot.cb-low.cb-open text { fill: var(--ink); }
+  }
+
   @media (forced-colors: active) {
+    .rung-name rect { fill: Canvas; opacity: 1; stroke: CanvasText; } .rung-name.on rect { fill: Highlight; } .rung-name.on text { fill: HighlightText; }
+    .mini[aria-pressed='true'] { outline: 3px solid Highlight; }
     .tone { border: 1px solid CanvasText; } .tone.root { border-width: 3px; } .tone.out { border-style: dashed; } .tone.chosen { outline-color: Highlight; }
     .cb-dot.cb-ghost :is(circle, rect) { fill: Canvas; stroke: CanvasText; } .cb-dot.cb-ghost.cb-ghost text { fill: CanvasText; }
   }

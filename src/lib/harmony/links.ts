@@ -9,8 +9,10 @@ const PAGE = '/tools/chord-lookup/';
 const plain = (note: NoteName): string => note.replace(/[♭♯𝄪]/gu, (s) => PLAIN[s]);
 const signed = (letter: string, sign: string): NoteName => letter + ({ b: '♭', bb: '♭♭', s: '♯', ss: '𝄪' }[sign] ?? '');
 
-/** "#chord=Cs-m7" for C♯m7, "#chord=D-maj-Fs" for D/F♯. */
-export const chordHash = (c: Pick<Chord, 'root' | 'type' | 'bass'>): string => `#chord=${plain(c.root)}-${c.type.id}${c.bass ? `-${plain(c.bass.note)}` : ''}`;
+/** What addresses call the two ways to look at a chord. */
+export type ChordView = 'chord' | 'inversions';
+/** "#chord=Cs-m7" for C♯m7, "#chord=D-maj-Fs" for D/F♯, "#inversions=D-maj-Fs" for the same among its inversions. */
+export const chordHash = (c: Pick<Chord, 'root' | 'type' | 'bass'>, view: ChordView = 'chord'): string => `#${view}=${plain(c.root)}-${c.type.id}${c.bass ? `-${plain(c.bass.note)}` : ''}`;
 export const chordLink = (c: Pick<Chord, 'root' | 'type' | 'bass'>): string => to(PAGE) + chordHash(c);
 /** "#notes=x-3-2-0-1-0". */
 export const notesHash = (frets: Frets): string => `#notes=${frets.map((f) => f ?? 'x').join('-')}`;
@@ -23,9 +25,9 @@ function chordFrom(root: NoteName, type: ChordType): Chord {
     return chordOn(pitchOf(root), type);
   }
 }
-export function chordFromHash(hash: string): Chord | null {
-  const [, letter, sign, id, low, lowSign] = /^#chord=([A-G])(bb?|ss?|)-(\w+)(?:-([A-G])(bb?|ss?|))?$/.exec(hash) ?? [];
-  if (!letter) return null;
+export function chordFromHash(hash: string, view: ChordView = 'chord'): Chord | null {
+  const [, name, letter, sign, id, low, lowSign] = /^#(chord|inversions)=([A-G])(bb?|ss?|)-(\w+)(?:-([A-G])(bb?|ss?|))?$/.exec(hash) ?? [];
+  if (name !== view) return null;
   try {
     const c = chordFrom(signed(letter, sign), chordType(id));
     return low ? over(c, pitchOf(signed(low, lowSign))) : c;

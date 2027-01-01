@@ -47,4 +47,5 @@
   .pair { stroke: Highlight; } .pair .tip { fill: Highlight; }
   .iv { border: 2px solid CanvasText; } .iv.i1 { border-width: 4px; }
   .iv-full { stop-color: CanvasText; } .iv-soft { stop-color: Canvas; }
+  .nk-interval.nk-mark .nk-dot { fill: Canvas; stroke: CanvasText; } .nk-interval.nk-mark text { fill: CanvasText; }
 }

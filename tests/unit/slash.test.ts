@@ -133,7 +133,7 @@ it('does not show a stretch before an easy shape', () => {
 
 describe('fingers', () => {
   it.each([
-    ['133211', '134211'], ['x35553', 'x12341'], ['x32010', 'x32010'], ['022100', '023100'], ['x24432', 'x13421'], ['xx0232', 'xx0132'], ['000000', '000000'], ['x5555x', 'x1111x'],
+    ['133211', '134211'], ['x35553', 'x12341'], ['x32010', 'x32010'], ['022100', '023100'], ['x24432', 'x13421'], ['xx0232', 'xx0132'], ['000000', '000000'], ['x5555x', 'x1111x'], ['x45555', 'x13333'], ['435555', '213333'],
   ])('hold %s with %s', (frets, fingers) => expect(line(fingering([...frets].map((f) => (f === 'x' ? null : Number(f))))!.fingers)).toBe(fingers));
   it('do not reach over six frets', () => expect(fingering([1, null, 6, null, null, null])).toBeNull());
 });

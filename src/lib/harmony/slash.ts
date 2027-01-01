@@ -71,7 +71,7 @@ export function fingering(frets: Frets): { fingers: Fingers; cost: number } | nu
       cost += (g === 1 ? 0.5 : g === 2 ? 1.5 : held.length === 2 ? 1 : 1.6) + (frets.includes(0) ? 0.4 : 0); // among open strings, single fingers are cleaner
       for (let s = from; s <= to; s++) if (frets[s] == null) cost += 0.8; // it has to be kept quiet
       // only the index finger can lie across strings that other fingers press higher up
-      if (g > 1 && (to - from + 1 > held.length || held.length > 3)) cost = Infinity;
+      if (g > 1 && (to - from + 1 > held.length || held.length > (g === 3 ? 4 : 3))) cost = Infinity;
     });
     // how far fingers next to each other have to spread. Lower on the neck the frets are wider
     const at = by.map((held) => held[0]?.f);
@@ -89,7 +89,7 @@ export function fingering(frets: Frets): { fingers: Fingers; cost: number } | nu
       before = i;
     });
     if (spots[spots.length - 1].f - low === 3) cost += low < 5 ? 1 : 0.8; // a finger's reach beyond three frets
-    least = Math.min(least, cost);
+    if (by[2].length < 4) least = Math.min(least, cost); // the ring finger across four strings is usual, as in an A6, but makes no shape easier to choose
     if (cost + odd < (best?.cost ?? Infinity)) best = { cost: cost + odd, fingers: frets.map((f, s) => (f == null ? null : f ? used[spots.findIndex((p) => p.s === s)] : 0)) };
   }
   (function give(i: number, from: number) {
