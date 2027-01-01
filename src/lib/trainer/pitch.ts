@@ -72,8 +72,14 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
   for (const track of stream.getTracks()) track.addEventListener('ended', onEnd); // not sent for our own stop()
   const analyser = context.createAnalyser();
   analyser.fftSize = 4096;
-  const source = context.createMediaStreamSource(stream);
-  source.connect(analyser);
+  let source: MediaStreamAudioSourceNode;
+  try {
+    source = context.createMediaStreamSource(stream);
+    source.connect(analyser);
+  } catch (e) {
+    for (const track of stream.getTracks()) track.stop(); // or it stays on, and the page says that it can't be used
+    throw e;
+  }
   const buffer = new Float32Array(4096);
   let follower = new NoteFollower();
   const timer = setInterval(() => {

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { accountButton, approve, DELETED, deleteAccount, googleWindow, logOut, newEmail, onlineProgress, openTrainer, practiceFrom, saved, signInAs, startDeleting, unapprove } from './pretend';
+import { accountButton, approve, DELETED, deleteAccount, googleWindow, inside, logOut, newEmail, onlineProgress, openTrainer, practiceFrom, saved, signInAs, startDeleting, unapprove } from './pretend';
 
 const OPEN = 'tools/guitar-fretboard/';
 const PICTURE = 'https://lh3.googleusercontent.com/a/sam=s96-c';
@@ -165,12 +165,18 @@ test('a long address breaks where it is easy to read, and fits a narrow phone', 
 });
 
 test('shows the first letter when there is no picture or it does not load', async ({ page }) => {
-  await pictures(page, false);
+  const asked = await pictures(page, false);
   const email = newEmail();
   await approve(email);
   await logIn(page, email, { name: 'émile Rivera', picture: PICTURE });
   await expect(face(page).locator('img')).toBeHidden();
   await expect(face(page)).toHaveText('É');
+  asked.length = 0;
+  await page.goto('tools/fretboard-trainer/');
+  await inside(page).waitFor();
+  await expect(face(page)).toHaveText('É');
+  expect(asked.length).toBeLessThanOrEqual(3); // one for each place that shows it, and no second try
+  await page.goto(OPEN);
   await logOut(page);
   await expect(logInButton(page)).toBeVisible();
   await logIn(page, newEmail(), { name: 'Zoe Hart' });

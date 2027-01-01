@@ -37,6 +37,11 @@ export function openGate(page: LockedPage): void {
     $('gate-note').textContent = words;
   };
   let slow: ReturnType<typeof setTimeout> | undefined;
+  /** Says why someone was signed out. Before the page loads again, that waits for the next time. */
+  const sayGoodbye = () => {
+    const words = isWindowReady ? takeFarewell() : '';
+    if (words) tell(words);
+  };
   function show(door: Door) {
     clearTimeout(slow);
     tell('');
@@ -62,10 +67,11 @@ export function openGate(page: LockedPage): void {
         for (const e of document.querySelectorAll('.gate-email')) e.textContent = account.email;
         return show('denied');
       }
+      refused = null;
       writeNote(account, true);
       open = await page.load(account);
     } catch (e) {
-      if (e instanceof AccountGone) return isWindowReady ? tell(takeFarewell()) : undefined; // else the page loads again
+      if (e instanceof AccountGone) return sayGoodbye();
       if (mine !== visit) return;
       const anyway = codeOf(e) === 'permission-denied' ? null : page.loadHere?.(account);
       if (!anyway) {
@@ -79,7 +85,7 @@ export function openGate(page: LockedPage): void {
       }
       open = await anyway;
     }
-    if (mine !== visit) return;
+    if (mine !== visit) return current ? undefined : sayGoodbye();
 
     clearTimeout(slow);
     inside = account;
@@ -87,7 +93,6 @@ export function openGate(page: LockedPage): void {
     $('gate').hidden = true;
     $('inside').hidden = false;
     setInside(open() ?? {});
-    void import('./session').catch(() => {}); // for the menu, which then can log out without a connection too
     if (hadFocus) document.querySelector<HTMLElement>('#inside > :not([hidden]) h1')?.focus({ preventScroll: true });
   }
 
@@ -118,6 +123,7 @@ export function openGate(page: LockedPage): void {
       return;
     }
     if (refused && account && account.uid !== refused.uid) forgetAll(refused);
+    if (!account) refused = null; // logging out has dealt with it
     writeNote(account);
     if (account) return void enter(account);
     visit++;
@@ -126,4 +132,5 @@ export function openGate(page: LockedPage): void {
     tell(takeFarewell());
   });
   show('checking');
+  void import('./session').catch(() => {}); // for the menu, which then can log out without a connection too
 }

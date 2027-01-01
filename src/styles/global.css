@@ -101,7 +101,7 @@ body {
 }
 main { flex: 1; }
 [hidden] { display: none !important; }
-@supports not selector(:popover-open) { [popover] { display: none; } } /* Safari before 17 would leave it lying open */
+@supports not selector(:popover-open) { .ask, [popover] { display: none; } } /* Safari before 17 would leave the card of a question mark lying open */
 
 h1, h2, h3 {
   font-family: var(--display);
@@ -145,7 +145,7 @@ label:has(:focus-visible) { z-index: 1; }
 .btn:hover { border-color: var(--ink); background: var(--raised); }
 .btn:active { translate: 0 1px; }
 .btn.go { background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); color: var(--on-accent); }
-.btn.go:hover { background: color-mix(in oklab, var(--accent), var(--ink) 14%); border-color: var(--accent-edge); }
+.btn.go:hover { background: light-dark(#daa934, #fdc168); border-color: var(--accent-edge); }
 .btn:disabled { opacity: 0.55; cursor: default; }
 /* Play and Stop are one button, as wide for both. Its sign says what a press does. */
 .btn:has(> svg > .stop) { min-width: 112px; }
@@ -274,7 +274,7 @@ rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; } rec
 .chord-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 8px 4px; }
 .cc-step { width: 48px; padding: 0; }
 .cc-box { position: relative; width: 100%; max-width: 254px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-@media (hover: hover) { .cc-box:hover { border-radius: 9px; background: color-mix(in oklab, var(--ink), transparent 92%); } }
+@media (hover: hover) { .cc-box:hover { border-radius: 9px; background: light-dark(#0e272214, #e8f3ec14); } }
 .cc-place { grid-column: 1 / -1; text-align: center; font-weight: 600; }
 .cc-count { margin-left: 8px; font-weight: 400; color: var(--soft); white-space: nowrap; }
 
@@ -282,11 +282,11 @@ rect.nk-press:focus-visible { stroke: var(--accent-line); stroke-width: 4; } rec
 
 /* On paper: light, with the colors that show what is the root and what is chosen, and without the top bar and the footer. */
 @media print {
-  :root, :root[data-theme] { color-scheme: light; }
-  body { background: none; }
+  :root:is([data-theme], :not([data-theme])) { color-scheme: light; --page: #fff; --arrow: var(--arrow-dark); --arrow-on-ink: var(--arrow-light); }
   main { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body > :is(header, footer) { display: none !important; }
   h2, h3 { break-after: avoid; }
+  li, button, svg { break-inside: avoid; }
 }
 
 /* One digit of a number that changes while one looks at it: see src/lib/digits.ts */

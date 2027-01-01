@@ -89,7 +89,7 @@ const sounds = [
   .page .legend .out { background: var(--wood-2); border: 1.5px dashed var(--wood-edge); }
 
   /* A progression: as wide as it is long */
-  .page { --wood-edge: color-mix(in oklab, var(--ink), var(--wood-2) 25%); }
+  .page { --wood-edge: light-dark(#414939, #bebcb4); }
   .page .strip { display: flex; flex-wrap: wrap; gap: 0; width: 100%; font-family: var(--display); }
   .page .cell { flex: none; width: calc(100% * var(--u) / 48); min-width: 0; display: grid; place-content: center; justify-items: center; height: 40px; padding: 0 2px; border: 0; background: none; color: var(--ink); font: 750 1.0625rem / 1 var(--display); font-stretch: 94%; position: relative; isolation: isolate; white-space: nowrap; }
   .page .cell::before { content: ''; position: absolute; z-index: -1; inset: 1.5px; border-radius: 4px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }

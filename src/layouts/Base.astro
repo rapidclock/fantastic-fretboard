@@ -41,7 +41,7 @@ const card = new URL(to('/social-card.jpg'), Astro.site);
       // who is signed in: the script in AccountMenu.astro draws the rest
       try { const n = JSON.parse(localStorage.getItem(KEY)); if (n?.email) document.documentElement.setAttribute('data-known', ''); if (n?.approved === true) document.documentElement.setAttribute('data-inside', ''); } catch {}
     </script>
-    <noscript><style is:inline>#account-menu, .needs-script { display: none !important; }</style></noscript>
+    <noscript><style is:inline>#account-menu, .needs-script { display: none !important; } #gate { min-height: 0 !important; }</style></noscript>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

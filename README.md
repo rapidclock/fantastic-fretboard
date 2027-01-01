@@ -24,7 +24,7 @@ Pages with 🔒 are in a limited release: people sign in with Google, the owner 
 
 ## Work on it
 
-Needs Node 22 (22.23.4 or later), 24, or 26 and later.
+Needs Node 24 (24.12 or later), or 26 and later.
 
 ```sh
 npm install

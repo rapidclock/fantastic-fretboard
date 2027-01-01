@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { approve, deleteAccount, googleWindow, inside, logOut, newEmail, onlineProgress, openTrainer, practiceFrom, saved, setOnlineProgress, signInAs, startDeleting, unapprove } from './pretend';
 
 const TRAINER = 'tools/fretboard-trainer/';
@@ -271,6 +271,40 @@ test('"Use another account" leaves nothing of the first person behind', async ({
   await logOut(page);
   await expect(button(page, 'Sign in with Google')).toBeVisible();
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('fantastic-fretboard')))).toEqual([]);
+});
+
+test('a tab that turned someone away forgets them once they are on the list', async ({ page, context }) => {
+  const email = newEmail();
+  await page.goto(TRAINER);
+  await signInAs(page, email);
+  await expect(page.locator('.gate-email')).toHaveText(email);
+  await approve(email);
+  const other = await context.newPage();
+  await other.goto(TRAINER);
+  await inside(other).waitFor();
+  await learnFirst(other);
+  await other.route('http://127.0.0.1:8080/**', (r) => r.abort());
+  await logOut(other);
+  await expect(button(other, 'Sign in with Google')).toBeVisible({ timeout: 15_000 });
+  expect(await saved(page)).not.toBeNull(); // the only copy
+  await expect(button(page, 'Sign in with Google')).toBeVisible();
+  const next = newEmail();
+  await approve(next);
+  await signInAs(page, next);
+  await inside(page).waitFor();
+  expect(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.startsWith('fantastic-fretboard.trainer.') && v.includes('"0-0"')))).toBe(true);
+});
+
+test("on an iPhone, a page opens for someone who was in before without waiting for Google's window, and saves nothing", async ({ browser }) => {
+  const phone = await (await browser.newContext(devices['iPhone 15'])).newPage();
+  await openTrainer(phone);
+  const asked: string[] = [];
+  phone.on('request', (r) => asked.push(r.url()));
+  await phone.goto('theory/scales/');
+  await inside(phone).waitFor();
+  await phone.waitForLoadState('networkidle');
+  expect(asked.filter((url) => /apis\.google\.com|auth\/iframe|:commit/.test(url))).toEqual([]);
+  await phone.context().close();
 });
 
 test('signing out in one tab closes the trainer in the other', async ({ page, context }) => {

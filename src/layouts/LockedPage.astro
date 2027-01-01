@@ -16,6 +16,7 @@ if (!page.locked) throw new Error(`${page.name} isn’t marked as locked in src/
 <Base {title} {description} noindex>
   <div id="gate" class="wrap">
     <h1>{page.name}</h1>
+    <noscript><p>This page needs JavaScript. Turn it on in your browser and reload.</p></noscript>
     <div class="door needs-script">
       <div class="lock" aria-hidden="true"><Padlock size={132} /></div>
       <div>
@@ -44,8 +45,6 @@ if (!page.locked) throw new Error(`${page.name} isn’t marked as locked in src/
       </div>
     </div>
   </div>
-  <noscript><p class="wrap">This page needs JavaScript. Turn it on in your browser and reload.</p></noscript>
-
   <script is:inline>
     // While a new version is published, a script can be missing for a moment, and without it the page stays closed.
     // So wait until every script is there and load the page again: for 20 minutes, and three times at most.

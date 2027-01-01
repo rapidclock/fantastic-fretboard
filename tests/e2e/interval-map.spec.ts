@@ -419,7 +419,7 @@ for (const colorScheme of ['light', 'dark'] as const)
         expect(label.startsWith(`${wanted}, `), `"${label}" says ${wanted}`).toBe(true);
       }
       expect(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 160)).join(' | ')}`), view).toEqual([]);
-      for (const width of [320, 390, 634, 820, 1000, 1280, 2560]) {
+      for (const width of [320, 360, 390, 634, 820, 1000, 1280, 2560]) {
         await page.setViewportSize({ width, height: 800 });
         // two frames later everything that follows the width is drawn again
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -432,6 +432,13 @@ for (const colorScheme of ['light', 'dark'] as const)
           for (const text of document.querySelectorAll('#map-neck .nk-mark text')) {
             const [t, d] = [text.getBoundingClientRect(), text.parentElement!.querySelector('.nk-dot')!.getBoundingClientRect()];
             if (t.left < d.left || t.right > d.right) bad.push(`${text.textContent} sticks out`);
+          }
+          for (const word of document.querySelectorAll<HTMLElement>('#map-strip .cell :is(b, span, em)')) {
+            if (!word.checkVisibility() || word.classList.contains('sr-only')) continue;
+            const range = document.createRange();
+            range.selectNodeContents(word);
+            const [t, c] = [range.getBoundingClientRect(), word.closest('.cell')!.getBoundingClientRect()];
+            if (t.left < c.left + 4 || t.right > c.right - 4) bad.push(`${word.textContent} lies on the rim of its tile`);
           }
           return bad.slice(0, 5);
         });

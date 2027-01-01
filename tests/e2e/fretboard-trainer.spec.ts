@@ -480,6 +480,19 @@ test.describe('with a microphone', () => {
     await expect(page.locator('#tip')).toBeHidden();
   });
 
+  test('is turned off again when its sound cannot be used', async ({ page }) => {
+    await microphone(page, 'allow');
+    await use(page).click();
+    await pretend(page, (w) => {
+      w.decide();
+      AudioContext.prototype.createMediaStreamSource = () => {
+        throw new DOMException('another sample rate', 'NotSupportedError'); // as in Firefox
+      };
+    });
+    await expect(page.locator('#tip')).toContainText('The microphone can’t be used right now.');
+    expect(await live(page)).toEqual(['ended']);
+  });
+
   test('says what it heard when the note is wrong, and counts the answer as slow', async ({ page }) => {
     await microphone(page, 'allow');
     await use(page).click();

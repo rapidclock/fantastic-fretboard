@@ -40,20 +40,33 @@ const name = `theme-${place}`;
 <script>
   import { BARS } from '../lib/theme';
 
+  /** Base.astro reads this too, before the page is drawn. */
+  const KEY = 'fantastic-fretboard.theme';
+  const root = document.documentElement;
   const radios = [...document.querySelectorAll<HTMLInputElement>('.switch input')];
-  const show = (theme: string) => {
-    for (const r of radios) r.checked = r.value === theme;
+  const show = () => {
+    for (const r of radios) r.checked = r.value === (root.dataset.theme ?? 'auto');
   };
-  show(document.documentElement.dataset.theme ?? 'auto');
+  function change(theme: string | null) {
+    const chosen = theme === 'light' || theme === 'dark' ? theme : null;
+    if (chosen) root.dataset.theme = chosen;
+    else delete root.dataset.theme;
+    for (const [i, meta] of document.querySelectorAll<HTMLMetaElement>('[name="theme-color"]').entries()) meta.content = BARS[chosen ?? (i ? 'dark' : 'light')];
+    show();
+  }
+  show();
   for (const r of radios)
     r.addEventListener('change', () => {
-      show(r.value);
-      if (r.value === 'auto') delete document.documentElement.dataset.theme;
-      else document.documentElement.dataset.theme = r.value;
-      for (const [i, meta] of document.querySelectorAll<HTMLMetaElement>('[name="theme-color"]').entries()) meta.content = BARS[r.value === 'auto' ? (i ? 'dark' : 'light') : (r.value as 'light' | 'dark')];
+      change(r.value);
       try {
-        if (r.value === 'auto') localStorage.removeItem('fantastic-fretboard.theme');
-        else localStorage.setItem('fantastic-fretboard.theme', r.value);
+        if (r.value === 'auto') localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, r.value);
       } catch {}
     });
+  // it was changed on another page, before the Back button brought this one back
+  addEventListener('pageshow', (e) => {
+    try {
+      if (e.persisted) change(localStorage.getItem(KEY));
+    } catch {}
+  });
 </script>

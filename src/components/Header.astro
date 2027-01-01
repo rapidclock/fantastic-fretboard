@@ -48,6 +48,7 @@ const here = Astro.url.pathname;
   li a:hover { background: var(--page-2); }
   li a[aria-current] { border-color: var(--accent-line); background: var(--page-2); font-weight: 700; }
   li:last-child { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  @media (forced-colors: active) { summary:not(.here), li a:not([aria-current]) { border-color: Canvas; } }
   /* phones: the theme switch is in the footer, and the menus open under the whole bar. On their side, in two columns */
   @media (max-width: 640px) { .theme { display: none; } }
   @media (max-width: 640px), (max-height: 520px) { header { position: relative; } nav details { position: static; } ul { top: calc(100% - 6px); right: var(--gutter); } }

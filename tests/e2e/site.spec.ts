@@ -74,8 +74,8 @@ test('the built pages are sound, and phones and older browsers can draw them', a
     expect(html.split('</html>')[1].trim(), `${path} ends with the page`).toBe('');
     expect(html, `${path}: a picture needs an address`).not.toMatch(/<img(?![^>]*\ssrc=)/);
     const styles = [...html.matchAll(/<style[^>]*>([^]*?)<\/style>/g)].map((m) => m[1]).join('\n');
-    // Safari before 17.5 doesn't know it, and then a whole neck is a black box
-    expect(styles, path).not.toContain('light-dark(');
+    // Safari before 17.5 and 16.2 don't know these, and then a neck or a chord of the circle is a black box
+    expect(styles, path).not.toMatch(/light-dark\(|color-mix\(/);
     // a phone keeps the looks of a mouse over whatever was pressed last
     expect(withoutMouse(styles), path).not.toContain(':hover');
   }
@@ -125,6 +125,14 @@ test("the browser's own bar has the color of the page", async ({ page }) => {
   expect(await bar()).toBe(await paper());
   await page.getByRole('radio', { name: 'Match my device' }).check({ force: true });
   await expect.poll(bar).toBe(light);
+  // the theme was changed on another page, and then the Back button brings this one back as it was
+  await page.evaluate(() => {
+    localStorage.setItem('fantastic-fretboard.theme', 'dark');
+    dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await expect.poll(bar).not.toBe(light);
+  expect(await bar()).toBe(await paper());
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked();
 });
 
 test('prints in dark ink on white, without the bars', async ({ page }) => {
@@ -137,7 +145,7 @@ test('prints in dark ink on white, without the bars', async ({ page }) => {
     paper: [document.documentElement, document.body].map((e) => getComputedStyle(e).backgroundColor),
     ink: getComputedStyle(document.querySelector('main p')!).color.match(/\d+/g)!.slice(0, 3),
   }));
-  expect(paper).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
+  expect(paper).toEqual(['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)']);
   for (const part of ink) expect(+part).toBeLessThan(110);
 });
 
@@ -167,19 +175,31 @@ test('the two lists of the footer stand side by side as soon as there is room', 
   expect(b).toBeGreaterThan(a);
 });
 
-test('a locked page opens without showing its sign-in first, and nothing jumps', async ({ page }) => {
+test('a locked page opens without other words first, and nothing jumps', async ({ page }) => {
   await openLocked(page, LOCKED[0].path);
   await page.addInitScript(() => {
-    const seen = ((window as unknown as { jumps: number[] }).jumps = [] as number[]);
-    new PerformanceObserver((list) => seen.push(...list.getEntries().map((e) => (e as unknown as { value: number }).value))).observe({ type: 'layout-shift', buffered: true });
+    const w = window as unknown as { jumps: number; words: string[] };
+    w.jumps = 0;
+    w.words = [];
+    new PerformanceObserver((list) => list.getEntries().forEach((e) => (w.jumps += (e as unknown as { value: number }).value))).observe({ type: 'layout-shift', buffered: true });
+    const start = performance.now();
+    const look = () => {
+      // after half a second it may say that it is opening: a busy computer can take that long
+      if (performance.now() - start < 450) for (const h of document.querySelectorAll<HTMLElement>('#gate h2')) if (h.checkVisibility({ visibilityProperty: true })) w.words.push(h.textContent!);
+      requestAnimationFrame(look);
+    };
+    look();
   });
   for (const { path } of LOCKED) {
-    await page.goto(path, { waitUntil: 'commit' });
-    await expect(signIn(page)).toBeHidden();
+    await page.goto(path);
     await inside(page).waitFor();
     await twoFrames(page);
-    const jumps = await page.evaluate(() => (window as unknown as { jumps: number[] }).jumps);
-    expect(jumps.reduce((a, n) => a + n, 0), path).toBeLessThan(0.1);
+    const { jumps, words } = await page.evaluate(() => {
+      const { jumps, words } = window as unknown as { jumps: number; words: string[] };
+      return { jumps, words };
+    });
+    expect(words, path).toEqual([]);
+    expect(jumps, path).toBeLessThan(0.1);
   }
 });
 
@@ -282,7 +302,7 @@ test('locked pages stay out of the sitemap, and closed without JavaScript', asyn
   const without = await plain.newPage();
   for (const { path } of LOCKED) {
     await without.goto(new URL(path, page.url()).href);
-    await expect(without.locator('noscript p')).toBeVisible(); // Playwright's getByText passes over a noscript
+    await expect(without.locator('noscript p')).toBeInViewport(); // Playwright's getByText passes over a noscript
     await expect(without.locator('#inside')).toBeHidden();
   }
   await without.goto(new URL('settings/', page.url()).href);

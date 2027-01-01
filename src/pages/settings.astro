@@ -65,7 +65,7 @@ import GoogleButton from '../components/GoogleButton.astro';
   .who p > * { display: block; overflow-wrap: anywhere; }
 
   dialog { width: min(520px, calc(100vw - 2 * var(--gutter))); max-height: calc(100dvh - 32px); padding: clamp(22px, 4vw, 34px); color: var(--ink); background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 14px; box-shadow: 0 24px 70px #00000059; }
-  dialog::backdrop { background: color-mix(in srgb, #04110f 62%, transparent); }
+  dialog::backdrop { background: #04110f9e; }
   dialog h2 { font-size: var(--t-7); }
   dialog h2 + p, dialog h2 + label { margin-top: 16px; }
   ul { margin: 8px 0 0; padding-left: 1.15em; display: grid; gap: 4px; font-weight: 600; }
@@ -76,10 +76,10 @@ import GoogleButton from '../components/GoogleButton.astro';
   label b { display: block; width: fit-content; margin-top: 8px; padding: 6px 12px; background: var(--page-2); border-radius: 5px; user-select: none; -webkit-user-select: none; }
   input { width: 100%; min-height: 48px; margin-top: 14px; padding: 10px 14px; font: 500 var(--t-0) / 1.4 var(--text); color: var(--ink); background: var(--page); border: 1.5px solid var(--strong-line); border-radius: 7px; }
   .stay { background: var(--ink); border-color: var(--ink); color: var(--page); }
-  .stay:hover { background: color-mix(in oklab, var(--ink), var(--page) 16%); }
+  .stay:hover { background: light-dark(#2a423c, #c1cfc8); }
   #delete-say:not(:empty) { margin-top: 14px; font-weight: 600; }
   .danger:not(:disabled) { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
-  .danger:not(:disabled):hover { background: color-mix(in oklab, var(--danger), var(--ink) 14%); }
+  .danger:not(:disabled):hover { background: light-dark(#9e2e1f, #feaa96); }
   @media (max-width: 760px) { section { grid-template-columns: 1fr; } }
   @media (max-width: 480px) { #delete-keep { grid-template-columns: 1fr; } .ends .btn { flex: 1 1 100%; } }
 </style>

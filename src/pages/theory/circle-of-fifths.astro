@@ -4,7 +4,7 @@ import ChordPanel from '../../components/ChordPanel.astro';
 import { pageOf, theory } from '../../data/pages';
 import { drawCircle } from '../../lib/circle/draw';
 ---
-<LockedPage page={pageOf(theory, 'circle-of-fifths')} title="Circle of Fifths: every key, its chords and its relative minor | Fantastic Fretboard" description="An interactive circle of fifths and fourths for guitarists. Point at a key to see its notes, chords, key signature and relative minor. In limited release.">
+<LockedPage page={pageOf(theory, 'circle-of-fifths')} title="Circle of Fifths: every key, its chords and its relative minor | Fantastic Fretboard" description="An interactive circle of fifths and fourths for guitarists. Press a key to see its notes, chords, key signature and relative minor. In limited release.">
   <div class="wrap bar">
     <h1>Circle of <span id="title-word">Fifths</span></h1>
     <fieldset id="direction" class="modes">
@@ -74,8 +74,8 @@ import { drawCircle } from '../../lib/circle/draw';
   }
   #circle :global(text) { text-anchor: middle; dominant-baseline: central; font-family: var(--text); pointer-events: none; }
   #circle :global(.cf-cell) { fill: var(--page-2); stroke: var(--page); stroke-width: 5; }
-  #circle :global(.cf-minor .cf-cell) { fill: color-mix(in oklab, var(--page-2), var(--page) 35%); }
-  #circle :global(.cf-dim .cf-cell) { fill: color-mix(in oklab, var(--page-2), var(--page) 70%); }
+  #circle :global(.cf-minor .cf-cell) { fill: light-dark(#cbe1d6, #0e2c29); }
+  #circle :global(.cf-dim .cf-cell) { fill: light-dark(#d0e5da, #0c2926); }
   #circle :global(.cf-key), #circle :global(.cf-dim), #circle :global(.cf-note.is-in) { cursor: pointer; }
   #circle :global(.cf-key:focus) { outline: none; }
   #circle :global(.cf-ring) { fill: none; stroke: transparent; stroke-width: 5; pointer-events: none; }
