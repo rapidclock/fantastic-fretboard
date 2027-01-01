@@ -522,6 +522,8 @@ test.describe('with a microphone', () => {
 
   test.describe('for intervals', () => {
     const sub = (page: Page) => page.locator('#sub');
+    /** Moves the clock on in small steps until the line says this: on a busy machine, what is played reaches the page late. */
+    const says = (page: Page, line: RegExp) => expect.poll(async () => (await page.clock.runFor(60), sub(page).textContent()), { timeout: 15_000 }).toMatch(line);
     /** Starts a round with these shapes, and nothing else. From here on only the test moves the clock. */
     const round = async (page: Page, ids: string[], snd = 'off') => {
       await microphone(page, 'allow');
@@ -546,13 +548,13 @@ test.describe('with a microphone', () => {
         const [string, fret] = (await page.locator('#board .nk-mark').getAttribute('data-at'))!.split('-').map(Number);
         const pickUp = (semis: number) => pick(page, 440 * 2 ** (([40, 45, 50, 55, 59, 64][string] + fret + semis - 69) / 12));
         await pickUp(0);
-        await expect(sub(page)).toHaveText(`That is the root. Now the ${degree}.`);
+        await says(page, new RegExp(`^That is the root\\. Now the ${degree}\\.$`));
         if (slip) {
           await pickUp(5);
-          await expect(sub(page)).toHaveText('That was the 4. Try again.');
+          await says(page, /^That was the 4\. Try again\.$/);
         }
         await pickUp(semis);
-        await expect(sub(page)).toContainText(`Right, ${name} in`);
+        await says(page, new RegExp(`^Right, ${name} in`));
         // the root first is no slip, so it can wait for three days
         const [level, asked, right, , , , , , due] = (await saved(page)).iv.it[id];
         expect([level, asked, right, due]).toEqual([2, 4, 4, slip ? '2027-01-05' : '2027-01-07']);
@@ -568,7 +570,7 @@ test.describe('with a microphone', () => {
       const question = (await page.locator('#ask').textContent())!;
       await hears(page, () => page.locator('#plank-0 .nk-mark[data-at="1-10"]').click()); // the very interval it asks for
       await expect(listening(page)).toBeHidden();
-      await expect.poll(async () => (await page.clock.runFor(60), sub(page).textContent()), { timeout: 15_000 }).toBe('Turning the microphone on.');
+      await says(page, /^Turning the microphone on\.$/);
       await decide(page);
       await expect(listening(page)).toBeVisible();
       await page.clock.runFor(2000);
