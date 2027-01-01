@@ -1,8 +1,10 @@
-import { existsSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pluckedString } from '../../src/lib/audio';
 import { frequencyOf, midiAt } from '../../src/lib/theory';
 import { NoteFollower, pitchOf, type Heard } from '../../src/lib/trainer/pitch';
+import measured from './recordings.json';
 
 const RATE = 48000;
 const cents = (hz: number, target: number) => 1200 * Math.log2(hz / target);
@@ -29,12 +31,12 @@ function measure(samples: Float32Array, near: number): number {
 }
 
 describe('recordings', () => {
-  it('has a clip for every spot', () => {
-    for (const [s, f] of spots) {
-      const file = `public/audio/notes/${s}-${f}.mp3`;
-      expect(existsSync(file), file).toBe(true);
-      expect(statSync(file).size).toBeGreaterThan(8000);
-    }
+  // recordings.json has the checksum of each of these files. On 2027-01-01 every one was measured: the right note, at most 8 cents off.
+  // After making new ones with scripts/build-samples.py, measure their pitch before changing the checksums.
+  it('are the ones whose pitch was measured, one for every spot', () => {
+    expect(readdirSync('public/audio/notes').sort()).toEqual(spots.map(([s, f]) => `${s}-${f}.mp3`).sort());
+    const now = Object.fromEntries(spots.map(([s, f]) => [`${s}-${f}`, createHash('sha256').update(readFileSync(`public/audio/notes/${s}-${f}.mp3`)).digest('hex').slice(0, 16)]));
+    expect(now).toEqual(measured);
   });
 });
 

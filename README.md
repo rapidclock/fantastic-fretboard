@@ -8,7 +8,7 @@ Guitar fretboard mastery: a website for learning every note on the neck.
 
 - **Guitar Fretboard**: a six-string neck in standard tuning, open strings to fret 12. Press a note to hear it. It shows the natural notes, with switches for sharps and flats.
 - **Interval Map** 🔒: every note from the open strings to fret 12 in the color of its interval to a root, in any key or without one, with a switch for each interval. Pressing two notes plays them and names the interval between them.
-- **Chord Lookup** 🔒: a chord chart with 47 kinds of chord on every root and over any bass note, with their formulas and moveable and open shapes. Inversions shows how each note of a chord can be the lowest: all of them on the neck, on the same strings, and a small drawing for each set of strings. A bass from outside the chord goes below them. Brackets name the interval from the root, or from any other note of the chord, to each of the others, and play it. The reverse lookup names the notes someone puts on the neck, likeliest name first.
+- **Chord Lookup** 🔒: a chord chart with 47 kinds of chord on every root and over nearly any bass note, with their formulas and moveable and open shapes. Inversions shows how each note of a chord can be the lowest: all of them on the neck, on the same strings, and a small drawing for each set of strings. A bass from outside the chord goes below them. Brackets name the interval from the root, or from any other note of the chord, to each of the others, and play it. The reverse lookup names the notes someone puts on the neck, likeliest name first.
 - **Fretboard Trainer** 🔒: teaches all 72 spots (six strings, frets 0 to 11) a few at a time and brings each one back on later days, after longer and longer breaks.
 - **Strobe Tuner** 🔒: hears any note through the microphone and shows how sharp or flat it is, with a strobe, a pointer and a number. It also knows 11 guitar tunings, and A can be anything from 415 to 466 Hz.
 - **Metronome** 🔒: 10 to 500 beats a minute in time signatures of up to 16 beats, with subdivisions, swing, 12 drum grooves, 7 clave and bell patterns, polyrhythms, silent bars and a timer in minutes or bars. Speed up climbs from one tempo to another, stays there, and shows beforehand after how many bars and how long. The tempo is set on a round dial, by tapping or by typing. The bar is drawn as a piece of neck, and every step on it can be changed. The clicks are placed on the sound card's own clock.
@@ -24,7 +24,7 @@ Pages with 🔒 are in a limited release: people sign in with Google, the owner 
 
 ## Work on it
 
-Needs Node 22.23.4 or later.
+Needs Node 22 (22.23.4 or later), 24, or 26 and later.
 
 ```sh
 npm install
@@ -81,7 +81,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/chord-lookup/` | The Chord Lookup page. `chart.ts` runs the chord chart and the inversions, which `inversions.ts` works out, `inversions-view.ts` lists and `rungs.ts` marks on the neck. `brackets.ts` names the intervals between the notes of a chord, and `places.ts` gives each note one place per shape, so that all intervals from it start at the same pitch |
 | `src/lib/harmony/keys.ts`, `palette.ts`, `why.ts` | A key and its relatives, every chord that it offers, and the reason each one fits, worked out from the notes |
 | `src/lib/harmony/suggest.ts`, `songs.ts`, `guess-key.ts` | What goes with some chords and what can replace one, how many songs use a chord, and the likely keys of some chords |
-| `src/lib/circle/`, `src/lib/harmonizer/` | The two Theory pages. Both show a chord with `src/components/ChordPanel.astro` and `src/lib/chord-panel.ts` |
+| `src/lib/circle/`, `src/lib/harmonizer/` | The Circle of Fifths and the Harmonizer. Both show a chord with `src/components/ChordPanel.astro` and `src/lib/chord-panel.ts` |
 | `src/data/song-chords.ts` | The kinds of chord in each of 915 songs, made by `scripts/build-song-chords.py` |
 | `src/data/progression-decades.ts` | The decades in which a progression was unusually common, made by `scripts/build-progression-decades.py` |
 | `src/data/progressions.ts` | Every progression and song on the Chord Progressions page. The links between progressions are worked out from it |
@@ -98,9 +98,9 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `firestore.rules` | Who may read and write what |
 | `src/styles/global.css` | Colors for both themes, type scale, shared styles |
 | `public/icon.svg` | The site's icon. After changing it, change the 16-pixel drawing in `scripts/build-icons.mjs` to match, run that script, and give the icon files new names, or browsers may keep showing the old ones |
-| `scripts/` | Rebuild the guitar clips, the counts of chords and decades, the woodblock and claves, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card, and keep the files of earlier versions online |
+| `scripts/` | Rebuild the guitar clips, the counts of chords and decades, the woodblock and claves, the lettering, the ♯ ♭ ♮ 𝄪 font, the icons and the social card. `keep-old-files.mjs` and `newer-online.mjs` belong to publishing (see above) |
 
-To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/pages/tools/`, or in `src/pages/theory/` for the Theory section, whose menu appears with its first page. For a locked one, set `locked: true`, use `LockedPage` instead of `Base`, and have the page's script call `openGate()`. The build stops if a page uses `LockedPage` without being marked as locked.
+To add a page, add an entry in `src/data/pages.ts` and the page itself in `src/pages/tools/`, or in `src/pages/theory/` for the Theory section. For a locked one, set `locked: true`, use `LockedPage` instead of `Base`, and have the page's script call `openGate()`. The build stops if a page uses `LockedPage` without being marked as locked.
 
 ## Credits
 

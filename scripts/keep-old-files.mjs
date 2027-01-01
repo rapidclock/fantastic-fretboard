@@ -12,7 +12,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 export async function get(url, { fetcher, wait }) {
   for (let tries = 1; ; tries++) {
     try {
-      const answer = await fetcher(url);
+      const answer = await fetcher(url, { signal: AbortSignal.timeout(20_000) });
       if (answer.status === 404) return null;
       if (!answer.ok) throw new Error(`${url} answered ${answer.status}`);
       return Buffer.from(await answer.arrayBuffer());
@@ -28,7 +28,7 @@ export async function get(url, { fetcher, wait }) {
  * Returns the names it added, and the ones it couldn't get.
  * @param {string} dir
  * @param {string} online
- * @param {{ now?: number, wait?: number, fetcher?: (url: string) => Promise<Response> }} [options]
+ * @param {{ now?: number, wait?: number, fetcher?: (url: string, options?: RequestInit) => Promise<Response> }} [options]
  */
 export async function keepOldFiles(dir, online, { now = Date.now(), fetcher = fetch, wait = 2000 } = {}) {
   const files = new Map((await readdir(dir)).filter((name) => name !== LIST).map((name) => [name, null]));
