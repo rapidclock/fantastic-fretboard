@@ -15,8 +15,6 @@ export interface ScaleChords {
 
 /** What a chord is called without a key: "m7", or in words where the symbol says too little. */
 const WORDS: Record<string, string> = { maj: 'major', m: 'minor', majb5: 'major ♭5' };
-/** A long symbol breaks before the part that changes the chord. */
-const breakable = (symbol: string) => symbol.replace(/(.)(\(|sus)/, '$1<wbr>$2');
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 /** `onPlay` runs whenever a chord sounds. */
@@ -42,7 +40,8 @@ export function mountScaleChords(kept: Preferences, onPlay: () => void): ScaleCh
     const { is, ...c } = chords[i];
     const formula = c.type.formula.join(' ');
     const words = [key ? spokenChord(is) : spoken(c.type.name), `on ${spoken(c.degree)}`, spoken(formula)].join(', ');
-    return `<li><button type="button" data-i="${i}" aria-pressed="${i === at}"><span class="sr-only">${words}</span><span class="step" aria-hidden="true">${c.roman}</span><b aria-hidden="true">${breakable(key ? symbolOf(is) : (WORDS[c.type.id] ?? c.type.symbol))}</b><small aria-hidden="true">${formula}</small></button></li>`;
+    const name = key ? symbolOf(is) : (WORDS[c.type.id] ?? c.type.symbol);
+    return `<li><button type="button" data-i="${i}" aria-pressed="${i === at}"><span class="sr-only">${words}</span><span class="step" aria-hidden="true">${c.roman}</span><b style="--long: ${[...name].length}" aria-hidden="true">${name}</b><small aria-hidden="true">${formula}</small></button></li>`;
   }
 
   /** Shows a chord. It stays when it is pressed, and otherwise until the pointer or the focus leaves the list. */

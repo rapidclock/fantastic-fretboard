@@ -6,7 +6,7 @@ const PATH = 'theory/harmonizer/';
 const open = (page: Page, hash = '') => openLocked(page, PATH + hash);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const root = (page: Page, note: string) => page.locator('#roots').getByRole('radio', { name: note, exact: true }).click({ force: true });
-const row = (page: Page, title: string) => page.getByRole('toolbar', { name: title });
+const row = (page: Page, title: string) => page.getByRole('toolbar', { name: title, exact: true });
 const names = (page: Page, title: string) => row(page, title).locator('.tile b').allTextContents().then((t) => t.join(' '));
 const shown = (page: Page) => page.locator('.cp-name [aria-hidden]');
 const mine = (page: Page) => page.locator('#mine .chip .eyes').allTextContents().then((t) => t.join(' '));
@@ -28,7 +28,7 @@ test.afterEach(() => expect(problems).toEqual([]));
 
 test('gives every chord of a key, the main ones first', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#palette h2')).toHaveText(['Main chords', 'With a 7th', 'More color', 'Blues', 'Dominants that lead to them', 'Borrowed from C minor', 'Further out']);
+  await expect(page.locator('#palette h2')).toHaveText(['Main chords', 'With a 7th', 'More color', 'Blues', 'Dominants that lead to the main chords', 'Borrowed from C minor', 'Further out']);
   expect(await names(page, 'Main chords')).toBe('C Dm Em F G Am Bdim');
   await root(page, 'A');
   await page.locator('#mode').getByRole('radio', { name: 'Minor' }).click({ force: true });
@@ -45,13 +45,13 @@ test('shows what a chord is, why it fits, and how to play it', async ({ page, is
   await open(page, '#key=C-major');
   await expect(shown(page)).toHaveText('C');
   await expect(page.locator('.cc-place')).toContainText('Root on the A string, frets 3 to 5'); // a shape that moves, not the open one
-  const a7 = row(page, 'Dominants that lead to them').getByRole('button', { name: 'A dominant 7' });
+  const a7 = row(page, 'Dominants that lead to the main chords').getByRole('button', { name: 'A dominant 7' });
   if (isMobile) await a7.tap();
   else await a7.hover();
   await expect(shown(page)).toHaveText('A7');
   await expect(page.locator('.cp-words')).toHaveText('A dominant 7 · V7/ii');
   await expect(page.locator('.cp-why')).toHaveText('The dominant of Dm. Its C♯ rises to D and its G falls to F.');
-  await expect(page.locator('.cp-more')).toHaveText('A7 is in 9 of 100 songs in a major key.');
+  await expect(page.locator('.cp-more')).toHaveText('Moved to C, 9 of 100 songs in a major key have it.');
   await expect(row(page, 'Main chords').getByRole('button', { name: 'C major' })).toHaveAttribute('aria-pressed', isMobile ? 'false' : 'true');
   // pressing keeps it: other chords on the way to the arrows don't take its place
   if (!isMobile) {
@@ -137,7 +137,7 @@ test('stops at eight chords, and says so', async ({ page }) => {
   await expect(page.locator('#count')).toHaveText('8');
   await expect(page.locator('#mine .chip').last()).toBeFocused();
   await expect(page.locator('#said')).toHaveText(/ added$/);
-  await expect(page.locator('#add-one')).toHaveText('8 chords are the most');
+  await expect(page.locator('#add-one')).toHaveText('8 chords at most');
   await expect(goes.getByRole('button', { name: /^Add / }).first()).toBeDisabled();
   await view(page, 'Pick a key');
   await row(page, 'More color').getByRole('button').first().click();
@@ -161,7 +161,8 @@ test('picks chords, guesses the key and finds what fits', async ({ page }) => {
   await expect(page.locator('#likely input:checked')).toHaveValue('A minor');
 
   const goes = await list(page, 'goes');
-  await expect(goes.locator('h3').first()).toHaveText('Most usual');
+  await expect(goes.locator('h3').first()).toHaveText('Most common');
+  await expect(page.locator('#counted')).toHaveText('The % says how many songs in a minor key that have Am, F and C also have the chord, with every song moved to A.');
   await expect(goes.locator('li').first()).toContainText('81% A whole step below home. Also the dominant of C, the relative major.');
   await goes.getByRole('button', { name: 'Add G major' }).click();
   expect(await mine(page)).toBe('Am F C G');
@@ -202,6 +203,63 @@ test('keeps the chords, and brings them back from Clear', async ({ page }) => {
   await expect(page.locator('#by-chords :focus')).toHaveCount(1);
 });
 
+test('says what the % counts when few songs have the chords', async ({ page }) => {
+  await open(page, '#chords=A-m.G-maj.F-maj.E-7');
+  await expect(page.locator('#counted')).toHaveText('Too few songs have all of these. The % says how many of all songs in a minor key have the chord, with every song moved to A.');
+  await page.goto(`${PATH}#chords=E-5.A-5&key=E-minor`); // the songs say nothing about power chords
+  await expect(page.locator('#counted')).toHaveText('The % says how many songs in a minor key have the chord, with every song moved to E.');
+});
+
+test('an address that says nothing gives way to what the page shows', async ({ page }) => {
+  await open(page, '#key=H-major');
+  await expect(page).toHaveURL(/#key=C-major$/);
+  await page.goto(`${PATH}#key=D-minor`);
+  await expect(row(page, 'Main chords').locator('.tile b').first()).toHaveText('Dm');
+  await page.goto(`${PATH}#key=Dx-minor`);
+  await expect(page).toHaveURL(/#key=D-minor$/);
+});
+
+test('the chords of a key stay where they are, and every row in its column', async ({ page, isMobile }) => {
+  await open(page, '#key=C-major');
+  const top = () => page.locator('#palette .tile').first().evaluate((t) => t.getBoundingClientRect().top + scrollY);
+  const before = await top();
+  await root(page, 'F sharp or G flat'); // has a button for its other name
+  await expect(button(page, 'Write it as G♭ major')).toBeVisible();
+  expect(await top()).toBe(before);
+  // the button stands beside the heading, not over it
+  const [title, flip] = await page.evaluate(() => ['#palette h2', '#respell'].map((s) => { const range = document.createRange(); range.selectNodeContents(document.querySelector(s)!); return range.getBoundingClientRect().toJSON(); }));
+  expect(flip.left).toBeGreaterThan(title.right + 8);
+  if (isMobile) return;
+  await page.goto(`${PATH}#chords=Ab-mmaj7.Db-maj`);
+  for (const width of [861, 1024, 1110, 1290]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.kinds, .kinds button, .kinds select, #likely span')].filter((k) => k.scrollWidth > k.clientWidth + 1 || k.getBoundingClientRect().right > document.querySelector('#by-chords')!.getBoundingClientRect().right + 1).map((k) => k.textContent)), `at ${width}`).toEqual([]);
+  }
+});
+
+test('the eighth chord leaves the keyboard where it is', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await open(page, '#chords=C-maj.F-maj.G-7.A-m.D-m.E-m.Bb-maj');
+  const g = page.locator('#more-roots button').nth(7);
+  await g.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#count')).toHaveText('8');
+  await expect(g).toBeFocused();
+  await expect(g).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#count')).toHaveText('8');
+});
+
+test('Alt and Command with an arrow are left to the browser', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await open(page, '#key=C-major');
+  await row(page, 'Main chords').locator('.tile').first().focus();
+  for (const keys of ['Alt+ArrowRight', 'Control+ArrowRight', 'Meta+ArrowDown']) await page.keyboard.press(keys);
+  await expect(shown(page)).toHaveText('C');
+  await page.keyboard.press('ArrowRight');
+  await expect(shown(page)).toHaveText('Dm');
+});
+
 test('plays the chords one after another, and stops', async ({ page }) => {
   await open(page, '#chords=C-maj.F-maj.G-maj.C-maj.F-maj.G-maj.C-maj');
   await button(page, 'Play').click();
@@ -213,6 +271,18 @@ test('plays the chords one after another, and stops', async ({ page }) => {
   await button(page, 'Play').click();
   await expect(button(page, 'Stop')).toBeVisible();
   await button(page, 'Remove F major').first().click();
+  await expect(button(page, 'Play')).toBeVisible();
+  // so do a suggestion and a strum, but another key only reads the chords differently
+  await button(page, 'Play').click();
+  await expect(page.locator('#mine .is-playing')).toHaveCount(1);
+  await page.locator('#likely').getByRole('radio', { name: 'G major' }).click({ force: true });
+  await expect(page.locator('#mine .is-playing')).toHaveCount(1);
+  await expect(button(page, 'Stop')).toBeVisible();
+  await (await list(page, 'goes')).locator('.tile').first().click();
+  await expect(button(page, 'Play')).toBeVisible();
+  await button(page, 'Play').click();
+  await expect(button(page, 'Stop')).toBeVisible();
+  await button(page, 'Strum').click();
   await expect(button(page, 'Play')).toBeVisible();
 });
 
@@ -265,7 +335,7 @@ test('the keyboard never hides behind the chord at the bottom, and its buttons k
   await open(page, '#key=C-major');
   const top = () => page.locator('.side').evaluate((s) => s.getBoundingClientRect().top);
   await row(page, 'Main chords').locator('.tile').first().focus();
-  for (const title of ['With a 7th', 'More color', 'Blues', 'Dominants that lead to them', 'Borrowed from C minor', 'Further out']) {
+  for (const title of ['With a 7th', 'More color', 'Blues', 'Dominants that lead to the main chords', 'Borrowed from C minor', 'Further out']) {
     await page.keyboard.press('Tab');
     const tile = row(page, title).locator('.tile').first();
     await expect(tile).toBeFocused();

@@ -4,6 +4,7 @@ import { mountGroups } from './groups';
 import { mountHeading } from './heading';
 import { mountSteps } from './steps';
 import { foldAfterPress, mountPatternView } from './view';
+import { keepInAddress } from '../address';
 import { $, choose, chosen, write } from '../chord-lookup/parts';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
@@ -38,7 +39,7 @@ function about(s: Scale): string {
 }
 
 /** Whether a scale and all its chords can be written from a root without three flats or sharps in front of a note. */
-function canWrite(s: Scale, root: NoteName): boolean {
+export function canWrite(s: Scale, root: NoteName): boolean {
   try {
     notesOf(root, s.formula);
     const { triads, sevenths } = basicChords(s);
@@ -50,14 +51,14 @@ function canWrite(s: Scale, root: NoteName): boolean {
 }
 /** The key's other name: C♯ minor for D♭ minor. */
 const otherName = (s: Scale, key: NoteName): NoteName | undefined => rootNames(pitchOf(key)).find((name) => name !== key && canWrite(s, name));
-/** The scale with the same notes in this key, on a root with one sign at most: D melodic minor rather than E♭♭. */
-function relativeIn(s: Scale, key: NoteName): { scale: Scale; key: NoteName } | null {
+/** The scale with the same notes in this key: C♭ major for A♭ minor. A root with two signs is written the easy way instead, and the other notes too, so the scale only sounds the same: D melodic minor rather than E♭♭. */
+export function relativeIn(s: Scale, key: NoteName): { scale: Scale; key: NoteName; same: boolean } | null {
   const relative = relativeOf(s);
   if (!relative) return null;
   const root = noteAt(key, relative.degree);
   // a symmetrical scale has no letter for each note to keep
-  const usual = !unitOf(s) && rootNames(pitchOf(root)).includes(root) && canWrite(relative.scale, root);
-  return { scale: relative.scale, key: usual ? root : bestRoot(pitchOf(root), relative.scale.formula) };
+  const same = !unitOf(s) && root.length < 3 && canWrite(relative.scale, root);
+  return { scale: relative.scale, key: same ? root : bestRoot(pitchOf(root), relative.scale.formula), same };
 }
 
 function start(kept: Preferences): void {
@@ -82,7 +83,7 @@ function start(kept: Preferences): void {
     const relative = key && relativeIn(scale, key);
     const same = $<HTMLButtonElement>('pattern-relative');
     same.hidden = !relative;
-    if (relative) same.textContent = `Same notes as ${nameOf(relative.scale, relative.key)}`;
+    if (relative) same.textContent = `${relative.same ? 'Same notes as' : 'Sounds like'} ${nameOf(relative.scale, relative.key)}`;
     const other = key && otherName(scale, key);
     const flip = $<HTMLButtonElement>('pattern-respell');
     flip.hidden = !other;
@@ -91,7 +92,7 @@ function start(kept: Preferences): void {
 
     view.show({ formula: scale.formula, key, blue: blueNoteOf(scale) });
     chords.show(scale, key);
-    history.replaceState(null, '', patternHash('scale', key, scale.id));
+    keepInAddress(() => patternHash('scale', key, scale.id));
   }
   function pick() {
     scale = scaleOf(chosen(picks));

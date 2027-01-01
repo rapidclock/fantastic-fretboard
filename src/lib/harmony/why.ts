@@ -7,7 +7,7 @@ import { chord, symbolOf, type Chord } from './chords';
 import { chordAt, keyName, keyNotes, parallelOf, relativeOf, type Key } from './keys';
 import { noteAt, pitchOf, type NoteName } from './notes';
 import { awayOf, entryChord, findEntry, isMinorStep, paletteOf, type Entry } from './palette';
-import { romanOf } from './scales';
+import { romanOf, scaleNotes } from './scales';
 import { kindOf } from './songs';
 
 /** "C", "C and E", "C, E and G". */
@@ -58,7 +58,8 @@ function mainMajor(key: Key, c: Chord, degree: string): string {
 }
 function mainMinor(key: Key, c: Chord, degree: string): string {
   const i = step(key, '1', 'm');
-  const V = symbolOf(step(key, '5', 'maj'));
+  const dominant = step(key, '5', 'maj');
+  const V = symbolOf(dominant);
   const iv = step(key, '4', 'm');
   const relative = relativeOf(key).tonic;
   const why: Record<string, string> = {
@@ -66,7 +67,7 @@ function mainMinor(key: Key, c: Chord, degree: string): string {
     2: `Often moves on to ${V}. Shares ${listed(shared(c, iv))} with ${symbolOf(iv)}.`,
     '♭3': `The relative major. Shares ${listed(shared(c, i))} with home.`,
     4: `Moves on to ${V}, or straight home.`,
-    5: `It has ${noteAt(key.tonic, '♭7')} where ${V} has ${noteAt(key.tonic, '7')}, so it pulls home less.`,
+    5: `It has ${noteAt(key.tonic, '♭7')} where ${called(dominant)} has ${noteAt(key.tonic, '7')}, so it pulls home less.`,
     '♭6': `Shares ${listed(shared(c, i))} with home.`,
     '♭7': `A whole step below home. Also the dominant of ${relative}, the relative major.`,
   };
@@ -90,7 +91,7 @@ function borrowed(key: Key, e: Entry, c: Chord): string {
   }
   const home = symbolOf(step(key, '1', 'm'));
   if (e.degree === '1') return `${home} made major. As the last chord it is called a Picardy third.`;
-  if (e.degree === '♭2') return `From ${tonic} Phrygian, a half step above home. Also called the Neapolitan, usually with ${c.notes[1]} in the bass.`;
+  if (e.degree === '♭2') return `From ${tonic} Phrygian, a half step above home. Also called the Neapolitan, in classical music usually with ${c.notes[1]} in the bass.`;
   if (e.degree === '6') return `${home} with ${c.root}, the 6 of ${tonic} Dorian, below it.`;
   return `From ${tonic} Dorian: ${noteAt(tonic, '6')} in place of ${noteAt(tonic, '♭6')}.`;
 }
@@ -145,12 +146,32 @@ export function whyInKey(key: Key, e: Entry): string {
       return borrowed(key, e, c);
     case 'further': {
       if (e.type === 'aug') return `${c.root} with its 5 raised to ${c.notes[2]}, which rises on to ${noteAt(tonic, '3')}.`;
-      if (e.type === 'maj') return `The Neapolitan chord, a half step above home. It usually has ${c.notes[1]} in the bass and moves on to ${symbolOf(step(key, '5', 'maj'))}.`;
+      if (e.type === 'maj') return `The Neapolitan chord, a half step above home. In classical music it usually has ${c.notes[1]} in the bass and moves on to ${symbolOf(step(key, '5', 'maj'))}. In songs it mostly falls straight home.`;
       const to = targetOf(key, e)!;
       const usual = chord(noteAt(to.root, '5'), '7');
       return `Takes the place of ${symbolOf(usual)}: both have ${tritone(usual, c)}. Falls a half step to ${symbolOf(to)}.`;
     }
   }
+}
+
+/**
+ * What is said about a chord, as far as it is also true of a richer form of it:
+ * B♭maj7 works like the B♭ that C major borrows from C minor, but it has an A,
+ * so it isn't from there. Null if nothing of it is.
+ */
+function whyRicher(key: Key, e: Entry, c: Chord): string | null {
+  const { tonic } = key;
+  const isDominant = kindOf(c) === 'dominant';
+  // the 3 and the 7 are what pulls, and it has both
+  if (isDominant && e.target) return whyInKey(key, e);
+  if (isDominant && ['seventh', 'raised'].includes(e.group)) {
+    const home = key.mode === 'major' ? step(key, '1', 'maj') : e.group === 'raised' ? step(key, '1', 'm') : step(key, '♭3', 'maj');
+    return `The dominant of ${symbolOf(home)}. ${pull(c, home)}`;
+  }
+  if (e.group === 'main' && !(key.mode === 'major' && e.degree === '7')) return (key.mode === 'major' ? mainMajor : mainMinor)(key, c, e.degree);
+  if (e.group !== 'borrowed' || (key.mode === 'minor' && e.degree === '1')) return null;
+  const from = key.mode === 'major' ? keyNotes(parallelOf(key)) : scaleNotes(tonic, e.degree === '♭2' ? 'phrygian' : 'dorian');
+  return c.notes.every((n) => from.some((o) => pitchOf(o) === pitchOf(n))) ? borrowed(key, e, c) : null;
 }
 
 /** "B and F", with the other name where the two chords spell a note differently: "B (C♭ here) and F". */
@@ -216,7 +237,7 @@ export function readIn(key: Key, c: Chord): Reading {
   if (!outside.length || harmonic) return { entry, roman, why: `Every note is in ${outside.length ? `${key.tonic} harmonic minor` : keyName(key)}.${works}` };
   if (kind && like && like.notes.every((n) => has.has(pitchOf(n)))) {
     const more = c.notes.filter((n) => !like.notes.some((o) => pitchOf(o) === pitchOf(n)));
-    return { entry, roman, why: `${symbolOf(like)} with ${listed(more)} added. ${whyInKey(key, entry!)}` };
+    return { entry, roman, why: `${symbolOf(like)} with ${listed(more)} added.${whyRicher(key, entry!, c)?.replace(/^/, ' ') ?? works}` };
   }
   return { entry, roman, why: `${listed(outside)} ${outside.length > 1 ? 'are' : 'is'} not in ${keyName(key)}.${kind && !['aug', 'maj7s5'].includes(c.type.id) ? works : ''}` };
 }

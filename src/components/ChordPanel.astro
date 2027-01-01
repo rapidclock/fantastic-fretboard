@@ -60,7 +60,7 @@ const { id } = Astro.props;
   .tile.is-minor { background: var(--wood-2); color: var(--dot); }
   .tile.is-dim { background: var(--dim-chord); }
   .tile.is-extra { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
-  .tile:hover { filter: brightness(1.08); }
+  @media (hover: hover) { .tile:hover { filter: brightness(1.08); } .tile.is-home:hover { filter: brightness(0.94); } }
   .tile[aria-pressed='true'] { outline: 3px solid var(--accent-line); outline-offset: 2px; }
   .tile.is-home[aria-pressed='true'] { outline-color: var(--ink); }
   .tile:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 7px; }

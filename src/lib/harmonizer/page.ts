@@ -1,6 +1,8 @@
 /** The Harmonizer page: a key and all its chords, or a few chords and what fits them. */
+import { keepInAddress } from '../address';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
+import { silence } from '../audio';
 import { mountChordPanel, startingShape } from '../chord-panel';
 import { strumFrets } from '../chord-card';
 import { $, choose, chosen, forBoth } from '../chord-lookup/parts';
@@ -46,8 +48,9 @@ function start(kept: Preferences): void {
   /** The key that the chords are read in. */
   const keyOfChords = () => picked ?? guessKeys(chords)[0] ?? key;
   const chip = (i: number) => $('mine').querySelectorAll<HTMLElement>('.chip')[i];
+  const address = () => keepInAddress(() => view === 'key' ? keyHash(key) : chordsHash({ chords, key: picked }));
   function remember() {
-    history.replaceState(null, '', view === 'key' ? keyHash(key) : chordsHash({ chords, key: picked }));
+    address();
     kept.set(LAST, view === 'key' ? keptHash(key, { chords, key: picked }) : chordsHash({ chords, key: picked }));
   }
 
@@ -95,7 +98,7 @@ function start(kept: Preferences): void {
   // each row is one stop for the Tab key. Left and right go from step to step, up and down within one
   $('palette').addEventListener('keydown', (e) => {
     const tile = (e.target as Element).closest<HTMLElement>('.tile');
-    if (!tile) return;
+    if (!tile || e.altKey || e.ctrlKey || e.metaKey) return;
     const columns = [...tile.closest('.steps')!.children].map((s) => [...s.children] as HTMLElement[]).filter((s) => s.length);
     // where the steps have no columns of their own, every arrow goes to the next chord
     const flat = getComputedStyle(tile.parentElement!).display === 'contents';
@@ -129,7 +132,7 @@ function start(kept: Preferences): void {
     add.disabled = full;
     add.classList.toggle('go', !has);
     add.innerHTML = full
-      ? `${MOST_CHORDS} chords are the most`
+      ? `${MOST_CHORDS} chords at most`
       : has
         ? forBoth(`Remove ${name} from my chords`, 'Remove<span class="long"> from my chords</span>')
         : forBoth(`Add ${name} to my chords`, 'Add<span class="long"> to my chords</span>');
@@ -168,11 +171,11 @@ function start(kept: Preferences): void {
     $<HTMLButtonElement>('undo').disabled = !before.length;
     $('undo-first').hidden = has || !before.length;
     const full = chords.length >= MOST_CHORDS;
-    $('add-one').textContent = full ? `${MOST_CHORDS} chords are the most` : 'Add a chord';
+    $('add-one').textContent = full ? `${MOST_CHORDS} chords at most` : 'Add a chord';
     // once there is a key, each note offers the chord that the key has on it
     for (const b of $('more-roots').querySelectorAll<HTMLButtonElement>('button')) {
       const own = has ? usualOn(now, Number(b.dataset.pitch)) : null;
-      b.disabled = full;
+      b.setAttribute('aria-disabled', String(full)); // not disabled: the one that was just pressed keeps the focus
       b.classList.toggle('is-own', !!own);
       const extra = b.querySelector<HTMLElement>('.own')!;
       extra.innerHTML = own ? forBoth(`Add ${spokenChord(own)}`, `<b style="--long:${[...symbolOf(own)].length}">${symbolOf(own)}</b>`) : '';
@@ -205,6 +208,7 @@ function start(kept: Preferences): void {
     $('counted').textContent = lists.counted;
     $('swaps-title').textContent = $('swaps-tab').textContent = `In place of ${symbolOf(c)}`;
     keepOffer(null);
+    paintPlaying();
   }
   /** The suggestion that is kept in the panel, or else the chord of mine that is picked. */
   let offered: Offer | null = null;
@@ -223,6 +227,7 @@ function start(kept: Preferences): void {
   watchTiles($('ideas'), {
     show: (tile) => showOffer(tile ? offers[Number(tile.dataset.i)] : offered),
     keep(tile) {
+      stop();
       keepOffer(tile);
       panel.play();
     },
@@ -250,6 +255,7 @@ function start(kept: Preferences): void {
     if (put(chords.length ? usualOn(keyOfChords(), pitch) : chordOn(pitch, 'maj'))) panel.play();
   });
   const kindTo = (id: string) => {
+    stop();
     if (id && id !== chords[at].type.id) change(chords.with(at, chordOn(pitchOf(chords[at].root), id)), at);
     panel.play();
   };
@@ -321,27 +327,42 @@ function start(kept: Preferences): void {
 
   /* Playing them all */
 
-  let playing: { next?: ReturnType<typeof setTimeout> } | undefined;
+  /** Which of my chords sounds, and the call for the next one. */
+  let playing: { at: number; next?: ReturnType<typeof setTimeout> } | undefined;
+  function paintPlaying() {
+    $('play').classList.toggle('is-playing', !!playing);
+    $('play-says').textContent = playing ? 'Stop' : 'Play';
+    for (const [n, li] of [...$('mine').children].entries()) li.classList.toggle('is-playing', n === playing?.at);
+  }
+  /** Calls off the chords that are still to come. */
   function stop() {
     clearTimeout(playing?.next);
     playing = undefined;
-    $('play').textContent = 'Play';
-    for (const li of $('mine').children) li.classList.remove('is-playing');
+    paintPlaying();
   }
-  async function playFrom(i: number) {
-    const mine = playing;
-    for (const [n, li] of [...$('mine').children].entries()) li.classList.toggle('is-playing', n === i);
-    if (i >= chords.length) return stop();
-    const c = spelledIn(keyOfChords(), chords[i]);
+  async function playFrom(mine: NonNullable<typeof playing>) {
+    if (mine.at >= chords.length) return stop();
+    paintPlaying();
+    const c = spelledIn(keyOfChords(), chords[mine.at]);
     await strumFrets(shapesFor(c)[startingShape(kept, c)].frets); // the first may have to wait for its sound
-    if (mine && playing === mine) mine.next = setTimeout(playFrom, BEAT, i + 1);
+    if (playing !== mine) return;
+    mine.next = setTimeout(() => {
+      mine.at++;
+      void playFrom(mine);
+    }, BEAT);
+  }
+  function hush() {
+    stop();
+    silence();
   }
   $('play').addEventListener('click', () => {
-    if (playing) return stop();
-    $('play').textContent = 'Stop';
-    playing = {};
-    void playFrom(0);
+    if (playing) return hush();
+    playing = { at: 0 };
+    void playFrom(playing);
   });
+  document.addEventListener('visibilitychange', () => document.hidden && playing && hush());
+  // another chord or shape takes the turn of the ones that play
+  $('chord').addEventListener('click', (e) => (e.target as Element).closest('.cp-strum, .cc-box, .cc-step') && stop(), { capture: true });
 
   /* The two halves */
 
@@ -370,7 +391,7 @@ function start(kept: Preferences): void {
   $('list').addEventListener('change', () => ($('ideas').dataset.list = chosen($('list'))));
   addEventListener('hashchange', () => {
     const s = stateOf(location.hash);
-    if (!s) return;
+    if (!s) return unread();
     view = s.view;
     if (s.key) {
       if (s.key.mode !== key.mode) on = 0;
@@ -384,6 +405,9 @@ function start(kept: Preferences): void {
     choose($('view'), view);
     paintView();
   });
+  /** An address with a key or chords that don't exist gives way to what the page shows. */
+  const unread = () => void (/^#(key|chords)=/.test(location.hash) && address());
+  if (!asked) unread();
   paintView();
 }
 

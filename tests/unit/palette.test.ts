@@ -28,7 +28,7 @@ describe('the chords of a key', () => {
     expect(row(C, 'seventh')).toBe('Imaj7 Cmaj7, ii7 Dm7, iii7 Em7, IVmaj7 Fmaj7, V7 G7, vi7 Am7, viiø7 Bm7♭5');
     expect(row(C, 'borrowed')).toBe('i Cm, iiø7 Dm7♭5, ii° Ddim, ♭III E♭, ♭IIImaj7 E♭maj7, iv Fm, iv(add6) Fm6, v Gm, V7♭9 G7♭9, ♭VI A♭, ♭VImaj7 A♭maj7, ♭VII B♭, ♭VII7 B♭7');
     expect(row(C, 'blues')).toBe('I7 C7, IV7 F7');
-    expect(row(C, 'color')).toContain('Iadd9 Cadd9, Isus4 Csus4, I(add6) C6');
+    expect(row(C, 'color')).toContain('I(add9) Cadd9, Isus4 Csus4, I(add6) C6');
     expect(row(C, 'color')).toContain('iisus4 Dsus4, iisus2 Dsus2');
     expect(row(C, 'leads')).toBe('V7 G7, vii°7 Bdim7, V7/ii A7, vii°7/ii C♯dim7, V7/iii B7, vii°7/iii D♯dim7, V7/IV C7, vii°7/IV Edim7, V7/V D7, vii°7/V F♯dim7, V7/vi E7, vii°7/vi G♯dim7');
     expect(row(C, 'further')).toBe('subV7 D♭7, subV7/ii E♭7, subV7/iii F7, subV7/IV G♭7, subV7/V A♭7, subV7/vi B♭7, ♭II D♭, V+ Gaug');
@@ -149,7 +149,7 @@ describe('the reasons', () => {
     expect(why(Am, 'V7sus4')).toBe('A in place of G, and D added. Neither major nor minor until A moves to G or G♯.');
     expect(why(C, 'subV7')).toBe('Takes the place of G7: both have B (C♭ here) and F. Falls a half step to C.');
     expect(why(Am, 'V')).toBe('The dominant. Its G♯ is a half step below A and pulls home.');
-    expect(why(Am, 'v')).toBe('It has G where E has G♯, so it pulls home less.');
+    expect(why(Am, 'v')).toBe('It has G where E major has G♯, so it pulls home less.');
     expect(why(Am, '♭III')).toBe('The relative major. Shares C and E with home.');
   });
 });
@@ -157,12 +157,12 @@ describe('the reasons', () => {
 describe('how usual a chord is', () => {
   // what the page shows for C major and A minor: a change in the data shouldn't go unnoticed
   it('matches the songs', () => {
-    expect(SONG_COUNT).toBe(910);
+    expect(SONG_COUNT).toBe(915);
     const share = (key: Key, s: string) => Math.round(songsWith(key).share(c(s)));
-    expect(['C', 'F', 'G', 'Am', 'Dm', 'B♭', 'Em', 'A♭', 'Fm'].map((s) => share(C, s))).toEqual([100, 92, 88, 51, 44, 33, 29, 17, 13]);
-    expect(['Am', 'F', 'G', 'C', 'Dm', 'E', 'D', 'Em'].map((s) => share(Am, s))).toEqual([100, 72, 65, 59, 52, 52, 41, 35]);
+    expect(['C', 'F', 'G', 'Am', 'Dm', 'B♭', 'Em', 'A♭', 'Fm'].map((s) => share(C, s))).toEqual([100, 92, 88, 51, 44, 33, 29, 16, 13]);
+    expect(['Am', 'F', 'G', 'C', 'Dm', 'E', 'D', 'Em'].map((s) => share(Am, s))).toEqual([100, 73, 65, 58, 52, 52, 41, 35]);
     // a dominant 7 counts only itself
-    expect(['C7', 'F7', 'G7', 'D7', 'A7', 'E7'].map((s) => share(C, s))).toEqual([28, 11, 41, 15, 9, 9]);
+    expect(['C7', 'F7', 'G7', 'D7', 'A7', 'E7'].map((s) => share(C, s))).toEqual([28, 11, 40, 15, 9, 9]);
   });
   it('is the same in every key', () => {
     expect(songsWith({ tonic: 'E♭', mode: 'major' }).share(c('A♭'))).toBe(songsWith(C).share(c('F')));
@@ -246,6 +246,30 @@ describe('what can take the place of a chord', () => {
     expect(swaps(Am, 'Am', 'shares')).toEqual(['C', 'F']);
     expect(swaps(Am, 'E7', 'bold')).toEqual(['G♯dim7', 'Caug', 'B♭7']);
   });
+  it('goes by the notes that the chord really has', () => {
+    const why = (key: Key, from: string, to: string) => swapsFor(key, c(from)).find((s) => symbolOf(s.chord) === to)?.why;
+    expect(why(C, 'A5', 'A7')).toBe('Adds C♯ and G. That makes it the dominant of Dm.');
+    expect(why(C, 'Asus4', 'A7')).toBe('C♯ in place of D, and G added. That makes it the dominant of Dm.');
+    // half of a power chord is one note, and that says nothing
+    expect(swaps(C, 'A5', 'shares')).toEqual([]);
+    expect(swaps(C, 'Csus4', 'shares')).toEqual(['F']);
+    expect(swaps(C, 'Cadd9', 'shares')).toEqual(['Em7', 'Am7']);
+    // a sus chord moves to the same chord with a third, also outside the key
+    expect(swaps(C, 'E♭7sus4', 'color')).toEqual(['E♭7', 'E♭m7']);
+    expect(swaps(C, 'D♭13sus4', 'color')).toEqual(['D♭13', 'D♭m13', 'D♭7']);
+    for (const key of [C, Am, { tonic: 'F♯', mode: 'major' }, { tonic: 'E♭', mode: 'minor' }] as Key[])
+      for (let pitch = 0; pitch < 12; pitch++)
+        for (const type of CHORD_TYPES) {
+          const own = spelledIn(key, chordOn(pitch, type));
+          const there = own.notes.map(pitchOf);
+          for (const s of swapsFor(key, own)) {
+            const where = `${symbolOf(s.chord)} for ${symbolOf(own)} in ${keyName(key)}`;
+            if (s.closeness === 'shares') expect(s.chord.notes.filter((n) => there.includes(pitchOf(n))).length * 2, where).toBeGreaterThan(own.notes.length);
+            // what gives way is in the chord that was chosen
+            for (const [, gone] of s.why.matchAll(/ in place of ([A-G][♭♯𝄪]*)/gu)) if (s.closeness === 'color') expect(own.notes, `${where}: ${s.why}`).toContain(gone);
+          }
+        }
+  });
   it('names each one by the job it does', () => {
     const roman = (key: Key, from: string, to: string) => swapsFor(key, c(from)).find((s) => symbolOf(s.chord) === to)?.roman;
     expect(roman(C, 'E7', 'B♭7')).toBe('subV7/vi');
@@ -305,6 +329,20 @@ describe('what can take the place of a chord', () => {
     expect(symbolOf(spelledIn({ tonic: 'G♯', mode: 'minor' }, c('B♭')))).toBe('A♯');
     expect(['G', 'Gdim'].map((s) => symbolOf(spelledIn({ tonic: 'G♯', mode: 'minor' }, c(s))))).toEqual(['G', 'F𝄪dim']);
   });
+  it('names a chord without a third like the major chord on that note', () => {
+    const in_ = (tonic: string, symbol: string) => symbolOf(spelledIn({ tonic, mode: 'major' }, c(symbol)));
+    expect([in_('E', 'G5'), in_('A', 'C5'), in_('G', 'B♭5'), in_('D', 'Fsus4'), in_('C', 'A♭5')]).toEqual(['G5', 'C5', 'B♭5', 'Fsus4', 'A♭5']);
+    for (const key of ALL)
+      for (let pitch = 0; pitch < 12; pitch++)
+        for (const type of CHORD_TYPES.filter((t) => !t.formula.includes('3') && !t.formula.includes('♭3'))) {
+          const named = spelledIn(key, chordOn(pitch, type));
+          const like = ['maj', '7'].map((id) => spelledIn(key, chordOn(pitch, id)).root);
+          expect(like, `${symbolOf(named)} in ${keyName(key)}`).toContain(named.root);
+          // double signs only where neither name does without
+          if (named.notes.some((n) => /𝄪|♭♭/u.test(n))) for (const root of like) expect(chordOn(pitch, type).root === root && root !== named.root, `${symbolOf(named)} in ${keyName(key)}`).toBe(false);
+        }
+    expect([in_('E♭', 'Bsus4'), in_('E♭', 'B7sus4'), in_('E♭', 'Esus4'), in_('A♭', 'E7sus4')]).toEqual(['C♭sus4', 'B7sus4', 'Esus4', 'E7sus4']);
+  });
 });
 
 describe('any chord in a key', () => {
@@ -326,6 +364,26 @@ describe('any chord in a key', () => {
     expect(read(Am, 'Am9')).toMatch(/^i9: /);
     expect(read(Am, 'E5')).toBe('V5: Every note is in A minor. Works like E major.');
     expect(read(Am, 'Fm')).toBe(': A♭ is not in A minor.');
+  });
+  it('says of a richer chord only what is true of it, too', () => {
+    // C minor has no A, E or D♭
+    expect(read(C, 'B♭maj7')).toBe('♭VIImaj7: B♭ with A added. Works like B♭ major.');
+    expect(read(C, 'Gm6')).toBe('v(add6): Gm with E added. Works like Gm.');
+    expect(read(C, 'Fm(maj7)')).toBe('iv(maj7): Fm with E added. Works like Fm.');
+    expect(read(C, 'A♭maj9')).toBe('♭VImaj9: A♭ with G and B♭ added. From C minor. Shares C and G with home.');
+    expect(read(C, 'B♭9')).toBe('♭VII9: B♭7 with C added. The backdoor dominant. Shares D and F with G7, but steps up to C.');
+    expect(read(Am, 'E9')).toBe('V9: E7 with F♯ added. The dominant of Am. Its G♯ rises to A and its D falls to C.');
+    expect(read(Am, 'D9')).toBe('IV9: D7 with E added. From A Dorian: F♯ in place of F.');
+    for (const key of ALL.filter((k) => k.mode === 'major')) {
+      const minor = keyNotes(parallelOf(key)).map(pitchOf);
+      for (let pitch = 0; pitch < 12; pitch++)
+        for (const type of CHORD_TYPES) {
+          const own = spelledIn(key, chordOn(pitch, type));
+          const { why } = readIn(key, own);
+          // the key's own V7♭9 takes one note from there
+          if (/From \S+ minor\./.test(why)) for (const n of own.notes) expect(minor, `${symbolOf(own)} in ${keyName(key)}: ${why}`).toContain(pitchOf(n));
+        }
+    }
   });
   it('is true for every kind of chord on every note, in every key', () => {
     for (const key of ALL) {

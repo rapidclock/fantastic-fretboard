@@ -1,6 +1,7 @@
 /** The Chord Chart: every basic kind of chord by the string that has its root, as moveable shapes or in a key. */
 import { ARPEGGIOS } from './arpeggio-kinds';
 import { CHART, CHART_IDS } from './chart-kinds';
+import { keepInAddress } from '../address';
 import { $, choose, chosen } from '../chord-lookup/parts';
 import { openGate } from '../account/gate';
 import { Preferences } from '../account/preferences';
@@ -33,7 +34,7 @@ function start(kept: Preferences): void {
     const caption = [real && capital(fretsOf(real)), without(missing)].filter(Boolean).join(', ');
     const words = [c ? spokenChord(c) : spoken(type.name), `root on the ${where}`, spoken(without(missing)), real ? spokenBox(frets) : spokenPattern(frets)].filter(Boolean).join('. ');
     sounds.push(real ? frets : heard(frets));
-    return `<button type="button" class="shape" data-i="${sounds.length - 1}"><span class="sr-only">${words}</span>${drawBox({ frets, fingers, voices, labels: !c && labels === 'notes' ? 'degrees' : labels, moveable: !real })}${caption && `<span class="cap" aria-hidden="true">${caption}</span>`}</button>`;
+    return `<button type="button" class="shape" data-i="${sounds.length - 1}"><span class="sr-only">${words}</span>${drawBox({ frets, fingers, voices, labels: !c && labels === 'notes' ? 'degrees' : labels, moveable: !real, large: true })}${caption && `<span class="cap" aria-hidden="true">${caption}</span>`}</button>`;
   }
 
   function row(id: string, root: NoteName | null): string {
@@ -119,7 +120,7 @@ function start(kept: Preferences): void {
     const pitch = chosen(keys);
     key = pitch ? chordOn(Number(pitch), 'maj').root : null;
     paint();
-    history.replaceState(null, '', key || still() ? patternHash('chart', key, still()) : location.pathname);
+    keepInAddress(() => (key || still() ? patternHash('chart', key, still()) : location.pathname));
   });
   $('chart-labels').addEventListener('change', () => {
     labels = chosen($('chart-labels')) as BoxLabels;

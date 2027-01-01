@@ -78,13 +78,15 @@ export interface StripOptions {
 export const toneOf = (chord: Numeral, progression: Progression) =>
   isHome(chord) ? 'home' : progression.blues || isInKey(chord, progression.mode) ? 'in' : 'out';
 
+const OUTSIDE = 'from outside the key';
+
 /** The cells. Unless they are buttons they are hidden from screen readers, which get sayStrip instead. */
 export function stripHtml(progression: Progression, { face = romanFace, under, press }: StripOptions = {}): string {
   const cells = spansOf(progression).map(({ chord, units }, i) => {
     const look = `class="cell ${toneOf(chord, progression)}${units < BAR ? ' part' : ''}" style="--u:${units};--bars:${Math.max(1, units / BAR)}" data-span="${i}"`;
     const says = `${faceHtml(face(chord))}${under ? `<i>${faceHtml(under(chord))}</i>` : ''}`;
     return press
-      ? `<button type="button" ${look}><span class="sr-only">${escape(press(chord))}</span>${says}</button>`
+      ? `<button type="button" ${look}><span class="sr-only">${escape(press(chord))}${toneOf(chord, progression) === 'out' ? `, ${OUTSIDE}` : ''}</span>${says}</button>`
       : `<span ${look}>${says}</span>`;
   }).join('');
   return press ? `<div class="strip big">${cells}</div>` : `<span class="strip" aria-hidden="true">${cells}</span>`;
@@ -94,6 +96,6 @@ export function stripHtml(progression: Progression, { face = romanFace, under, p
 export function sayStrip(progression: Progression, say: (chord: Numeral) => string = spokenNumeral): string {
   return spansOf(progression).map(({ chord, units }) => {
     const bars = units / BAR;
-    return say(chord) + (bars > 1 ? ` for ${bars} bars` : '');
+    return say(chord) + (toneOf(chord, progression) === 'out' ? ` ${OUTSIDE}` : '') + (bars > 1 ? ` for ${bars} bars` : '');
   }).join(', ');
 }

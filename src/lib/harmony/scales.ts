@@ -117,7 +117,7 @@ export interface StepChord {
 }
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-const SIGN: Record<string, string> = { maj: '', m: '', dim: '°', aug: '+', maj7: 'maj7', m7: '7', 7: '7', m7b5: 'ø7', dim7: '°7', mmaj7: '(maj7)', maj7s5: '+maj7', '7s5': '+7', '7b5': '7♭5', 6: '(add6)', m6: '(add6)', 'm6-stacked': '(add6)', m9: '9', m11: '11', m13: '13', madd9: 'add9', m69: '6/9', mmaj9: '(maj9)' };
+const SIGN: Record<string, string> = { maj: '', m: '', dim: '°', aug: '+', maj7: 'maj7', m7: '7', 7: '7', m7b5: 'ø7', dim7: '°7', mmaj7: '(maj7)', maj7s5: '+maj7', '7s5': '+7', '7b5': '7♭5', 6: '(add6)', m6: '(add6)', 'm6-stacked': '(add6)', m9: '9', m11: '11', m13: '13', add9: '(add9)', add11: '(add11)', madd9: '(add9)', madd11: '(add11)', m69: '6/9', mmaj9: '(maj9)' };
 
 /**
  * "V7" for a dominant 7 on 5, "♭iii°" for a diminished chord on ♭3. A chord

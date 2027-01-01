@@ -42,7 +42,7 @@ import { drawCircle } from '../../lib/circle/draw';
         <button id="parallel-go" type="button" class="btn"><small id="parallel-is">Parallel minor</small><b id="parallel"></b></button>
       </div>
       <div id="chords">
-        <section aria-labelledby="h-major"><h3 id="h-major">Major and dominant</h3><div class="tiles" id="chords-major"></div></section>
+        <section aria-labelledby="h-major"><h3 id="h-major">Major and dominant</h3><p id="raised" aria-hidden="true"></p><div class="tiles" id="chords-major"></div></section>
         <section aria-labelledby="h-minor"><h3 id="h-minor">Minor</h3><div class="tiles" id="chords-minor"></div></section>
         <section aria-labelledby="h-dim"><h3 id="h-dim">Diminished</h3><div class="tiles" id="chords-dim"></div></section>
       </div>
@@ -130,13 +130,15 @@ import { drawCircle } from '../../lib/circle/draw';
   .kin small { font-size: var(--t-s); font-weight: 500; color: var(--soft); } .kin b { font-weight: 750; font-size: var(--t-3); }
   #chords { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 6px; }
   #chords section { grid-column: span 5; } #chords section:nth-child(2) { grid-column: span 3; } #chords section:nth-child(3) { grid-column: span 1; }
-  /* a long name gets smaller letters where its tile is narrow: a letter is about 0.6 of its size wide */
+  /* a long name gets smaller letters where its tile is narrow: a name is about half as many letters wide as it has, and one more */
   #chords { container-type: inline-size; }
-  .tiles :global(.tile b) { font-size: clamp(0.8rem, (20cqi - 26px) / var(--long) / 0.6, var(--t-3)); }
-  #chords h3 { font: 600 var(--t-s) / 1.3 var(--text); color: var(--soft); margin-bottom: 5px; }
+  .tiles :global(.tile b) { font-size: clamp(0.8rem, (20cqi - 26px) / (0.5 * var(--long) + 1), var(--t-3)); white-space: nowrap; }
+  #chords h3, #raised { font: 600 var(--t-s) / 1.3 var(--text); color: var(--soft); margin-bottom: 5px; }
+  /* over the two chords that have it */
+  #chords section { position: relative; } #raised { position: absolute; top: 0; left: calc(60% + 3.6px); }
   .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   section:nth-child(2) .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } section:nth-child(3) .tiles { grid-template-columns: minmax(0, 1fr); }
-  .more { justify-self: start; font-weight: 600; }
+  .more { justify-self: start; padding-block: 8px; margin-block: -8px; font-weight: 600; } /* room for a finger that moves nothing */
 
   @media (max-width: 900px) and (min-height: 501px), (max-width: 600px) {
     .stage { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 8px; }

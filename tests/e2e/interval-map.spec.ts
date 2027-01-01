@@ -49,7 +49,7 @@ test('shows every interval from a root, without a key and in one', async ({ page
   await expect(marks(page)).toHaveCount(6 * 13);
   await expect(page.locator('#map-neck .i1.is-chosen')).toHaveCount(1);
   await expect(page.locator('#map-strip b')).toHaveText(['1', '♭2', '2', '♭3', '3', '4', '♯4/♭5', '5', '♭6', '6', '♭7', '7']);
-  await expect(spot(page, '0-8')).toHaveAttribute('aria-label', '1, the root, low E string, at the root');
+  await expect(spot(page, '0-8')).toHaveAttribute('aria-label', '1, the root, low E string, on the root\'s fret');
   await expect(spot(page, '1-3')).toHaveAttribute('aria-label', '1, the root, A string, 5 frets lower');
   await page.locator('#map-strings').getByRole('radio', { name: 'D', exact: true }).click({ force: true }); // the root on another string
   await expect(spot(page, '2-8')).toHaveClass(/i1.*is-chosen/);
@@ -86,6 +86,13 @@ test('keeps the last root and what the dots say in the account', async ({ page }
   await expect(spot(page, '1-4').locator('text')).toHaveText('C♯');
   await page.getByRole('button', { name: 'Write it as D♭' }).click();
   await expect(spot(page, '1-4').locator('text')).toHaveText('D♭');
+
+  // and where intervals start
+  await choice(page, 'Any note');
+  await page.reload();
+  await inside(page).waitFor();
+  await expect(page.locator('#map-start').getByRole('radio', { name: 'Any note' })).toBeChecked();
+  await expect(page.locator('#map-says')).toHaveText('Press the start, then the end.');
 });
 
 test('shows only the intervals that are wanted', async ({ page }) => {
@@ -115,6 +122,78 @@ test('shows only the intervals that are wanted', async ({ page }) => {
   await expect(words(page)).toHaveText('Press any note. Another red square moves the start.');
   await cell(page, 0).click();
   await expect(words(page)).toHaveText('Press any note.'); // there are no red squares now
+
+  // but the root that intervals start from
+  await expect(page.locator('#map-neck .i1')).toHaveCount(1);
+  await expect(page.locator('#map-neck .i1')).toHaveClass(/is-start/);
+  expect(await start(page)).toBe('0-8 C');
+  await press(page, '3-0');
+  await expect(words(page)).toHaveText('C up to G, 7 half steps.');
+  await choice(page, 'Any note');
+  await expect(page.locator('#map-neck .i1')).toHaveCount(0);
+  await choice(page, 'Root');
+  await quick(page, 'Only the root').click();
+  await expect(words(page)).toHaveText('Another red square moves the start.');
+  await cell(page, 0).click();
+  await expect(page.locator('#map-says')).toHaveText('Nothing is shown.');
+});
+
+test('the next root keeps the name it has on the neck, if it can', async ({ page }) => {
+  await open(page, '#map=E');
+  await press(page, '3-1');
+  await expect(words(page)).toContainText('E up to G♯');
+  await button(page, 'Make G♯ the root').click();
+  await expect(title(page)).toHaveText('Start: G♯');
+  await press(page, '1-3'); // B♯, which is no root
+  await expect(words(page)).toContainText('B♯');
+  await button(page, 'Make C the root').click();
+  await press(page, '1-4');
+  await button(page, 'Make D♭ the root').click();
+  await expect(title(page)).toHaveText('Start: D♭');
+  // a tritone has two names there, and the next map is easier to read from one of them
+  for (const [root, next] of [['E', 'B♭'], ['A', 'E♭'], ['D', 'A♭']]) {
+    await page.goto(`tools/interval-map/#map=${root}`);
+    await marks(page).and(page.locator('[aria-label*="tritone"]')).first().press('Enter');
+    await expect(button(page, `Make ${next} the root`)).toBeVisible();
+  }
+});
+
+test('on a phone, the neck shows at once, and what is said about a note never covers it', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await open(page, '#map=C');
+  await page.setViewportSize({ width: 393, height: 659 });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const box = (what: string) => page.locator(what).evaluate((e) => (({ top, bottom }) => ({ top, bottom }))(e.getBoundingClientRect()));
+  const note = (at: string) => box(`#map-neck .nk-mark[data-at="${at}"] .nk-dot`);
+  expect((await note('0-0')).bottom).toBeLessThan(659);
+  expect((await box('#map-says')).top).toBeGreaterThan(659);
+  for (const at of ['2-0', '1-2', '4-5', '3-7', '5-12']) {
+    // the lowest row in view, as far as the words leave one
+    await page.evaluate(([y]) => scrollBy({ top: y, behavior: 'instant' }), [(await note(at)).bottom - Math.min(659, (await box('#map-says')).top) + 2]);
+    await press(page, at);
+    await expect(button(page, 'Clear')).toBeVisible();
+    const [dot, says] = [await note(at), await box('#map-says')];
+    expect(says.bottom, at).toBeLessThanOrEqual(660);
+    expect(dot.bottom, at).toBeLessThan(says.top);
+    expect(dot.top, at).toBeGreaterThan(0);
+  }
+  // the smallest windows too
+  await page.setViewportSize({ width: 320, height: 454 });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await button(page, 'Clear').click();
+  await page.evaluate(([y]) => scrollBy({ top: y, behavior: 'instant' }), [(await note('3-7')).top - 120]);
+  await press(page, '3-7');
+  expect((await box('#map-says h2')).bottom).toBeLessThan(454);
+  expect((await note('3-7')).bottom).toBeLessThan((await box('#map-says')).top);
+  // on its side there is no room for both: the words stay below the neck, and the page moves up to the name of the interval
+  await page.setViewportSize({ width: 734, height: 343 });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await button(page, 'Clear').click();
+  await page.evaluate(([y]) => scrollBy({ top: y, behavior: 'instant' }), [(await box('#map-neck')).bottom - 340]);
+  await press(page, '3-7');
+  expect((await box('#map-says')).top).toBeGreaterThanOrEqual((await box('#map-neck')).bottom);
+  expect((await box('#map-says h2')).bottom).toBeLessThan(343);
+  expect((await note('3-7')).top).toBeGreaterThan(0);
 });
 
 test('plays one note after the other on a slow connection too', async ({ page }) => {

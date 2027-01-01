@@ -7,10 +7,13 @@ import { LEVELS, type Case, type Row } from './facts';
 import { hush, lowOf, playNotes, stringsFor } from './hear';
 import { tintAt } from '../harmony/intervals';
 import { noteAt, type NoteName } from '../harmony/notes';
+import { scrollGently } from '../screen';
 
 const PLAY = '<svg viewBox="0 0 12 14" width="10" height="12" aria-hidden="true"><path d="M1 1v12l10-6z" fill="currentColor"/></svg>';
 const THEN = '<svg viewBox="0 0 20 14" width="20" height="14" role="img" aria-label="then"><path d="M1 7h16M12 2l5.5 5-5.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+/** How far a card stays away from the edge of the window. */
+const EDGE = 12;
 /** "{5}7" is G7 from the root C. */
 const inKey = (words: string, root: NoteName) => words.replace(/\{(.+?)\}/g, (_, degree: string) => noteAt(root, degree));
 
@@ -87,11 +90,15 @@ export function mountCards(part: HTMLElement, rootNow: () => NoteName): void {
       tip.style.translate = '';
       tip.classList.remove('up');
       const { left, right, bottom, height } = tip.getBoundingClientRect();
-      const edge = 12;
-      tip.classList.toggle('up', bottom > innerHeight - edge && tipped.getBoundingClientRect().top - height > edge);
-      const over = Math.min(0, document.documentElement.clientWidth - edge - right) + Math.max(0, edge - left);
+      tip.classList.toggle('up', bottom > innerHeight - EDGE && tipped.getBoundingClientRect().top - height > EDGE);
+      const over = Math.min(0, document.documentElement.clientWidth - EDGE - right) + Math.max(0, EDGE - left);
       if (over) tip.style.translate = `${over}px`;
     }
+  }
+  /** Where neither side has room for all of a card, the page moves. Not for a mouse that only passes by. */
+  function reveal(of: HTMLElement | null): void {
+    const tip = of?.querySelector<HTMLElement>('.tip:not([hidden])');
+    if (tip) scrollGently(Math.max(0, Math.min(tip.getBoundingClientRect().bottom + EDGE - innerHeight, of!.getBoundingClientRect().top - EDGE)));
   }
   const isMouse = (e: PointerEvent) => e.pointerType === 'mouse';
   part.addEventListener('pointerover', (e) => {
@@ -105,7 +112,9 @@ export function mountCards(part: HTMLElement, rootNow: () => NoteName): void {
     open(null);
   });
   part.addEventListener('focusin', (e) => {
-    if ((e.target as Element).matches(':focus-visible')) open(holder(e));
+    if (!(e.target as Element).matches(':focus-visible')) return;
+    open(holder(e));
+    reveal(holder(e));
   });
   part.addEventListener('focusout', (e) => {
     const of = holder(e);
@@ -120,7 +129,10 @@ export function mountCards(part: HTMLElement, rootNow: () => NoteName): void {
       const [level, index] = button.dataset.play!.split('-').map(Number);
       playCase(LEVELS[level].cases[index], [...button.closest('.case')!.querySelectorAll<HTMLElement>('[data-n]')], rootNow(), () => (playing = null));
       playing = tip;
-    } else if ((e.target as Element).closest('.ask')) open(tip.hidden || of === hovered ? of : null);
+    } else if ((e.target as Element).closest('.ask')) {
+      open(tip.hidden || of === hovered ? of : null);
+      reveal(of);
+    }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;

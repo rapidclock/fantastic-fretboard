@@ -64,6 +64,7 @@ export const MEET: Readonly<Record<string, string>> = {
   A9: 'From the root to the ♯9 of a 7♯9 chord.',
   P11: 'From the root to the 11 of an 11 chord. Above the lowest note it counts as dissonant.',
   A11: 'From the root to the ♯11 of a maj7♯11 chord.',
+  m13: 'From the root to the ♭13 of a 7♭13 chord.',
   M13: 'From the root to the 13 of a 13 chord.',
   P15: 'From the open low E string to the open high E string.',
 };
@@ -80,7 +81,7 @@ export const IN_CHORD: readonly string[] = [
   extension('11'),
   'As an augmented 11th it is the <b>♯11</b> of a chord, an extension. As a diminished 12th it is just the ♭5 again.',
   again('the 5th'),
-  extension('♭13'),
+  'As a minor 13th it is the <b>♭13</b> of a chord, an extension. As an augmented 12th it is just the ♯5 again.',
   extension('13'),
   again('the ♭7'),
   again('the 7th'),
@@ -120,7 +121,9 @@ const row = (notes: string, from: number, to: number, name: string): Row => ({ n
  * From consonant to dissonant. The order of the thirteen is the average of
  * listening tests (Schwartz, Howe and Purves 2003, figure 6, as listed in
  * Stolzenburg 2015, table 3). The levels are Persichetti's, Twentieth-Century
- * Harmony (1961), who leaves out the unison.
+ * Harmony (1961), who leaves out the unison. For him the perfect 4th depends
+ * on what is around it. That it depends on the bass is the older rule of
+ * counterpoint.
  */
 export const LEVELS: readonly Level[] = [
   {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chord, chordOn, CHORD_TYPES, symbolOf } from '../../src/lib/harmony/chords';
 import { clearFavorite, favoriteIndex, favoriteOf, setFavorite } from '../../src/lib/harmony/favorites';
 import { semitonesOf } from '../../src/lib/harmony/notes';
-import { barresOf, moveableShapes, SHAPE_FRETS, shapesFor, type Shape } from '../../src/lib/harmony/shapes';
+import { barresOf, fingersOf, moveableShapes, SHAPE_FRETS, shapesFor, type Shape } from '../../src/lib/harmony/shapes';
 import { fretsOf, groupOf, slashOf } from '../../src/lib/chord-card';
 import type { Preferences } from '../../src/lib/account/preferences';
 
@@ -56,11 +56,20 @@ describe('every chord shape in every key', () => {
       for (const a of held)
         for (const b of held) {
           if (a.g === b.g) expect(a.f, where).toBe(b.f);
-          // the usual fingering of a 7♭9 barre chord puts the little finger one fret below the ring finger
-          else if (a.g < b.g && !s.id.startsWith('7b9:E2')) expect(a.f, where).toBeLessThanOrEqual(b.f);
+          else if (a.g < b.g) expect(a.f, where).toBeLessThanOrEqual(b.f);
         }
       // a finger lying across strings would stop an open string, or one that is pressed below it
       for (const [, fret, from, to] of barresOf(s)) for (let i = from; i <= to; i++) if (s.frets[i] != null) expect(s.frets[i], where).toBeGreaterThanOrEqual(fret);
+    }
+  });
+
+  it('puts the same fingers on the same frets, whatever the chord is called', () => {
+    const fingers = new Map<string, string>();
+    for (const { s, where } of everyShape) {
+      const frets = line(s.frets);
+      expect(line(s.fingers), where).toBe(fingers.get(frets) ?? line(s.fingers));
+      fingers.set(frets, line(s.fingers));
+      expect(line(fingersOf(s.frets)!), where).toBe(line(s.fingers));
     }
   });
 
@@ -91,8 +100,10 @@ describe('every chord shape in every key', () => {
     ['C', 'maj', 'x32010', 'x32010'], ['A', 'maj', 'x02220', 'x01230'], ['G', 'maj', '320003', '210003'], ['E', 'maj', '022100', '023100'], ['D', 'maj', 'xx0232', 'xx0132'],
     ['A', 'm', 'x02210', 'x02310'], ['E', 'm', '022000', '023000'], ['D', 'm', 'xx0231', 'xx0231'],
     ['F', 'maj', '133211', '134211'], ['B', 'm', 'x24432', 'x13421'], ['F♯', 'm', '244222', '134111'],
-    ['G', '7', '320001', '320001'], ['C', '7', 'x32310', 'x32410'], ['B', '7', 'x21202', 'x21304'], ['D', '7', 'xx0212', 'xx0213'], ['E', 'm7', '022030', '012030'], ['A', 'm7', 'x02010', 'x02010'],
+    ['G', '7', '320001', '320001'], ['C', '7', 'x32310', 'x32410'], ['B', '7', 'x21202', 'x21304'], ['D', '7', 'xx0212', 'xx0213'], ['E', 'm7', '022030', '023040'], ['A', 'm7', 'x02010', 'x02010'],
     ['A', '6', 'x02222', 'x01111'], ['E', 'm6', '022020', '012030'], ['A', '7', 'x02223', 'x01112'], ['C', 'add11', 'x33010', 'x34010'], ['G', '69', '322233', '211134'], ['E', '7s9', 'x7678x', 'x2134x'], ['E', '7s5s9', 'x76788', 'x21344'],
+    ['G', 'maj7', '320002', '320001'], ['F', 'maj', 'xxx211', 'xxx211'], ['B', 'm9', 'x20222', 'x10234'], ['B♭', '9', 'x10111', 'x10234'], ['A', 'aug', 'x03221', 'x04231'], ['A', 'madd9', 'x02410', 'x02410'],
+    ['D', 'sus4', 'xx0233', 'xx0134'], ['D', '7sus4', 'xx0213', 'xx0214'], ['G', '7b9', '353434', '141213'], ['A', 'madd11', 'x00210', 'x00210'], ['E', 'madd11', '002000', '002000'],
   ])('knows %s%s as %s', (root, type, frets, fingers) => {
     const found = shapesFor(chord(root, type)).find((s) => line(s.frets) === frets);
     expect(found && line(found.fingers)).toBe(fingers);

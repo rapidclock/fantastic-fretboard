@@ -63,6 +63,7 @@ export function mountChordPanel(host: HTMLElement, first: Chord, kept: Preferenc
     show(c, { roman = '', why = '', more = '' }) {
       chord = c;
       write(part('name'), symbolOf(c), spokenChord(c));
+      part('name').style.setProperty('--long', String([...symbolOf(c)].length));
       part('words').textContent = nameOf(c) + (roman ? ` · ${roman}` : '');
       part('why').textContent = why;
       part('more').textContent = more;

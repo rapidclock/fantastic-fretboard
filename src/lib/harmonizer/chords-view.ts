@@ -3,14 +3,14 @@ import { forBoth } from '../chord-lookup/parts';
 import { spokenChord, symbolOf, type Chord } from '../harmony/chords';
 import type { Key } from '../harmony/keys';
 import { spoken } from '../harmony/notes';
-import { countedAs } from '../harmony/songs';
+import { countedAs, kindOf } from '../harmony/songs';
 import { companionsOf, swapsFor, type Closeness, type Idea } from '../harmony/suggest';
 import { listed } from '../harmony/why';
 
 export type Offer = Idea & { /** What pressing the button does. */ act: 'add' | 'swap'; more: string };
 
 const USUAL: [number, string][] = [
-  [50, 'Most usual'],
+  [50, 'Most common'],
   [20, 'Common'],
   [5, 'Less common'],
   [0, 'Adventurous'],
@@ -25,7 +25,7 @@ const CLOSE: [Closeness, string, number][] = [
 
 function row(o: Offer, i: number, full: boolean, percent = ''): string {
   const name = spokenChord(o.chord);
-  return `<li><button type="button" class="tile" data-i="${i}" aria-pressed="false">${forBoth(`${name}${o.roman ? `, ${spoken(o.roman)}` : ''}`, `<i>${o.roman || '&nbsp;'}</i><b>${symbolOf(o.chord)}</b>`)}</button><p>${percent ? `<b>${percent}</b> ` : ''}${o.why}</p><button type="button" class="btn act" data-i="${i}" aria-label="${o.act === 'add' ? 'Add' : 'Swap in'} ${name}"${o.act === 'add' && full ? ' disabled' : ''}>${o.act === 'add' ? 'Add' : 'Swap'}</button></li>`;
+  return `<li><button type="button" class="tile" style="--long:${[...symbolOf(o.chord)].length}" data-i="${i}" aria-pressed="false">${forBoth(`${name}${o.roman ? `, ${spoken(o.roman)}` : ''}`, `<i>${o.roman || '&nbsp;'}</i><b>${symbolOf(o.chord)}</b>`)}</button><p>${percent ? `<b>${percent}</b> ` : ''}${o.why}</p><button type="button" class="btn act" data-i="${i}" aria-label="${o.act === 'add' ? 'Add' : 'Swap in'} ${name}"${o.act === 'add' && full ? ' disabled' : ''}>${o.act === 'add' ? 'Add' : 'Swap'}</button></li>`;
 }
 const section = (title: string, rows: string) => (rows ? `<section><h3>${title}</h3><ul>${rows}</ul></section>` : '');
 
@@ -65,6 +65,10 @@ export function drawLists(key: Key, chords: readonly Chord[], at: number, full: 
     ),
   ).join('');
   const names = [...new Set(having.map((c) => symbolOf(countedAs(c))))];
-  const those = names.length ? ` that have ${listed(names)}` : '';
-  return { goes, swaps, counted: `The % says how many songs in a ${key.mode} key${those} also have the chord.`, offers };
+  const inKey = `songs in a ${key.mode} key`;
+  const moved = `with every song moved to ${key.tonic}`;
+  const counted = names.length
+    ? `The % says how many ${inKey} that have ${listed(names)} also have the chord, ${moved}.`
+    : `${chords.some(kindOf) ? `Too few songs have all of these. The % says how many of all ${inKey}` : `The % says how many ${inKey}`} have the chord, ${moved}.`;
+  return { goes, swaps, counted, offers };
 }
