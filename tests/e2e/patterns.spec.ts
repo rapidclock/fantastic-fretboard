@@ -1,7 +1,7 @@
 /** Scales, Arpeggios and Chord Chart: the pages that show a pattern first and put it in a key when asked. */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { inside, onlineChoices, openLocked } from './pretend';
+import { holdClock, inside, onlineChoices, openLocked } from './pretend';
 import { expectStarted, listen } from './sounds';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -352,7 +352,7 @@ for (const { what, speed, pace, path, root, side, notes } of [
     await openLocked(page, path);
     // time stands still here, so nothing ends by itself
     await page.clock.install();
-    await page.clock.pauseAt(Date.now() + 60_000);
+    await holdClock(page);
     const on = page.locator('#pattern-neck .is-on');
     const lit = () => on.evaluate((m) => `${(m as SVGElement).dataset.s}-${(m as SVGElement).dataset.f}`);
     await choice(page, '#pattern-roots', `Root on the ${root} string`);
@@ -397,7 +397,7 @@ test('changes speed in the middle of a note, and keeps the speed in the account'
   await listen(page);
   const { uid } = await openLocked(page, 'theory/scales/#scale=A-minor-pentatonic');
   await page.clock.install();
-  await page.clock.pauseAt(Date.now() + 60_000);
+  await holdClock(page);
   const lit = () => page.locator('#pattern-neck .is-on').evaluate((m) => `${(m as SVGElement).dataset.s}-${(m as SVGElement).dataset.f}`);
   await choice(page, '#pattern-sides', 'Higher frets');
   await button(page, 'Play').click();
@@ -503,7 +503,7 @@ test('Notes and Degrees can be changed while it plays', async ({ page }) => {
   await listen(page);
   await openLocked(page, 'theory/scales/#scale=A-minor-pentatonic');
   await page.clock.install();
-  await page.clock.pauseAt(Date.now() + 60_000);
+  await holdClock(page);
   await choice(page, '#pattern-sides', 'Higher frets');
   await button(page, 'Play').click();
   await expectStarted(page, 1);
