@@ -49,14 +49,15 @@ describe('merging two devices', () => {
   it('a change made on a device with a slow clock still counts as the newest', () => {
     const slow: World = { now: () => 50, day: () => '2026-01-04', random: () => 0 };
     const online = state({ '0-0': spot(1000) }, { rs: 900 });
-    const engine = new Engine(parseState(JSON.stringify(online))!, slow);
+    const here = parseState(JSON.stringify(online))!;
+    const engine = new Engine(here, slow);
     engine.grade('0-0', false, null, 'name');
     engine.meet('0-5', false);
-    const merged = mergeDevices(online, engine.state);
+    const merged = mergeDevices(online, here);
     expect(merged.it['0-0'].miss).toBe(1);
     expect(merged.it['0-5']).toBeDefined();
     engine.erase();
-    expect(mergeDevices(merged, engine.state).it).toEqual({});
+    expect(mergeDevices(merged, here).it).toEqual({});
   });
 });
 

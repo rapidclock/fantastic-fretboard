@@ -2,6 +2,7 @@
 import { downloadBackup } from '../trainer/backup';
 import type { Saved } from '../trainer/engine';
 import { lookUpProgress } from '../trainer/online';
+import { countMet, inWords, isPracticed } from '../trainer/storage';
 import { takeFarewell } from './farewell';
 import { codeOf, signIn, signInProblem, watchAccount, type Account } from './firebase';
 import { deleteEverything, HalfDeleted } from './leaving';
@@ -63,13 +64,12 @@ async function findProgress(account: Account) {
   offerBackup();
   const found = await lookUpProgress(account);
   if (current?.uid !== account.uid) return;
-  progress = Object.keys(found.it).length ? found : null;
+  progress = isPracticed(found) ? found : null;
   offerBackup();
 }
 function offerBackup() {
-  const spots = Object.keys(progress?.it ?? {}).length;
-  $('delete-spots').textContent = spots ? `, on ${spots} ${spots === 1 ? 'spot' : 'spots'}` : '';
-  $('delete-keep').hidden = !spots;
+  $('delete-spots').textContent = progress ? `, on ${inWords(countMet(progress))}` : '';
+  $('delete-keep').hidden = !progress;
 }
 
 /* ---------- deleting ---------- */

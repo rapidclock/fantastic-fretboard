@@ -241,8 +241,8 @@ describe('saved progress', () => {
     const r = only('0-0');
     here.it = { '0-0': { ...r, u: 20, lv: 3 }, '0-5': { ...r, u: 5, lv: 1 } };
     backup.it = { '0-0': { ...r, u: 10, lv: 1 }, '0-5': { ...r, u: 9, lv: 2 }, '0-7': { ...r, u: 1 } };
-    const { state, restored } = mergeBackup(here, backup);
-    expect(restored).toBe(2);
+    const { state, spots, shapes } = mergeBackup(here, backup);
+    expect([spots, shapes]).toEqual([2, 0]);
     expect([state.it['0-0'].lv, state.it['0-5'].lv, '0-7' in state.it]).toEqual([3, 2, true]);
   });
 
