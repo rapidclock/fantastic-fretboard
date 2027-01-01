@@ -886,6 +886,36 @@ test('shows the button of the first spot on a phone that lies on its side', asyn
   }
 });
 
+test('shows that button also after the page was scrolled a little, or came in slowly', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  const button = page.getByRole('button', { name: 'Got it, test me' });
+  const scroll = (to: number) => page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), to);
+  const expectAll = async (when: string) => {
+    await expect(button, when).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#ask'), when).toBeInViewport({ ratio: 1 });
+  };
+  await page.setViewportSize({ width: 331, height: 667 });
+  await page.reload();
+  await expect(button).toBeVisible();
+  await scroll(10);
+  await page.setViewportSize({ width: 667, height: 331 });
+  await expectAll('turned');
+
+  // the browser puts a page that is loaded again back where it stood
+  await scroll(24);
+  await page.reload();
+  await expectAll('loaded again');
+
+  // and it does so only once everything is there, the letters too
+  await scroll(0);
+  await page.route(/\.woff2/, async (route) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await route.continue().catch(() => {});
+  });
+  await page.reload();
+  await expectAll('loaded slowly');
+});
+
 test('keeps every button between two rounds on a narrow screen', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phones only');
   await page.setViewportSize({ width: 320, height: 568 });

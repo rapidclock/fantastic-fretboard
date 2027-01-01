@@ -376,7 +376,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   }
   /** Where the button of the very first one would be below the screen, as on a phone that lies on its side, all of it fits without the site's header. */
   function passHeader() {
-    if (view !== 'intro' || started || scrollY || $('low').getBoundingClientRect().bottom <= innerHeight || practice.offsetHeight > innerHeight) return;
+    if (view !== 'intro' || started) return;
+    const { top } = practice.getBoundingClientRect();
+    const endOf = (id: string) => $(id).getBoundingClientRect().bottom;
+    // the header is gone already, or they are reading further down; or everything is in view; or the button wouldn't be without the header either
+    if (top < 1 || endOf('low') <= innerHeight || endOf('actions') - top > innerHeight) return;
     isPast = true;
     fit();
     practice.scrollIntoView({ behavior: isOpen && !calm() ? 'smooth' : 'instant' });
@@ -1102,7 +1106,13 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       fitAgain();
     }
   });
-  void document.fonts?.ready.then(fit);
+  const settle = () => {
+    fit();
+    passHeader();
+  };
+  void document.fonts?.ready.then(settle);
+  // a page that is loaded again is put back where it stood once all of it is there
+  if (document.readyState !== 'complete') addEventListener('load', () => setTimeout(settle), { once: true });
 
   fields();
   paint();
