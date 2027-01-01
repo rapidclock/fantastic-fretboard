@@ -34,9 +34,9 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
           <p class="more"><b id="advice"></b> <span id="hertz"></span></p>
         </div>
         <p id="waiting" hidden>Play a note</p>
-        <button id="go" type="button" class="btn go">Start</button>
+        <button id="go" type="button" class="btn go"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span id="go-word">Start</span></button>
+        <p id="trouble" role="status"></p>
       </div>
-      <p id="trouble" role="status"></p>
       <fieldset id="strings" hidden><legend class="sr-only">String</legend></fieldset>
       <p id="spoken" class="sr-only" role="status"></p>
     </div>
@@ -55,11 +55,11 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
   .pitch { display: inline-flex; align-items: stretch; border: 1.5px solid var(--strong-line); border-radius: 7px; background: var(--raised); min-height: 48px; }
   .pitch button { width: 46px; border: 0; background: none; color: var(--ink); cursor: pointer; display: grid; place-items: center; border-radius: 6px; touch-action: manipulation; }
   .pitch button:hover { background: var(--page-2); }
-  .pitch button:disabled { opacity: 0.4; cursor: default; }
+  .pitch button[aria-disabled='true'] { opacity: 0.4; cursor: default; }
   .pitch button:focus-visible { position: relative; z-index: 1; }
   .pitch svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .pitch label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; position: relative; }
-  .pitch input { width: 3.6em; padding: 6px 2px; border: 0; background: none; color: inherit; font: 700 var(--t-0) / 1 var(--text); font-variant-numeric: tabular-nums; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+  .pitch input { width: 3.6em; padding: 6px 2px; border: 0; background: none; color: inherit; font: 700 var(--t-0) / 1 var(--text); text-align: center; appearance: textfield; -moz-appearance: textfield; }
   .pitch input::-webkit-inner-spin-button, .pitch input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 
   /* what the rest of the page needs of the height, so that everything is in sight at once */
@@ -71,28 +71,30 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
   .side { position: absolute; top: 5cqw; font: 700 clamp(28px, 5cqw, 52px) / 1 var(--display); color: var(--soft); }
   .flat { left: 3cqw; } .sharp { right: 3cqw; }
 
-  .hub { display: grid; justify-items: center; margin-top: calc(18px - 14.4cqw); position: relative; text-align: center; }
+  /* Stop comes below the note. Its place is there from the start, so that nothing below it moves */
+  .hub { display: grid; grid-template-rows: auto 72px; justify-items: center; margin-top: calc(18px - 14.4cqw); position: relative; text-align: center; }
   #readout, #waiting, #go { grid-area: 1 / 1; }
   /* it keeps its place, so that nothing moves when a note is heard */
   #readout.is-empty { visibility: hidden; }
   #go, #waiting { align-self: start; margin-top: clamp(44px, 5cqw, 60px); }
-  #go { min-width: 168px; min-height: 60px; font-size: var(--t-3); }
-  .is-on #go { grid-area: 2 / 1; margin-top: 16px; min-width: 120px; min-height: 48px; font-size: var(--t-0); }
+  #go { min-width: 168px; min-height: 56px; font-size: var(--t-3); }
+  .is-on #go { grid-area: 2 / 1; margin-top: 16px; }
   #waiting { font: 700 var(--t-7) / 1.1 var(--display); color: var(--soft); }
   .name { display: flex; justify-content: center; align-items: baseline; font: 850 clamp(84px, 13.5cqw, 136px) / 0.95 var(--display); font-stretch: 112%; letter-spacing: -0.02em; min-height: 0.95em; }
   .name span { width: 0; font-size: 0.22em; font-weight: 700; letter-spacing: 0; color: var(--soft); translate: 0.3em 0; }
   .off { position: relative; width: fit-content; margin: 8px auto 0; font-size: var(--t-3); line-height: 1; color: var(--soft); }
-  .off b { font: 750 var(--t-19) / 1 var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--ink); }
+  .off b { font: 750 var(--t-19) / 1 var(--text); letter-spacing: -0.02em; color: var(--ink); }
   .off b::after { content: '\200b'; }
   .off span { position: absolute; left: 100%; bottom: 0.32em; margin-left: 0.4em; }
-  .more { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; font-variant-numeric: tabular-nums; color: var(--soft); white-space: nowrap; min-height: 1.6em; }
+  .more { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; color: var(--soft); white-space: nowrap; min-height: 1.6em; }
   .more b { text-align: right; color: var(--accent-line); }
   .more span { text-align: left; }
   .is-good .more b { color: var(--good); }
   /* the string has died away: this is what it was */
   .name b, .off b, .more b { transition: color 0.4s; }
   #readout.is-old b { color: var(--soft); }
-  #trouble { margin: 10px auto 0; text-align: center; font-weight: 600; }
+  /* where the numbers of a note are, since there is none as long as something is wrong */
+  #trouble { grid-area: 1 / 1; align-self: end; max-width: 24em; font-weight: 600; text-wrap: balance; }
 
   #strings:not([hidden]) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 720px; margin: 16px auto 0; padding: 0; border: 0; min-width: 0; }
   #strings :global(label) { position: relative; cursor: pointer; }
@@ -110,9 +112,9 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
 
   @container (width < 560px) {
     canvas { height: calc(21px + 45.97cqw); }
-    .hub { margin-top: calc(8px - 10.7cqw); }
+    .hub { margin-top: calc(8px - 10.7cqw); } .name { margin-top: 8px; /* or a large ♯ would touch the strobe */ }
     .side { top: 4cqw; } .flat { left: 0; } .sharp { right: 0; }
-    #strings:not([hidden]) { gap: 4px; }
+    #strings:not([hidden]) { grid-template-columns: 1.3fr repeat(6, minmax(0, 1fr)); gap: 4px; }
     #strings :global(label:not([data-string]) > span) { font-size: var(--t-s); }
   }
   @media (max-width: 560px) {
@@ -121,8 +123,16 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
     #tuning { flex: 1; min-width: 0; }
     .pitch button { width: 38px; }
     .off b { font-size: 2.6rem; }
+    .hub { grid-template-rows: auto 58px; } #go { min-height: 48px; font-size: var(--t-0); } .is-on #go { margin-top: 10px; }
+    #strings:not([hidden]) { margin-top: 12px; }
   }
-  @media (max-width: 350px) { .pitch label > span:last-child { display: none; } .pitch input { width: 3.1em; } }
+  /* all the names of the tunings fit beside the pitch */
+  @media (max-width: 429px) {
+    #tuning { padding-inline: 10px 30px; background-position: right 10px center; }
+    .pitch label > span:last-child { display: none; } .pitch input { width: 3.1em; }
+  }
+  @media (max-width: 389px) { #tuning { font-stretch: 88%; } }
+  @media (max-width: 359px) { #tuning { font-stretch: 75%; } .pitch button { width: 34px; } }
   /* the smallest phones, once it listens */
   @media (max-height: 640px) and (max-width: 560px) { :global(.tuning body > header) { display: none; } .bar { padding-top: 10px; } }
   /* phones on their side: the strobe on the left, the note on the right */
@@ -132,11 +142,12 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
     .choices { flex-wrap: nowrap; min-width: 0; } #tuning { min-width: 0; flex: 0 1 auto; min-height: 44px; } .pitch { min-height: 44px; } .pitch button { width: 38px; }
     #deck { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: 20px; align-items: center; max-width: none; padding-bottom: 12px; container-type: normal; }
     .glass { container-type: inline-size; width: 100%; max-width: calc((100dvh - 128px) * 2); justify-self: end; }
-    .hub { margin-top: 0; }
+    .hub { margin-top: 0; grid-template-rows: auto 52px; } .glass { grid-row: 1 / 3; }
     .name { font-size: 72px; } .off { margin-top: 4px; } .off b { font-size: 2.2rem; } .more { margin-top: 2px; }
-    .is-on #go { margin-top: 6px; min-height: 44px; }
+    #go { min-height: 46px; } .is-on #go { margin-top: 6px; }
     #go, #waiting { align-self: center; margin-top: 0; }
-    #strings:not([hidden]), #trouble { grid-column: 1 / -1; }
+    #trouble { font-size: var(--t-s); } #deck:not(.is-on) #trouble { grid-row: 2; align-self: start; margin-top: -12px; } .is-on #waiting { align-self: start; margin-top: 12px; }
+    #strings:not([hidden]) { grid-column: 1 / -1; }
     #strings:not([hidden]) { width: 100%; margin-top: 8px; } #strings :global(label > span) { min-height: 44px; }
   }
 </style>

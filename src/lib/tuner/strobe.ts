@@ -66,7 +66,7 @@ export interface Shape {
 export function shapeIn(width: number): Shape {
   const half = (width < 560 ? 50 : 64) * RAD;
   const top = width < 560 ? 26 : 34;
-  const radius = (width / 2 - 10) / Math.sin(half);
+  const radius = (width / 2 - (width < 560 ? 14 : 18)) / Math.sin(half);
   return { half, radius, x: width / 2, y: top + radius };
 }
 
@@ -238,7 +238,7 @@ export class Strobe {
     pen.fillRect(x - 0.5, y - radius + edge, 1, radius * (1 - HOLE) - 2 * edge);
 
     // the rim: fifty cents to either side
-    const angle = (cents: number) => (clamp(cents / SPAN, -1, 1) * (half - 1.5 * RAD));
+    const angle = (cents: number) => (clamp(cents / SPAN, -1, 1) * (half - 3.5 * RAD)); // the whole pointer stays in the picture at either end
     pen.strokeStyle = this.soft;
     for (let c = -SPAN; c <= SPAN; c += small ? 10 : 5) {
       const a = angle(c);

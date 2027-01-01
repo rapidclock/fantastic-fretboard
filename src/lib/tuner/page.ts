@@ -8,6 +8,7 @@ import { openGate } from '../account/gate';
 import type { Inside } from '../account/leaving';
 import { Preferences } from '../account/preferences';
 import { $ } from '../chord-lookup/parts';
+import { showSteady } from '../digits';
 import { spoken } from '../harmony/notes';
 
 /** Milliseconds that a string has to be off before it loses its tick. */
@@ -23,8 +24,10 @@ const SPEAKS = 2500;
 const DEAF = 4000;
 /** Minutes without a note after which the microphone goes off by itself. */
 const FORGOTTEN = 5;
-/** Safari asks again when the microphone has been off for ten minutes, and a page shouldn't open with a question. */
-const COMES_BACK = 9 * 60_000;
+/** Safari asks again when the microphone has been off for ten minutes, on a phone or tablet for one, and a page shouldn't open with a question. */
+const COMES_BACK = navigator.maxTouchPoints > 1 && 'audioSession' in navigator ? 55_000 : 9 * 60_000;
+/** Milliseconds after the last press until a new A is said. */
+const SAY_AFTER = 500;
 
 function start(kept: Preferences): Inside {
   const strobe = new Strobe($<HTMLCanvasElement>('strobe'));
@@ -44,7 +47,6 @@ function start(kept: Preferences): Inside {
   let power: AbortController | null = null;
   let on = false;
   let meter: Meter | null = null;
-  let sleep: { release(): Promise<void> } | null = null;
   let hiddenAt = 0;
 
   /** The note or string that the sound is measured against. */
@@ -117,8 +119,8 @@ function start(kept: Preferences): Inside {
     deck.classList.toggle('is-good', good);
     $('note').textContent = name;
     $('octave').textContent = String(octaveOf(midi));
-    $('cents').textContent = `${Number(size) ? (off < 0 ? '−' : '+') : ''}${size}`;
-    $('hertz').textContent = `${hz.toFixed(2)} Hz`;
+    showSteady($('cents'), `${Number(size) ? (off < 0 ? '−' : '+') : ''}${size}`);
+    showSteady($('hertz'), `${hz.toFixed(2)} Hz`);
     // until it has stayed there for a moment, neither way is the right one
     $('advice').textContent = good ? 'In tune' : Math.abs(off) <= IN ? '' : off < 0 ? 'Tune up' : 'Tune down';
     if (tuning) {
@@ -165,7 +167,8 @@ function start(kept: Preferences): Inside {
     const busy = !on && !!power;
     deck.classList.toggle('is-on', on);
     document.documentElement.classList.toggle('tuning', on);
-    go.textContent = on ? 'Stop' : 'Start';
+    $('go-word').textContent = on ? 'Stop' : 'Start';
+    go.classList.toggle('is-playing', on);
     go.classList.toggle('go', !on);
     if (busy) go.setAttribute('aria-busy', 'true');
     else go.removeAttribute('aria-busy');
@@ -176,6 +179,9 @@ function start(kept: Preferences): Inside {
     say('');
     paintGo();
     meter = null;
+    // a phone that lies next to the guitar shouldn't go dark. Safari takes this only right after the press, and the question about the microphone may take longer
+    const lock = (navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen').catch(() => null);
+    mine.signal.addEventListener('abort', () => void lock?.then((held) => held?.release()).catch(() => {}));
     try {
       await openMicrophone(
         mine.signal,
@@ -184,7 +190,11 @@ function start(kept: Preferences): Inside {
           meter.push(samples, hear);
           const now = performance.now();
           if (samples.some((x) => x)) aliveAt = now;
-          if (deaf !== now - aliveAt > DEAF) say((deaf = !deaf) ? 'No sound is coming from the microphone.' : '');
+          if (deaf !== now - aliveAt > DEAF) {
+            deaf = !deaf;
+            if (deaf) clear(); // the note from before would stand in the way
+            say(deaf ? 'No sound is coming from the microphone.' : '');
+          }
           if (now - playedAt < FORGOTTEN * 60_000) return;
           turnOff();
           say(`The microphone is off. Nothing was played for ${FORGOTTEN} minutes.`);
@@ -201,15 +211,11 @@ function start(kept: Preferences): Inside {
       aliveAt = playedAt = performance.now();
       paintGo();
       clear();
-      // a phone that lies next to the guitar shouldn't go dark
-      const lock = await (navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen').catch(() => null);
-      if (mine.signal.aborted) void lock?.release().catch(() => {});
-      else sleep = lock ?? null;
     } catch (e) {
       if (mine.signal.aborted) return;
       turnOff();
-      const refused = e instanceof DOMException && e.name === 'NotAllowedError';
-      say(refused ? 'Allow the microphone in your browser, then press Start.' : "The microphone can't be used right now.");
+      const why = e instanceof DOMException ? e.name : '';
+      say(why === 'NotAllowedError' ? 'Allow the microphone in your browser, then press Start.' : why === 'NotFoundError' ? 'No microphone was found.' : "The microphone can't be used right now.");
     }
   }
   function turnOff() {
@@ -217,8 +223,6 @@ function start(kept: Preferences): Inside {
     power = null;
     on = false;
     meter = null;
-    void sleep?.release().catch(() => {});
-    sleep = null;
     paintGo();
     clear();
   }
@@ -264,6 +268,7 @@ function start(kept: Preferences): Inside {
     const auto = document.createElement('label');
     auto.innerHTML = '<input type="radio" name="string" value="auto" checked /><span><b>Auto</b></span>';
     row.replaceChildren(row.firstElementChild!, auto, ...each);
+    auto.querySelector('input')!.checked = true; // Safari forgets it when this takes the place of another one that was chosen
   }
   row.addEventListener('change', (e) => {
     const { value } = e.target as HTMLInputElement;
@@ -281,15 +286,23 @@ function start(kept: Preferences): Inside {
   const setPitch = (hz: number, chosen = true) => {
     a4 = Math.min(HIGHEST_A4, Math.max(LOWEST_A4, Math.round((Number.isFinite(hz) ? hz : a4) * 10) / 10));
     pitch.value = String(a4);
-    $<HTMLButtonElement>('a4-down').disabled = a4 <= LOWEST_A4;
-    $<HTMLButtonElement>('a4-up').disabled = a4 >= HIGHEST_A4;
+    // not really disabled, or the one that has the focus would lose it there
+    $('a4-down').ariaDisabled = String(a4 <= LOWEST_A4);
+    $('a4-up').ariaDisabled = String(a4 >= HIGHEST_A4);
     if (!chosen) return;
     for (const label of cells()) nameString(label, false); // they were in tune with another A
     kept.set('tuner.a4', a4);
   };
   pitch.addEventListener('change', () => setPitch(pitch.value ? Number(pitch.value) : A4));
-  $('a4-down').addEventListener('click', () => setPitch(a4 - 1));
-  $('a4-up').addEventListener('click', () => setPitch(a4 + 1));
+  let saying: ReturnType<typeof setTimeout> | undefined;
+  for (const [id, by] of [['a4-down', -1], ['a4-up', 1]] as const)
+    $(id).addEventListener('click', () => {
+      setPitch(a4 + by);
+      // for a screen reader, which doesn't hear the number from the button
+      clearTimeout(saying);
+      $('spoken').textContent = said = '';
+      saying = setTimeout(() => ($('spoken').textContent = `${a4} Hz`), SAY_AFTER);
+    });
 
   setPitch(a4, false);
   paintStrings();

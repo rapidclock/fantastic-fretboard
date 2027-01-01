@@ -400,6 +400,8 @@ export class Meter {
     // The same note from a lower or higher octave. A string doesn't change its own: some of its partials have only faded
     for (const k of [2, 3, 4]) if (is(k)) return this.partials.filter((p, i) => (i + 1) % k && p.best > 30).length > 1;
     if (this.since < CHECKED && (is(1 / 2) || is(1 / 3))) return false;
+    // two strings together repeat at a note far below both, whose partials the real one only seems to share
+    if (this.since >= CHECKED && [2, 3, 4, 5, 6].some((k) => is(1 / k))) return this.partials.filter((p) => p.clear > 60 && p.drift.length > 5).length > 1;
     // or a string that rings along. What both would have says nothing, and neither does a partial that keeps slipping off: it is one of the other note
     return this.partials.filter((p) => p.clear > 60 && p.drift.length > 5 && !shared(p.hz, hz)).length > 1;
   }

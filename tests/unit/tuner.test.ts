@@ -159,6 +159,23 @@ describe('measuring', { timeout: 30_000 }, () => {
     }
   });
 
+  it('stays with the string that was picked last while the one before rings on', () => {
+    // strings a fourth apart repeat together at a note far below both
+    for (const [first, second] of [[40, 45], [45, 50], [50, 55], [59, 64], [45, 40], [64, 59]])
+      for (const level of [0.05, 0.025]) {
+        const all = measure(room(3.6, [0.5, string(hzOf(first, A4), 3.1, { level })], [1.5, string(hzOf(second, A4), 2.1, { seed: 9 })]));
+        expect(worst(from(all, 1.9), hzOf(second, A4)), `${first}, then ${second} at ${level}`).toBeLessThan(3);
+      }
+  });
+
+  it('shows no note more than an octave below two strings that sound together', () => {
+    for (const [low, high] of [[40, 45], [45, 50], [50, 55], [59, 64]]) {
+      const all = measure(room(2.5, [0.5, string(hzOf(low, A4), 2)], [0.53, string(hzOf(high, A4), 1.9, { seed: 9 })]));
+      const heard = from(all, 0.8).filter((r) => r !== null).map((r) => r.steady);
+      expect(Math.min(...heard, Infinity), `${low} with ${high}`).toBeGreaterThan(hzOf(low, A4) * 0.49);
+    }
+  });
+
   it('shows nothing in a still room, or for the hum of the mains', () => {
     const hum = (hz: number, level: number) => string(hz, 3, { partials: [1, 0.4, 0.3], stiff: 0, fade: 0, level });
     for (const [name, sound] of Object.entries({ hiss: hiss(3, 0.002), 'very quiet': hiss(3, 3e-5), hum50: room(3, [0, hum(50, 0.0008)]), hum60: room(3, [0, hum(60, 0.0008)]) }))
