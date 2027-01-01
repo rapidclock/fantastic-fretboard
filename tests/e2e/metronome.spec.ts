@@ -68,6 +68,8 @@ test.afterEach(() => expect(problems).toEqual([]));
 
 /** Keeps every sample that reaches the speakers, with the number of the sample, so that a slow computer changes nothing. */
 async function listen(page: Page) {
+  // the page's policy would stop this listener too, as it isn't one of the site's own scripts
+  await (await page.context().newCDPSession(page)).send('Page.setBypassCSP', { enabled: true });
   await page.addInitScript(() => {
     const ear = `registerProcessor('ear', class extends AudioWorkletProcessor { process([input]) { if (input[0]) this.port.postMessage([currentFrame, input[0].slice()]); return true; } })`;
     const heard: [number, Float32Array][] = [];
