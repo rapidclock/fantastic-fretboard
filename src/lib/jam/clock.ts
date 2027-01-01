@@ -27,6 +27,7 @@ export interface Beat {
   bar: number;
   beat: number;
   form: number;
+  style: Style;
   /** The numbers of the last change of the bars that it knows of, and of the last wish for another bar that came true. */
   moves: number;
   wishes: number;
@@ -106,8 +107,9 @@ export class Clock {
     if (this.wish !== null) this.wish = moved(this.wish);
   }
   /** Something else from the next bar on. With null the one that plays stays. */
-  follow(plan: Plan | null): void {
+  follow(plan: Plan | null, moves = this.moves): void {
     this.coming = this.plan && plan;
+    if (plan) this.moves = moves;
   }
   /** Goes to this bar once the one that plays is over. */
   jump(bar: number | null, wishes: number): void {
@@ -139,7 +141,7 @@ export class Clock {
     const { song, bpm, form } = this.plan!;
     const { at, bar, beat } = next;
     const length = (60 / bpm) * this.rate;
-    this.hands.beat({ frame: at, length, bar, beat, form, moves: this.moves, wishes: this.wishes });
+    this.hands.beat({ frame: at, length, bar, beat, form, style: song.style, moves: this.moves, wishes: this.wishes });
     if (bar < 0) for (let i = 0; i < song.time.inside; i++) this.hands.count(at + (i * length) / song.time.inside, i ? 'inside' : beat ? 'beat' : 'bar');
     else this.playBeat(song, Math.min(bar, song.bars.length - 1), beat, at, length);
 

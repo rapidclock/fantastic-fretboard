@@ -8,8 +8,8 @@ export type Order =
   | { do: 'start'; run: number; plan: Plan; bar: number; wait: number; moves: number; wishes: number }
   /** From the next beat on. `to` says where each bar is now, if they have other numbers. With `again` that bar begins on that beat. */
   | { do: 'change'; plan: Plan; moves: number; to?: readonly number[]; again?: number }
-  /** From the next bar on. */
-  | { do: 'follow'; plan: Plan | null }
+  /** From the next bar on. With null nothing new comes in. */
+  | { do: 'follow'; plan: Plan | null; moves: number }
   | { do: 'jump'; bar: number | null; wishes: number }
   | { do: 'stop' };
 /** A beat that is about to be heard, and the number that its run was started with. */
@@ -54,7 +54,7 @@ registerProcessor(
         this.sampler.hush(currentFrame);
         this.clock.start(order.plan, order.bar, currentFrame + Math.round(order.wait * sampleRate), order.moves, order.wishes);
       } else if (order.do === 'change') this.clock.change(order.plan, order.moves, order.to, order.again);
-      else if (order.do === 'follow') this.clock.follow(order.plan);
+      else if (order.do === 'follow') this.clock.follow(order.plan, order.moves);
       else if (order.do === 'jump') this.clock.jump(order.bar, order.wishes);
       else {
         this.clock.stop();

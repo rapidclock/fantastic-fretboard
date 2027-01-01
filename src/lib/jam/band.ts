@@ -29,10 +29,15 @@ export interface Heard {
 export class Band extends WorkletPlayer<Order, News> {
   private readonly sounds = new Sounds();
   private desk: Desk | null = null;
-  private mix: [style: Style, on: Record<Member, boolean>] | null = null;
+  private on: Record<Member, boolean> | null = null;
+  private style: Style | null = null;
   private beats: Beat[] = [];
-  /** The song that the worklet was last told of. */
-  private song: Song | null = null;
+  /** What the worklet was last told to play. Null as long as it hasn't been told to start. */
+  private plan: Plan | null = null;
+  /** Counts the changes, so that one that waits for its sounds gives way to the next. */
+  private changes = 0;
+  /** A change that still waits for its sounds begins its bar again. */
+  private again = false;
   /** Every time that the bars got other numbers, as long as a beat from before that may still be heard. */
   private moves: { id: number; to(bar: number): number }[] = [];
   private lastMove = 0;
@@ -40,50 +45,60 @@ export class Band extends WorkletPlayer<Order, News> {
   private told = 0;
   private wishes = 0;
 
-  constructor(/** It stopped by itself. True if nothing was ever heard. */ ended: (silent: boolean) => void) {
+  /** `now` says what to play, and the bar to begin with. The band asks for it once the sounds are there, because it may have changed by then. */
+  constructor(private readonly now: () => [plan: Plan, bar: number], /** It stopped by itself. True if nothing was ever heard. */ ended: (silent: boolean) => void) {
     super({ url: workletUrl, name: 'jam', outputs: { numberOfOutputs: OUTPUTS.length, outputChannelCount: OUTPUTS.map((name) => CHANNELS[name]) } }, ended);
   }
 
-  /** Brings what a song needs. Fails without a connection. */
-  async load(song: Song): Promise<void> {
-    await this.sounds.load(song);
-    this.supply();
+  /** Brings the recordings that are needed now. Fails without a connection. */
+  async load(): Promise<void> {
+    for (let song: Song | undefined; song !== this.now()[0].song; ) {
+      [{ song }] = this.now();
+      await this.sounds.load(song);
+      this.supply();
+    }
   }
   /** Brings what the other styles need, too. */
   loadAhead(): void {
     this.sounds.fetchAll();
   }
 
-  /** Call from a click or key press. It counts in, and begins with the bar that `from` says once everything is there. False if this browser can't, or without its sounds. */
-  start(from: () => [plan: Plan, bar: number]): Promise<boolean> {
-    // it may change while its sounds are on their way
-    const loaded = async () => {
-      for (let song: Song | undefined; song !== from()[0].song; ) await this.load((song = from()[0].song));
-      return true;
-    };
+  /** Call from a click or key press. It counts in and begins once everything is there. False if this browser can't, or without the recordings. */
+  start(): Promise<boolean> {
     return this.begin(() => {
+      const [plan, bar] = this.now();
       this.beats = [];
       this.moves = [];
       this.told = this.lastMove;
-      const [plan, bar] = from();
-      this.song = plan.song;
+      this.again = false;
+      this.plan = plan;
       this.order({ do: 'start', run: this.turn, plan, bar, wait: WAIT, moves: this.lastMove, wishes: this.wishes });
-    }, loaded().catch(() => false));
+    }, this.load().then(() => true, () => false));
   }
   stop(): void {
+    this.plan = null;
     this.end({ do: 'stop' }, TAIL);
   }
-  /** From the next beat on. With `again` this bar begins on that beat. */
-  change(plan: Plan, again?: number): void {
-    if (!this.playing) return;
-    const to = this.told < this.lastMove ? this.song?.bars.map((_, bar) => this.nowAt(bar, this.told)) : undefined;
-    this.song = plan.song;
+  /**
+   * There is something else to play now. A change is heard from the next beat on, and another
+   * song from the next bar on. With `again` the bar begins again on the next beat, because
+   * the chords are divided into other bars. Until the sounds are there, nothing changes.
+   */
+  async change(again = false): Promise<void> {
+    if (!this.plan) return; // it starts with what there is by then
+    const mine = ++this.changes;
+    this.again ||= again;
+    // what was to come in before doesn't
+    if (this.now()[0].form !== this.plan.form) this.order({ do: 'follow', plan: null, moves: this.lastMove });
+    await this.load().catch(() => {}); // what didn't come stays silent
+    if (mine !== this.changes || !this.plan) return;
+    const [plan, bar] = this.now();
+    const isOther = plan.form !== this.plan.form && !this.again;
+    const to = !isOther && this.told < this.lastMove ? this.plan.song.bars.map((_, i) => this.nowAt(i, this.told)) : undefined;
+    this.order(isOther ? { do: 'follow', plan, moves: this.lastMove } : { do: 'change', plan, moves: this.lastMove, to, again: this.again ? bar : undefined });
+    this.plan = plan;
     this.told = this.lastMove;
-    this.order({ do: 'change', plan, moves: this.lastMove, to, again });
-  }
-  /** From the next bar on, and from its first one. With null the one that plays stays. */
-  follow(plan: Plan | null): void {
-    this.order({ do: 'follow', plan });
+    this.again = false;
   }
   /** Goes to this bar after the one that plays. */
   jump(bar: number | null): void {
@@ -94,9 +109,9 @@ export class Band extends WorkletPlayer<Order, News> {
     this.moves.push({ id: ++this.lastMove, to });
   }
   /** Who is heard. */
-  set(style: Style, on: Record<Member, boolean>): void {
-    this.mix = [style, { ...on }];
-    this.desk?.set(...this.mix);
+  seat(on: Record<Member, boolean>): void {
+    this.on = { ...on };
+    this.desk?.seat(this.on);
   }
 
   /** What is coming out of the speakers now. */
@@ -120,6 +135,7 @@ export class Band extends WorkletPlayer<Order, News> {
   protected hear({ beat }: News): void {
     this.beats.push(beat);
     if (this.beats.length > 200) this.beats.splice(0, 100); // nobody looks while the page is hidden
+    if (beat.style !== this.style) this.desk?.style((this.style = beat.style));
   }
   protected join(on: boolean): void {
     if (!this.desk) return;
@@ -128,7 +144,7 @@ export class Band extends WorkletPlayer<Order, News> {
   }
   protected build(context: AudioContext, node: AudioWorkletNode): void {
     this.desk = new Desk(context, node);
-    if (this.mix) this.desk.set(...this.mix);
+    if (this.on) this.desk.seat(this.on);
     this.supply();
   }
   /** Hands over what has come. */

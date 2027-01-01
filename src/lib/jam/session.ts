@@ -25,6 +25,17 @@ export interface Spot {
 }
 /** One end of a chord. */
 export type Side = 'start' | 'end';
+/** The chord of this box goes on in the next one. */
+export function goesOn(tiles: readonly Tile[], i: number): boolean {
+  const [now, next] = [tiles[i]?.slot, tiles[i + 1]?.slot];
+  return !!now && !!next && sameSlot(now, next);
+}
+/** The box of the chord that begins or ends at this side of a box: its own, or next to a rest the one over there. -1 if none does. */
+export function edgeOf(tiles: readonly Tile[], i: number, side: Side): number {
+  const beside = side === 'start' ? i - 1 : i + 1;
+  if (tiles[i].slot) return goesOn(tiles, Math.min(i, beside)) ? -1 : i;
+  return tiles[beside]?.slot ? beside : -1;
+}
 /** Where the bars go in a change: so many behind the place that changes move along, or each of them as this says. */
 type Way = number | ((bar: number) => number);
 /** What is at the side of a box: the end of a chord, whose it is, and what happens to the bars when it moves. */
@@ -53,8 +64,9 @@ export class Session {
   /** The shape of each chord, by its name. */
   shapes: ReadonlyMap<string, Shape> = new Map();
   song!: Song;
-  /** Goes up when the loop is divided into bars in another way. */
+  /** Another number each time the loop is divided into other bars. */
   form = 0;
+  private lastForm = 0;
   /** The box on the neck: the one that sounds, or the one that was pressed. */
   at = 0;
   /** The bar that sounds. */
@@ -99,6 +111,10 @@ export class Session {
   get isEmpty(): boolean {
     return !this.chords.length;
   }
+  /** With what someone is dragging. */
+  get shown(): Jam {
+    return this.draft ? { ...this.s.jam, bars: this.draft.bars } : this.s.jam;
+  }
   /** The jam as it looks when nobody is changing it. */
   get written(): Jam {
     return (this.folds > 1 ? folded(this.s.jam, this.folds) : null) ?? this.s.jam;
@@ -124,21 +140,16 @@ export class Session {
   during(beat: number): number {
     return Math.max(0, this.tiles.findLastIndex((t) => t.at <= beat + 1e-6));
   }
-  /** The chord of this box goes on in the next one. */
-  goesOn(i: number): boolean {
-    const [now, next] = [this.tiles[i]?.slot, this.tiles[i + 1]?.slot];
-    return !!now && !!next && sameSlot(now, next);
-  }
   /** A chord or a rest begins here, and it isn't a chord that only goes on. */
   starts(i: number): boolean {
-    return !this.goesOn(i - 1);
+    return !goesOn(this.tiles, i - 1);
   }
   firstOf(i: number): number {
     while (!this.starts(i)) i--;
     return i;
   }
   lastOf(i: number): number {
-    while (this.goesOn(i)) i++;
+    while (goesOn(this.tiles, i)) i++;
     return i;
   }
   /** This box and those that its chord goes on in. */
@@ -159,16 +170,24 @@ export class Session {
 
   /* Another jam, time signature or length */
 
+  newForm(): number {
+    return ++this.lastForm;
+  }
   /** What is on the page from now on. */
-  open({ jam, home, time, bpm, style }: Tune, written?: Jam): void {
+  open({ jam, home, time, bpm, style }: Tune, written?: Jam, form = this.newForm()): void {
     Object.assign(this.s, { jam, home, time, bpm, style, written });
     this.folds = 1;
     this.at = this.bar = 0;
     this.queued = null;
     this.steps = [];
     this.chosen = { bar: 0, from: 0 };
-    this.form++;
+    this.form = form;
     this.work();
+  }
+  /** What the jam on the page is from now on: one that is saved, or another name. The same holds for what it was in another time signature. */
+  label(about: Pick<Jam, 'from' | 'own' | 'name' | 'edited'>): void {
+    Object.assign(this.s.jam, about);
+    if (this.s.written) Object.assign(this.s.written, about);
   }
   /** While the chords are being changed each bar has a box of its own. */
   private put(jam: Jam): void {
@@ -219,7 +238,7 @@ export class Session {
     const i = this.tileAt(this.chosen);
     const [now, then] = [nth(this.at), nth(i)];
     this.put(jam);
-    this.form++;
+    this.form = this.newForm();
     this.queued = null;
     this.work();
     const find = (n: number) => Math.max(0, this.tiles.findIndex((_, k) => this.starts(k) && nth(k) === n));
@@ -243,10 +262,19 @@ export class Session {
     s.written = undefined;
     s.home = pitchOf(key.tonic);
   }
-  /** One of the site's progressions gets the length that they picked for the last one. */
-  asLong(jam: Jam): Jam | null {
-    const { each } = this.s;
-    return each && evenLength(jam) !== null && canLast(jam, each) ? evenedOut(jam, each) : null;
+  /**
+   * How another progression is played from here: in the time signature that is on, each
+   * chord as long as they picked for the last one, and by the band that goes with it. One
+   * of their own comes back with the time, the tempo and the band that it was saved with.
+   */
+  tuneFor(jam: Jam, home: number, { time = this.s.time, bpm = this.s.bpm, style }: Partial<Omit<Tune, 'jam' | 'home'>> = {}): { tune: Tune; written?: Jam } {
+    const { each, styled, style: now } = this.s;
+    const { beats } = timeOf(time);
+    const made = fitted(jam, beats);
+    const even = !jam.own && each && evenLength(made) !== null && canLast(made, each) ? evenedOut(made, each) : null;
+    // a blues brings its band, unless they picked one themselves
+    const usual: Style = jam.blues ? likeIn('blues', time) : time === '4/4' ? 'rock' : time === '12/8' ? 'ballad12' : likeIn(now, time);
+    return { tune: { jam: even ?? made, home, time, bpm, style: style ?? (styled ? likeIn(now, time) : usual) }, ...(even || jam.per === beats ? {} : { written: jam }) };
   }
 
   /* Changing the chords */
@@ -323,21 +351,15 @@ export class Session {
 
   /* Longer and shorter */
 
-  /** The box of the chord that begins or ends at this side of a box: its own, or next to a rest the one over there. -1 if none does. */
-  edgeOf(i: number, side: Side): number {
-    const beside = side === 'start' ? i - 1 : i + 1;
-    if (this.tiles[i].slot) return this.goesOn(Math.min(i, beside)) ? -1 : i;
-    return this.tiles[beside]?.slot ? beside : -1;
-  }
   /** The box that has the handle at this side: the first or the last one of what is chosen. -1 if no chord begins or ends there. */
   handled(side: Side): number {
     const i = this.editing ? this.tileAt(this.chosen) : -1;
     if (i < 0) return -1;
     const box = side === 'end' && this.tiles[i].chord && this.starts(i) ? this.lastOf(i) : i;
-    return this.edgeOf(box, side) < 0 ? -1 : box;
+    return edgeOf(this.tiles, box, side) < 0 ? -1 : box;
   }
   edgeAt(i: number, side: Side): Edge | null {
-    const whose = i < 0 ? -1 : this.edgeOf(i, side);
+    const whose = i < 0 ? -1 : edgeOf(this.tiles, i, side);
     if (whose < 0) return null;
     // the side of a rest is the other end of the chord next to it
     const moves: Side = this.tiles[i].chord ? side : side === 'start' ? 'end' : 'start';

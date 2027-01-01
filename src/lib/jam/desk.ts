@@ -63,9 +63,12 @@ export class Desk {
     for (const name of OUTPUTS) if (ROOM[name]) this.faders[name].connect(gain(ROOM[name])).connect(sends);
   }
 
-  set(style: Style, on: Record<Member, boolean>): void {
-    const { currentTime } = this.context;
-    for (const { id } of MEMBERS) this.faders[id].gain.setTargetAtTime(on[id] ? 1 : 0, currentTime, SOFT);
-    this.bite.gain.setTargetAtTime(biteOf(style), currentTime, SOFT);
+  /** Who is heard. */
+  seat(on: Record<Member, boolean>): void {
+    for (const { id } of MEMBERS) this.faders[id].gain.setTargetAtTime(on[id] ? 1 : 0, this.context.currentTime, SOFT);
+  }
+  /** Which band it is. */
+  style(style: Style): void {
+    this.bite.gain.setTargetAtTime(biteOf(style), this.context.currentTime, SOFT);
   }
 }
