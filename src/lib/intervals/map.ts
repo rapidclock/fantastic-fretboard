@@ -15,7 +15,7 @@ import { bestRoot, noteAt, pitchOf, rootNames, spoken, type Degree, type NoteNam
 import { geometry, wideHalf, type Mark } from '../neck';
 import { arrowBetween, drawPair, outlineOf } from '../neck-pair';
 import { mountNeck, type NeckContent } from '../neck-view';
-import { isTall } from '../screen';
+import { isTall, scrollGently } from '../screen';
 import { LAST_FRET, midiAt, pitchClassAt, placeName, STRING_NAMES } from '../theory';
 
 const ALL = TWELVE.map((_, i) => i);
@@ -45,6 +45,7 @@ function start(kept: Preferences): void {
   let shown = new Set(asked?.shown ?? ALL);
   let dots = kept.get<Dots>('map.dots', 'both', DOTS);
   let rootString = Number(chosen(strings));
+  choose(startAt, kept.get('map.start', 'root', ['root', 'any']));
   let fromRoot = chosen(startAt) === 'root';
   /** The two ends of the interval. With `fromRoot` the first is a root, the one on the low E string until another is pressed. */
   let from: Spot | null = null;
@@ -61,6 +62,8 @@ function start(kept: Preferences): void {
   };
   const firstRoot = (): Spot => (key ? [0, (rootPitch() - pitchClassAt(0, 0) + 12) % 12] : [rootString, HOME]);
   const begin = () => from ?? (fromRoot ? firstRoot() : null);
+  /** Without the roots, the one that intervals start from still has to be somewhere. */
+  const isOnlyStart = (s: Spot) => fromRoot && !shown.has(0) && same(s, firstRoot());
 
   /* The neck */
 
@@ -78,7 +81,7 @@ function start(kept: Preferences): void {
       string,
       fret,
       kind: 'interval',
-      tint: (both ? 'half' : tintAt(degree)) + (!key && string === rootString && fret === HOME ? ' is-chosen' : ''),
+      tint: (both ? 'half' : tintAt(degree)) + (isOnlyStart([string, fret]) ? ' is-start' : !key && string === rootString && fret === HOME ? ' is-chosen' : ''),
       label: label(),
       spoken: `${both ? TWELVE[TRITONE].map((d, i) => sayDot(notes?.[i], d)).join(' or ') : sayDot(notes as string, degree)}, ${both ? 'tritone' : step ? ofDegree(degree).name : 'the root'}, ${placeOf(string, fret)}`,
     };
@@ -101,7 +104,7 @@ function start(kept: Preferences): void {
     const across = Math.min(300, Math.max(228, innerWidth * 0.215));
     const [first, last] = key ? [0, LAST_FRET] : [HOME - AROUND, HOME + AROUND];
     const marks: Mark[] = [];
-    for (let s = 5; s >= 0; s--) for (let f = first; f <= last; f++) if (shown.has(stepOf([s, f]))) marks.push(markOf(s, f));
+    for (let s = 5; s >= 0; s--) for (let f = first; f <= last; f++) if (shown.has(stepOf([s, f])) || isOnlyStart([s, f])) marks.push(markOf(s, f));
     if (key) return { marks, press: 'marks', lastFret: last, across, taper: isTall() ? 12 : taperFor(svg.getBoundingClientRect().width || 1200, across) };
     return { marks, press: 'marks', firstFret: first, lastFret: last, across, taper: EVEN, inlays: false, columns: [HOME], captions: { [HOME]: 'Root' } };
   }
@@ -117,6 +120,10 @@ function start(kept: Preferences): void {
   /** The first press is the start and the second the end. From the root, a red box moves the start and every other note is an end. */
   function onPress(string: number, fret: number): void {
     const spot: Spot = [string, fret];
+    press(spot);
+    uncover(svg.querySelector(`.nk-mark[data-at="${string}-${fret}"]`));
+  }
+  function press(spot: Spot): void {
     if (fromRoot) {
       if (stepOf(spot)) to = spot;
       else [from, to] = [spot, null];
@@ -126,6 +133,13 @@ function start(kept: Preferences): void {
     tell();
     if (to) sound();
     else hush(); // silent until both are chosen
+  }
+  /** On a phone the words lie over the lower end of the neck. They stay in view, and so does the note that was pressed. */
+  function uncover(note: Element | null): void {
+    if (!note || getComputedStyle(says).position !== 'sticky') return;
+    // the words are never above their box. Where they are now can't be measured: with a new height, they stick in another place only after this
+    const [lowest, highest] = [note.getBoundingClientRect().bottom + 12, says.parentElement!.getBoundingClientRect().top];
+    scrollGently(Math.max(0, Math.max(lowest, highest) + says.offsetHeight - innerHeight));
   }
   const sound = () => {
     const first = begin();
@@ -159,13 +173,14 @@ function start(kept: Preferences): void {
     if (held) (says.querySelector<HTMLElement>(`[data-act="${held}"]`) ?? svg.querySelector<SVGElement>('[tabindex="0"]'))?.focus({ preventScroll: true });
   }
   function wordsNow(): string {
+    if (!shown.size) return '<p class="hint">Nothing is shown.</p>';
     const first = begin();
     if (!first) return '<p class="hint">Press the start, then the end.</p>';
     const button = (act: string, text: string) => `<button type="button" class="btn" data-act="${act}">${text}</button>`;
     if (!to) {
       const name = fromRoot && !key ? 'the root' : measure(key, rootPitch(), first, first).say(first);
-      const next = !fromRoot ? 'Now press the end.' : `Press any note.${shown.has(0) ? ' Another red square moves the start.' : ''}`;
-      return `<div class="ends">${badge(first)}${ARROW}<b class="badge empty"></b></div><div class="words"><h2>Start: ${name}</h2><p>${next}</p></div>${fromRoot ? '' : `<div class="acts">${button('clear', 'Clear')}</div>`}`;
+      const next = !fromRoot ? ['Now press the end.'] : [shown.size > 1 || !shown.has(0) ? 'Press any note.' : '', shown.has(0) ? 'Another red square moves the start.' : ''];
+      return `<div class="ends">${badge(first)}${ARROW}<b class="badge empty"></b></div><div class="words"><h2>Start: ${name}</h2><p>${next.join(' ').trim()}</p></div>${fromRoot ? '' : `<div class="acts">${button('clear', 'Clear')}</div>`}`;
     }
     const { up, simple, as, say, name, parts } = measure(key, rootPitch(), first, to);
     const upward = distanceUp(first, to) >= 0;
@@ -181,15 +196,22 @@ function start(kept: Preferences): void {
       // below the root, the number in the dot and the distance to it are two different things
       if (fromRoot && !upward && up % 12) lines.push(`Counted up, ${key ? `${say(to)} is the ${ofDegree(degree).name} of ${key}` : `it is the ${ofDegree(degree).name}`}.`);
     }
-    const next = key && fromRoot && up % 12 ? bestRoot(pitchClassAt(...to), plainest) : null;
+    const next = key && fromRoot && up % 12 ? rootAt(to) : null;
     return `<div class="ends">${badge(first)}${ARROW}${badge(to)}</div><div class="words"><h2>${name}</h2><p>${lines.join(' ')}</p></div><div class="acts">${next ? button('root', `Make ${next} the root`) : ''}${button('again', 'Play again')}${button('clear', 'Clear')}</div>`;
+  }
+  /** The name for a root there: the one on the neck, if it is one of the 17 roots. */
+  function rootAt(spot: Spot): NoteName {
+    const pitch = pitchClassAt(...spot);
+    const here = noteAt(key!, degreeAt(stepOf(spot)));
+    return rootNames(pitch).includes(here) ? here : bestRoot(pitch, plainest);
   }
   says.addEventListener('click', (e) => {
     const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'again') sound();
     else if (act === 'clear') clear();
-    else if (act === 'root' && to) setRoot(bestRoot(pitchClassAt(...to), plainest));
+    else if (act === 'root' && to) setRoot(rootAt(to));
   });
+  svg.addEventListener('focusin', (e) => uncover((e.target as Element).closest('.nk-mark:focus-visible')));
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && (from || to)) clear();
   });
@@ -238,7 +260,9 @@ function start(kept: Preferences): void {
   });
   startAt.addEventListener('change', () => {
     fromRoot = chosen(startAt) === 'root';
+    kept.set('map.start', chosen(startAt));
     clear();
+    neck.show(content);
   });
   dotsAre.addEventListener('change', () => {
     dots = chosen(dotsAre) as Dots;

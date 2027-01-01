@@ -93,6 +93,25 @@ test('swaps the notes, and adds an octave', async ({ page }) => {
   await expectNotes(page, [48, 50]);
 });
 
+test('swaps the notes of a wide interval without its extra octave', async ({ page }) => {
+  await open(page, '#interval=C-15');
+  const says = page.locator('#iv-swap-says');
+  await expect(says).toHaveText('Without the extra octave it is a minor 3rd. Move C up an octave. Now E♭ is the low note, and the interval is a major 6th.');
+  await page.locator('#iv-after').click();
+  await expectNotes(page, [51, 60]);
+  await column(page, 12).click();
+  await expectNotes(page, [48, 72]);
+  await expect(says).toHaveText('Without the extra octave it is an octave. Move the low C up an octave. Both notes are now the same: a unison.');
+  // the first one past the octave is the octave itself
+  await column(page, 0).click();
+  await expectNotes(page, [48, 60]);
+  await expect(says).toHaveText('Move the low C up an octave. Both notes are now the same: a unison.');
+  await expect(page.locator('#iv-nine')).toContainText('(8 + 1), the half steps to 12 (12 + 0)');
+  await page.locator('#iv-before').click();
+  await expectNotes(page, [48, 60]);
+  await expect(page.locator('#iv-tune-row')).toBeHidden(); // no tune is that wide
+});
+
 test('shows and plays its shapes on the neck, and leads to the Interval Map', async ({ page }) => {
   await open(page, '#interval=C-7');
   const shapes = page.locator('#iv-shapes .card');
@@ -229,6 +248,40 @@ test('every card fits on the screen, in any key', async ({ page, isMobile }) => 
   }
 });
 
+test('on a phone, the page moves so that all of a card can be read', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await page.setViewportSize({ width: 393, height: 659 });
+  await drawn(page);
+  for (const [i, from] of [[1, 250], [3, 300], [4, 420]]) {
+    const label = page.locator('#iv-scale .ask').nth(i);
+    await page.keyboard.press('Escape');
+    await label.evaluate((e, y) => scrollBy({ top: e.getBoundingClientRect().top - y, behavior: 'instant' }), from);
+    await label.tap();
+    const { top, bottom } = await page.locator(`#tip-${i}`).evaluate((c) => c.getBoundingClientRect());
+    expect(top, `card ${i}`).toBeGreaterThanOrEqual(0);
+    expect(bottom, `card ${i}`).toBeLessThanOrEqual(659);
+  }
+});
+
+test('the longest names fit on the narrowest phone', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await open(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const [hash, name] of [['Cb-Cs', 'doubly augmented unison'], ['Cs-Cb', 'doubly diminished octave'], ['C-Ds', 'augmented 2nd'], ['C-Fs', 'augmented 4th']]) {
+    await page.evaluate((h) => (location.hash = `#pair=${h}`), hash);
+    await expect(page.locator('#pair-name')).toHaveText(name);
+    await drawn(page);
+    const right = await page.locator('#pair-name').evaluate((e) => {
+      const words = document.createRange();
+      words.selectNodeContents(e);
+      return words.getBoundingClientRect().right;
+    });
+    expect(right, name).toBeLessThanOrEqual(320 - 12);
+  }
+});
+
 test('names any two notes', async ({ page }) => {
   await open(page);
   await choice(page, 'Name any two notes');
@@ -275,7 +328,7 @@ test('ignores an address it can’t read', async ({ page }) => {
   await expect(page.locator('#iv-same')).toHaveText('B♭ up to E, or B♭ up to F♭.');
 });
 
-for (const width of [320, 375, 393, 634, 927, 1024, 1280])
+for (const width of [320, 375, 393, 634, 768, 927, 1024, 1280])
   test(`stays still and holds all its words, from any root and for any interval, at ${width}`, async ({ page, isMobile }) => {
     test.skip(isMobile !== width < 500);
     await open(page);
@@ -293,15 +346,15 @@ for (const width of [320, 375, 393, 634, 927, 1024, 1280])
           for (let step = 0; step < 13; step++) {
             one<HTMLElement>(`#iv-names [data-step="${step}"]`).click();
             const at = `${one('#iv-key-root').textContent} ${step}${wide === '1' ? ' wide' : ''}`;
-            // in a narrow window the name cards are as high as their words, so what is below them may move
-            for (const id of ['iv-names', 'iv-steps', 'iv-scale', 'iv-cards', ...(innerWidth > 900 ? ['iv-strings'] : [])]) (places[id] ??= new Set()).add(Math.round(one(`#${id}`).getBoundingClientRect().top + scrollY));
+            // in a narrow window the name cards are as high as their words, so what is below them may move, and past the octave there is no tune
+            for (const id of ['iv-names', 'iv-steps', 'iv-scale', 'iv-cards', ...(innerWidth > 900 ? ['iv-strings'] : [])]) (places[innerWidth > 760 ? id : `${id} ${wide}`] ??= new Set()).add(Math.round(one(`#${id}`).getBoundingClientRect().top + scrollY));
             if (document.documentElement.scrollWidth > innerWidth) bad.add(`${at}: too wide`);
             for (const e of document.querySelectorAll('.letters span:not(.one), .chip, .sound b, .ladder span, dd')) {
               const words = document.createRange();
               words.selectNodeContents(e);
               inside(`${at}: ${e.className} ${e.textContent}`, words.getBoundingClientRect(), e.getBoundingClientRect());
             }
-            for (const mark of document.querySelectorAll(':is(#iv-string, #iv-swap, #iv-wider) .nk-interval')) for (const t of mark.querySelectorAll('text')) inside(`${at}: dot ${t.textContent}`, t.getBoundingClientRect(), mark.querySelector('.nk-dot')!.getBoundingClientRect());
+            for (const mark of document.querySelectorAll(`:is(#iv-string, #iv-swap, #iv-wider${innerWidth > 760 ? ', #iv-shapes' : ''}) .nk-interval`)) for (const t of mark.querySelectorAll('text')) inside(`${at}: dot ${t.textContent}`, t.getBoundingClientRect(), mark.querySelector('.nk-dot')!.getBoundingClientRect());
             const tune = one('#iv-words').getBoundingClientRect();
             if (tune.right > innerWidth) bad.add(`${at}: tune`);
           }

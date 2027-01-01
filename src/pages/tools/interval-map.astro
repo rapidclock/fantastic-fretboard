@@ -41,8 +41,10 @@ import { STRING_NAMES } from '../../lib/theory';
         </div>
       </div>
     </div>
-    <div class="wrap plank"><NeckBand id="map-neck" label="The notes on the neck by their interval to the root. Press two to hear and name the interval between them." options={{ marks: [] }} /></div>
-    <div id="map-says" class="wrap" aria-live="polite"></div>
+    <div class="press">
+      <div class="wrap plank"><NeckBand id="map-neck" label="The notes on the neck by their interval to the root. Press two to hear and name the interval between them." options={{ marks: [] }} /></div>
+      <div class="tail"><div id="map-says" class="wrap" aria-live="polite"></div></div>
+    </div>
   </div>
 </LockedPage>
 
@@ -68,8 +70,8 @@ import { STRING_NAMES } from '../../lib/theory';
   .map .cell.i1[aria-pressed='true'] { box-shadow: inset 0 0 0 4px var(--rim); }
   .map .cell.alt[aria-pressed='true'] { background: var(--s); color: var(--on-s); box-shadow: inset 0 0 0 4px var(--c); }
   .map .cell.half[aria-pressed='true'] { background: linear-gradient(90deg, var(--s4) 50%, var(--s5) 50%) padding-box, linear-gradient(90deg, var(--c4) 50%, var(--c5) 50%) border-box; border: 4px solid transparent; color: var(--on-s); }
-  .map .cell[aria-pressed='false'] b { text-decoration: line-through; text-decoration-thickness: 2px; }
-  .map .cell[aria-pressed='false']:hover { box-shadow: inset 0 0 0 1.5px var(--strong-line); }
+  .map .cell[aria-pressed='false'] b { padding-inline: 4px; background: linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 0.9px) calc(50% + 0.9px), transparent calc(50% + 1px)) center / 100% 82% no-repeat; } /* a level line would lie on the bar of a 4 */
+  @media (hover: hover) { .map .cell[aria-pressed='false']:hover { box-shadow: inset 0 0 0 1.5px var(--strong-line); } .map .cell[aria-pressed='true']:not(:focus-visible):hover { outline: 2px solid var(--strong-line); outline-offset: 1px; } }
 
   .map .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 12px; min-height: 50px; }
   #map-presets { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -83,6 +85,7 @@ import { STRING_NAMES } from '../../lib/theory';
   .map .plank { margin-top: 14px; }
 
   /* what it says about the two ends of an interval */
+  .nk-interval.is-start .nk-dot { fill: var(--page); stroke: var(--root-line); stroke-dasharray: 6 4; } .nk-interval.is-start text { fill: var(--ink); } /* where intervals start, with the roots switched off */
   #map-says { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-height: 76px; padding-top: 14px; }
   #map-says h2 { font-size: var(--t-7); } #map-says h2::first-letter { text-transform: uppercase; } #map-says p { color: var(--soft); max-width: none; }
   #map-says .ends { display: flex; align-items: center; gap: 10px; } #map-says .ends svg { flex: none; } #map-says .ends path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -102,18 +105,22 @@ import { STRING_NAMES } from '../../lib/theory';
   @media (max-width: 900px) { .map .cell span { font-size: 0.75rem; } .map .cell.half em { font-size: 0.9375rem; font-stretch: 78%; } }
   @media (max-width: 760px) {
     .map { padding-bottom: 0; }
-    .map .bar { gap: 0 10px; padding-block: 4px 12px; }
+    .map .bar { gap: 0 10px; padding-block: 0 10px; }
     #map-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-    .map .cell { min-height: 76px; } .map .cell b { font-size: var(--t-3); } .map .cell.half b { font-size: 0.9375rem; } .map .cell em { font-size: 0.9375rem; }
+    .map .cell { min-height: 70px; padding-block: 5px; } .map .cell b { font-size: var(--t-3); } .map .cell.half b { font-size: 0.9375rem; } .map .cell em { font-size: 0.9375rem; }
     #map-presets { flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 2 * var(--gutter)); margin: -8px calc(-1 * var(--gutter)); padding: 8px var(--gutter); scrollbar-width: none; scroll-padding-inline: var(--gutter); } .map .chip { flex: none; padding-inline: 13px; }
     .map .right { width: 100%; } .map .right .modes { width: 100%; grid-auto-columns: 1fr; } .map .right .modes span { padding-inline: 2px; }
     .map .pick { width: 100%; } .map .pick .modes { flex: 1; width: auto; } #map-strings { grid-auto-columns: auto; } #map-strings span { padding-inline: 2px; font-size: 0.9375rem; }
-    /* what it says stays at the bottom of the screen while the neck is pressed */
-    #map-says { position: sticky; bottom: 0; gap: 10px 14px; min-height: 0; padding-block: 10px max(10px, var(--lift)); background: var(--page); box-shadow: 0 -8px 24px -8px #0005; } #map-says:has(.hint) { position: static; box-shadow: none; }
+    #map-says { gap: 10px 14px; min-height: 0; padding-block: 10px max(10px, var(--lift)); }
     #map-says h2 { font-size: var(--t-3); } #map-says p { line-height: 1.4; } #map-says .words { flex: 1 1 165px; min-width: 0; }
     #map-says .acts { flex: 1 0 100%; margin: 0; } #map-says .acts .btn { flex: 1 1 auto; padding-inline: 8px; }
     .map .badge { min-width: 50px; height: 50px; font-size: var(--t-3); } .map .badge:has(small) { font-size: 1.0625rem; } .map .badge small { font-size: 0.8125rem; } .map .badge.two { min-width: 84px; }
   }
-  @media (max-width: 389px) { .map h1 { font-size: calc(0.82 * var(--t-7)); } }
+  /* what it says stays at the bottom of the screen while the neck is pressed, from the moment a part of the neck is in view */
+  @media (max-width: 760px) and (min-height: 501px) {
+    .map .tail { margin-top: -590px; pointer-events: none; } .map .tail::before { content: ''; display: block; height: 590px; } /* of a neck 800px high */
+    #map-says { position: sticky; bottom: 0; background: var(--page); box-shadow: 0 -8px 24px -8px #0005; pointer-events: auto; }
+  }
+  @media (max-width: 389px) { .map h1 { font-size: calc(0.82 * var(--t-7)); } .map .cell span { font-stretch: 84%; } }
   @media (max-width: 359px) { .map h1 { font-size: calc(0.78 * var(--t-7)); } #map-respell { min-width: 6.6em; } .map .cell span { font-size: 0.6875rem; } .map .cell.half em { font-size: 0.875rem; } }
 </style>

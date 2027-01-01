@@ -734,7 +734,7 @@ test('names the notes that are put on the neck, likeliest first', async ({ page 
   await page.locator('#lookup-labels').getByRole('radio', { name: 'Degrees' }).click({ force: true });
   await expect(page.locator('#lookup-neck .nk-mark text')).toHaveText(['1', '5', '♭3', '5']);
 
-  await button(page, 'All its shapes').click();
+  await button(page, 'All shapes').click();
   await expect(name(page)).toHaveText('Am');
   await expect(page.locator('#lookup-title')).toBeFocused();
   await page.getByRole('radio', { name: 'Reverse lookup' }).click({ force: true });
@@ -749,7 +749,7 @@ test('goes from the notes of a slash chord to its other shapes', async ({ page }
   expect(await formula(page, 'guess-formula')).toBe('1 F, 3 A, 5 C, 2 G');
   await page.locator('#lookup-labels').getByRole('radio', { name: 'Degrees' }).click({ force: true });
   await expect(page.locator('#lookup-neck .nk-mark text')).toHaveText(['2', '1', '3', '5', '1']);
-  await button(page, 'All its shapes').click();
+  await button(page, 'All shapes').click();
   await expect(name(page)).toHaveText('F/G');
   await expect(page).toHaveURL(/#chord=F-maj-G$/);
 });
@@ -757,7 +757,7 @@ test('goes from the notes of a slash chord to its other shapes', async ({ page }
 test('opens where an address points, and says when no chord fits', async ({ page }) => {
   await open(page, '#notes=x-3-x-6-3-11');
   await expect(page.locator('#guess-words')).toHaveText('This page knows no chord with exactly these notes.');
-  await expect(button(page, 'All its shapes')).toBeDisabled();
+  await expect(button(page, 'All shapes')).toBeDisabled();
   await page.evaluate(() => (location.hash = '#chord=Bb-7'));
   await expect(name(page)).toHaveText('B♭7');
   await page.reload();

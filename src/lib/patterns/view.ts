@@ -11,7 +11,7 @@ import { patternOf, REACH, ROOT_STRINGS, routeOf, SIDES, spotsAround, type RootS
 import { drop, playNotes, type Spot } from '../intervals/hear';
 import { drawNeck, type Mark, type MarkKind } from '../neck';
 import { mountNeck, type NeckContent } from '../neck-view';
-import { isTall } from '../screen';
+import { isTall, scrollGently } from '../screen';
 import { pitchClassAt, placeName, STRING_NAMES } from '../theory';
 import type { mountSteps, Steps } from './steps';
 
@@ -137,8 +137,7 @@ export function mountPatternView({ kept, arpeggio = false, fast, steps: withStep
       if (down - up > innerHeight) break;
       [top, bottom] = [up, down];
     }
-    const by = Math.max(0, bottom - innerHeight) + Math.min(0, top);
-    if (Number.isFinite(by) && Math.abs(by) > 1) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    if (Number.isFinite(top)) scrollGently(Math.max(0, bottom - innerHeight) + Math.min(0, top));
   }
   function sound(string: number, fret: number) {
     silence(); // one note at a time, as in a solo
