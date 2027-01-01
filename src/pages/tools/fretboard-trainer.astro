@@ -297,7 +297,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
   }
   @media (max-width: 400px) { :global(#actions .btn) { padding-inline: 9px; font-size: 0.9375rem; } }
   @media (max-height: 500px) and (orientation: landscape) {
-    :global(.practicing body > header), :global(.practicing) #sides, :global(.opening) #modes { display: none; }
+    :global(.practicing body > header), :global(.practicing) #sides { display: none; }
     .bar { padding-top: 6px; } h1 { font-size: var(--t-3); }
     .prompt { padding-block: 6px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; } #ask { --size: 1.5rem; } #sub { font-size: 1rem; line-height: 1.25; } .side { grid-area: 1 / 3; }
     #low { display: flex; align-items: flex-start; gap: 14px; padding-top: 6px; } .mid { flex: 1; min-height: 48px; } .foot { padding: 0; min-height: 48px; } #left { display: none; } #tip { padding-top: 0; line-height: 1.35; }
@@ -307,6 +307,7 @@ const doi = (id: string) => `https://doi.org/${id}`;
   @media (max-height: 500px) and (orientation: landscape) and (max-width: 919px) {
     .bar { justify-content: center; } .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } :global(.practicing) .lead { display: contents; }
   }
+  @media (max-height: 500px) and (orientation: landscape) and (max-width: 639px) { :global(.opening) #modes { display: none; } } /* wider ones have both in one row */
   @media (max-height: 500px) and (orientation: landscape) and (max-width: 760px) {
     .bar { padding-top: 4px; }
     .modes { padding: 2px; } .modes span { min-height: 34px; font-size: 0.9375rem; }

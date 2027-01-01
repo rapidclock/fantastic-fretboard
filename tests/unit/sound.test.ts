@@ -196,6 +196,29 @@ describe('listening', () => {
       }
     });
 
+    it('hears which wrong note it was when both strings are picked together', () => {
+      // those two can sound like the octave below the root, which would be right, but which nobody played
+      for (const fret of [8, 9, 10])
+        for (const wrong of [-1, 1, 2]) {
+          const question = { ...ask('12/-2b'), place: placeAt(SHAPES.get('12/-2b')!, [5, fret]) };
+          const [root, [string, right]] = question.place;
+          const both = over(at(-26, note(...root)), at(-36, note(string, right + wrong)), 0.03);
+          const said = answersTo(question, over(quiet(0.5), both, 0.4));
+          expect(said.filter((what) => what !== 'root'), `${wrong} off, root at fret ${fret}`).toEqual([-12 + wrong]);
+        }
+    });
+
+    it('follows a guitar that is not quite in tune', () => {
+      const sharp = (s: number, f: number) => at(-26, pluckedString(frequencyOf(midiAt(s, f)) * 2 ** (30 / 1200), RATE, 1.1));
+      for (const [id, from] of [['7/1', [0, 1]], ['7/1', [1, 7]], ['12/2', [1, 4]], ['5/1', [0, 1]], ['4/1', [1, 1]], ['12/2b', [2, 4]]] as const) {
+        const question = { ...ask(id), place: placeAt(SHAPES.get(id)!, from) };
+        const [root, other] = question.place;
+        const sound = over(quiet(0.5), over(sharp(...root), sharp(...other), 0.4), 0.4);
+        const said = answersTo(question, sound.subarray(0, 1.3 * RATE)); // half a second after the note
+        expect(said.filter((what) => what !== 'root'), `${id} from ${from}`).toEqual(['right']);
+      }
+    });
+
     it('never takes the root for its octave, however often it is played', () => {
       for (const id of ['12/2', '12/2b', '7/1'])
         for (const turn of [0, 1, 2]) {
@@ -204,6 +227,20 @@ describe('listening', () => {
           const said = answersTo(question, over(play(root, root, 0.5), at(-32, note(...root)), 1.5));
           expect(new Set(said), `${id} from ${root}`).toEqual(new Set(['root']));
         }
+    });
+
+    it('does not hear the octave when a root that has faded into it is played again', () => {
+      for (const id of ['12/2', '12/2b']) {
+        const question = ask(id, 1);
+        const hz = frequencyOf(midiAt(...question.place[0]));
+        // the lowest tone of a string can die away first, and then it sounds an octave higher
+        const root = (seconds: number) =>
+          silence(seconds).map((_, i) => [[1, 7], [0.5, 1], [0.3, 7], [0.2, 7]].reduce((sum, [size, fade], h) => sum + size * Math.exp((-fade * i) / RATE) * Math.sin((2 * Math.PI * hz * (h + 1) * i) / RATE), 0));
+        for (let after = 1.4; after < 1.46; after += 0.01) {
+          const said = answersTo(question, over(quiet(0.5), over(at(-26, root(after)), at(-26, root(0.7)), after), 0.4));
+          expect(new Set(said), `${id}, after ${after.toFixed(2)} s`).toEqual(new Set(['root']));
+        }
+      }
     });
   });
 });

@@ -197,14 +197,10 @@ function overtone(sound: Float32Array, hz: number, sampleRate: number, ago: numb
   }
   return [x, y];
 }
-/**
- * How far some overtones are from ringing on as they did before, and how much
- * louder they got. A string that nobody touches keeps its swing.
- */
-function changeOf(numbers: number[], sound: Float32Array, hz: number, sampleRate: number): { off: number; louder: number } {
+/** How far some overtones are from ringing on as they did before. A string that nobody touches keeps its swing. */
+function changeOf(numbers: number[], sound: Float32Array, hz: number, sampleRate: number): number {
   let off = 0;
   let was = 0;
-  let is = 0;
   for (const n of numbers) {
     const [now, then, before] = [0, 2 * LOOK, 3 * LOOK].map((ago) => overtone(sound, n * hz, sampleRate, ago));
     const size = Math.hypot(...then);
@@ -213,9 +209,8 @@ function changeOf(numbers: number[], sound: Float32Array, hz: number, sampleRate
     const left = size * Math.min(1, size / (Math.hypot(...before) || 1)) ** 2;
     off += Math.hypot(now[0] - left * Math.cos(angle), now[1] - left * Math.sin(angle));
     was += size;
-    is += Math.hypot(...now);
   }
-  return { off: off / (was || 1), louder: is / (was || 1) };
+  return off / (was || 1);
 }
 
 /**
@@ -230,8 +225,6 @@ export class IntervalFollower {
   private readonly rest = new NoteFollower(1);
   /** How high the root really sounds: few guitars are in perfect tune. */
   private hz: number;
-  /** Looks that the root has been ringing for. */
-  private ringing = 0;
 
   constructor(private readonly root: number) {
     this.hz = 440 * 2 ** ((root - 69) / 12);
@@ -242,7 +235,6 @@ export class IntervalFollower {
     const { all, rest, root } = this;
     const look = sound.subarray(-LOOK);
     const whole = all.hear(look, sampleRate);
-    this.ringing = all.steady === root ? this.ringing + 1 : 0;
     if (all.clear && all.steady === root && Math.abs(all.clear / this.hz - 1) < 0.03) this.hz = all.clear;
     const others = without(sound, sampleRate / this.hz);
     const share = Math.sqrt(powerOf(others) / (powerOf(look) || 1));
@@ -250,17 +242,23 @@ export class IntervalFollower {
 
     const found: Heard[] = [];
     if (other) found.push(other);
+    /** How far from the root the other note is, in half steps, where it is clear. */
+    const away = rest.clear ? Math.round(12 * Math.log2(rest.clear / this.hz)) : null;
     const justPicked = rest.picked && (rest.since === 1 || rest.since === 2);
-    const isAnother = rest.clear && Math.round(12 * Math.log2(rest.clear / this.hz)) !== 12;
-    if (justPicked && !isAnother && this.ringing > 1 && this.hz * 2 < HIGHEST && share < 0.5 && all.louder > 1) {
-      const odd = changeOf([1, 3, 5], sound, this.hz, sampleRate).off;
-      const even = changeOf([2, 4, 6], sound, this.hz, sampleRate);
-      // a root that is played again changes all of them, and a wrong note has to be surer than the right one
-      if (even.louder > 1.3 && odd < 0.5 && odd < 0.15 * even.off) found.push({ midi: root + 12, sure: odd < 0.3 && odd < 0.1 * even.off, alone: false });
+    if (justPicked && (away ?? 12) === 12 && this.hz * 2 < HIGHEST && share < 0.5 && all.louder > 1) {
+      const odd = changeOf([1, 3, 5], sound, this.hz, sampleRate);
+      // a root that is played again changes all of them
+      if (odd < 0.5 && odd < 0.15 * changeOf([2, 4, 6], sound, this.hz, sampleRate)) found.push({ midi: root + 12, sure: true, alone: false });
     }
-    // The root and the octaves above it are missing in the rest. A root that fades can turn into its own octave, but only after a while.
-    const isOctave = whole && whole.midi > root && (whole.midi - root) % 12 === 0;
-    if (whole && (isOctave ? all.since < SOON : whole.alone || whole.midi === root)) found.push(whole);
+    if (whole) {
+      const above = whole.midi - root;
+      // The root and the octaves above it are missing in the rest. A root that fades can turn into its own octave, so that one has to be new.
+      const isOctave = above > 0 && above % 12 === 0;
+      const isNew = all.since > 1 && all.since < SOON;
+      // two strings that are picked together can sound like a note that nobody played
+      const isAlone = whole.alone && (away ?? above) === above;
+      if (isOctave ? isNew : isAlone || !above) found.push(whole);
+    }
     return found;
   }
 

@@ -157,22 +157,36 @@ describe('their places', () => {
     expect(places).toBe(1772);
   });
 
-  it('change with every question, and get everywhere before one comes again', () => {
+  /** What kind of question a shape gets when they take turns. */
+  const kindOf = (s: Shape, asked: number) => {
+    const engine = new Engine({ ...freshState().iv, set: { per: 2, mode: 'mix', u: 1 } }, undefined, INTERVALS);
+    engine.meet(s.id, true);
+    engine.state.it[s.id].n = asked;
+    return engine.kindFor(s.id) as 'name' | 'find';
+  };
+
+  it('change with every question, and naming and finding each get everywhere before one comes again', () => {
     for (const s of all) {
       const frets = rootFrets(s);
-      let before: string | undefined;
-      const seen = new Set<number>();
-      for (let asked = 0; asked < 120; asked++) {
+      const everywhere = s.from.length * frets.length;
+      const seen = { name: new Set<string>(), find: new Set<string>() };
+      let before: number | undefined;
+      for (let asked = 0; asked < 2 * everywhere; asked++) {
         const [root, note] = placeFor(s, asked);
         expect(s.from).toContain(root[0]);
         expect(frets).toContain(root[1]);
         expect(note).toEqual([root[0] + s.over, root[1] + s.frets]);
-        expect(String(root), `${s.id}, question ${asked + 1}`).not.toBe(before);
-        before = String(root);
-        seen.add(root[1]);
-        if (asked === frets.length - 1) expect(seen.size, s.id).toBe(frets.length);
+        expect(root[1], `${s.id}, question ${asked + 1}`).not.toBe(before);
+        before = root[1];
+        seen[kindOf(s, asked)].add(String(root));
       }
+      expect([seen.name.size, seen.find.size], s.id).toEqual([everywhere, everywhere]);
     }
+  });
+
+  it('start on another fret than the shape that was new before', () => {
+    const first = SHAPE_ORDER.map((id) => placeFor(SHAPES.get(id)!, 0)[0][1]);
+    for (let i = 1; i < first.length; i++) expect(first[i], `${SHAPE_ORDER[i - 1]} and ${SHAPE_ORDER[i]}`).not.toBe(first[i - 1]);
   });
 
   it('are never on the fret of the question before', () => {
@@ -187,14 +201,9 @@ describe('their places', () => {
 
   it('use every string for both kinds of question in turn', () => {
     for (const s of all) {
-      const strings: Record<string, number[]> = { name: [], find: [] };
-      const engine = new Engine({ ...freshState().iv, set: { per: 2, mode: 'mix', u: 1 } }, undefined, INTERVALS);
-      engine.meet(s.id, true);
-      for (let asked = 0; asked < 2 * s.from.length; asked++) {
-        engine.state.it[s.id].n = asked;
-        strings[engine.kindFor(s.id)].push(placeFor(s, asked)[0][0]);
-      }
-      for (const kind of ['name', 'find']) expect(strings[kind].sort(), `${s.id}, ${kind}`).toEqual(s.from);
+      const strings = { name: [] as number[], find: [] as number[] };
+      for (let asked = 0; asked < 2 * s.from.length; asked++) strings[kindOf(s, asked)].push(placeFor(s, asked)[0][0]);
+      for (const kind of ['name', 'find'] as const) expect(strings[kind].sort(), `${s.id}, ${kind}`).toEqual(s.from);
     }
   });
 

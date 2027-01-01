@@ -373,6 +373,18 @@ test('the settings count both', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Your trainer progress, on 2 spots and 1 interval shape');
 });
 
+test('keeps the switch where it was pressed on a phone on its side', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  await page.setViewportSize({ width: 740, height: 360 });
+  const { uid } = await openTrainer(page);
+  await practiceFrom(page, uid, progress({}, { it: { '0-0': spot() } })); // the notes wait for a press, and the intervals begin with a lesson
+  const place = () => page.locator('#sides').boundingBox();
+  const before = await place();
+  await choose(page, 'Intervals');
+  await expect(ask(page)).toHaveText(/^New shape/);
+  expect(await place()).toEqual(before);
+});
+
 test('fits every question on a phone without scrolling', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phones only');
   const uid = await open(page);

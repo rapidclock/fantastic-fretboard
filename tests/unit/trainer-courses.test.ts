@@ -146,6 +146,12 @@ describe('questions about intervals', () => {
   });
 });
 
+describe('a list of titles', () => {
+  it('can be read, because no title holds what stands between two of them', () => {
+    for (const course of [notes, intervals]) for (const id of course.order) expect(course.titleOf(id)).not.toContain(course.between.trim());
+  });
+});
+
 describe('something new', () => {
   it('gets the words that help, and no more than fit', () => {
     const say = (id: string, met: string[]) => {

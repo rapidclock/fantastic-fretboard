@@ -170,17 +170,22 @@ export const placeAt = ({ over, frets }: Shape, root: Spot): Pair => [root, [roo
 export function rootFrets({ frets }: Shape): number[] {
   return Array.from({ length: 12 }, (_, f) => f).filter((f) => f + frets >= 0 && f + frets <= 11);
 }
+const divisor = (a: number, b: number): number => (b ? divisor(b, a % b) : a);
 /**
- * A new place each time that a shape is asked for. Its strings and frets take
- * turns, so that it gets everywhere before a place comes again. Which kind of
- * question it is can take turns too, and then every string comes up in both.
+ * A new place each time that a shape is asked for. Its strings and its frets
+ * take turns, so that it gets everywhere. Naming and finding can take turns too,
+ * and then each of them gets everywhere before a place comes again.
  */
 export function placeFor(shape: Shape, asked: number, before?: Spot): Pair {
   const { id, from } = shape;
-  const string = from[((asked >> 1) + (asked % 2) * (from.length >> 1)) % from.length];
   const frets = rootFrets(shape);
-  // five frets further each time, or seven where five would only ever reach two of them; shapes that were new together start apart
-  const at = SHAPE_ORDER.indexOf(id) * 7 + asked * (frets.length % 5 ? 5 : 7);
+  const string = from[((asked >> 1) + (asked % 2) * (from.length >> 1)) % from.length];
+  // five frets further each time, or seven where five would only ever reach two of them
+  const step = frets.length % 5 ? 5 : 7;
+  // after so many questions the strings would meet the same frets again, so from there on it is one fret more
+  const round = (2 * from.length * frets.length) / divisor(2 * from.length, frets.length);
+  const start = SHAPE_ORDER.indexOf(id) * 17; // another fret than the shape that was new before it
+  const at = start + asked * step + Math.floor(asked / round);
   const fret = frets[at % frets.length];
   return placeAt(shape, [string, fret === before?.[1] ? frets[(at + 1) % frets.length] : fret]);
 }
