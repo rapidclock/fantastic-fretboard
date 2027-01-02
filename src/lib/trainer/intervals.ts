@@ -1,7 +1,7 @@
 /** The intervals: 66 shapes on the neck, each asked for in another place every time. See shapes.ts. */
 import { compare, didYou, octavesOff, type Board, type Choice, type Course, type Place } from './course';
 import { capital, degreeOf, hook, INTERVALS, moveLine, nameOf, noteMark, placeFor, placeNear, rootMark, SHAPE_STEPS, shapeLine, SHAPES, shortName, tintFor, titleOf, tour, whereWords, whyLine, type Shape } from './shapes';
-import { PLANKS, shapeOn } from './planks';
+import { PLANKS, shapeOn, shapesOn } from './planks';
 import { TRITONE, TWELVE, withArticle } from '../harmony/intervals';
 import { spoken } from '../harmony/notes';
 import type { Pair, Spot } from '../intervals/hear';
@@ -30,7 +30,10 @@ export const intervals: Course = {
   one: 'shape',
   steps: SHAPE_STEPS.map(({ ids }) => ids),
   titleOf: (id) => titleOf(shapeOf(id)),
-  between: '; ', // some titles have a comma of their own
+  groups: Object.fromEntries([
+    ...PLANKS.map((plank, i) => [`plank-${i}`, shapesOn(plank).map(({ id }) => id)]),
+    ...Array.from({ length: 12 }, (_, i) => [`interval-${i + 1}`, [...SHAPES.values()].filter(({ semis }) => semis === i + 1).map(({ id }) => id)]),
+  ]),
 
   introduce(id, met) {
     const shape = shapeOf(id);

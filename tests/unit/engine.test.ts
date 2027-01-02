@@ -237,19 +237,158 @@ describe('coming back', () => {
   });
 });
 
-describe('extra practice', () => {
-  it('mixes known spots without introducing new ones', () => {
-    finishDay();
-    e.run = { n: 10, done: 0, ok: 0, miss: [] };
-    for (let i = 0; i < 10; i++) {
-      const n = e.next();
-      expect(n.view).toBe('question');
-      if (n.view === 'question') e.grade(n.id, i !== 3, 1000, 'name');
+describe('a round of Practice', () => {
+  /** Answers one round, and gives what was asked. */
+  const round = (n: number, only: readonly string[], answer: (id: string, i: number) => boolean = () => true, most = n) => {
+    e.startRun(n, only);
+    const asked: string[] = [];
+    for (let i = 0; i < most; i++) {
+      const next = e.next();
+      if (next.view !== 'question') throw new Error(`expected a question, not ${next.view}`);
+      asked.push(next.id);
+      e.grade(next.id, answer(next.id, i), 1000, 'name');
     }
-    expect(e.run).toMatchObject({ done: 10, ok: 9 });
-    expect(e.met()).toHaveLength(4);
+    const { done, ok, miss } = e.run!;
+    e.run = null;
+    return { asked, done, ok, miss };
+  };
+  /** All naturals on the two lowest strings, met and done for today. */
+  const learned = () => {
+    e.state.set.per = 10;
+    finishDay();
+    e.startLesson();
+    finishDay();
+    return e.met().slice(0, 14);
+  };
+
+  it('asks only what was picked, and nothing new', () => {
+    const all = learned();
+    const picked = all.slice(3, 9);
+    const { asked, done, ok } = round(10, picked, (_, i) => i !== 3);
+    expect({ done, ok }).toEqual({ done: 10, ok: 9 });
+    expect(new Set(asked)).toEqual(new Set(picked));
+    expect(e.met()).toHaveLength(20);
   });
 
+  it('brings up every one that was picked, where they fit into the round, however much is missed', () => {
+    const all = learned();
+    for (const size of [1, 2, 4, 5, 9, 10]) {
+      const picked = all.slice(0, size);
+      for (let again = 0; again < 20; again++) expect(new Set(round(10, picked, (_, i) => i % 2 === 0).asked), `${size} picked`).toEqual(new Set(picked));
+    }
+  });
+
+  it('asks all alike when there is no limit', () => {
+    const picked = learned().slice(0, 8);
+    const { asked } = round(0, picked, undefined, 160);
+    for (const id of picked) expect(asked.filter((one) => one === id).length).toBeGreaterThan(15);
+    for (let i = 1; i < asked.length; i++) expect(asked.slice(Math.max(0, i - 3), i)).not.toContain(asked[i]);
+  });
+
+  it('asks a missed one again after two to four others', () => {
+    const picked = learned().slice(0, 9);
+    const gaps = new Set<number>();
+    for (let again = 0; again < 60; again++) {
+      const { asked } = round(0, picked, (_, i) => i !== 5, 16);
+      gaps.add(asked.indexOf(asked[5], 6) - 6);
+    }
+    expect([...gaps].sort()).toEqual([2, 3, 4]);
+  });
+
+  it('asks two or more in no order that gives the next one away', () => {
+    const all = learned();
+    for (const size of [2, 3, 4]) {
+      const { asked } = round(0, all.slice(0, size), undefined, 300);
+      const repeats = asked.filter((id, i) => id === asked[i - 1]).length;
+      expect(repeats, `${size} picked`).toBeGreaterThan(5);
+      const longest = size > 2 ? 2 : 3;
+      for (let i = longest; i < asked.length; i++) expect(new Set(asked.slice(i - longest, i + 1)).size, `${size} picked`).toBeGreaterThan(1);
+    }
+  });
+
+  it('asks at least two others before a missed one also when only three or four were picked', () => {
+    const all = learned();
+    for (const size of [3, 4]) {
+      // one that is always missed, among others that are right
+      const { asked } = round(0, all.slice(0, size), (id) => id !== all[0], 300);
+      const at = asked.flatMap((id, i) => (id === all[0] ? [i] : []));
+      expect(at.length, `${size} picked`).toBeGreaterThan(40);
+      for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1], `${size} picked`).toBeGreaterThan(2);
+      // and with everything missed it still goes on
+      expect(new Set(round(0, all.slice(0, size), () => false, 60).asked).size).toBe(size);
+    }
+  });
+
+  it('counts a right answer for what is due today, and lets nothing go faster beyond that', () => {
+    const [id] = learned();
+    t.wait(1);
+    e.refreshDay();
+    expect(e.pending(id)).toBe(1);
+    round(1, [id]);
+    expect(e.pending(id)).toBe(0);
+    expect(e.state.it[id]).toMatchObject({ lv: 2, due: t.world.day(3) });
+    round(5, [id]);
+    expect(e.state.it[id]).toMatchObject({ lv: 2, due: t.world.day(3), need: 0, miss: 0 });
+  });
+
+  it('never opens a day again that was done: a missed one comes back in Learn on the next', () => {
+    const [id, other] = learned();
+    expect(e.next().view).toBe('done');
+    const { miss } = round(5, [id, other], (one) => one !== id);
+    expect(miss).toEqual([id]);
+    expect(e.next().view).toBe('done');
+    expect(e.owed()).toBe(0);
+    expect(e.back(id)).toBe(t.world.day(1));
+    // right again in the same round or in another one: it still comes back
+    round(3, [id]);
+    expect(e.back(id)).toBe(t.world.day(1));
+    expect(e.state.it[id].late).toBe(1);
+    t.wait(1);
+    e.refreshDay();
+    expect(e.pending(id)).toBe(1);
+    e.grade(id, true, 1000, 'name');
+    expect(e.state.it[id]).toMatchObject({ lv: 1, due: t.world.day(1), need: 0 });
+    expect(e.state.it[id].late).toBeUndefined();
+  });
+
+  it('takes back what was locked in, as a miss in Learn does, but only from the next day on', () => {
+    const [id] = learned();
+    Object.assign(e.state.it[id], { lv: 5, due: t.world.day(20) });
+    expect(e.stateOf(id)).toBe('locked');
+    round(1, [id], () => false);
+    expect(e.stateOf(id)).toBe('met');
+    expect(e.back(id)).toBe(t.world.day(1));
+    expect(e.nextDue()).toBe(t.world.day(1));
+    t.wait(1);
+    e.refreshDay();
+    e.grade(id, true, 1000, 'name');
+    expect(e.state.it[id]).toMatchObject({ lv: 3, due: t.world.day(3) });
+  });
+
+  it('asks again on the same day for what was due and missed', () => {
+    const [id] = learned();
+    t.wait(1);
+    e.refreshDay();
+    round(1, [id], () => false);
+    expect(e.pending(id)).toBe(2);
+    expect(e.back(id)).toBe(e.today);
+    expect(e.state.it[id].late).toBeUndefined();
+  });
+
+  it('leaves a missed one for the next day also when Learn goes on today', () => {
+    const [id] = learned();
+    round(1, [id], () => false);
+    e.startLesson();
+    expect(finishDay()).not.toHaveLength(0);
+    expect(e.back(id)).toBe(t.world.day(1));
+    // asked in between and missed there, it is for today, as ever
+    e.grade(id, false, 1000, 'name');
+    expect(e.pending(id)).toBe(1);
+    expect(e.state.it[id].late).toBeUndefined();
+  });
+});
+
+describe('a further helping', () => {
   it('adds a further helping of new spots when today is finished', () => {
     finishDay();
     e.startLesson();
@@ -262,7 +401,7 @@ describe('extra practice', () => {
     e.state.set.per = 10;
     finishDay();
     e.state.set.per = 2;
-    expect(e.lessonSize()).toEqual({ size: 2, isExtra: true });
+    expect(e.lessonSize()).toBe(2);
     e.startLesson();
     expect(e.newLeft()).toBe(2);
     finishDay();

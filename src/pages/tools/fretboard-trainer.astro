@@ -6,7 +6,7 @@ import NeckBand from '../../components/NeckBand.astro';
 import { pageOf, tools } from '../../data/pages';
 import { STEPS } from '../../lib/trainer/engine';
 import { PLANKS } from '../../lib/trainer/planks';
-import { SHAPE_STEPS } from '../../lib/trainer/shapes';
+import { degreeOf, nameOf, SHAPE_STEPS } from '../../lib/trainer/shapes';
 import { to } from '../../lib/url';
 
 const strings = ['Low E', 'A', 'D', 'G', 'B', 'High E'];
@@ -21,73 +21,101 @@ const modes = [
   { value: 'find', name: 'Find it' },
   { value: 'play', name: 'On my guitar' },
 ];
+const amounts = [{ value: 10, name: '10' }, { value: 20, name: '20' }, { value: 0, name: 'No limit' }];
 const doi = (id: string) => `https://doi.org/${id}`;
 ---
 <LockedPage page={pageOf(tools, 'fretboard-trainer')} title="Fretboard Trainer: learn every note and interval on the guitar neck | Fantastic Fretboard" description="A free guitar fretboard trainer. Name notes and intervals, find them, or play them on your own guitar. Each one comes back on later days, less often the better you know it. In limited release.">
-  <div id="practice">
-    <div class="wrap bar">
-      <div class="lead">
+  <div id="tool">
+    <div id="practice">
+      <div class="wrap bar">
         <h1 id="trainer-title" tabindex="-1">Fretboard Trainer</h1>
+        <fieldset id="modes" class="modes">
+          <legend class="sr-only">Kind of question</legend>
+          {modes.map((m, i) => <label><input type="radio" name="mode" value={m.value} checked={i === 0} /><span>{m.name}</span></label>)}
+        </fieldset>
         <fieldset id="sides" class="modes">
-          <legend class="sr-only">What to practice</legend>
+          <legend class="sr-only">What to learn</legend>
           <label><input type="radio" name="side" value="notes" checked /><span>Notes</span></label>
           <label><input type="radio" name="side" value="intervals" /><span>Intervals</span></label>
         </fieldset>
       </div>
-      <fieldset id="modes" class="modes">
-        <legend class="sr-only">Kind of question</legend>
-        {modes.map((m, i) => <label><input type="radio" name="mode" value={m.value} checked={i === 0} /><span>{m.name}</span></label>)}
-      </fieldset>
-    </div>
-    <div class="wrap prompt">
-      <h2 id="ask" aria-live="polite">Fretboard Trainer</h2>
-      <p id="sub" aria-live="polite"></p>
-      <div class="side">
-        <span id="ear-on" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.2" y="2" width="5.6" height="9.6" rx="2.8" fill="currentColor"/><path d="M4.4 9.2a5.6 5.6 0 0 0 11.2 0M10 14.8V18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Microphone on</span></span>
-        <button id="stop" class="btn" type="button" hidden>Stop</button>
+      <div class="wrap way">
+        <fieldset id="ways" class="modes">
+          <legend class="sr-only">Learn or practice</legend>
+          <label><input type="radio" name="way" value="learn" checked /><span>Learn</span></label>
+          <label><input type="radio" name="way" value="practice" /><span>Practice</span></label>
+        </fieldset>
+      </div>
+      <div class="wrap prompt">
+        <h2 id="ask" aria-live="polite">Fretboard Trainer</h2>
+        <p id="sub" aria-live="polite"></p>
+        <div class="side">
+          <span id="ear-on" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.2" y="2" width="5.6" height="9.6" rx="2.8" fill="currentColor"/><path d="M4.4 9.2a5.6 5.6 0 0 0 11.2 0M10 14.8V18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Microphone on</span></span>
+          <button id="stop" class="btn" type="button" hidden>Stop</button>
+        </div>
+      </div>
+      <div class="band"><NeckBand id="board" label="Guitar neck, open strings to fret 12" options={{ marks: [] }} /></div>
+      <div id="low" class="wrap">
+        <div class="mid">
+          <div id="answers" role="group" aria-label="Answers" hidden></div>
+          <p id="tip" aria-live="polite" hidden></p>
+        </div>
+        <div class="foot">
+          <div id="actions"></div>
+          <fieldset id="amounts" hidden>
+            <legend class="sr-only">Questions</legend>
+            <span aria-hidden="true">Questions</span>
+            <div class="modes">{amounts.map((a, i) => <label><input type="radio" name="amount" value={a.value} checked={i === 0} /><span>{a.name}</span></label>)}</div>
+          </fieldset>
+          <p id="left" class="small soft"></p>
+        </div>
       </div>
     </div>
-    <div class="band"><NeckBand id="board" label="Guitar neck, open strings to fret 12" options={{ marks: [] }} /></div>
-    <div id="low" class="wrap">
-      <div class="mid">
-        <div id="answers" role="group" aria-label="Answers" hidden></div>
-        <p id="tip" aria-live="polite" hidden></p>
+    <section id="so-far" aria-labelledby="map-title">
+      <div class="wrap head">
+        <h2 id="map-title"><span class="to-see"><Either notes="Your neck so far" intervals="Your intervals so far" /></span><span class="to-pick">Pick what to practice</span></h2>
+        <ul class="legend to-see">
+          <li><i class="un"></i><b id="count-unmet">72</b> not met yet</li>
+          <li><i class="met"></i><b id="count-met">0</b> coming back</li>
+          <li><i class="lock"></i><b id="count-locked">0</b> locked in</li>
+          <li><b id="count-time">–</b> typical answer on screen</li>
+        </ul>
+        <div class="both to-pick" role="group" aria-label="Pick"><button class="btn" id="pick-all" type="button">All</button><button class="btn" id="pick-none" type="button">None</button></div>
       </div>
-      <div class="foot"><div id="actions"></div><p id="left" class="small soft"></p></div>
-    </div>
+      <div class="band" data-of="notes">
+        <div class="ends">
+          {strings.map((name, i) => <label class="whole to-pick"><input type="checkbox" data-group={`string-${i}`} disabled /><span class="sr-only">{name} string</span></label>)}
+          <NeckBand id="map" label="Every note on the neck" options={{ marks: [] }} />
+        </div>
+      </div>
+      <div data-of="intervals">
+        <div class="wrap to-pick">
+          <div class="twelve" role="group" aria-label="One interval everywhere">
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((semis) => <label class="whole"><input type="checkbox" data-group={`interval-${semis}`} disabled /><span aria-hidden="true">{degreeOf(semis)}</span><span class="sr-only">{nameOf(semis)}</span></label>)}
+          </div>
+        </div>
+        <div id="planks" class="band">
+          {PLANKS.map(({ name }, i) => <div class="plank"><h3 class="wrap"><label class="whole"><input class="to-pick" type="checkbox" data-group={`plank-${i}`} disabled /><span id={`plank-name-${i}`}>{name}</span></label></h3><svg id={`plank-${i}`} class="neck" role="group" aria-labelledby={`plank-name-${i}`}></svg></div>)}
+        </div>
+      </div>
+      <div class="wrap under">
+        <p id="pick-say" class="to-pick" aria-live="polite"><Either notes="Press a box for a whole string, or pick single spots." intervals="Press a box for one interval or a whole part, or pick single shapes." /> <span>The dashed ones come in Learn.</span></p>
+        <p id="map-say" class="to-see" aria-live="polite"><Either notes="Press any spot to hear it and see when it comes back." intervals="Press any shape to hear it and see when it comes back." /></p>
+        <p class="about to-see"><Either
+          notes="A spot is locked in once you have recalled it on at least four separate days (three if you already knew it), the last time in under 3 seconds, or under 5 on your guitar. There are 72 spots in all: six strings, frets 0 to 11. From fret 12 up, every note repeats."
+          intervals="A shape is locked in once you have recalled it on at least four separate days (three if you already knew it), the last time in under 3 seconds, or under 5 on your guitar. There are 66 shapes in all: every note within an octave of the root, up to two strings away, from 3 frets back to 4 frets up."
+        /></p>
+        <div class="options">
+          <label class="to-see"><Either notes="New spots a day" intervals="New shapes a day" /><select id="per"><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="10">10</option></select></label>
+          <label>Neck drawn for<select id="hand"><option value="r">Right-handed</option><option value="l">Left-handed</option></select></label>
+          <label>Sound<select id="snd"><option value="acoustic">Acoustic guitar</option><option value="clean">Clean electric (generated)</option><option value="crunch">Crunch electric (generated)</option><option value="off">Off</option></select></label>
+          <span class="group"><button class="btn" id="backup" type="button">Save a backup</button><button class="btn" id="restore" type="button">Restore a backup</button><input type="file" id="restore-file" accept="application/json,.json" hidden aria-label="Backup file" /></span>
+          <span class="group"><button class="btn" id="reset" type="button">Start over</button><button class="btn go" id="sure" type="button" hidden><Either notes="Yes, erase my note progress" intervals="Yes, erase my interval progress" /></button></span>
+        </div>
+        <p id="save-note" class="small soft" aria-live="polite"></p>
+      </div>
+    </section>
   </div>
-  <section aria-labelledby="map-title">
-    <div class="wrap">
-      <h2 id="map-title"><Either notes="Your neck so far" intervals="Your intervals so far" /></h2>
-      <dl class="counts">
-        <div><dt><i class="un"></i>not met yet</dt><dd id="count-unmet">72</dd></div>
-        <div><dt><i class="met"></i>coming back</dt><dd id="count-met">0</dd></div>
-        <div><dt><i class="lock"></i>locked in</dt><dd id="count-locked">0</dd></div>
-        <div><dt>typical answer on screen</dt><dd id="count-time">–</dd></div>
-      </dl>
-    </div>
-    <div class="band" data-of="notes"><NeckBand id="map" label="Map of every note, marked by how well you know it" options={{ marks: [] }} /></div>
-    <div data-of="intervals">
-      <div id="planks" class="band">
-        {PLANKS.map(({ name }, i) => <div class="plank"><h3 class="wrap" id={`plank-name-${i}`}>{name}</h3><svg id={`plank-${i}`} class="neck" role="group" aria-labelledby={`plank-name-${i}`}></svg></div>)}
-      </div>
-    </div>
-    <div class="wrap under">
-      <p id="map-say" aria-live="polite"><Either notes="Press any spot to hear it and see when it comes back." intervals="Press any shape to hear it and see when it comes back." /></p>
-      <p class="about"><Either
-        notes="A spot is locked in once you have recalled it on at least four separate days (three if you already knew it), the last time in under 3 seconds, or under 5 on your guitar. There are 72 spots in all: six strings, frets 0 to 11. From fret 12 up, every note repeats."
-        intervals="A shape is locked in once you have recalled it on at least four separate days (three if you already knew it), the last time in under 3 seconds, or under 5 on your guitar. There are 66 shapes in all: every note within an octave of the root, up to two strings away, from 3 frets back to 4 frets up."
-      /></p>
-      <div class="options">
-        <label><Either notes="New spots a day" intervals="New shapes a day" /><select id="per"><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="10">10</option></select></label>
-        <label>Neck drawn for<select id="hand"><option value="r">Right-handed</option><option value="l">Left-handed</option></select></label>
-        <label>Sound<select id="snd"><option value="acoustic">Acoustic guitar</option><option value="clean">Clean electric (generated)</option><option value="crunch">Crunch electric (generated)</option><option value="off">Off</option></select></label>
-        <span class="group"><button class="btn" id="backup" type="button">Save a backup</button><button class="btn" id="restore" type="button">Restore a backup</button><input type="file" id="restore-file" accept="application/json,.json" hidden aria-label="Backup file" /></span>
-        <span class="group"><button class="btn" id="reset" type="button">Start over</button><button class="btn go" id="sure" type="button" hidden><Either notes="Yes, erase my note progress" intervals="Yes, erase my interval progress" /></button></span>
-      </div>
-      <p id="save-note" class="small soft" aria-live="polite"></p>
-    </div>
-  </section>
 
   <section class="tint" aria-labelledby="path-title">
     <div class="wrap">
@@ -189,7 +217,10 @@ const doi = (id: string) => `https://doi.org/${id}`;
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
   h1 { font-size: var(--t-7); }
   h1:focus { outline: none; }
-  .lead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+  #sides { margin-left: auto; }
+  #ways { margin-top: clamp(16px, 2vw, 26px); }
+  #ways span { min-width: 6.6em; min-height: 46px; padding: 6px 22px 7px; font-size: var(--t-3); font-weight: 700; }
+  #practice:not(.resting) .way { display: none; }
 
   .prompt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; align-items: start; padding-block: clamp(16px, 2.2vw, 34px) clamp(14px, 1.5vw, 24px); }
   #ask { --size: clamp(1.75rem, 3.9vw, 3.184rem); font-size: calc(var(--size) * var(--fit, 1)); }
@@ -215,27 +246,52 @@ const doi = (id: string) => `https://doi.org/${id}`;
   :global(#tip > span + span) { margin-top: 0.2em; }
   :global(#tip > span > span) { display: inline-block; }
   .resting .band { display: none; }
-  .resting #low { padding-top: 0; }
+  .resting #low { padding-top: 0; } .resting #left { display: none; }
+  .resting .prompt { padding-block: clamp(16px, 2.2vw, 30px) 18px; }
   .foot { display: flex; align-items: center; gap: 10px 20px; padding-top: 12px; min-height: 60px; }
+  .resting .foot { flex-wrap: wrap; gap: 10px 24px; padding-top: 6px; }
+  #amounts { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; color: var(--soft); }
+  #amounts .modes span { padding-inline: 14px; }
   #actions { display: flex; flex-wrap: wrap; gap: 10px; }
   :global(#actions .btn) { white-space: nowrap; }
 
   section { padding-block: clamp(56px, 7vw, 104px); }
   .tint { background: var(--page-2); }
-  #practice + section { padding-top: clamp(48px, 5vw, 80px); }
+  #so-far { padding-top: clamp(30px, 3.2vw, 46px); }
   section h2 { margin-bottom: 16px; }
-  .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 24px 0 26px; }
-  .counts div { display: flex; flex-direction: column; }
-  .counts dd { margin: 0; font: 800 var(--t-19) / 1 var(--display); font-stretch: 100%; }
-  .counts dt { order: 2; display: flex; align-items: center; gap: 8px; color: var(--soft); margin-top: 8px; font-size: var(--t-s); }
-  .counts i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
-  .counts .un { border-style: dashed; border-width: 1.5px; } .counts .met { background: var(--ink); } .counts .lock { background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); outline: 1.6px solid light-dark(var(--accent-edge), var(--accent)); outline-offset: 1.5px; }
+  #so-far:not(.picking) .to-pick, .picking .to-see { display: none; }
+  .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px; min-height: 44px; margin-bottom: 18px; }
+  .head h2 { margin: 0; font-size: clamp(var(--t-7), 2.6vw, var(--t-12)); }
+  .both { display: flex; gap: 8px; } .both .btn { min-height: 44px; padding: 6px 16px; font-size: var(--t-0); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; padding: 0; list-style: none; color: var(--soft); }
+  .legend li { display: flex; align-items: center; gap: 7px; } .legend b { color: var(--ink); font-weight: 800; }
+  .legend i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
+  .legend .un { border-style: dashed; border-width: 1.5px; } .legend .met { background: var(--ink); } .legend .lock { margin-inline: 2px; background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); outline: 1.6px solid light-dark(var(--accent-edge), var(--accent)); outline-offset: 1.5px; }
+  /* boxes that take a whole string, or all of a kind */
+  .whole { display: inline-flex; align-items: center; gap: 8px; position: relative; }
+  .picking .whole:has(:enabled) { cursor: pointer; }
+  .whole input { appearance: none; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; border: 2px solid var(--ink); border-radius: 6px; background: var(--raised); cursor: inherit; }
+  .whole input::before { content: ''; width: 14px; height: 12px; background: var(--on-accent); clip-path: polygon(0 52%, 14% 36%, 38% 62%, 86% 4%, 100% 20%, 39% 98%); scale: 0; }
+  .whole :is(:checked, :indeterminate) { background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); }
+  .whole :is(:checked, :indeterminate)::before { scale: 1; }
+  .whole :indeterminate::before { height: 4px; clip-path: none; border-radius: 1px; }
+  .whole :disabled { border-style: dashed; border-width: 1.5px; opacity: 0.5; } .whole:has(:disabled) { color: var(--soft); } #so-far:not(.picking) .whole { color: inherit; }
+  .whole :focus-visible { outline: 3px solid var(--accent-line); outline-offset: 2px; }
+  @media (hover: hover) { .picking .whole:hover :enabled { outline: 2px solid var(--accent-line); outline-offset: 1px; } }
+  @media (forced-colors: active) { .whole input { appearance: auto; } .whole input::before { display: none; } }
+  .ends { position: relative; }
+  .ends .whole { position: absolute; z-index: 1; translate: -50% -50%; justify-content: center; }
+  .ends .whole input { border-color: var(--dot); background-color: var(--dot-open); }
+  .ends .whole :is(:checked, :indeterminate) { background-color: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); }
+  .twelve { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-bottom: 20px; }
+  .twelve .whole { min-height: 40px; font-weight: 700; white-space: nowrap; }
+  .plank .whole { display: flex; } .picking .plank h3 { padding-block: 4px 10px; }
   #planks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
   .plank { min-width: 0; }
   .plank h3 { padding-bottom: 8px; font: 600 var(--t-0) / 1.3 var(--text); letter-spacing: 0; }
   .plank:nth-child(even) h3 { padding-left: 2px; }
   .under { padding-top: 18px; }
-  #map-say { min-height: 1.6em; max-width: 78ch; font-weight: 600; } .about { max-width: 78ch; margin-top: 6px; }
+  #map-say, #pick-say { min-height: 1.6em; max-width: 78ch; font-weight: 600; } .about { max-width: 78ch; margin-top: 6px; }
   .options { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: end; padding-block: 24px 14px; }
   .options label { display: grid; gap: 6px; font-size: var(--t-s); color: var(--soft); }
   .group { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -260,17 +316,30 @@ const doi = (id: string) => `https://doi.org/${id}`;
   ul { margin: 22px 0 30px; padding-left: 1.15em; max-width: 78ch; display: grid; gap: 14px; }
 
   /* a little smaller, both switches still fit beside the title on a tablet on its side */
-  @media (min-width: 920px) and (max-width: 1060px) { .bar h1 { font-size: 1.3rem; } .lead { gap: 10px 20px; } .bar .modes span { padding-inline: 11px; } }
+  @media (min-width: 920px) and (max-width: 1060px) { .bar { column-gap: 20px; } .bar h1 { font-size: 1.3rem; } .bar .modes span { padding-inline: 11px; } }
+  @media (max-width: 919px) { .bar #modes { order: 1; } }
   @media (max-width: 760px), (max-height: 500px) and (orientation: landscape) {
     #ear-on > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
   @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
     :global(.practicing body > header) { display: none; }
     .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .lead { width: 100%; } :global(.practicing) .lead { display: contents; } :global(.practicing) #sides, :global(.opening) #modes { display: none; }
-    .modes { width: 100%; grid-template-columns: 0.85fr 0.95fr 0.85fr 1.45fr; } #sides { grid-template-columns: 1fr 1fr; }
+    :global(.practicing) #sides, :global(.opening) #modes { display: none; }
+    .modes { width: 100%; } #modes { grid-template-columns: 0.85fr 0.95fr 0.85fr 1.45fr; } #sides, #ways { grid-template-columns: 1fr 1fr; }
     .modes span { padding: 4px 2px; font-size: 0.9375rem; min-height: 40px; }
-    .prompt { padding-block: 10px 8px; gap: 0 12px; align-items: center; } .resting .prompt { padding-top: 18px; }
+    #ways { margin-top: 8px; } #ways span { min-width: 0; min-height: 44px; }
+    .prompt { padding-block: 10px 8px; gap: 0 12px; align-items: center; } .resting .prompt { padding-block: 16px 12px; } .resting #sub { margin-top: 4px; }
+    /* between rounds, Start stays at the bottom of the screen until what belongs to it is over */
+    #tool:has(> .resting) { display: flex; flex-direction: column; }
+    .resting, .resting #low, .resting .foot { display: contents; }
+    .resting .mid { padding-inline: var(--gutter); } .resting #tip:not([hidden]) { padding-block: 0 12px; }
+    .resting #modes, .resting #amounts { width: auto; margin-inline: var(--gutter); } .resting #amounts { margin-top: 8px; justify-content: space-between; } #amounts .modes { width: auto; } #amounts .modes span { padding-inline: 16px; }
+    #so-far { order: 1; } :global(html:has(#practice.resting)) { scroll-padding-bottom: calc(82px + var(--lift)); }
+    .resting #actions { order: 2; position: sticky; z-index: 3; bottom: 0; padding: 10px var(--gutter) max(10px, var(--lift)); background: var(--page); border-top: 1.5px solid var(--line); } .resting :global(#actions .btn) { flex: 1; }
+    #so-far { padding-block: 22px 32px; }
+    .head { gap: 8px; margin-bottom: 12px; } .picking .head { flex-wrap: nowrap; } .head h2 { font-size: 1.0625rem; }
+    .legend { gap: 4px 16px; font-size: var(--t-s); } .both { gap: 6px; } .both .btn { min-height: 40px; padding: 6px 11px; font-size: var(--t-s); }
+    .twelve { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 2px 8px; margin-bottom: 14px; } .twelve .whole { min-height: 44px; }
     #ask { --size: 1.75rem; grid-column: 1 / -1; } #sub { font-size: 1rem; line-height: 1.25; }
     .side { grid-area: 2 / 2; min-height: 40px; gap: 12px; } .side:not(:has(> :not([hidden]))) { display: none; }
     #stop { min-height: 40px; padding: 4px 14px; font-size: 0.9375rem; }
@@ -286,7 +355,6 @@ const doi = (id: string) => `https://doi.org/${id}`;
     .foot { padding-block: 8px max(0px, calc(var(--lift) - 4px)); min-height: 56px; }
     :global(#actions .btn) { padding-inline: 12px; font-size: 1rem; }
     :global(.foot:has(#actions .btn:nth-child(2)) #left) { display: none; }
-    .counts { grid-template-columns: 1fr 1fr; }
     #planks { grid-template-columns: min-content min-content; gap: 22px 12px; align-items: end; }
     .plank h3 { padding-inline: 0; font-size: 0.9375rem; line-height: 1.25; padding-bottom: 6px; } .plank.worded h3 { padding-left: 28px; }
     .options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; }
@@ -304,10 +372,15 @@ const doi = (id: string) => `https://doi.org/${id}`;
     .prompt { padding-block: 6px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; } #ask { --size: 1.5rem; } #sub { font-size: 1rem; line-height: 1.25; } .side { grid-area: 1 / 3; }
     #low { display: flex; align-items: flex-start; gap: 14px; padding-top: 6px; } .mid { flex: 1; min-height: 48px; } .foot { padding: 0; min-height: 48px; } #left { display: none; } #tip { padding-top: 0; line-height: 1.35; }
     :global(#answers .note) { min-height: 48px; font-size: var(--t-3); }
+    .resting #low { display: block; } .resting #tip:not([hidden]) { padding-bottom: 8px; }
   }
   /* beside the title there is no room for both switches */
   @media (max-height: 500px) and (orientation: landscape) and (max-width: 919px) {
-    .bar { justify-content: center; } .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } :global(.practicing) .lead { display: contents; }
+    .bar { justify-content: center; } .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .bar #modes { order: 0; }
+    /* between rounds, both switches share a row */
+    .resting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .resting .bar { grid-area: 1 / 2; width: auto; padding: 6px var(--gutter) 0 0; } .resting .way { grid-area: 1 / 1; padding-right: 0; } .resting :is(.prompt, #low) { grid-column: 1 / -1; }
+    .resting #ways { margin-top: 6px; } .resting #ways span { min-height: 40px; }
   }
   @media (max-height: 500px) and (orientation: landscape) and (max-width: 639px) { :global(.opening) #modes { display: none; } } /* wider ones have both in one row */
   @media (max-height: 500px) and (orientation: landscape) and (max-width: 760px) {
