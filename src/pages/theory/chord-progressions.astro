@@ -80,6 +80,7 @@ const sounds = [
   .page .filters { display: grid; grid-template-columns: auto max-content minmax(0, 1fr); gap: 10px; } /* a list is as wide as its longest entry */
   .page .words { grid-column: 1 / -1; }
   .page .words, .page select { min-width: 0; width: 100%; }
+  @supports (appearance: base-select) { @media not (forced-colors: active) { .page [name='genre'] { min-width: calc(8.75em + 56px); } } } /* Singer-songwriter */
   .page .words { min-height: 48px; padding: 10px 14px; font: 500 var(--t-0) / 1.2 var(--text); color: var(--ink); background: var(--raised); border: 1.5px solid var(--strong-line); border-radius: 7px; }
   .page .words::placeholder { color: var(--soft); opacity: 1; }
   .page .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; max-width: none; padding-top: 12px; }
@@ -236,6 +237,7 @@ const sounds = [
     .page .sounds { grid-column: 1 / -1; display: grid; }
   }
   @media (max-width: 400px) { .page select { font-size: 1rem; padding-inline: 12px 32px; background-position: right 12px center; } }
+  @media (max-width: 400px) { @supports (appearance: base-select) { @media not (forced-colors: active) { .page [name='genre'] { min-width: calc(8.75em + 47px); } } } }
   @media (max-width: 560px) {
     .page .sounds span { padding-inline: 6px; }
     .page .list a { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-inline: 8px 0; }

@@ -161,6 +161,32 @@ select {
 }
 select:hover { border-color: var(--ink); }
 @media (forced-colors: active) { select { appearance: auto; background-image: none; padding-right: 14px; } }
+/*
+ * The open list has the look of the site where a browser can do that, and its own look elsewhere. The closed box is then
+ * only as wide as what is chosen, so a page that doesn't stretch a list gives it --room for its longest entry.
+ */
+@supports (appearance: base-select) {
+  @media not (forced-colors: active) {
+    select, ::picker(select) { appearance: base-select; }
+    select { min-width: var(--room, auto); align-items: center; overflow: clip; overflow-clip-margin: content-box; white-space: nowrap; } /* no dots here: very large letters end before the arrow */
+    select::picker-icon { display: none; }
+    select:open { border-color: var(--ink); }
+    ::picker(select) {
+      margin-block: 6px; padding: 4px; border: 1.5px solid var(--strong-line); border-radius: 10px;
+      background: var(--raised); color: var(--ink); box-shadow: 0 12px 32px light-dark(#0e272238, #00000080);
+      scrollbar-width: thin; scrollbar-color: var(--strong-line) transparent;
+    }
+    option { min-height: 38px; padding: 6px 12px; border-radius: 6px; font: 600 var(--t-s) / 1.2 var(--text); letter-spacing: normal; cursor: pointer; }
+    option::checkmark { display: none; }
+    option:disabled { color: var(--soft); opacity: 0.55; cursor: default; }
+    option:enabled:hover { background: var(--page-2); }
+    option:enabled:checked { background: var(--ink); color: var(--page); }
+    option:focus-visible { outline: 3px solid var(--accent-line); outline-offset: -3px; }
+    @media (pointer: coarse) { option { min-height: 44px; } }
+  }
+}
+@media (prefers-reduced-motion: no-preference) { ::picker(select) { animation: open-list 0.14s ease-out; } }
+@keyframes open-list { from { opacity: 0; translate: 0 6px; } }
 
 /* A few choices side by side: a fieldset of labels, each with a radio button and a span. As high as a button. */
 .modes { display: inline-grid; grid-auto-flow: column; grid-auto-columns: auto; border: 0; margin: 0; padding: 4px; min-width: 0; background: var(--page-2); border-radius: 9px; }

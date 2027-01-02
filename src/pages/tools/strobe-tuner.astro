@@ -52,6 +52,7 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
   h1 { font-size: var(--t-7); white-space: nowrap; }
   .choices { display: flex; flex-wrap: wrap; gap: 10px; }
+  #tuning { --room: 12.5rem; }
   .pitch { display: inline-flex; align-items: stretch; border: 1.5px solid var(--strong-line); border-radius: 7px; background: var(--raised); min-height: 48px; }
   .pitch button { width: 46px; border: 0; background: none; color: var(--ink); cursor: pointer; display: grid; place-items: center; border-radius: 6px; touch-action: manipulation; }
   .pitch button:hover { background: var(--page-2); }
@@ -140,7 +141,7 @@ import { HIGHEST_A4, LOWEST_A4, TUNINGS } from '../../lib/tuner/notes';
   @media (max-height: 480px) and (min-width: 540px) {
     :global(.tuning body > header) { display: none; }
     .bar { padding-top: 6px; flex-wrap: nowrap; gap: 16px; } h1 { font-size: var(--t-3); }
-    .choices { flex-wrap: nowrap; min-width: 0; } #tuning { min-width: 0; flex: 0 1 auto; min-height: 44px; } .pitch { min-height: 44px; } .pitch button { width: 38px; }
+    .choices { flex-wrap: nowrap; min-width: 0; } #tuning { min-width: 0; flex: 0 1 auto; min-height: 44px; } @supports (appearance: base-select) { @media not (forced-colors: active) { #tuning { width: var(--room); } } } .pitch { min-height: 44px; } .pitch button { width: 38px; }
     #deck { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: 20px; align-items: center; max-width: none; padding-bottom: 12px; container-type: normal; }
     .glass { container-type: inline-size; width: 100%; max-width: calc((100dvh - 128px) * 2); justify-self: end; }
     .hub { margin-top: 0; grid-template-rows: auto 52px; } .glass { grid-row: 1 / 3; }
