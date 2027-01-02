@@ -133,26 +133,14 @@ import { STRING_NAMES } from '../lib/theory';
   .vl .is-dragged, .vl .is-dragged b { cursor: grabbing; }
   .vl .is-dragged .pill { transition: none; }
 
-  /* The open list of keys has the look of the site where a browser can do that, and its own look elsewhere */
+  /* The open list: twelve keys at a glance. They float, because a grid would show while the list is closed */
   @supports (appearance: base-select) {
     @media not (forced-colors: active) {
-      .vl select, .vl select::picker(select) { appearance: base-select; }
-      .vl select::picker-icon { display: none; }
-      .vl select:open { border-color: var(--ink); }
-      .vl select::picker(select) {
-        box-sizing: content-box; width: 200px; margin-block: 6px; padding: 3px; border: 1.5px solid var(--strong-line); border-radius: 10px;
-        background: var(--raised); color: var(--ink); box-shadow: 0 12px 32px light-dark(#0e272238, #00000080);
-      }
-      /* twelve keys at a glance. They float, because a grid would show while the list is closed */
-      .vl option { float: left; justify-content: center; width: 48px; min-height: 44px; margin: 1px; padding: 0; border-radius: 6px; font: 600 var(--t-0) / 1.2 var(--text); cursor: pointer; }
-      .vl option span, .vl option::checkmark { display: none; }
-      .vl option:hover { background: var(--page-2); }
-      .vl option:checked { background: var(--ink); color: var(--page); }
-      .vl option:focus-visible { outline: 3px solid var(--accent-line); outline-offset: -3px; }
+      .vl select::picker(select) { box-sizing: content-box; width: 200px; padding: 3px; }
+      .vl option { float: left; justify-content: center; width: 48px; min-height: 44px; margin: 1px; padding: 0; font-size: var(--t-0); }
+      .vl option span { display: none; }
     }
   }
-  @media (prefers-reduced-motion: no-preference) { .vl select::picker(select) { animation: open-keys 0.14s ease-out; } }
-  @keyframes open-keys { from { opacity: 0; translate: 0 6px; } }
 
   @media (prefers-reduced-motion: reduce) { .vl :is(.pill, .modes span, .six b, .vl-now, .vl-note, .vl-link, .nk-dot) { transition: none; } }
   @media (forced-colors: active) {

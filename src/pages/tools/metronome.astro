@@ -253,6 +253,9 @@ const steps = [-1, 1, -5, 5];
   #metronome .sign-more { display: flex; flex-wrap: wrap; gap: 0 24px; }
   #metronome #custom, #metronome #grouping, #metronome .against { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-weight: 600; }
   #metronome #grouping { min-width: 0; white-space: nowrap; } #metronome #groups { min-width: 0; }
+  @supports (appearance: base-select) { @media not (forced-colors: active) { #metronome #groups { width: max(8.4em, 1.65em * var(--parts) + 2.5em); } } } /* its longest entry, as in 2 + 2 + 3 */
+  #metronome #custom select { --room: 4.65rem; } #metronome .against select { --room: 4.25rem; } #metronome #sound { --room: 9.5rem; }
+  @media (max-width: 359px) { @supports (appearance: base-select) { @media not (forced-colors: active) { #metronome #groups { padding-inline: 10px 26px; background-position: right 9px center; letter-spacing: -0.065em; } } } }
   #metronome .figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(103px, 1fr)); gap: 6px; }
   #metronome button.figure { display: grid; grid-template-rows: 50px auto; justify-items: center; align-items: end; align-content: start; gap: 6px; min-height: 84px; padding: 8px 0 9px; font-weight: 600; font-size: 0.8125rem; line-height: 1.15; }
   #metronome .nt { fill: currentColor; max-width: 100%; }

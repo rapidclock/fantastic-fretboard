@@ -357,6 +357,7 @@ function start(kept: Preferences): Inside {
     $('climb-note').innerHTML = notes.length > 1 ? `${drawCounted(counted, meter.bottom)}<span class="sr-only">${spokenNote(counted, meter.bottom)}s</span>` : '';
     const ways = groupings(meter.top, meter.bottom);
     $('grouping').hidden = ways.length < 2 || kind !== 'click';
+    $('groups').style.setProperty('--parts', String(Math.max(...ways.map((way) => way.length))));
     $('groups').innerHTML = ways.map((way) => `<option${way.join() === meter.groups.join() ? ' selected' : ''} value="${way.join('+')}">${way.length === 1 ? 'No groups' : way.join(' + ')}</option>`).join('');
     paintTempo();
     // time signature
@@ -810,12 +811,13 @@ function start(kept: Preferences): Inside {
   });
   document.addEventListener('pointerdown', () => (byPointer = true), true);
   const isTyping = (e: Element) => e.matches('input:not([type="radio"], [type="checkbox"], [type="range"]), textarea, [contenteditable]');
+  /** A list has its own keys. While it is open, they come from one of its entries. */
   const takes = (e: KeyboardEvent) => {
     const on = e.target as Element;
-    if (!keys.checked || e.ctrlKey || e.metaKey || e.altKey || isTyping(on) || !$('metronome').isConnected) return false;
-    if (e.key.toLowerCase() === 't') return !on.matches('select');
+    if (!keys.checked || e.ctrlKey || e.metaKey || e.altKey || isTyping(on) || on.closest('select') || !$('metronome').isConnected) return false;
+    if (e.key.toLowerCase() === 't') return true;
     // something with the keyboard's focus gets its own keys, but not a button that was only clicked
-    const free = !on.matches('a, button, input, select, summary, [role="button"]') || (byPointer && !!on.closest('#inside') && !on.matches('select'));
+    const free = !on.matches('a, button, input, summary, [role="button"]') || (byPointer && !!on.closest('#inside'));
     if (e.key === ' ') return free;
     return (e.key === 'ArrowUp' || e.key === 'ArrowDown') && free && !on.matches('input, [role="button"]');
   };
