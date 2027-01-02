@@ -9,9 +9,9 @@ import { MINOR, SEMIS, type Item, type Skill } from './items';
 import { exampleOf as numeralOf } from './progressions';
 import { stepsOf } from './scales';
 
-/** Learn: how well it is known. Practice: picked, left out, or still to come in Learn. */
-export type State = 'unmet' | 'met' | 'locked' | 'picked' | 'free' | 'later';
-const SAYS: Record<State, string> = { unmet: ', not met yet', met: '', locked: ', locked in', picked: '', free: '', later: ', not learned yet' };
+/** Learn: how well it is known. Practice: picked, left out, still to come in Learn, or known but with no other to be told from. */
+export type State = 'unmet' | 'met' | 'locked' | 'picked' | 'free' | 'later' | 'alone';
+const SAYS: Record<State, string> = { unmet: ', not met yet', met: '', locked: ', locked in', picked: '', free: '', later: ', not learned yet', alone: ', needs another one in its key' };
 /** What to draw on a tile. */
 function picture(skill: Skill, { id }: Item): { box?: string; note?: string; dots?: number; scale?: boolean } {
   if (skill.id === 'chords') return { box: chordOf(id) };
@@ -40,10 +40,10 @@ export class List {
         this.host.replaceChildren(host);
         this.blocks = new Blocks(host, this.press);
       }
-      this.blocks!.show(all.map(({ id, label, tint }) => {
+      this.blocks!.show(all.map(({ id, label, small, tint }) => {
         const state = stateOf(id);
         const mark = state === 'locked' || state === 'picked' || state === 'free' ? state : undefined;
-        return { at: SEMIS[id], id, label: label.replace('/', '<br>'), tint, look: state === 'unmet' || state === 'later' ? 'open' : undefined, mark, off: state === 'later' };
+        return { at: SEMIS[id], id, label: label.replace('/', '<br>'), tint, look: state === 'unmet' || state === 'later' ? 'open' : undefined, mark, off: state === 'later', says: `, ${small}${SAYS[state]}` };
       }));
     } else if (this.shown !== skill.id) {
       this.blocks = null;
@@ -62,8 +62,8 @@ export class List {
     this.host.dataset.skill = skill.id;
     for (const tile of this.host.querySelectorAll<HTMLButtonElement>('.tile')) {
       const state = stateOf(tile.dataset.id!);
-      tile.className = `tile is-${state}`;
-      tile.disabled = state === 'later';
+      tile.className = `tile is-${state === 'alone' ? 'later' : state}`;
+      tile.disabled = state === 'later' || state === 'alone';
       tile.setAttribute('aria-label', spoken(`${tile.dataset.name}${SAYS[state]}`));
       if (state === 'picked' || state === 'free') tile.setAttribute('aria-pressed', String(state === 'picked'));
       else tile.removeAttribute('aria-pressed');

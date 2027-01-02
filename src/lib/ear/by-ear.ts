@@ -59,6 +59,9 @@ export class ByEar implements Drill {
   private opened = false;
   /** The place on the neck that the Tab key comes to. */
   private focus = '';
+  private watch?: ResizeObserver;
+  /** Everything is found, and is looked at for a moment. */
+  private over?: ReturnType<typeof setTimeout>;
 
   /** Only the very first round starts on C. */
   open(stage: HTMLElement, page: Page): void {
@@ -80,12 +83,14 @@ export class ByEar implements Drill {
       this.target(`${Number(spot.dataset.s) + across}-${fret}`)?.focus();
     });
     let size = '';
-    new ResizeObserver(() => {
+    this.watch?.disconnect();
+    this.watch = new ResizeObserver(() => {
       const now = `${stage.clientWidth} ${stage.clientHeight}`;
       if (!stage.clientWidth || !stage.clientHeight || now === size) return;
       size = now;
       this.draw();
-    }).observe(stage);
+    });
+    this.watch.observe(stage);
     this.place = page.known().length || this.opened ? other(PLACES, this.place) : PLACES[0];
     this.opened = true;
     // the notes of a lesson that was stopped belong to another place
@@ -176,7 +181,7 @@ export class ByEar implements Drill {
     const spot: Spot = [Number(el.dataset.s), Number(el.dataset.f)];
     this.target(spot.join('-'));
     const sound = (): Promise<boolean> => perform([{ at: 0, spots: [spot], cut: true, each: () => (this.light([spot]), this.swing(spot)) }], 1200);
-    if (this.doing === 'told' && !this.misses) return; // the next one comes by itself
+    if (this.doing === 'told' && !this.misses && !this.gaveUp) return; // the next one comes by itself
     if (this.doing !== 'ask') return void sound();
     if (!this.ready) return;
     const wanted = midiAt(...this.line[this.found]);
@@ -199,7 +204,7 @@ export class ByEar implements Drill {
     this.page.strip.next(this.found < this.line.length ? this.found + 1 : null);
     if (this.found < this.line.length) return this.page.say(`Right, that’s ${this.inWords(spot)}. Now note ${this.found + 1}.`);
     this.doing = 'told';
-    setTimeout(() => this.page.done(!this.misses), 420);
+    this.over = setTimeout(() => this.page.done(!this.misses), 420);
   }
   private miss(spot: Spot): void {
     this.misses++;
@@ -241,8 +246,9 @@ export class ByEar implements Drill {
     else this.misses++;
     return true;
   }
-  /** Makes up the notes to find. Close by: no step is wider than four half steps. Farther away: one of them is. */
+  /** Makes up the notes to find. Close by: no step is wider than four half steps. Farther away: at least one of them is. */
   private compose(id: string): void {
+    clearTimeout(this.over);
     const [reach, count] = id.split('-');
     this.mode = pick<Mode>(['major', 'minor']);
     const first = midiAt(...this.from);
@@ -348,8 +354,10 @@ export class ByEar implements Drill {
     return { tag: 'Example', line: [{ text: 'New level:' }, { text: label, look: 'name' }, { text: small! }], more: this.line.length > 1 ? `${this.place.name} is your reference for each interval. You find the notes one by one.` : `${only} The note to find comes after it.`, go: 'Try it' };
   }
   again = (): Promise<boolean> => this.listen(0, this.doing === 'ask' ? 520 : 620, this.doing !== 'ask');
-  /** Only "I don't know" comes from outside. */
+  /** Only "I don't know" comes from outside. Just after the last note it is too late for that. */
   judge() {
+    clearTimeout(this.over);
+    if (this.doing === 'told') return { verdict: this.misses ? 'wrong' : 'right', wanted: '' } as const;
     this.gaveUp = true;
     return { verdict: 'wrong', wanted: '' } as const;
   }

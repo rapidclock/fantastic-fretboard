@@ -57,7 +57,7 @@ function tune(semis: number): string {
   return words.replace(/\[(.+?)\]/g, '<mark>$1</mark>') + (known ? '' : ` (${title})`);
 }
 const gap = (id: string, label: string, small: string, name: string): Item => ({
-  id, label, small, name, hint: `${steps(SEMIS[id])}, as in ${tune(SEMIS[id])}`, tint: id === 'TT' ? 'half' : tint(SEMIS[id], Number(id.slice(1))),
+  id, label, small, name, hint: `${steps(SEMIS[id])}, as in ${tune(SEMIS[id])}.`, tint: id === 'TT' ? 'half' : tint(SEMIS[id], Number(id.slice(1))),
 });
 const INTERVALS: Item[] = [
   gap('M2', '2', 'major 2nd', 'a major 2nd'),
@@ -140,7 +140,7 @@ const SCALES: Item[] = [
 const line = (count: number, reach: 'near' | 'far'): Item => {
   const notes = `${count} note${count > 1 ? 's' : ''}`;
   const small = reach === 'near' ? 'close by' : 'farther away';
-  return { id: `${reach}-${count}`, label: notes, small, name: `${notes} ${small}`, hint: reach === 'near' ? 'Each step is 1 to 4 half steps wide.' : `${count > 1 ? 'One of the steps' : 'The step'} is 5 to 12 half steps wide.` };
+  return { id: `${reach}-${count}`, label: notes, small, name: `${notes} ${small}`, hint: reach === 'near' ? `${count > 1 ? 'Each step' : 'The step'} is 1 to 4 half steps wide.` : `${count > 1 ? 'At least one step' : 'The step'} is 5 to 12 half steps wide.` };
 };
 const LINES: Item[] = [1, 2, 3, 4, 5, 6].flatMap((count) => [line(count, 'near'), line(count, 'far')]);
 

@@ -9,12 +9,14 @@ import { listen, type Heard, type Listener } from '../trainer/pitch';
 import { rememberMicrophone, wantsMicrophone } from '../trainer/storage';
 
 export interface Ear {
+  /** The page plays something, or is about to. */
+  plays(): boolean;
   /** The note that they probably played last, and that may ring on. Null while no note is waited for. */
   rings(): number | null;
   /** True once the note has been dealt with. `early`: it may have been meant for something before. */
   heard(note: Heard, early: boolean): boolean;
   /** `own` is for words that answer a press on one of the microphone's buttons. */
-  say(what: 'turning-on' | 'on' | 'off' | 'refused' | 'busy' | 'turned-off', own: boolean): void;
+  say(what: 'later' | 'turning-on' | 'on' | 'off' | 'refused' | 'busy' | 'turned-off', own: boolean): void;
   /** The buttons have to change. */
   changed(): void;
 }
@@ -31,6 +33,8 @@ export class Microphone {
   private since = 0;
   /** Counts requests, so that one answered too late is turned off again. */
   private request = 0;
+  /** They have just asked for it, and wait for an answer. */
+  private pressed = false;
   /** Times in a row that it couldn't be turned on. */
   private failures = 0;
 
@@ -61,21 +65,28 @@ export class Microphone {
   /** The button. Call it from a press. */
   start(): void {
     this.want(true);
-    void this.open(true);
+    this.pressed = true;
+    if (!this.ear.plays()) return void this.open();
+    // back() is called when that is over
+    this.ear.say('later', true);
+    this.ear.changed();
   }
   /** The other button. */
   stop(): void {
     this.want(false);
+    this.pressed = false;
     this.rest();
     this.ear.say('off', true);
     this.ear.changed();
   }
   /** A moment in which it can come back, once nothing sounds any more. */
   back(): void {
-    if (this.wanted) void this.open(false);
+    if (this.wanted) void this.open();
   }
-  private async open(own: boolean): Promise<void> {
-    if (this.listener || this.asking || document.hidden || this.ear.rings() === null) return;
+  private async open(): Promise<void> {
+    if (this.listener || this.asking || document.hidden || this.ear.plays() || this.ear.rings() === null) return;
+    const own = this.pressed;
+    this.pressed = false;
     const context = wakeAudio();
     const mine = ++this.request;
     this.asking = true;

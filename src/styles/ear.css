@@ -76,6 +76,7 @@ html.practicing body > footer { display: none; }
 .block b { font: 800 var(--num) / 1 var(--display); white-space: nowrap; }
 .block small { font: 600 var(--let) / 1 var(--text); }
 .block.iv { color: var(--on-c); } .block.iv.alt, .block.iv.half { color: var(--on-s); }
+@media (prefers-reduced-motion: reduce) { .block { transition: none; } }
 button.block { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button.block:disabled { cursor: default; }
 .block.is-open, .block.is-open.iv { background: none; box-shadow: none; border: 2px dashed var(--c, var(--strong-line)); color: var(--ink); }
@@ -255,7 +256,9 @@ html.waiting .key { opacity: 0.42; }
   html:not(.practicing) #inside { display: flex; flex-direction: column; min-height: calc(100svh - var(--header)); } .resting, .resting :is(#low, .foot) { display: contents; } .resting > *, .resting :is(#tip, #choices, #actions) { margin-inline: var(--gutter); }
   .resting :is(.bar, #ways, .prompt) { order: 1; } .resting #tip { order: 2; margin-block: -6px 6px; } .resting #choices { order: 3; margin-bottom: 4px; } #so-far { order: 4; } .resting #actions { order: 5; }
   .resting #actions { position: sticky; bottom: 0; z-index: 2; gap: 8px; margin: auto 0 0; padding: 10px var(--gutter) max(12px, var(--lift)); border-top: 1.5px solid var(--line); background: var(--page); } .resting #actions .btn { flex: 1 1 0; min-width: fit-content; white-space: normal; text-wrap: balance; }
-  #ways { display: grid; grid-auto-columns: 1fr; margin-top: 12px; } #ways span { min-height: 44px; }
+  #ways { display: grid; grid-auto-columns: 1fr; margin: 12px var(--gutter) 0; }
+  /* the mark keeps off the long names */
+  #keys:is([data-skill='chords'], [data-skill='scales']) .key:is(.is-right, .is-wrong)::after { --m: 20px; top: -11px; right: -9px; } #ways span { min-height: 44px; }
   #choices { display: grid; gap: 8px; margin-left: 0; } .choice { justify-content: space-between; } .choice .modes span { min-height: 38px; }
   #so-far { padding-block: 16px 20px; } .resting .prompt { padding-top: 16px; } #inside:has(#so-far[hidden]) #actions { position: static; margin-top: 0; border: 0; }
   #far-title { font-size: var(--t-7); } .far-head:has(#pick:not([hidden])) { flex-wrap: nowrap; gap: 8px; } .far-head:has(#pick:not([hidden])) #far-title { font-size: clamp(0.9375rem, (100vw - 164px) / 13.3, 1.125rem); } #pick { gap: 6px; } #pick .btn { min-height: 38px; padding: 5px 12px; }

@@ -102,8 +102,12 @@ export class Progressions implements Drill {
     this.host = stage.firstElementChild as HTMLElement;
     this.host.onclick = (e) => {
       const i = (e.target as Element).closest<HTMLElement>('.bar-cell')?.dataset.i;
-      if (i !== undefined && this.doing !== 'ask') void this.run([this.chord(Number(i), 0)], 1300);
+      if (i !== undefined && this.canPress) void this.run([this.chord(Number(i), 0)], 1300);
     };
+  }
+  /** While the next question comes by itself, a press would only hold it up. */
+  private get canPress(): boolean {
+    return this.doing !== 'ask' && (this.doing === 'teach' || this.byHand || this.named().some(({ id, said }) => said !== id));
   }
   private get home(): string {
     return HOME[this.mode];
@@ -134,7 +138,7 @@ export class Progressions implements Drill {
   private draw(): void {
     const lesson = this.doing === 'teach';
     const cell = (i: number, top: string, inside: string, look = '', foot = '') => `<div class="bar-cell ${look}" data-i="${i}"><small>${top}</small>${inside}${foot && `<p>${foot}</p>`}</div>`;
-    this.host.className = `bars${lesson ? ' is-lesson' : ''}${this.doing === 'ask' ? '' : ' is-told'}`;
+    this.host.className = `bars${lesson ? ' is-lesson' : ''}${this.canPress ? ' is-told' : ''}`;
     this.host.style.setProperty('--n', String(this.cells.length));
     this.host.innerHTML = this.cells.map(({ id, said }, i) => {
       const nth = `${i ? NTH[i] : 'Home'}<i> chord</i>`;
@@ -198,7 +202,8 @@ export class Progressions implements Drill {
   }
   /**
    * The rows to ask about a chord. In Learn all of them come from songs, and
-   * where none is long enough yet, it is a shorter one. In Practice they have
+   * where none is long enough yet, it is a shorter one. Only two of the pairs
+   * have no song. In Practice they have
    * the length that was picked, so some may be made up.
    */
   private lines(id: string): Line[] {
@@ -282,7 +287,8 @@ export class Progressions implements Drill {
     const song = this.use && SONGS[this.use.song];
     const from = song && `From <b>${song.title}</b> by ${song.artist}, ${PARTS[this.use!.parts[0]].toLowerCase()}.`;
     if (all.length === 1) return { more: count ? from ?? '' : undefined };
-    return { line: [{ text: count < all.length ? `${count} of ${all.length} right` : all.length === 2 ? 'Both right' : 'All three right', look: 'name' }], more: from ?? '' };
+    const missed = count === all.length ? 'right' : all.some(({ said }) => said) ? 'wrong' : 'shown';
+    return { stand: missed, tag: missed === 'shown' ? 'Here they are' : undefined, line: [{ text: count < all.length ? `${count} of ${all.length} right` : all.length === 2 ? 'Both right' : 'All three right', look: 'name' }], more: from ?? '' };
   }
 }
 export const lines = LINES;

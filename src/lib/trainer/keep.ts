@@ -3,7 +3,7 @@ import { codeOf, type Account } from '../account/firebase';
 import type { Inside } from '../account/leaving';
 import type { Saved } from './engine';
 import { exchangeProgress } from './online';
-import { forget, placeFor, rememberMicrophone } from './storage';
+import { placeFor, rememberMicrophone } from './storage';
 import { Sync, type SyncResult } from './sync';
 
 export interface KeptOptions {
@@ -49,9 +49,10 @@ export function keepSaved<K extends Kept>(account: Account, { state, reached }: 
     inside: {
       async leave() {
         rememberMicrophone(place, false);
-        const saved = await sync.flush();
+        await sync.flush();
+        // what this browser has stays until tidyProgress() has compared it with the account: a page from before
+        // something new was saved may have left that out there since
         await sync.stop();
-        if (saved) forget(place);
       },
       stop: () => sync.stop(),
     },

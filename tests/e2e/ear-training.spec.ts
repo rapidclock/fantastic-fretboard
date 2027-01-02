@@ -272,6 +272,83 @@ test('says how far a note is from the reference, with its direction', async ({ p
   }
 });
 
+test('a press on a chord after a right answer doesn’t hold up the next question', async ({ page }) => {
+  await practice(page, 'progressions');
+  await turn(page, 'Practice');
+  await holdClock(page);
+  await press(page, 'Start');
+  await wait(page);
+  const [want] = understand('progressions', await listenTo(page));
+  await page.locator(`#keys .key[data-id="${want}"]`).click();
+  await expect(page.locator('#stand')).toHaveText(/Right/);
+  await page.clock.runFor(300);
+  await page.locator('.bar-cell').last().click();
+  await until(page, async () => (await view(page)) === 'question');
+});
+
+test.describe('just after the last note was found', () => {
+  /** Finds the note, and does something at once. */
+  async function found(page: Page, then: () => Promise<void>): Promise<void> {
+    await practice(page, 'play');
+    await turn(page, 'Practice');
+    await page.getByRole('button', { name: 'None' }).click();
+    await page.locator('#gallery [data-id="near-1"]').click();
+    await holdClock(page);
+    await press(page, 'Start');
+    await wait(page);
+    const [want] = understand('play', await listenTo(page));
+    await pressFret(page, Number(want));
+    await page.clock.runFor(100);
+    await then();
+  }
+  const record = async (page: Page) => (await saved(page)).ear.play.it['near-1'].slice(1, 3);
+
+  test('Stop stops', async ({ page }) => {
+    await found(page, () => press(page, 'Stop'));
+    await page.clock.runFor(3000);
+    await expect(ask(page)).toHaveText('Practice 1 level');
+    await expect(page.locator('#actions .go')).toBeEnabled();
+    expect(await record(page)).toEqual([4, 4]);
+  });
+  test('another exercise can be chosen', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'phones hide the switch in a round');
+    const errors: Error[] = [];
+    page.on('pageerror', (e) => errors.push(e));
+    await found(page, () => enter(page, 'chords'));
+    await page.clock.runFor(3000);
+    await expect(ask(page)).toHaveText('Practice 12 chord types');
+    expect(errors).toEqual([]);
+  });
+  test('“I don’t know” counts as what it was, once', async ({ page }) => {
+    await found(page, () => press(page, 'I don’t know'));
+    await expect(page.locator('#stand')).toHaveText(/Right/);
+    await page.clock.runFor(1000);
+    expect(await record(page)).toEqual([5, 5]);
+  });
+});
+
+test('the link that skips to the content leaves the exercise as it is', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'phones have no Tab key');
+  await enter(page, 'chords');
+  await page.getByRole('link', { name: 'Skip to content' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#main$/);
+  await expect(page.getByRole('radio', { name: 'Chord types' })).toBeChecked();
+});
+
+test('tells about a sound that is pressed in the list, in its own letters', async ({ page }) => {
+  await practice(page, 'progressions', 10);
+  await turn(page, 'Learn');
+  for (const [id, says] of [['v', 'v. Minor.'], ['bIII', '♭III. Major.'], ['ii', 'ii. Minor.']]) {
+    await page.locator(`#gallery [data-id="${id}"]`).click();
+    await expect(page.locator('#far-say')).toContainText(says);
+    await expect(page.locator('#far-say')).toContainText('Right 4 of 4 times. It comes back on Jan 9.');
+  }
+  await expect(sub(page)).toHaveText('10 chords come back on Jan 9.');
+  await enter(page, 'intervals');
+  await expect(page.locator('#gallery [data-id="m3"]')).toHaveAccessibleName('flat 3, minor 3rd');
+});
+
 test('has the exercise in the address', async ({ page }) => {
   await enter(page, 'chords');
   await expect(page).toHaveURL(/#chord-types$/);
@@ -313,7 +390,7 @@ test('works with the keyboard alone', async ({ page, isMobile }) => {
 });
 
 test.describe('saving', () => {
-  test('goes to the account, next to the Trainer’s progress, and comes back on another device', async ({ page, browser, isMobile }) => {
+  test('goes to the account, next to the Trainer’s progress, and comes back on another device', async ({ page, isMobile }) => {
     test.skip(isMobile, 'the same on a phone');
     test.slow();
     await practiceFrom(page, uid, { ...knowing(0), it: { '0-0': { lv: 1, n: 3, k: 3, rt: 900, born: '2027-01-03', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-09', u: 5 } } }, PATH);
@@ -330,7 +407,6 @@ test.describe('saving', () => {
     await page.locator('#per').selectOption('6');
     await expect.poll(async () => (await onlineProgress(uid)).set.per, { timeout: 15_000 }).toBe(6);
     expect(Object.keys((await onlineProgress(uid)).ear.intervals.it)).toEqual(['M2']);
-    expect(browser.isConnected()).toBe(true);
     await page.evaluate(() => localStorage.clear()); // as another device would have it
     await page.goto(PATH);
     await expect(page.locator('#count-met')).toHaveText('1');
@@ -366,6 +442,8 @@ test.describe('on their own guitar', () => {
     await wait(page);
     return (await listenTo(page)).map(([note]) => note);
   }
+  /** Waits until the browser has been asked for it so many times. */
+  const asked = (page: Page, times: number) => expect.poll(async () => (await page.clock.runFor(100), pretend(page, (w) => w.asked)), { timeout: 15_000, intervals: [20] }).toBe(times);
   /** The speakers are quiet before they play. */
   const quiet = (page: Page) => expect.poll(() => loudness(page), { timeout: 15_000 }).toBeLessThan(0.005);
 
@@ -382,8 +460,9 @@ test.describe('on their own guitar', () => {
     await quiet(page);
 
     await pick(page, hz(first)); // never a mistake
-    await pick(page, hz(one + 12));
-    await expect(sub(page)).toHaveText(/^You played [A-G][♯♭]?\. That’s the right letter, but an octave too high\.$/);
+    const off = one + 12 > 76 ? -12 : 12; // it hears no note above that
+    await pick(page, hz(one + off));
+    await expect(sub(page)).toHaveText(new RegExp(`^You played [A-G][♯♭]?\\. That’s the right letter, but an octave too ${off > 0 ? 'high' : 'low'}\\.$`));
     await pick(page, hz(one));
     await expect(sub(page)).toHaveText(/^Right, that’s .+\. Now note 2\.$/);
     const slip = [3, 4, 5].map((n) => two + n).find((n) => n !== one && n !== first && (n - two) % 12)!;
@@ -402,7 +481,8 @@ test.describe('on their own guitar', () => {
     await press(page, 'Next');
     await wait(page);
     const [, ...wants] = (await listenTo(page)).map(([note]) => note);
-    await expect.poll(async () => (await page.clock.runFor(100), (await live(page)).length)).toBe(1); // nobody has allowed it yet
+    await asked(page, 2);
+    expect(await live(page)).toEqual(['ended']); // nobody has allowed it yet
     await decide(page);
     await expect(listening(page)).toBeVisible();
     await wait(page);
@@ -410,6 +490,25 @@ test.describe('on their own guitar', () => {
     for (const note of wants) await pick(page, hz(note));
     await until(page, async () => (await view(page)) === 'right');
     expect(await pretend(page, (w) => w.played.some(Boolean)), 'something was played with the microphone on').toBe(false);
+  });
+
+  test('waits for the end of what the page plays, and hears the first note after it', async ({ page }) => {
+    test.slow();
+    const [, ...wants] = await start(page, 'near-3');
+    await page.getByRole('button', { name: 'Hear it again' }).filter({ visible: true }).click();
+    await page.clock.runFor(200);
+    await use(page).click();
+    await expect(sub(page)).toHaveText('The microphone comes on when the sound is over.');
+    await expect(page.getByRole('button', { name: 'Stop listening' })).toBeVisible();
+    expect(await pretend(page, (w) => w.asked)).toBe(0);
+    await asked(page, 1);
+    await decide(page);
+    await expect(sub(page)).toHaveText(/^Listening\. .+ Any string is fine\.$/);
+    await wait(page);
+    await quiet(page);
+    await pick(page, hz(wants[0]));
+    await expect(sub(page)).toHaveText(/^Right, that’s .+\. Now note 2\.$/);
+    expect(await pretend(page, (w) => w.played.some(Boolean))).toBe(false);
   });
 
   test('still takes a press on the screen, and turns off for its sound', async ({ page }) => {

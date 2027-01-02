@@ -17,6 +17,8 @@ export interface Block {
   /** open: not learned yet. unknown: what is asked. */
   look?: 'open' | 'unknown';
   mark?: 'right' | 'wrong' | 'locked' | 'picked' | 'free';
+  /** What it is called, and how things are with it, for who can't see it. */
+  says?: string;
   /** What it stands for when it is pressed. */
   id?: string;
   /** Can't be pressed now. */
@@ -38,7 +40,7 @@ export class Blocks {
 
   show(blocks: readonly Block[]): void {
     const now = new Map<string, HTMLElement>();
-    for (const { at, label, note, tint, look, mark, id, off } of blocks) {
+    for (const { at, label, note, tint, look, mark, id, off, says = '' } of blocks) {
       const key = look === 'unknown' ? '?' : String(at);
       const el = this.all.get(key) ?? document.createElement(this.press ? 'button' : 'div');
       el.className = ['block', tint && look !== 'unknown' ? `iv ${tint}` : '', look ? `is-${look}` : '', mark ? `is-${mark}` : ''].filter(Boolean).join(' ');
@@ -50,7 +52,7 @@ export class Blocks {
       if (this.press) {
         (el as HTMLButtonElement).type = 'button';
         (el as HTMLButtonElement).disabled = !!off;
-        el.setAttribute('aria-label', spoken(`${label.replace('<br>', ' / ')}${note ? `, ${note}` : ''}${mark === 'locked' ? ', locked in' : look === 'open' ? ', not met yet' : ''}`));
+        el.setAttribute('aria-label', spoken(`${label.replace('<br>', ' / ')}${note ? `, ${note}` : ''}${says}`));
         if (mark === 'picked' || mark === 'free') el.setAttribute('aria-pressed', String(mark === 'picked'));
         else el.removeAttribute('aria-pressed');
       }

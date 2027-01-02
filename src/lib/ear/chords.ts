@@ -4,7 +4,7 @@ import { chord, symbolOf, type Chord } from '../harmony/chords';
 import { rootNames } from '../harmony/notes';
 import { shapesFor, voicesOf, type Shape } from '../harmony/shapes';
 import { pitchClassAt } from '../theory';
-import { other, type Drill, type Page, type Part, type Words } from './drill';
+import { other, pick, type Drill, type Page, type Part, type Words } from './drill';
 import { CHANGE, itemOf, PARENT, skillOf } from './items';
 import { perform, spotsOfFrets, type Beat } from './sound';
 
@@ -104,7 +104,8 @@ export class Chords implements Drill {
 
   askable = (_: string, met: readonly string[]): boolean => met.length > 1;
   ask(id: string): Promise<boolean> {
-    this.place = other(PLACES, this.place);
+    // another letter each time: two of them have two places
+    this.place = pick(PLACES.filter((place) => pitchClassAt(...place) !== pitchClassAt(...this.place)));
     this.doing = 'ask';
     this.asked = id;
     this.busy = false;

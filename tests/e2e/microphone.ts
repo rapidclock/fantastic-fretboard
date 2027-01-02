@@ -3,6 +3,8 @@ import { expect, type Page } from '@playwright/test';
 
 export interface Pretend {
   tracks: MediaStreamTrack[];
+  /** How often the page has asked for it. */
+  asked: number;
   /** Answers the browser's question. */
   decide: () => void;
   /** A note, and maybe another one that rings on under it. */
@@ -19,6 +21,7 @@ export const pretendMicrophone = (page: Page, answer: 'allow' | 'refuse' | 'busy
     const w = window as unknown as Pretend;
     let busy = answer === 'busy'; // only the first time
     w.tracks = [];
+    w.asked = 0;
     w.played = [];
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a: Parameters<typeof start>) {
@@ -48,6 +51,7 @@ export const pretendMicrophone = (page: Page, answer: 'allow' | 'refuse' | 'busy
     } as typeof AudioNode.prototype.connect;
     navigator.mediaDevices.getUserMedia = () =>
       new Promise((yes, no) => {
+        w.asked++;
         w.decide = () => {
           if (answer === 'refuse') return no(new DOMException('no', 'NotAllowedError'));
           if (busy) return (busy = false), no(new DOMException('in use', 'NotReadableError'));
@@ -88,7 +92,11 @@ export const pick = async (page: Page, hz: number) => {
     await page.evaluate((hz) => (window as unknown as Pretend).sound(hz), now);
     // by the sound's own clock, because a busy machine falls behind
     await expect.poll(() => pretend(page, (w) => w.lasted())).toBeGreaterThan(0.25);
-    await page.clock.runFor(420);
+    // one look at a time, each at a sound that has gone on since
+    for (let i = 0; i < 7; i++) {
+      await page.clock.runFor(60);
+      await page.waitForTimeout(15);
+    }
   }
 };
 export const loudness = (page: Page) => pretend(page, (w) => w.loudness());

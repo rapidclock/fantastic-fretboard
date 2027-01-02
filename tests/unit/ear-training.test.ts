@@ -320,6 +320,9 @@ describe('what is saved of it', () => {
     expect(count).toEqual({ spots: 0, shapes: 0, sounds: 2 });
     expect([both.ear.scales.it.major.lv, both.ear.scales.it.minor.lv]).toEqual([3, 1]);
     expect(Object.keys(mergeDevices(both, here).ear.chords.it)).toEqual(['maj']); // for good
+    // the sound and the hand are set in the Trainer: somebody who was only here hasn't chosen them
+    const set = { ...freshState().set, snd: 'clean', hand: 'l', u: 9 } as const;
+    expect(mergeBackup(here, state({}, { set })).state.set).toEqual(set);
   });
 });
 
@@ -349,10 +352,10 @@ describe('the microphone’s rules', () => {
     vi.unstubAllGlobals();
   });
   const settle = () => new Promise((done) => setTimeout(done));
-  async function microphone(rings: () => number | null, heard: () => boolean = () => true) {
+  async function microphone(rings: () => number | null, heard: () => boolean = () => true, plays: () => boolean = () => false) {
     const { Microphone } = await import('../../src/lib/ear/microphone');
     const said: string[] = [];
-    const ear = { rings, heard, say: (what: string) => void said.push(what), changed: () => {} };
+    const ear = { rings, heard, plays, say: (what: string) => void said.push(what), changed: () => {} };
     return { mic: new Microphone('here', ear), said };
   }
 
@@ -389,6 +392,18 @@ describe('the microphone’s rules', () => {
     expect([note(55), note(50), made[0].over, made[0].stopped]).toEqual([true, true, [55, 50], false]);
     expect([note(52), made[0].over, made[0].stopped, mic.isOn]).toEqual([true, [55, 50], true, false]);
     expect(note(52)).toBe(false); // nothing waits for it
+  });
+
+  it('waits until the page has played, and then says so as if it had just been pressed', async () => {
+    let plays = true;
+    const { mic, said } = await microphone(() => 48, () => true, () => plays);
+    mic.start();
+    await settle();
+    expect([made.length, mic.wanted, said]).toEqual([0, true, ['later']]);
+    plays = false;
+    mic.back();
+    await settle();
+    expect([made.length, mic.isOn, said]).toEqual([1, true, ['later', 'turning-on', 'on']]);
   });
 
   it('is turned off at once when it was allowed too late', async () => {

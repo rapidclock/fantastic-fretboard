@@ -293,7 +293,7 @@ function addBackup<P extends Part>(here: P, backup: P, { order }: Pick<Syllabus,
 export function mergeBackup(here: Saved, backup: Saved): { state: Saved } & Count {
   const notes = addBackup(here, backup, NOTES);
   const intervals = addBackup(here.iv, backup.iv, INTERVALS);
-  const { snd, hand } = (isUntouched(here) ? backup : here).set;
+  const { snd, hand } = (isUntouched({ ...here, ear: freshEar() }) ? backup : here).set; // Ear Training has neither to choose
   const set = { ...notes.progress.set, snd, hand };
   const ear = eachSkill((id) => addBackup(here.ear[id], backup.ear[id], { order: SOUNDS[id] }));
   return {

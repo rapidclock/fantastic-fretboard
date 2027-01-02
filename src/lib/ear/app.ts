@@ -35,6 +35,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const html = document.documentElement;
 const plural = (n: number, { one, many }: Skill) => `${n} ${n === 1 ? one : many}`;
 const list = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]);
+/** "Jan 12" */
+const onDay = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 /** An exercise in the address: "chord-types". */
@@ -256,13 +258,14 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
     right: () => rights(memory),
     row: () => (memory.run ? row : null),
     heard: () => arm(true),
-    done: (right) => judged(right ? 'right' : 'wrong', null),
+    done: (right) => view === 'question' && skill.id === 'play' && judged(right ? 'right' : 'wrong', null),
     say: (text) => sub(text, true),
     isLefty: () => all.set.hand === 'l',
   };
 
   /* ---- their own guitar ---- */
   const microphone = new Microphone(place, {
+    plays: () => isPlaying() || !armed,
     rings: () => (view === 'question' && armed ? drill.rings?.() ?? null : null),
     heard: (note, early) => drill.hear!(note, early),
     say(what, own) {
@@ -272,6 +275,7 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
       if (!own && $('sub').classList.contains('is-told')) return;
       sub({
         'turning-on': TURNING_ON,
+        later: 'The microphone comes on when the sound is over.',
         on: own ? `Listening. ${how} Any string is fine.` : how,
         off: `Stopped listening. ${how}`,
         refused: 'The microphone is not available. Allow it in your browser to use it. You can still press the frets here.',
@@ -322,6 +326,7 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
     if (run?.n && run.done >= run.n) return finish();
     turn++;
     paused = false;
+    const hadFocus = $('keys').contains(document.activeElement); // the keys are made anew
     const chosen = memory.next();
     if (chosen.view === 'done') {
       memory.lesson = null;
@@ -354,7 +359,7 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
       sub(drill.how(microphone.wanted));
     }
     // off the button that was pressed: it says something else now, and the space bar is for hearing it again
-    if ($('actions').contains(document.activeElement)) $('ask').focus({ preventScroll: true });
+    if (hadFocus || $('actions').contains(document.activeElement)) $('ask').focus({ preventScroll: true });
     buttons();
   }
   function meet(known: boolean): void {
@@ -411,7 +416,7 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
     $('sub').classList.remove('is-told');
     if (ok && !drill.byHand) {
       for (const button of $('actions').querySelectorAll('button')) button.disabled = true;
-      void played.then((whole) => whole && mine === turn && next());
+      void played.then(() => mine === turn && next());
     }
     buttons();
   }
@@ -443,7 +448,10 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
     view = 'done';
     const n = memory.dueTomorrow();
     ask('Done for today');
-    sub(n ? `${plural(n, skill)} come${n === 1 ? 's' : ''} back tomorrow.` : `The next ${skill.many} come back in a few days.`);
+    // or the day on which the next ones do
+    const days = memory.met().map((id) => memory.back(id)).sort();
+    const many = n || days.filter((day) => day === days[0]).length;
+    sub(`${plural(many, skill)} come${many === 1 ? 's' : ''} back ${n ? 'tomorrow' : `on ${onDay(days[0])}`}.`);
     tip(n ? `Sleep on it, and let ${n === 1 ? 'that' : 'those'} be the first thing you ${skill.id === 'play' ? 'play' : 'hear'}.` : '');
     rest(true);
     buttons();
@@ -468,7 +476,8 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
       sub(`${itemOf(skill, single).label} is the only one in a ${MINOR.includes(single) ? 'minor' : 'major'} key. Pick another one there, or take it out.`);
     } else {
       ask(`Practice ${plural(own.length, skill)}`);
-      sub(own.length < free.length ? 'Only what you picked comes up.' : 'All you’ve learned so far, nothing new.');
+      const left = memory.met().find((id) => !free.includes(id));
+      sub(own.length < free.length ? 'Only what you picked comes up.' : left ? `${itemOf(skill, left).label} joins in once you know another chord in a ${MINOR.includes(left) ? 'minor' : 'major'} key.` : 'All you’ve learned so far, nothing new.');
     }
     rest(true);
     buttons();
@@ -517,9 +526,8 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
     far.light(id);
     void drill.sample(id).then(() => mine === turn && far.light(null));
     const back = r && memory.back(id);
-    const when = back && new Date(`${back}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    const history = !r ? 'You haven’t met this one yet.' : `Right ${r.k} of ${r.n} times. ${back > memory.today ? `It comes back on ${when}.` : 'It comes back today.'}`;
-    $('far-say').innerHTML = item.facts ? `<b>${item.label}.</b> ${facts(item)} <span>${history}</span>` : `<b>${capital(inWords(item))}.</b> ${item.hint} <span>${history}</span>`;
+    const history = !r ? 'You haven’t met this one yet.' : `${r.n ? `Right ${r.k} of ${r.n} time${r.n === 1 ? '' : 's'}.` : 'Not asked yet.'} ${back > memory.today ? `It comes back on ${onDay(back)}.` : 'It comes back today.'}`;
+    $('far-say').innerHTML = item.facts ? `<b>${item.label}.</b> ${facts(item)} <span>${history}</span>` : `<b>${skill.id === 'progressions' ? item.label : capital(inWords(item))}.</b> ${item.hint} <span>${history}</span>`;
   }
   function pickOnly(only: string[]): void {
     if (only.length === ready().length) delete picked[skill.id];
@@ -537,8 +545,9 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
     $('legend').hidden = isPractice;
     $('pick').hidden = !isPractice;
     $('per').parentElement!.hidden = isPractice;
-    far.show(skill, (id) => (!isPractice ? memory.stateOf(id) : own.includes(id) ? 'picked' : free.includes(id) ? 'free' : 'later'));
-    $('far-say').textContent = !isPractice ? `Press ${/^[aeiou]/.test(skill.one) ? 'an' : 'a'} ${skill.one} to hear it.` : free.length < skill.items.length ? 'The dashed ones come in Learn.' : '';
+    far.show(skill, (id) => (!isPractice ? memory.stateOf(id) : own.includes(id) ? 'picked' : free.includes(id) ? 'free' : memory.it[id] ? 'alone' : 'later'));
+    const unmet = skill.items.length - memory.met().length;
+    $('far-say').textContent = !isPractice ? `Press ${/^[aeiou]/.test(skill.one) ? 'an' : 'a'} ${skill.one} to hear it.` : unmet ? `The ${unmet === 1 ? 'dashed one comes' : 'dashed ones come'} in Learn.` : '';
     const count = { unmet: 0, met: 0, locked: 0 };
     for (const { id } of skill.items) count[memory.stateOf(id)]++;
     for (const [state, n] of Object.entries(count)) $(`count-${state}`).textContent = String(n);
@@ -611,12 +620,21 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
     setWay(to);
     home();
   }
-  const inAddress = (): Skill => SKILLS.find((one) => `#${wordOf(one)}` === location.hash) ?? SKILLS[0];
+  const inAddress = (): Skill | undefined => SKILLS.find((one) => `#${wordOf(one)}` === location.hash);
   onSwitch('skill', (value) => {
     enter(value as SkillId);
     keepInAddress(() => `#${wordOf(skill)}`);
   });
-  addEventListener('hashchange', () => inAddress() !== skill && enter(inAddress().id));
+  addEventListener('hashchange', () => {
+    const to = inAddress(); // the link that skips to the content has its own
+    if (to && to !== skill) enter(to.id);
+  });
+  // the Back button can bring the page back as it was, without what was learned on another one since
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    takeOver(mergeDevices(all, load(place)));
+    onChange();
+  });
   onSwitch('way', (value) => turnTo(value as Way));
   onSwitch('amount', (value) => (amount = Number(value)));
   onSwitch('row', (value) => (row = Number(value)));
@@ -699,7 +717,7 @@ export function startEarTraining({ state, place, onChange, onPause }: KeptOption
 
   for (const { id } of SKILLS) drills[id].resume?.(rights(memories[id]));
   kept = save(place, all);
-  enter(inAddress().id);
+  enter((inAddress() ?? SKILLS[0]).id);
   void preloadAll();
 
   return {
