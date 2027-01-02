@@ -11,8 +11,9 @@ import { fullName, pitchClassAt, placeName, spokenName } from './theory';
  * root, tone and ghost are for chords and scales: the root, the other notes, and ones that are only hinted at.
  * ghost-root is a root that is only hinted at, and blue the note that turns a pentatonic into a blues scale.
  * interval is a note in the color of its interval, see `tint`.
+ * free is one that could be picked, and later one that can't be yet.
  */
-export type MarkKind = 'natural' | 'accidental' | 'hit' | 'bad' | 'unmet' | 'met' | 'locked' | 'root' | 'tone' | 'ghost' | 'ghost-root' | 'blue' | 'ghost-blue' | 'interval';
+export type MarkKind = 'natural' | 'accidental' | 'hit' | 'bad' | 'unmet' | 'met' | 'locked' | 'free' | 'later' | 'root' | 'tone' | 'ghost' | 'ghost-root' | 'blue' | 'ghost-blue' | 'interval';
 export interface Mark {
   string: number;
   fret: number;
@@ -23,6 +24,8 @@ export interface Mark {
   tint?: string;
   /** Overrides the spoken label of the mark's button. */
   spoken?: string;
+  /** With press 'marks': this one is no button. */
+  still?: boolean;
 }
 
 export interface NeckOptions {
@@ -33,6 +36,8 @@ export interface NeckOptions {
   across?: number;
   /** Tall layout only: length from the open strings to the last fret. */
   length?: number;
+  /** More of the head before the open strings, as room for something else. It is a part of the length. */
+  lead?: number;
   firstFret?: number;
   lastFret?: number;
   lefty?: boolean;
@@ -103,8 +108,9 @@ export function geometry(o: NeckOptions): NeckGeometry {
   const across = o.across ?? (tall ? o.width - gutter : Math.min(290, Math.max(214, o.width * 0.19)));
   const widths = Array.from({ length: last - first + 1 }, (_, i) => 2 ** (-i / taper));
   const total = widths.reduce((a, b) => a + b, 0);
-  const edges = [0];
-  for (const w of widths) edges.push(edges[edges.length - 1] + (w / total) * length);
+  const lead = o.lead ?? 0;
+  const edges = [lead];
+  for (const w of widths) edges.push(edges[edges.length - 1] + (w / total) * (length - lead));
   const gap = across / 6.2;
   const pad = (across - 5 * gap) / 2;
   const strings = Array.from({ length: 6 }, (_, s) => pad + (tall ? s : 5 - s) * gap);
@@ -245,10 +251,10 @@ export function drawNeck(o: NeckOptions): { inner: string; width: number; height
       : Array.isArray(m.label)
       ? `<text class="nk-two" x="${X}" y="${n1(y - 1.5)}" text-anchor="middle" font-size="${two}">${m.label[0]}</text><text class="nk-two" x="${X}" y="${n1(y + (two === 12 ? 11 : 8.5))}" text-anchor="middle" font-size="${two}">${m.label[1]}</text>`
       : `<text x="${X}" y="${n1(y + size * 0.35)}" text-anchor="middle" font-size="${size}">${m.label}</text>`;
-    const pressable = o.press === 'marks' ? ` role="button" tabindex="-1" data-s="${m.string}" data-f="${m.fret}" aria-label="${markLabel(m)}"` : '';
+    const pressable = o.press === 'marks' && !m.still ? ` role="button" tabindex="-1" data-s="${m.string}" data-f="${m.fret}" aria-label="${markLabel(m)}"` : '';
     // a finger-sized target for small dots, which ends halfway to the next string and the next fret
     const [halfway, long] = [across / 12.4, (g.edges[m.fret - first + 1] - g.edges[m.fret - first]) / 2];
-    const reach = o.press === 'marks' ? rect(g.cellCenter(m.fret) - Math.min(24, long), g.cellCenter(m.fret) + Math.min(24, long), g.strings[m.string] - Math.min(24, halfway), g.strings[m.string] + Math.min(24, halfway), 'class="nk-reach"') : '';
+    const reach = o.press === 'marks' && !m.still ? rect(g.cellCenter(m.fret) - Math.min(24, long), g.cellCenter(m.fret) + Math.min(24, long), g.strings[m.string] - Math.min(24, halfway), g.strings[m.string] + Math.min(24, halfway), 'class="nk-reach"') : '';
     const half = isWide(m) ? wideHalf(r, tall) : r;
     const colors = m.tint?.includes('half') ? ` fill="url(#${o.id}-soft)" stroke="url(#${o.id}-full)"` : '';
     const dot = isBox(m)

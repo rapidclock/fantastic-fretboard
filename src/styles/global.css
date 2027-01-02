@@ -217,6 +217,8 @@ select:hover { border-color: var(--ink); }
 .nk-accidental text, .nk-bad text { fill: var(--dot); }
 .nk-unmet .nk-dot { fill: var(--dot-open); fill-opacity: 0.82; stroke: var(--dot); stroke-dasharray: 3 3.4; stroke-width: 1.4; }
 .nk-unmet text { fill: var(--dot); font-weight: 550; }
+.nk-free .nk-dot { fill: var(--dot-open); fill-opacity: 0.82; stroke: var(--dot); stroke-width: 2.4; } .nk-free text { fill: var(--dot); }
+.nk-later .nk-dot { fill: var(--dot-open); fill-opacity: 0.55; stroke: var(--dot); stroke-opacity: 0.6; stroke-dasharray: 3 3.4; stroke-width: 1.4; } .nk-later text { fill: var(--dot); font-weight: 550; opacity: 0.5; }
 .nk-tone .nk-dot { fill: var(--dot); stroke: var(--dot); } .nk-tone text { fill: var(--on-dot); }
 .nk-ghost .nk-dot { fill: var(--dot-open); fill-opacity: 0.5; stroke: var(--dot); stroke-opacity: 0.55; stroke-width: 1.4; }
 .nk-ghost text { fill: var(--dot); font-weight: 550; }

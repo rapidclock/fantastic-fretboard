@@ -83,10 +83,10 @@ describe('the saved text', () => {
   afterEach(() => void vi.useRealTimers());
 
   it('survives a round trip, with the intervals as plain lists', () => {
-    const s = state({ '0-0': spot(5), '1-3': spot(6, { kn: 1 }) }, { '7/1': spot(7), '7/-1b': spot(8, { kn: 1, lv: 4 }) }, { rs: 2, x: { d: '2026-01-04', n: 4 } }, { rs: 3, set: { per: 6, mode: 'find', u: 9 }, x: { d: '2026-01-04', n: 2 } });
+    const s = state({ '0-0': spot(5), '1-3': spot(6, { kn: 1 }) }, { '7/1': spot(7), '7/-1b': spot(8, { kn: 1, lv: 4 }), '12/2': spot(10, { late: 1, need: 1, miss: 1 }), '5/1': spot(11, { kn: 1, late: 1 }) }, { rs: 2, x: { d: '2026-01-04', n: 4 } }, { rs: 3, set: { per: 6, mode: 'find', u: 9 }, x: { d: '2026-01-04', n: 2 } });
     const text = toText(s);
     expect(parseState(text)).toEqual(s);
-    expect(JSON.parse(text).iv.it).toEqual({ '7/1': [1, 1, 1, 900, '2026-01-04', '2026-01-04', 0, 0, '2026-01-05', 7], '7/-1b': [4, 1, 1, 900, '2026-01-04', '2026-01-04', 0, 0, '2026-01-05', 8, 1] });
+    expect(JSON.parse(text).iv.it).toEqual({ '7/1': [1, 1, 1, 900, '2026-01-04', '2026-01-04', 0, 0, '2026-01-05', 7], '7/-1b': [4, 1, 1, 900, '2026-01-04', '2026-01-04', 0, 0, '2026-01-05', 8, 1], '12/2': [1, 1, 1, 900, '2026-01-04', '2026-01-04', 1, 1, '2026-01-05', 10, 0, 1], '5/1': [1, 1, 1, 900, '2026-01-04', '2026-01-04', 0, 0, '2026-01-05', 11, 1, 1] });
     // the notes keep their old form
     expect(JSON.parse(text).it).toEqual(s.it);
   });
@@ -125,10 +125,10 @@ describe('the saved text', () => {
   });
 
   it('fits the size limit in firestore.rules with everything met, and leaves room for more', () => {
-    const most = spot(1e15, { n: 1e7, k: 1e7, rt: 20000, kn: 1 });
+    const most = spot(1e15, { n: 1e7, k: 1e7, rt: 20000, kn: 1, late: 1 });
     const set = { per: 10, mode: 'name', u: 1e15 } as const;
     const s = state(Object.fromEntries(NOTES.order.map((id) => [id, most])), Object.fromEntries(SHAPE_ORDER.map((id) => [id, most])), { rs: 1e15, set: { ...set, snd: 'acoustic', hand: 'r' }, x: { d: '2026-01-04', n: 72 } }, { rs: 1e15, set, x: { d: '2026-01-04', n: 66 } });
-    expect(toText(s).length).toBeLessThan(18_000); // of 30,000
+    expect(toText(s).length).toBeLessThan(19_000); // of 30,000
   });
 });
 

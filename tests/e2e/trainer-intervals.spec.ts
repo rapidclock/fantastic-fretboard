@@ -108,7 +108,7 @@ test('teaches the first two shapes, and brings them back tomorrow', async ({ pag
   }
   expect(asked).toBe(6);
   await expect(sub(page)).toHaveText('2 shapes come back tomorrow.');
-  await expect(page.locator('.counts dd')).toHaveText(['64', '2', '0', /^\d\.\d s$/]);
+  await expect(page.locator('.legend b')).toHaveText(['64', '2', '0', /^\d\.\d s$/]);
   await expect(page.locator('#shape-steps li').first()).toContainText('2 of 3');
   const kept = await saved(page);
   expect([Object.keys(kept.it), Object.keys(kept.iv.it)]).toEqual([[], ['7/1', '12/2']]);
@@ -188,7 +188,7 @@ test('waits for the recording of the root, or plays both without one', async ({ 
 
 test('counts up from the root, and says so where the answer was the way down', async ({ page }) => {
   await open(page, due(['7/-1'], { mode: 'name' }));
-  await button(page, 'Start today').click();
+  await button(page, 'Start').click();
   await expect(ask(page)).toHaveText('Name this interval');
   expect(await seen(page)).toBe('Lower than the root. Count up to name it.');
   // everybody else sees where the two notes are
@@ -204,7 +204,7 @@ test('counts up from the root, and says so where the answer was the way down', a
 
 test('shows a wrong fret beside the right one', async ({ page }) => {
   await open(page, due(['3/1'], { mode: 'find' }));
-  await button(page, 'Start today').click();
+  await button(page, 'Start').click();
   await expect(ask(page)).toHaveText(/^Find the ♭3 on the (.+) string$/);
   const string = (await page.locator('#ask .the-string').textContent())!.replace(' string', '');
   expect(await seen(page)).toBe('Minor 3rd. Press its fret.');
@@ -217,12 +217,14 @@ test('shows a wrong fret beside the right one', async ({ page }) => {
   await expect(page.locator('#board .nk-bad text')).toHaveText('3');
 });
 
-test('mixes what was met, and lists what was missed', async ({ page }) => {
+test('practices what was met, and lists what was missed', async ({ page }) => {
   const later = shape('2027-01-20');
   await open(page, progress({ '7/1': later, '12/2': later, '5/1': later, '4/1': later }, { mode: 'name' }));
-  await button(page, 'Keep mixing').click();
-  await expect(sub(page)).toHaveText("Extra practice on the shapes you’ve met.");
-  await button(page, 'No limit').click();
+  await choose(page, 'Practice');
+  await expect(ask(page)).toHaveText('Practice 4 shapes');
+  await expect(sub(page)).toHaveText('All you’ve learned so far, nothing new.');
+  await choose(page, 'No limit');
+  await button(page, 'Start').click();
   for (const right of [true, false, true]) {
     await answer(page, right);
     if (right) await page.clock.runFor(2000);
@@ -231,12 +233,12 @@ test('mixes what was met, and lists what was missed', async ({ page }) => {
   await expect(page.locator('#left')).toHaveText('Question 4');
   await button(page, 'Stop').click();
   await expect(ask(page)).toHaveText('2 of 3 right');
-  await expect(page.locator('#tip')).toHaveText(/^To look over: (perfect 5th|octave|perfect 4th|major 3rd) (on the next higher string|two strings higher)\.\s*$/);
+  await expect(sub(page)).toHaveText(/^Missed: (perfect 5th|octave|perfect 4th|major 3rd) (on the next higher string|two strings higher)\. It comes back in Learn tomorrow\.$/);
 });
 
 test('a switch in the middle of a round ends it, and each side goes on where it was', async ({ page }) => {
   await open(page, due(['7/1', '12/2'], { it: { '0-0': spot(), '0-5': spot() } }));
-  await button(page, 'Start today').click();
+  await button(page, 'Start').click();
   await button(page, 'Stop').click(); // phones put the switch away during a round
   await expect(ask(page)).toHaveText('Stopped for now');
   await choose(page, 'Notes');
@@ -252,7 +254,7 @@ test('takes a double tap on Stop for one, though the switch comes up in its plac
   test.skip(!isMobile, 'phones only');
   const { uid } = await openTrainer(page);
   await practiceFrom(page, uid, progress({}, { it: { '0-0': spot() } }));
-  await button(page, 'Start today').click();
+  await button(page, 'Start').click();
   await page.clock.runFor(600);
   const { x, y, width, height } = (await button(page, 'Stop').boundingBox())!;
   const at = [x + width / 2, y + height / 2] as const;
@@ -271,7 +273,7 @@ test('works from the keyboard alone', async ({ page, isMobile }) => {
   test.skip(isMobile, 'phones have no keyboard');
   await open(page, due(['9/-1', '6/1', '8/2'], { mode: 'name' }));
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-  await page.keyboard.press('Enter'); // Start today
+  await page.keyboard.press('Enter'); // Start
   for (let i = 0; i < 3; i++) {
     const [root, note] = await marks(page);
     const number = (((midi(note) - midi(root)) % 12) + 12) % 12;
@@ -319,7 +321,7 @@ test('the line under the map keeps up with what is practiced and erased', async 
   const line = page.locator('#map-say');
   await page.locator('#plank-0 .nk-mark[data-at="1-10"]').click();
   await expect(line).toHaveText(/ Right 3 of 3 times, .* It’s in today’s round\.$/);
-  await button(page, 'Start today').click();
+  await button(page, 'Start').click();
   await page.clock.runFor(600);
   await answer(page);
   await expect(line).toHaveText(/ Right 4 of 4 times, .* It comes back on .*\.$/);
@@ -334,7 +336,7 @@ test('keeps the numbers off the map while a question waits, and marks what is lo
   await expect(page.locator('#planks .nk-mark:has(.nk-ring)')).toHaveCount(1);
   await expect(page.locator('#plank-0 [data-at="1-8"] .nk-ring')).toHaveCount(1);
   await expect(number).toBeVisible();
-  await button(page, 'Start today').click();
+  await button(page, 'Start').click();
   await expect(ask(page)).toHaveText(/^(Name|Find)/);
   await expect(number).toBeHidden();
   await expect(root).toBeVisible();
@@ -472,7 +474,7 @@ test('fits every question on a phone without scrolling', async ({ page, isMobile
     for (const mode of ['name', 'find', 'play']) {
       await practiceFrom(page, uid, due(['6/1', '6/-2', '6/-1b'], { mode })); // the longest questions there are
       await choose(page, 'Intervals');
-      await button(page, 'Start today').click();
+      await button(page, 'Start').click();
       const check = async (state: string) => {
         const { over, lowest, wide } = await page.evaluate(() => {
           const line = document.querySelector('#ask')!;
@@ -514,7 +516,7 @@ for (const colorScheme of ['light', 'dark'] as const)
       expect([...all.violations, ...labels.violations].map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 160)).join(' | ')}`), state).toEqual([]);
     };
     await check('between rounds');
-    await button(page, 'Start today').click();
+    await button(page, 'Start').click();
     await check('a question');
     await button(page, "I don’t know").click();
     await check('an answer');

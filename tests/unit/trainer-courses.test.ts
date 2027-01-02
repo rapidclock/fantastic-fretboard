@@ -150,7 +150,7 @@ describe('questions about intervals', () => {
 
 describe('a list of titles', () => {
   it('can be read, because no title holds what stands between two of them', () => {
-    for (const course of [notes, intervals]) for (const id of course.order) expect(course.titleOf(id)).not.toContain(course.between.trim());
+    for (const course of [notes, intervals]) for (const id of course.order) expect(course.titleOf(id)).not.toContain(';');
   });
 });
 

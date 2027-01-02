@@ -37,6 +37,8 @@ export interface Spot {
   u: number;
   /** 1 if the learner said they already knew it. */
   kn?: number;
+  /** 1 if it was missed in Practice on day `d` without being due: Learn asks for it from the next day on. */
+  late?: number;
 }
 
 /** What is set for the notes and for the intervals, each by itself. */
@@ -122,12 +124,19 @@ export const realWorld: World = {
 };
 
 export type Next = { view: 'intro' | 'question'; id: SpotId } | { view: 'done' };
+/** A round of Practice. */
 export interface Run {
-  /** Length of the set, 0 for no limit. */
+  /** How many questions, 0 for no limit. */
   n: number;
   done: number;
   ok: number;
   miss: SpotId[];
+  /** What was picked: nothing else is asked. */
+  only: readonly SpotId[];
+  /** How often each of them was asked. */
+  asked: Record<SpotId, number>;
+  /** Missed, and not right since. */
+  open: SpotId[];
 }
 
 export class Engine {
@@ -135,7 +144,7 @@ export class Engine {
   /** Counts questions, to space repeats within a sitting. */
   turn = 0;
   last: SpotId | null = null;
-  /** Extra practice, when one is going. */
+  /** The round of Practice, while one is going. */
   run: Run | null = null;
   /** A press on Learn: only its new spots are asked, plus known ones in between. */
   lesson: SpotId[] | null = null;
@@ -170,7 +179,7 @@ export class Engine {
   pending(id: SpotId): number {
     const r = this.state.it[id];
     if (!r) return 0;
-    if (r.d === this.today) return r.need;
+    if (r.d === this.today) return r.late ? 0 : r.need;
     if (r.lv === 0) return 3;
     return r.due <= this.today || (r.miss && r.need) ? 1 : 0; // a miss that wasn't made good comes back the next day
   }
@@ -198,13 +207,20 @@ export class Engine {
   spotsLeft(): number {
     return this.newLeft() + this.met().filter((id) => this.pending(id) > 0 && (!this.lesson || this.lesson.includes(id))).length;
   }
+  /** The day on which Learn asks for it again. */
+  back(id: SpotId): string {
+    const { due, miss, need } = this.state.it[id];
+    if (this.pending(id)) return this.today;
+    const tomorrow = this.world.day(1);
+    return miss && need && due > tomorrow ? tomorrow : due;
+  }
   dueTomorrow(): number {
     const tomorrow = this.world.day(1);
-    return this.met().filter((id) => this.state.it[id].due <= tomorrow).length;
+    return this.met().filter((id) => this.back(id) <= tomorrow).length;
   }
   /** The next day on which a spot comes back. */
   nextDue(): string | undefined {
-    return this.met().map((id) => this.state.it[id].due).sort()[0];
+    return this.met().map((id) => this.back(id)).sort()[0];
   }
 
   /** The time for a change, always later than what it changes: devices whose clocks disagree still agree on what is newest. */
@@ -212,14 +228,48 @@ export class Engine {
     return Math.max(this.world.now(), this.state.rs + 1, previous + 1);
   }
 
-  private any<T>(list: T[]): T {
+  private any<T>(list: readonly T[]): T {
     return list[Math.floor(this.world.random() * list.length)];
+  }
+  private wait = (id: SpotId): number => this.notBefore[id] ?? 0;
+  /** Those that aren't like the last one, as on another string, if there are any. */
+  private unlike(list: readonly SpotId[]): readonly SpotId[] {
+    const { group } = this.syllabus;
+    const others = this.last ? list.filter((id) => group(id) !== group(this.last!)) : list;
+    return others.length ? others : list;
+  }
+
+  /** Practice: all that was picked comes up alike, and what was missed comes back soon, until it is right. */
+  private practice({ n, done, only, asked, open }: Run): SpotId {
+    const count = (id: SpotId) => asked[id] ?? 0;
+    // every one of them comes up, where they all fit into the round
+    const never = only.filter((id) => !count(id));
+    if (never.length && only.length <= n && never.length >= n - done) return this.any(this.unlike(never));
+    const again = open.filter((id) => this.wait(id) <= this.turn && id !== this.last);
+    if (only.length < 5) {
+      const least = Math.min(...only.map(count));
+      return this.few(only, (id) => (again.includes(id) ? 3 : 1) / (1 + count(id) - least));
+    }
+    if (again.length) return this.any(again);
+    const rest = only.filter((id) => !this.trail.slice(-3).includes(id));
+    const order = new Map(rest.map((id) => [id, count(id) + this.world.random() / 2]));
+    return this.any(this.unlike(rest.sort((a, b) => order.get(a)! - order.get(b)!).slice(0, 3)));
+  }
+  /** With only a few, the same one may come twice in a row, or every answer would rule one out. */
+  private few(list: readonly SpotId[], weight: (id: SpotId) => number): SpotId {
+    const before = [...this.trail].reverse();
+    const other = before.findIndex((id) => id !== this.last);
+    const inARow = other < 0 ? before.length : other;
+    const weights = list.map((id) => (id !== this.last || list.length < 2 ? 1 : inARow >= (list.length > 2 ? 2 : 3) ? 0 : 0.5) * weight(id));
+    let at = this.world.random() * weights.reduce((a, b) => a + b, 0);
+    return list.find((_, i) => (at -= weights[i]) < 0) ?? list[0];
   }
 
   pick(): Next {
     this.refreshDay();
+    if (this.run) return { view: 'question', id: this.practice(this.run) };
     const { it } = this.state;
-    const wait = (id: SpotId) => this.notBefore[id] ?? 0;
+    const { wait } = this;
     const ids = this.met();
     const candidates = ids.filter((id) => this.pending(id) > 0 && (!this.lesson || this.lesson.includes(id)));
     const learning = candidates.filter((id) => !it[id].lv);
@@ -227,18 +277,16 @@ export class Engine {
     // below three right in four, hold new spots back
     const holding = this.recent.length >= 12 && this.recent.filter(Boolean).length / this.recent.length < 0.75;
 
-    if (!this.run && this.newLeft() && (!candidates.length || (learning.length < 3 && !holding && (learning.length < 2 || !ready.length))))
+    if (this.newLeft() && (!candidates.length || (learning.length < 3 && !holding && (learning.length < 2 || !ready.length))))
       return { view: 'intro', id: this.firstUnmet()! };
 
     if (ready.length) {
       this.fills = 0;
       ready.sort((a, b) => wait(a) - wait(b));
-      const { group } = this.syllabus;
-      const others = this.last ? ready.filter((id) => group(id) !== group(this.last!)) : ready;
-      return { view: 'question', id: this.any((others.length ? others : ready).slice(0, 3)) };
+      return { view: 'question', id: this.any(this.unlike(ready).slice(0, 3)) };
     }
     // nothing is ready yet: ask known spots in between, but only three in a row once one or two are left
-    if ((candidates.length || this.run) && !(candidates.length && candidates.length < 3 && this.fills > 2)) {
+    if (candidates.length > 2 || (candidates.length && this.fills < 3)) {
       const known = ids.filter((id) => it[id].lv && !this.pending(id) && !this.trail.slice(-3).includes(id));
       if (known.length) {
         this.fills++;
@@ -249,10 +297,6 @@ export class Engine {
     if (candidates.length) {
       candidates.sort((a, b) => wait(a) - wait(b));
       return { view: 'question', id: candidates.find((id) => id !== this.last) ?? candidates[0] };
-    }
-    if (this.run && ids.length) {
-      const others = ids.filter((id) => id !== this.last);
-      return { view: 'question', id: this.any(others.length ? others : ids) };
     }
     return { view: 'done' };
   }
@@ -282,17 +326,22 @@ export class Engine {
   /**
    * Record an answer. `ms` is null when the time can't be trusted, `slips` is
    * how many wrong notes the microphone heard first. Returns whether it was slow.
+   *
+   * In Practice, a right answer counts for what is due today. On top of that it
+   * makes nothing go faster, and a miss never opens a day again that was done.
    */
   grade(id: SpotId, ok: boolean, ms: number | null, kind: Kind, slips = 0): boolean {
     this.refreshDay(); // it may have been asked just before midnight
     const r = this.state.it[id];
     const goal = kind === 'play' ? PLAY_GOAL_MS : NAME_GOAL_MS;
     const slow = (ms != null && ms > goal) || slips > 0;
+    const due = this.pending(id);
     if (r.d !== this.today) {
       const open = r.need > 0; // not finished on an earlier day: if it was missed then, that still counts
-      r.need = this.pending(id);
+      r.need = due;
       r.d = this.today;
       if (!open) r.miss = 0;
+      delete r.late;
     }
     r.n++;
     r.u = this.stamp(r.u);
@@ -305,7 +354,7 @@ export class Engine {
         r.rt = Math.round(r.rt ? r.rt * 0.6 + capped * 0.4 : capped);
       }
       this.notBefore[id] = this.turn + (slow ? 4 : 7);
-      if (r.need > 0 && --r.need === 0) {
+      if (due && --r.need === 0) {
         // a miss is never better than a slow right answer: on a locked-in spot, both take that away and bring it back in three days
         const sooner = slow || (!!r.miss && r.lv >= LOCKED);
         if (r.miss && r.lv) r.lv = Math.max(1, Math.min(LOCKED, r.lv) - 1);
@@ -317,31 +366,40 @@ export class Engine {
       }
     } else {
       r.miss = 1;
-      r.need = Math.min(3, r.need + 1);
-      this.notBefore[id] = this.turn + 2;
+      r.need = Math.min(3, due + 1);
+      if (this.run && !due) r.late = 1;
+      else delete r.late;
+      // in Practice not always after the same number of others, or it could be guessed
+      this.notBefore[id] = this.turn + (this.run ? 3 + Math.floor(this.world.random() * 3) : 2);
     }
 
     this.last = id;
     this.trail.push(id);
     if (this.trail.length > 6) this.trail.shift();
     if (this.run) {
+      const { asked, open, miss } = this.run;
       this.run.done++;
       if (ok) this.run.ok++;
-      else if (!this.run.miss.includes(id)) this.run.miss.push(id);
+      else if (!miss.includes(id)) miss.push(id);
+      asked[id] = (asked[id] ?? 0) + 1;
+      this.run.open = [...open.filter((one) => one !== id), ...(ok ? [] : [id])];
     }
     if (this.lesson && !ok && !this.lesson.includes(id)) this.lesson.push(id);
     return slow;
   }
 
-  /** The Learn button: today's new spots, or a further day's worth. */
+  /** Starts a round of Practice with these. */
+  startRun(n: number, only: readonly SpotId[]): void {
+    this.run = { n, done: 0, ok: 0, miss: [], only, asked: {}, open: [] };
+  }
+  /** One more day's worth of new spots, or what is left of today's. */
   startLesson(): void {
     this.refreshDay();
     if (!this.newLeft()) this.state.x = { d: this.today, n: this.newToday() }; // a day's worth on top, however many there were
     this.lesson = [];
   }
-  lessonSize(): { size: number; isExtra: boolean } {
-    const left = this.newLeft();
-    return { size: left || Math.min(this.state.set.per, this.unmetCount()), isExtra: !left };
+  lessonSize(): number {
+    return this.newLeft() || Math.min(this.state.set.per, this.unmetCount());
   }
 
   erase(): void {

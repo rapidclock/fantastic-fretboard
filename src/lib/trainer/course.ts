@@ -68,8 +68,8 @@ export interface Course extends Syllabus {
   steps: readonly (readonly SpotId[])[];
   /** "F on the A string" */
   titleOf(id: SpotId): string;
-  /** What stands between two titles in a list. */
-  between: string;
+  /** What belongs together, to pick it for Practice with one press: each string, or each part of the map and each interval. Their names are in the page. */
+  groups: Readonly<Record<string, readonly SpotId[]>>;
 
   /** What to say about a new one, and some ideas that help to remember it. */
   introduce(id: SpotId, met: readonly SpotId[]): Words & { tips: string[] };

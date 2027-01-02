@@ -23,8 +23,10 @@ const whole = (v: unknown, min: number, max: number): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : null;
 const pick = <T extends string | number>(v: unknown, allowed: readonly T[], otherwise: T): T => (allowed.includes(v as T) ? (v as T) : otherwise);
 
-/** What a record holds, in the order of a list that leaves the names out. */
-const FIELDS = ['lv', 'n', 'k', 'rt', 'born', 'd', 'need', 'miss', 'due', 'u', 'kn'] as const satisfies readonly (keyof Spot)[];
+/** What a record holds, in the order of a list that leaves the names out. A new one goes to the end: a tab from before reads the rest. */
+const FIELDS = ['lv', 'n', 'k', 'rt', 'born', 'd', 'need', 'miss', 'due', 'u', 'kn', 'late'] as const satisfies readonly (keyof Spot)[];
+/** Most records have none of the last two, so their lists end before them. */
+const lengthOf = ({ kn, late }: Spot): number => FIELDS.length - (late ? 0 : kn ? 1 : 2);
 
 /**
  * Progress as the text that is saved. The notes keep the form that they had in
@@ -32,7 +34,7 @@ const FIELDS = ['lv', 'n', 'k', 'rt', 'born', 'd', 'need', 'miss', 'due', 'u', '
  * half the room: all of it has to fit the size that firestore.rules allows.
  */
 export function toText(s: Saved): string {
-  const lists = Object.entries(s.iv.it).map(([id, spot]) => [id, FIELDS.slice(0, spot.kn ? undefined : -1).map((name) => spot[name])]);
+  const lists = Object.entries(s.iv.it).map(([id, spot]) => [id, FIELDS.slice(0, lengthOf(spot)).map((name) => spot[name] ?? 0)]);
   return JSON.stringify({ ...s, iv: { ...s.iv, it: Object.fromEntries(lists) } });
 }
 
@@ -57,6 +59,7 @@ function readSpot(v: unknown, own: boolean): Spot | null {
     miss: o.miss ? 1 : 0,
     u: whole(o.u, 0, 1e15) ?? 0,
     ...(o.kn ? { kn: 1 } : {}),
+    ...(o.late ? { late: 1 } : {}),
   };
   // the learner's own practice, on a device whose clock was wrong: count it as today's
   return wrong ? { ...spot, born: spot.born > today ? today : spot.born, d: today, due: realWorld.day(GAPS[lv]) } : spot;

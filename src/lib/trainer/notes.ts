@@ -1,6 +1,6 @@
 /** The notes: 72 spots, each one string and one fret. Fret 12 is the open string again. */
 import { compare, didYou, octavesOff, type Choice, type Course, type Headline, type Known } from './course';
-import { NOTES, parse, STEPS, spot as idOf } from './engine';
+import { NOTES, ORDER, parse, STEPS, spot as idOf } from './engine';
 import { hints } from './hints';
 import type { Spot } from '../intervals/hear';
 import type { Mark } from '../neck';
@@ -22,7 +22,7 @@ export const notes: Course = {
   one: 'spot',
   steps: STEPS,
   titleOf: (id) => `${nameAt(parse(id))} on the ${STRING_NAMES[parse(id)[0]]} string`,
-  between: ', ',
+  groups: Object.fromEntries(STRING_NAMES.map((_, s) => [`string-${s}`, ORDER.filter((id) => parse(id)[0] === s)])),
 
   introduce(id) {
     const [s, f] = parse(id);

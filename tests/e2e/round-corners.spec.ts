@@ -5,6 +5,7 @@ import { openLocked } from './pretend';
 const BOTTOMS: [path: string, bottom: string, prepare?: (page: Page) => Promise<void>][] = [
   ['tools/metronome/', '.go-bar .btn'],
   ['tools/fretboard-trainer/', '#actions .btn'],
+  ['tools/fretboard-trainer/#rest', '#actions .btn', (page) => page.getByRole('button', { name: 'Stop', exact: true }).click()],
   ['tools/guitar-fretboard/', '#say'],
   ['tools/interval-map/', '#map-says .btn', (page) => page.locator('#map-neck .nk-mark').first().click()],
   ['theory/harmonizer/', '.side :is(button, a)'],

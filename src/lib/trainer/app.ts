@@ -4,12 +4,13 @@
  * courses, and each has an engine with a memory of its own.
  */
 import { downloadBackup } from './backup';
-import type { Board, Choice, Course, Headline, MapItem, Place, Question, Said, Side } from './course';
-import { Engine, PLAY_GOAL_MS, realWorld, type Kind, type Saved, type Settings, type SpotId } from './engine';
+import type { Board, Choice, Course, Headline, Known, MapItem, Place, Question, Said, Side } from './course';
+import { Engine, PLAY_GOAL_MS, realWorld, type Kind, type Run, type Saved, type Settings, type SpotId } from './engine';
 import { intervals } from './intervals';
 import { mapOfNotes, notes } from './notes';
 import { listen, type Heard, type Listener } from './pitch';
 import { drawPlank, marksOn, PLANKS } from './planks';
+import { capital } from './shapes';
 import { inWords, isSame, load, mergeBackup, mergeDevices, parseState, placesOf, rememberMicrophone, save, wantsMicrophone } from './storage';
 import type { SyncResult } from './sync';
 import { isSounding, play, preload, silence, wakeAudio, whenAudible, type Voice } from '../audio';
@@ -20,16 +21,22 @@ import { swing } from '../pluck-motion';
 import { isShort, isTall } from '../screen';
 import { midiAt } from '../theory';
 
-type View = 'start' | 'intro' | 'question' | 'right' | 'miss' | 'self' | 'length' | 'end' | 'done';
+type View = 'start' | 'intro' | 'question' | 'right' | 'miss' | 'self' | 'end' | 'done';
+/** Learn leads through what is new and what comes back today. Practice asks what they have learned, or what they pick from it. */
+type Way = 'learn' | 'practice';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** "a, b and c" */
+const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(names.some((name) => name.includes(',')) ? '; ' : ', ')} and ${names.at(-1)}` : names.join());
 /** "Jan 30", for a day written as 2027-01-30. */
 const dayName = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 /** What the map says about one that was met, missed and so on. */
 const STATES = { unmet: 'not met yet', met: 'coming back', locked: 'locked in' } as const;
 
+/** Room that the boxes at the ends of the strings need in front of the open ones, in pixels. */
+const BOXES = 40;
 const BY_HAND = 'Say it, play it, then check.';
 const TURNING_ON = 'Turning the microphone on.';
 const COURSES: Record<Side, Course> = { notes, intervals };
@@ -64,6 +71,12 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   let side: Side = 'notes';
   let engine = engines[side];
   let course = COURSES[side];
+  /** It always opens with Learn. */
+  let way: Way = 'learn';
+  /** What they picked for Practice, for each side. Without an entry it is all they have learned, with what they still learn. */
+  let picked: Partial<Record<Side, readonly SpotId[]>> = {};
+  /** How many questions a round of Practice has, 0 for no limit. */
+  let amount = 10;
   let view: View = 'start';
   let current: SpotId | null = null;
   let kind: Kind = 'name';
@@ -75,7 +88,6 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   let selfTime: number | null = null;
   let slips = 0;
   let paused = false;
-  let title = '';
   let advance: ReturnType<typeof setTimeout> | undefined;
   /** The next place of something new. */
   let touring: ReturnType<typeof setTimeout> | undefined;
@@ -125,9 +137,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   };
 
   /* ---------- drawing ---------- */
+  const tool = $('tool');
   const practice = $('practice');
   const boardSvg = $<SVGSVGElement>('board');
   const mapSvg = $<SVGSVGElement>('map');
+  const soFar = $('so-far');
   let room = 0;
   /** True once the learner has started, until they stop: phones then hide the site header to make room. */
   let started = false;
@@ -141,7 +155,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const forBoard = svg === boardSvg;
     // on its side, a phone gets a neck that is hard to read only where everything then fits
     if (!isTall()) return { width, across: forBoard && isShort() ? (room - 28 < 104 ? 120 : room - 28) : undefined };
-    const length = forBoard ? Math.max(board.press === 'frets' ? 300 : 200, Math.min(600, room)) : 560;
+    const length = forBoard ? Math.max(board.press === 'frets' ? 300 : 200, Math.min(600, room)) : 560 + (isPicking() ? BOXES : 0);
     // on a short screen, even the frets out so that the last ones can still be tapped
     const taper = [12, 18, 30, 60].find((t) => {
       const widths = Array.from({ length: 13 }, (_, i) => 2 ** (-i / t));
@@ -151,7 +165,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   }
   /** What each neck was drawn with, for the strings to swing. */
   const drawn = new Map<SVGSVGElement, NeckOptions>();
-  function draw(svg: SVGSVGElement, { pair, ...o }: Board): void {
+  function draw(svg: SVGSVGElement, { pair, ...o }: Board & Pick<NeckOptions, 'lead'>): void {
     const options: NeckOptions = { id: svg.id, width: 1100, lefty: settings().hand === 'l', ...sizeFor(svg), ...o };
     const { inner, width, height } = drawNeck(options);
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -163,9 +177,50 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (from && to) drawPair(svg, arrowBetween(from, to, 6));
   }
   const planks = PLANKS.map((_, i) => $<SVGSVGElement>(`plank-${i}`));
+  /** Between two rounds of Practice, the map is there to pick from. */
+  const isPicking = () => way === 'practice' && practice.classList.contains('resting');
+  /** What Practice asks. */
+  const picks = (): readonly SpotId[] => (picked[side] ?? engine.met()).filter((id) => engine.state.it[id]);
+  const boxes = [...soFar.querySelectorAll<HTMLInputElement>('[data-group]')];
+  /** The boxes that take a whole string, or all of a kind: what was learned of it, and what is picked of that. */
+  function showBoxes() {
+    const own = new Set(picks());
+    for (const box of boxes) {
+      const learned = (course.groups[box.dataset.group!] ?? []).filter((id) => engine.state.it[id]);
+      const on = learned.filter((id) => own.has(id)).length;
+      box.disabled = !isPicking() || !learned.length;
+      box.checked = !!on && on === learned.length;
+      box.indeterminate = !!on && on < learned.length;
+    }
+  }
+  /** Puts the boxes for the strings at their ends, in front of the open strings. */
+  function placeBoxes() {
+    const g = geometry(drawn.get(mapSvg)!);
+    const room = g.cellCenter(0) - g.radius;
+    const gap = Math.abs(g.strings[1] - g.strings[0]);
+    for (const box of boxes) {
+      const string = /^string-(\d)$/.exec(box.dataset.group!)?.[1];
+      if (!string) continue;
+      const [x, y] = g.toPoint(room / 2, g.strings[Number(string)]);
+      const [width, height] = isTall() ? [gap, room] : [room, gap];
+      Object.assign(box.parentElement!.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+    }
+  }
   function showMap() {
-    const known = (id: SpotId) => ({ kind: engine.stateOf(id), how: STATES[engine.stateOf(id)] });
-    if (side === 'notes') return draw(mapSvg, { marks: mapOfNotes(known), press: 'spots' });
+    const picking = isPicking();
+    const own = new Set(picks());
+    const known: Known = !picking
+      ? (id) => ({ kind: engine.stateOf(id), how: STATES[engine.stateOf(id)] })
+      : (id) => (own.has(id) ? { kind: 'hit', how: 'picked' } : engine.state.it[id] ? { kind: 'free', how: 'left out' } : { kind: 'later', how: 'not learned yet' });
+    if (side === 'notes') {
+      const marks = mapOfNotes(known);
+      draw(mapSvg, { marks, press: 'spots' });
+      if (!picking) return;
+      // on a small neck there is no room for the boxes yet
+      const g = geometry(drawn.get(mapSvg)!);
+      if (g.cellCenter(0) - g.radius < BOXES) draw(mapSvg, { marks, press: 'spots', lead: BOXES });
+      return placeBoxes();
+    }
     const tall = isTall();
     const lefty = settings().hand === 'l';
     const { paddingLeft, paddingRight, columnGap } = getComputedStyle($('planks'));
@@ -173,7 +228,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     for (const [i, plank] of PLANKS.entries()) {
       const worded = tall && i % 2 === (lefty ? 1 : 0);
       planks[i].parentElement!.classList.toggle('worded', worded);
-      drawn.set(planks[i], drawPlank(planks[i], plank, marksOn(plank, known), { room, tall, lefty, worded }));
+      drawn.set(planks[i], drawPlank(planks[i], plank, marksOn(plank, known, picking), { room, tall, lefty, worded }));
     }
   }
   const show = (o: Board) => {
@@ -194,10 +249,28 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       show(board);
     }
   }
-  /** Between rounds the map below is the neck to look at, so the practice neck is put away. */
+  /** Between rounds the map below is the neck to look at, so the practice neck is put away. The kinds of question stand beside Start then, and at the top during a round. */
   function rest(on: boolean) {
+    noteFocus();
     practice.classList.toggle('resting', on);
+    const before = $(on ? 'actions' : 'trainer-title');
+    if (before.nextElementSibling !== $('modes')) before.after($('modes'));
+    if (isPicking() || soFar.classList.contains('picking')) showSoFar();
     if (on) onPause();
+  }
+  /** What is below: how well everything is known, or what to practice. */
+  function showSoFar() {
+    const picking = isPicking();
+    soFar.classList.toggle('picking', picking);
+    soFar.hidden = picking && !engine.met().length;
+    if (picking) {
+      const words = pickWords.slice(0, engine.unmetCount() ? undefined : -1);
+      const line = $('pick-say');
+      // read aloud when it changes, so leave it alone when it doesn't
+      if (line.firstChild !== words[0] || line.childNodes.length !== words.length) line.replaceChildren(...words);
+    }
+    showBoxes();
+    showMap();
   }
 
   /* ---------- words ---------- */
@@ -248,6 +321,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     text: string;
     act: string;
     go?: boolean;
+    off?: boolean;
   }
 
   /* Redrawing removes the button or fret that had the focus. This puts it on the one that takes its place. */
@@ -290,10 +364,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     );
     answers.hidden = !choices.length;
     $('actions').replaceChildren(
-      ...buttons.map(({ text, act, go }) => {
+      ...buttons.map(({ text, act, go, off = false }) => {
         const b = document.createElement('button');
         b.className = `btn${go ? ' go' : ''}`;
         b.dataset.act = act;
+        b.disabled = off;
         b.textContent = text;
         return b;
       }),
@@ -301,27 +376,24 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     status();
     giveFocus();
   }
-  const learnButton = (go = false): Button[] => {
-    const { size, isExtra } = engine.lessonSize();
-    return size ? [{ text: `Learn ${size} ${isExtra ? 'more' : 'new'}`, act: 'learn', go }] : [];
-  };
-  const mixButton = (): Button[] => (engine.met().length ? [{ text: 'Keep mixing', act: 'mix' }] : []);
 
   function buttons() {
+    const isReady = view === 'start' || view === 'end';
+    const canPick = isPicking() && !!engine.met().length;
+    $('amounts').hidden = !canPick;
+    $('modes').hidden = practice.classList.contains('resting') && !(isReady && (way === 'learn' || canPick));
     switch (view) {
       case 'intro':
         return controls([{ text: 'Got it, test me', act: 'try', go: true }, { text: 'I know this one', act: 'know' }]);
-      case 'start': {
-        const text = paused ? 'Continue' : title ? 'Finish today' : 'Start today';
-        return controls([{ text, act: 'next', go: true }, ...(engine.owed() ? learnButton() : []), ...mixButton()]);
-      }
-      case 'length':
-        return controls([{ text: '10', act: 'run-10', go: true }, { text: '20', act: 'run-20' }, { text: 'No limit', act: 'run-0' }]);
+      case 'start':
+        if (way === 'learn') return controls([{ text: paused ? 'Continue' : 'Start', act: 'next', go: true }]);
+        return controls([canPick ? { text: 'Start', act: 'run', go: true, off: !picks().length } : { text: 'Go to Learn', act: 'to-learn', go: true }]);
       case 'end':
-        if (engine.owed()) return controls([{ text: 'Finish today', act: 'next', go: true }, ...learnButton(), ...mixButton()]);
-        return controls([...learnButton(true), ...mixButton()]);
-      case 'done':
-        return controls([...learnButton(true), ...mixButton()]);
+        return controls([{ text: 'Go again', act: 'run', go: true }]);
+      case 'done': {
+        const more = engine.lessonSize();
+        return controls([{ text: 'Practice', act: 'to-practice', go: true }, ...(more ? [{ text: `Learn ${more} more`, act: 'learn' }] : [])]);
+      }
       case 'miss':
         return controls([{ text: 'Next', act: 'next', go: true }]);
       case 'self':
@@ -342,13 +414,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
 
   /** The Stop button and the counter under the neck. */
   function status() {
-    const active = ['question', 'right', 'miss', 'self', 'intro', 'length'].includes(view);
-    const stop = $<HTMLButtonElement>('stop');
-    stop.hidden = !active;
-    stop.textContent = view === 'length' ? 'Back' : 'Stop';
+    const active = ['question', 'right', 'miss', 'self', 'intro'].includes(view);
+    $('stop').hidden = !active;
     const { classList } = document.documentElement;
     const before = classList.contains('practicing');
-    const begins = classList.toggle('practicing', active && started && view !== 'length') && !before;
+    const begins = classList.toggle('practicing', active && started) && !before;
     classList.toggle('opening', view === 'intro' && !started); // phones have no room yet for the kinds of question
     const n = engine.spotsLeft();
     const { run } = engine;
@@ -356,7 +426,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       ? view === 'question' || view === 'self'
         ? `Question ${run.done + 1}${run.n ? ` of ${run.n}` : ''}`
         : `${run.done}${run.n ? ` of ${run.n}` : ''} done, ${run.ok} right`
-      : ['done', 'end', 'length'].includes(view) || !n
+      : !active || !n
         ? ''
         : `${plural(n, course.one)} to go${engine.lesson ? '' : ' today'}`;
     isPast &&= view === 'intro' && !started;
@@ -463,7 +533,6 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const { run } = engine;
     if (run && run.n && run.done >= run.n) return finish();
     paused = false;
-    title = '';
     clearTimeout(advance);
     stopTour();
     hush();
@@ -471,10 +540,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     tip('');
     const chosen = engine.next();
     if (chosen.view === 'done') {
-      if (engine.lesson) {
-        engine.lesson = null;
-        title = `New ${course.one}s learned`;
-      }
+      engine.lesson = null;
       return home();
     }
     view = chosen.view;
@@ -541,13 +607,37 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     }
   }
 
-  function choose() {
-    view = 'length';
-    ask('How many?');
-    sub(`Extra practice on the ${course.one}s you’ve met.`);
-    tip(`You can stop at any time. A ${course.one} you miss comes back until you get it right.`);
+  /** Before a round of Practice, or after one. */
+  function choose(over?: Run) {
+    view = over ? 'end' : 'start';
+    const all = engine.met().length;
+    const n = picks().length;
+    tip('');
+    if (!all) {
+      ask('Nothing to practice yet');
+      sub(`Learn a few ${course.one}s first. Then you practice them here.`);
+    } else if (over) {
+      ask(`${over.ok} of ${over.done} right`);
+      sub(wentWrong(over.miss));
+    } else {
+      ask(n ? `Practice ${plural(n, course.one)}` : `Pick at least one ${course.one}`);
+      sub(n === all ? 'All you’ve learned so far, nothing new.' : n ? 'Only what you picked comes up.' : '');
+    }
     rest(true);
     buttons();
+  }
+  /** What was missed in a round, and when Learn asks for it. */
+  function wentWrong(miss: readonly SpotId[]): string {
+    if (!miss.length) return 'Nothing missed.';
+    const names = miss.slice(0, 3).map(course.titleOf);
+    const days = new Set(miss.map((id) => engine.back(id)));
+    const when = days.size > 1 ? '' : days.has(engine.today) ? ' today' : days.has(engine.world.day(1)) ? ' tomorrow' : '';
+    return `Missed: ${list([...names, ...(miss.length > 3 ? [`${miss.length - 3} more`] : [])])}. ${miss.length > 1 ? 'They come' : 'It comes'} back in Learn${when}.`;
+  }
+  function pickOnly(only: readonly SpotId[]) {
+    if (only.length === engine.met().length) delete picked[side];
+    else picked[side] = only;
+    choose();
   }
 
   function finish(): void {
@@ -556,16 +646,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     clearTimeout(advance);
     stopTour();
     hush();
-    if (!run.done) return home();
-    view = 'end';
-    const n = engine.owed();
-    const missed = run.miss.map(course.titleOf);
-    ask(`${run.ok} of ${run.done} right`);
-    sub(n ? `${plural(n, course.one)} still to do today.` : missed.length ? `You got back every ${course.one} you missed.` : 'Nothing missed.');
-    tip(missed.length ? `To look over: ${missed.slice(0, 3).join(course.between)}${missed.length > 3 ? `${course.between}and ${missed.length - 3} more` : ''}.` : '');
     started = false;
-    rest(true);
-    buttons();
+    choose(run.done ? run : undefined);
   }
 
   function stop() {
@@ -574,12 +656,10 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       $('stop').blur();
     }
     stopTour();
-    if (view === 'length') return home();
     if (engine.run) return finish();
     clearTimeout(advance);
     hush();
     engine.lesson = null;
-    title = '';
     paused = true;
     home();
   }
@@ -604,19 +684,27 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     stopTour();
     engine.run = null;
     started = false;
+    if (way === 'practice') return choose();
     if (!engine.met().length && !paused) return next();
     const due = engine.owed();
     const fresh = engine.newLeft();
     if (!due && !fresh) return done();
     view = 'start';
     tip('');
-    ask(title || (paused ? 'Stopped for now' : 'Ready for today?'));
+    ask(paused ? 'Stopped for now' : 'Ready for today?');
     const line = [due ? `${plural(due, course.one)} to bring back` : '', fresh ? `${fresh} new` : ''].filter(Boolean).join(' and ');
     sub(`${line}.`);
     rest(true);
     buttons();
   }
 
+  /** Changes between Learn and Practice, between two rounds. */
+  function turnTo(to: Way): void {
+    way = to;
+    paused = false;
+    fields();
+    home();
+  }
   /** Changes between the notes and the intervals. Each goes on where it was, and a round that is going ends. */
   function turn(to: Side): void {
     clearTimeout(advance);
@@ -630,7 +718,6 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     course = COURSES[side];
     current = null;
     paused = false;
-    title = '';
     document.documentElement.dataset.side = side;
     pressedThere = null;
     $('map-say').replaceChildren(...mapWords);
@@ -740,6 +827,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   /* ---------- progress and settings ---------- */
   /** What to do with the map, until a spot on it is pressed. */
   const mapWords = [...$('map-say').childNodes];
+  /** The same for Practice, and at the end a word about what isn't learned yet. */
+  const pickWords = [...$('pick-say').childNodes];
   /** The steps of each course, as they stand in the page. */
   const lines: Record<Side, NodeListOf<HTMLLIElement>> = { notes: document.querySelectorAll('#steps li'), intervals: document.querySelectorAll('#shape-steps li') };
   /** What was last pressed on the map: the line below it tells how that goes. */
@@ -747,7 +836,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   function historyOf({ id, words }: MapItem): string {
     const r = engine.state.it[id];
     if (!r) return `${words} You haven’t met this one yet.`;
-    return `${words} Right ${r.k} of ${plural(r.n, 'time')}${r.rt ? `, typically in ${seconds(r.rt)}` : ''}. ${engine.pending(id) ? "It’s in today’s round." : `It comes back on ${dayName(r.due)}.`}`;
+    return `${words} Right ${r.k} of ${plural(r.n, 'time')}${r.rt ? `, typically in ${seconds(r.rt)}` : ''}. ${engine.pending(id) ? "It’s in today’s round." : `It comes back on ${dayName(engine.back(id))}.`}`;
   }
   function paint() {
     const count = { unmet: 0, met: 0, locked: 0 };
@@ -760,7 +849,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       .filter(Boolean)
       .sort((a, b) => a - b);
     $('count-time').textContent = times.length ? seconds(times[times.length >> 1]) : '–';
-    showMap();
+    showSoFar();
     const line = pressedThere && historyOf(pressedThere);
     if (line && $('map-say').textContent !== line) $('map-say').textContent = line;
     course.steps.forEach((ids, i) => {
@@ -783,6 +872,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     $<HTMLSelectElement>('hand').value = settings().hand;
     for (const r of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) r.checked = r.value === settings().mode;
     for (const r of document.querySelectorAll<HTMLInputElement>('input[name="side"]')) r.checked = r.value === side;
+    for (const r of document.querySelectorAll<HTMLInputElement>('input[name="way"]')) r.checked = r.value === way;
+    for (const r of document.querySelectorAll<HTMLInputElement>('input[name="amount"]')) r.checked = r.value === String(amount);
   }
   const change = (s: Partial<Settings>) => {
     const set = 'snd' in s || 'hand' in s ? all.set : engine.state.set;
@@ -796,6 +887,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     wakeAudio();
     turn((e.target as HTMLInputElement).value as Side);
   });
+  $('ways').addEventListener('change', (e) => {
+    wakeAudio();
+    turnTo((e.target as HTMLInputElement).value as Way);
+  });
+  $('amounts').addEventListener('change', (e) => (amount = Number((e.target as HTMLInputElement).value)));
   $('modes').addEventListener('change', (e) => {
     wakeAudio();
     change({ mode: (e.target as HTMLInputElement).value as Settings['mode'] });
@@ -812,7 +908,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     'click',
     (e) => {
       const on = e.target as Element;
-      if (!e.detail || !on.closest('#low, #board, #stop, .bar')) return; // 0 is a key
+      if (!e.detail || !on.closest('#low, #board, #stop, .bar, #ways')) return; // 0 is a key
       const at = performance.now();
       if (at - pressed.at < 500 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 30) {
         e.preventDefault(); // the switch is a label, which passes a click on by itself
@@ -835,7 +931,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     const b = (e.target as Element).closest('button');
     if (!b || b.disabled) return;
     wakeAudio();
-    if (!b.dataset.act?.match(/^(mix|listen|hush)$/)) started = true;
+    if (!b.dataset.act?.match(/^(to-|listen$|hush$)/)) started = true;
     if (b.dataset.key) return answerName(Number(b.dataset.key));
     act(b.dataset.act ?? '');
   });
@@ -856,9 +952,10 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       keep();
       return next();
     }
-    if (what === 'mix') return choose();
-    if (what.startsWith('run-')) {
-      engine.run = { n: Number(what.slice(4)), done: 0, ok: 0, miss: [] };
+    if (what === 'to-learn' || what === 'to-practice') return turnTo(what === 'to-learn' ? 'learn' : 'practice');
+    if (what === 'run') {
+      if (!picks().length) return;
+      engine.startRun(amount, picks());
       return next();
     }
     if (what === 'unsure') return answer(false, null);
@@ -938,19 +1035,46 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   }
   for (const [part, svg] of [mapSvg, ...planks].entries())
     onPress(svg, (el) => {
-      wakeAudio();
       const { place, item } = course.onMap(spotOf(el), part - 1);
+      if (isPicking()) return item && pick(item, svg, el);
+      wakeAudio();
       pluck(place, svg);
       if (!item) return;
       pressedThere = item;
       $('map-say').textContent = historyOf(item);
     });
 
+  /** Takes one into Practice or leaves it out, in silence. */
+  function pick({ id }: MapItem, svg: SVGSVGElement, { dataset: { s, f } }: SVGElement) {
+    if (!engine.state.it[id]) {
+      $('pick-say').textContent = `${capital(course.titleOf(id))} comes later, in Learn.`;
+      return;
+    }
+    const hadFocus = svg.contains(document.activeElement);
+    const own = picks();
+    pickOnly(own.includes(id) ? own.filter((one) => one !== id) : [...own, id]);
+    if (!hadFocus) return;
+    // all of it was drawn again
+    for (const other of svg.querySelectorAll('[tabindex="0"]')) other.setAttribute('tabindex', '-1');
+    const same = svg.querySelector<SVGElement>(`:is(.nk-press, .nk-mark[role="button"])[data-s="${s}"][data-f="${f}"]`);
+    same?.setAttribute('tabindex', '0');
+    same?.focus({ preventScroll: true });
+  }
+  for (const box of boxes)
+    box.addEventListener('change', () => {
+      const learned = course.groups[box.dataset.group!].filter((id) => engine.state.it[id]);
+      const own = picks();
+      const others = own.filter((id) => !learned.includes(id));
+      pickOnly(learned.every((id) => own.includes(id)) ? others : [...others, ...learned]);
+    });
+  $('pick-all').addEventListener('click', () => pickOnly(engine.met()));
+  $('pick-none').addEventListener('click', () => pickOnly([]));
+
   addEventListener('keydown', (e) => {
     const on = e.target as HTMLElement;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     // only for somebody who is at the question, not further down the page. Safari gives a button that was clicked no focus
-    const { top, bottom } = $('low').getBoundingClientRect();
+    const { top, bottom } = $(practice.classList.contains('resting') ? 'actions' : 'low').getBoundingClientRect();
     if (!practice.contains(on) && !(on === document.body && bottom > 0 && top < innerHeight)) return;
     const key = view === 'question' && kind === 'name' ? course.keyOf(e) : null;
     if (key != null) {
@@ -991,13 +1115,14 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   reset.addEventListener('click', () => askReset(sure.hidden !== false));
   sure.addEventListener('click', () => {
     engine.erase();
-    title = '';
+    way = 'learn';
     paused = false;
     hush();
     askReset(false);
     reset.focus();
     keep();
     onPause();
+    fields();
     paint();
     home();
   });
@@ -1030,14 +1155,12 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     paint();
     say(inWords(restored) ? `Restored ${inWords(restored)} from the backup.` : 'Everything in that backup is already here, or older than what is here.');
     paused = false;
-    title = '';
     home();
   });
 
   // a page left open overnight moves on to the new day
   const checkDay = () => {
     if (engine.world.day() !== engine.today && ['done', 'start'].includes(view)) {
-      title = '';
       paused = false;
       home();
       paint();
@@ -1072,8 +1195,9 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     if (erased) {
       hush();
       engine.lesson = null;
-      title = '';
+      way = 'learn';
       paused = false;
+      fields();
     }
     const outOfDate = view === 'intro' ? known : ['question', 'self', 'right', 'miss'].includes(view) ? !known : view === 'start' || view === 'done' || erased;
     if (outOfDate) home();
@@ -1085,11 +1209,11 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     onChange(); // the other tab may be closed before it saves
   });
 
-  let width = 0; // of #practice: the necks' own boxes won't do, because one of them is put away between rounds
+  let width = 0; // of #tool: the necks' own boxes won't do, because one of them is put away between rounds
   new ResizeObserver(() => {
-    if (practice.clientWidth === width) return;
+    if (tool.clientWidth === width) return;
     const first = !width;
-    width = practice.clientWidth;
+    width = tool.clientWidth;
     if (first) return; // already drawn at this width
     showMap();
     fitAsk();
@@ -1097,7 +1221,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
     show(board);
     fitAgain();
     giveFocus();
-  }).observe(practice);
+  }).observe(tool);
   let height = innerHeight;
   addEventListener('resize', () => {
     // a phone browser's bars sliding in and out don't count

@@ -25,7 +25,7 @@ export const PLANKS: readonly Plank[] = [
   { name: 'Lower than the root', root: [2, HOME], strings: [0, 2], lower: true, crosses: false },
   { name: 'Lower, from B to G: one fret back', root: [4, HOME], strings: [2, 4], lower: true, crosses: true },
 ];
-const shapesOn = ({ lower, crosses }: Plank): Shape[] => [...SHAPES.values()].filter((shape) => shape.lower === lower && shape.crosses === crosses);
+export const shapesOn = ({ lower, crosses }: Plank): Shape[] => [...SHAPES.values()].filter((shape) => shape.lower === lower && shape.crosses === crosses);
 const spotOf = ({ over, frets }: Shape, [string, fret]: Spot): Spot => [string + over, fret + frets];
 /** The shape from the plank's root to a spot, if there is one. */
 export const shapeOn = (plank: Plank, [string, fret]: Spot): Shape | undefined =>
@@ -34,9 +34,9 @@ export const shapeOn = (plank: Plank, [string, fret]: Spot): Shape | undefined =
     return s === string && f === fret;
   });
 
-/** Its root and its shapes, marked by how well they are known. */
-export const marksOn = (plank: Plank, known: Known): Mark[] => [
-  { ...rootMark(plank.root), spoken: 'The root' },
+/** Its root and its shapes, marked by how well they are known. To pick from them, the root is no button. */
+export const marksOn = (plank: Plank, known: Known, still = false): Mark[] => [
+  { ...rootMark(plank.root), spoken: 'The root', still },
   ...shapesOn(plank).map((shape): Mark => {
     const { kind, how } = known(shape.id);
     const { string, fret, label } = noteMark(shape.semis, spotOf(shape, plank.root));
