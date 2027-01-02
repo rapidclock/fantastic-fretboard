@@ -88,7 +88,7 @@ const families: [Family, string][] = [['major', 'Major'], ['minor', 'Minor'], ['
     .side p b { color: var(--ink); }
 
     /* ---- the song ---- */
-    .sheet { display: grid; grid-template-columns: var(--side) repeat(4, minmax(0, 1fr)); grid-template-rows: 64px 130px; background: var(--raised); }
+    .sheet { display: grid; grid-template-columns: var(--side) repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(64px, auto) 130px; background: var(--raised); }
     .sheet.is-small { grid-template-columns: var(--side) repeat(8, minmax(0, 1fr)); }
     .sheet:first-child { border-radius: 14px 14px 0 0; }
     .sheet + .sheet { border-top: 2px solid var(--line); }
@@ -180,7 +180,7 @@ const families: [Family, string][] = [['major', 'Major'], ['minor', 'Minor'], ['
     .card[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--accent-line); }
     .card[aria-pressed='true'] .says { color: var(--ink); }
     .card.is-out b { color: var(--soft); }
-    .dots { display: flex; flex: none; gap: 3px; }
+    .dots { display: flex; flex-wrap: wrap; flex: 0 1 auto; gap: 3px; max-width: 100%; }
     .dots u { display: grid; place-items: center; width: 25px; height: 25px; border: 1.5px solid light-dark(var(--accent-edge), var(--accent)); border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 750 13px / 1 var(--text); text-decoration: none; }
     .dots u.is-out { border-color: var(--line); background: none; color: var(--soft); }
     .columns.has-many { .card { flex-wrap: wrap; } .says { flex: 1 1 100px; } .dots { flex: 1 0 100%; } }
@@ -246,7 +246,8 @@ const families: [Family, string][] = [['major', 'Major'], ['minor', 'Minor'], ['
       .is-small .place.is-tune { padding: 0 1px; } .is-small .notes { justify-content: center; width: 100%; gap: 2px; } .is-small .note { width: 26px; height: 26px; font-size: 12.5px; }
       .is-small .notes.has-many { gap: 1px; } .is-small .notes.has-many .note { width: 24px; height: 24px; font-size: 11.5px; }
       .card { flex-wrap: wrap; align-content: center; gap: 5px 8px; } .card b { flex: 1 0 auto; } .card .says { flex: 1 0 100%; order: 3; }
-      .columns.has-many .dots { flex: none; }
+      .columns.has-many .dots { flex: 0 1 auto; }
+      .place.is-tune { padding: 2px 8px 2px 14px; } .notes { gap: 4px 5px; }
     }
     @media (max-width: 1080px) {
       --side: 0px; --card: 94px;
@@ -257,7 +258,9 @@ const families: [Family, string][] = [['major', 'Major'], ['minor', 'Minor'], ['
       .row { grid-template-columns: minmax(0, 1fr); gap: 10px; } .options { padding: 0 14px; } .options .side { padding: 0; }
       .options > section:not([hidden]) ~ section::before { left: 0; }
       .ways h3 span { display: block; min-height: 2.4em; margin: 3px 0 0; }
-      .side p { margin-top: 3px; }
+      .side p { margin-top: 3px; max-width: none; }
+      /* as high as its longest words, so that nothing below moves when they change */
+      #where-says { display: grid; } #where-says > span { grid-area: 1 / 1; } #where-says::after { content: attr(data-room); grid-area: 1 / 1; visibility: hidden; }
       .top { flex-wrap: wrap; } .home { order: 3; flex-basis: 100%; padding: 0; }
       .doing { margin-left: auto; }
       .card .says { font-size: 13px; }
@@ -269,6 +272,7 @@ const families: [Family, string][] = [['major', 'Major'], ['minor', 'Minor'], ['
       .way { padding-inline: 0; } .way em { font-size: 11.5px; letter-spacing: -0.01em; }
     }
     @media (max-width: 700px) {
+      .home { font-size: min(var(--t-3), 4.6vw); white-space: nowrap; }
       .doing { flex: 1 0 100%; flex-wrap: wrap; gap: 8px; } .doing .btn { min-width: 0; padding-inline: 14px; } #play { min-width: 92px; margin-left: auto; }
       .sheet, .sheet.is-small { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(54px, auto) 118px; }
       .chord, .is-small .chord { gap: 5px; padding: 6px 2px; } .chord .box, .is-small .chord .box { width: 74px; }

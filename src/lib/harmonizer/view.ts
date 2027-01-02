@@ -69,8 +69,9 @@ export function sheetHtml({ places, open }: Song, playing: number, isPhone: bool
 export function columnsHtml(columns: readonly Column[], isShown: (o: Option, at: number, c: Column) => boolean, chosen: Chord | null, tune: readonly PitchClass[], nameOf: NameOf): string {
   const held = (o: Option) => {
     if (!tune.length) return '';
-    const dots = tune.map((p) => `<u${o.held.includes(p) ? '' : ' class="is-out"'}>${nameOf(p)}</u>`).join('');
-    return `<i class="dots" aria-hidden="true">${dots}</i><span class="sr-only">${o.held.length ? `Holds ${listed(o.held.map((p) => spoken(nameOf(p))))}.` : 'Holds none of your notes.'}</span>`;
+    // G♯ in E, although the tune may have it as A♭ so far
+    const dots = tune.map((p) => `<u${o.held.includes(p) ? '' : ' class="is-out"'}>${nameOf(p, o.chord)}</u>`).join('');
+    return `<i class="dots" aria-hidden="true">${dots}</i><span class="sr-only">${o.held.length ? `Holds ${listed(o.held.map((p) => spoken(nameOf(p, o.chord))))}.` : 'Holds none of your notes.'}</span>`;
   };
   const card = (o: Option, k: number, i: number) => {
     const name = symbolOf(o.chord);

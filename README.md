@@ -87,7 +87,7 @@ To try the signed-in pages without the real Firebase, run `npm run emulators` an
 | `src/lib/harmony/keys.ts`, `palette.ts`, `why.ts` | A key and its relatives, every chord that it offers, and the reason each one fits, worked out from the notes |
 | `src/lib/harmony/suggest.ts`, `songs.ts`, `guess-key.ts` | What goes with some chords and what can replace one, how many songs use a chord, and the likely keys of some chords |
 | `src/lib/circle/` | The Circle of Fifths. It shows a chord with `src/components/ChordPanel.astro` and `src/lib/chord-panel.ts` |
-| `src/lib/harmonizer/` | The Harmonizer page: `homes.ts` finds where home could be, `options.ts` where a song can go and why, `patterns.ts` which well-known progression that would complete, and `ways.ts` the shapes. `address.ts` has the chords in an address, which Jam Mode reads too |
+| `src/lib/harmonizer/` | The Harmonizer page: `homes.ts` finds where home could be, `names.ts` how the song writes each chord, `options.ts` where it can go and why, `patterns.ts` which well-known progression that would complete, and `ways.ts` the shapes. `address.ts` has the chords in an address, which Jam Mode reads too |
 | `src/data/song-chords.ts` | The kinds of chord in each of 915 songs, made by `scripts/build-song-chords.py` |
 | `src/data/progression-decades.ts` | The decades in which a progression was unusually common, made by `scripts/build-progression-decades.py` |
 | `src/data/progressions.ts` | Every progression and song on the Chord Progressions page. The links between progressions are worked out from it |

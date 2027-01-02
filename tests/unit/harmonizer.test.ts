@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { PROGRESSIONS } from '../../src/data/progressions';
 import { chordsFromHash, chordsHash, MOST_CHORDS } from '../../src/lib/harmonizer/address';
 import { homesOf } from '../../src/lib/harmonizer/homes';
+import { namesIn } from '../../src/lib/harmonizer/names';
 import { completes } from '../../src/lib/harmonizer/patterns';
 import { chordsIn, EMPTY, pitchesOf, sameChords, songFrom, songOf, written, type Song, type Spot } from '../../src/lib/harmonizer/song';
 import { canPlay, farFrom, startingWay, waysOf } from '../../src/lib/harmonizer/ways';
 import { chord, CHORD_TYPES, chordOn, over, symbolOf, type Chord } from '../../src/lib/harmony/chords';
-import type { Key } from '../../src/lib/harmony/keys';
+import { keyNotes, type Key } from '../../src/lib/harmony/keys';
 import { pitchOf } from '../../src/lib/harmony/notes';
 import type { Frets } from '../../src/lib/harmony/shapes';
+import { jamOf, tilesOf } from '../../src/lib/jam/jam';
 
 /** "Dm7" or "C/E" as a chord. */
 const c = (symbol: string): Chord => {
@@ -18,6 +21,7 @@ const c = (symbol: string): Chord => {
 const all = (text: string): Chord[] => text.split(' ').filter(Boolean).map(c);
 const names = (keys: readonly Key[]) => keys.map((k) => k.tonic + (k.mode === 'minor' ? 'm' : '')).join(' ');
 const symbols = (song: Song | null) => song && chordsIn(song.places).map(symbolOf).join(' ');
+const homes = (chords: readonly Chord[]): Key[] => homesOf(chords.map((chord) => ({ chord, tune: [] })));
 const fretsOf = (song: Song) => song.places.map((p) => p.way?.shape.frets.map((f) => f ?? 'x').join('.'));
 
 describe('where home could be', () => {
@@ -27,19 +31,36 @@ describe('where home could be', () => {
     ['C Gm F', 'F Dm C'],
     ['C F G7', 'C'],
     ['G D Em C', 'G'],
-    ['Am F C G', 'Am'],
+    ['Am F C G', 'Am C'],
+    ['Am G F E', 'Am'],
     ['Em', 'Em'],
     ['Am E7 Am', 'Am'],
     ['A7 D7 E7', 'A'],
     ['Dm7 G7 Cmaj7', 'C'],
-  ])('%s: %s', (chords, homes) => expect(names(homesOf(all(chords).map((chord) => ({ chord, tune: [] }))))).toBe(homes));
+    // a flat 7 on the home chord or on the 4
+    ['C C7 F C G C', 'C'],
+    ['C C7 F Fm C', 'C F Fm'],
+    ['C E7 Am C7 F G C', 'C Am'],
+    ['G C7 G D', 'G'],
+    // a raised 6 or 7 in the home chord of a minor key
+    ['Am Am(maj7) Am7 Am6', 'Am'],
+    ['Am6', 'Am'],
+    ['Am7 D9 Am7 D9', 'G Em Am'],
+  ])('%s: %s', (chords, wanted) => expect(names(homes(all(chords)))).toBe(wanted));
+  it('names the home of every progression on the Chord Progressions page', () => {
+    for (const p of PROGRESSIONS) {
+      const jam = jamOf(p);
+      const key: Key = { tonic: jam.mode === 'minor' ? 'A' : 'C', mode: jam.mode };
+      const chords = tilesOf(key, jam).flatMap((t) => t.chord ?? []);
+      expect(names(homes(chords)).split(' '), p.id).toContain(names([key]));
+    }
+  });
   it('is the same for the same chords in another key', () => {
     for (const song of ['C Gm', 'C Gm F', 'Am F C G', 'A7 D7 E7', 'F♯m D A E'])
       for (let by = 1; by < 12; by++) {
         const moved = all(song).map((one) => chordOn((pitchOf(one.root) + by) % 12, one.type));
         const away = (k: Key, up: number) => `${(pitchOf(k.tonic) - up + 12) % 12} ${k.mode}`;
-        const of = (chords: Chord[]) => homesOf(chords.map((chord) => ({ chord, tune: [] })));
-        expect(of(moved).map((k) => away(k, by)), `${song} up ${by}`).toEqual(of(all(song)).map((k) => away(k, 0)));
+        expect(homes(moved).map((k) => away(k, by)), `${song} up ${by}`).toEqual(homes(all(song)).map((k) => away(k, 0)));
       }
   });
   it('takes the tune into account, and says nothing if there is too little', () => {
@@ -48,6 +69,27 @@ describe('where home could be', () => {
     expect(over('', 0, 9)).toBe('');
     expect(over('C Gm', 10)).not.toBe('C');
     expect(names(homesOf([{ chord: null, tune: [0, 2, 4, 5, 7, 9, 11] }]))).toBe('C Dm Am'); // D minor with a raised 6
+  });
+});
+
+describe('the names of chords', () => {
+  const inSong = (text: string) => namesIn(homes(all(text))[0], all(text)).map((one) => symbolOf(one!)).join(' ');
+  it('stay as they came where two keys would do', () => {
+    for (const text of ['E♭m', 'D♯m', 'Ddim7', 'Gdim7', 'Fm7♭5', 'Fm7♭5 B♭7 E♭m', 'D♭7', 'G♭ D♭7', 'F♯ C♯7', 'D♭ A♭7', 'C♯m G♯7']) expect(inSong(text), text).toBe(text);
+  });
+  it('follow the chord that they pull to', () => {
+    expect(['F G♭7 Bm', 'C D♭7 F♯m', 'Am A♭7 C♯m', 'G7 G♭7 B7', 'C D♭dim7 Dm'].map(inSong)).toEqual(['F F♯7 Bm', 'C C♯7 F♯m', 'Am G♯7 C♯m', 'G7 F♯7 B7', 'C C♯dim7 Dm']);
+  });
+  it('are easy to read', () => {
+    for (const type of CHORD_TYPES)
+      for (let p = 0; p < 12; p++) {
+        const one = chordOn(p, type);
+        for (const with_ of ['C', 'F♯m', 'E♭', 'G♯m', 'C♯m']) {
+          const song = [c(with_), one];
+          const [key] = homes(song);
+          for (const { root } of namesIn(key, song) as Chord[]) if (/𝄪|♭♭|[EB]♯|[CF]♭/u.test(root)) expect(keyNotes(key), `${with_} ${symbolOf(one)}`).toContain(root);
+        }
+      }
   });
 });
 

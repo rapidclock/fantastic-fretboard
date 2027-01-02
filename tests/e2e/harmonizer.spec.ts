@@ -31,6 +31,11 @@ const kind = (page: Page, id: string) => page.locator(`#kinds [data-kind="${id}"
 const bass = (page: Page, pitch: number) => page.locator(`#basses [data-bass="${pitch}"]`);
 const chosen = (page: Page, id: string) => page.evaluate((q) => [...document.querySelectorAll(`#${q} [aria-pressed="true"] > [aria-hidden]`)].map((e) => e.textContent).join(' '), id);
 const spot = (page: Page, string: number, fret: number) => page.locator(`.nk-press[data-s="${string}"][data-f="${fret}"]`);
+/** Another size, once the page has settled in it. */
+const resize = async (page: Page, width: number, height = 900) => {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+};
 /** MIDI numbers of a shape, from the low string up. */
 const shape = (frets: string) => [...frets].flatMap((f, s) => (f === 'x' ? [] : [[40, 45, 50, 55, 59, 64][s] + Number(f)]));
 const C = shape('x32010');
@@ -76,8 +81,8 @@ test('two chords get options, and a press puts one in and plays only that', asyn
   expect(await text(page, 'where-says')).toBe('Press another to swap F, or + to go on.');
   expect(await text(page, 'ways-title')).toBe('Ways to play F');
   await expect(page).toHaveURL(/#chords=C-maj\.G-m\.F-maj$/);
-  // another one takes its place, and Undo brings it back
-  await card(page, 'Dm').click();
+  // another one takes its place, and one Undo brings it back, however often it was pressed
+  for (let i = 0; i < 3; i++) await card(page, 'Dm').click();
   await expectSong(page, 'C Gm [Dm] +');
   await button(page, 'Undo').click();
   await expectSong(page, 'C Gm [F] +');
@@ -235,6 +240,27 @@ test('opens what an address asks for, and the song of last time waits behind Und
   await expectSong(page, 'D [G] +');
 });
 
+test('a reload and the way back bring the tune along', async ({ page }) => {
+  await open(page, '#chords=A-m.E-7');
+  await page.locator('[data-id="chord-0"]').click();
+  for (const fret of [4, 5]) await spot(page, 5, fret).click();
+  await expectSong(page, '[Am:G♯ A] E7 +'); // not A♭, where home is Am
+  await page.reload();
+  await inside(page).waitFor();
+  await expectSong(page, '[Am:G♯ A] E7 +');
+  // also when another song was written since
+  await page.goto('theory/circle-of-fifths/');
+  await page.goto(`${PATH}#key=D-major`);
+  await expectSong(page, 'D [?]');
+  await card(page, 'G').click();
+  await expectSong(page, 'D [G] +');
+  await page.goBack();
+  await page.goBack();
+  await expectSong(page, '[Am:G♯ A] E7 +');
+  await button(page, 'Undo').click();
+  await expectSong(page, 'D [G] +');
+});
+
 test('Jam takes the chords to Jam Mode, as they are', async ({ page }) => {
   await open(page);
   const jam = page.getByRole('link', { name: 'Jam with a band', exact: true });
@@ -276,24 +302,32 @@ test('works from the keyboard, and the focus stays where it can go on', async ({
   expect(await at()).toBe('undo');
 });
 
-test('what is pressed stays under the pointer, ten times in a row', async ({ page }) => {
+test('what is pressed stays under the pointer, ten times in a row', async ({ page, isMobile }) => {
   await open(page, '#chords=C-maj.G-m.F-maj');
   await page.locator('.next').click();
-  await spot(page, 5, 5).click();
+  for (const fret of [5, 8]) await spot(page, 5, fret).click();
   await card(page, 'B♭').click();
   const at = () => page.evaluate(() => [...document.querySelectorAll('.card, .keys button, #more, #neck-off, #play, #undo, #clear, .nk-press, .chord')].map((e) => {
     const { x, y, width, height } = e.getBoundingClientRect();
-    return [x, y + scrollY, width, height].map(Math.round).join();
+    return [x, y + scrollY, width, height];
   }));
-  const before = await at();
   const all = await page.locator('.card').count();
-  for (let i = 0; i < 6; i++) {
-    await page.locator('.card').nth((i * 3 + 1) % all).click();
-    expect(await at()).toEqual(before);
-  }
-  for (const id of ['m7', 'maj9', '7s9', 'dim7']) {
-    await kind(page, id).click();
-    expect(await at(), id).toEqual(before);
+  for (const width of isMobile ? [320, 360, 412] : [768, 1024, 1170]) {
+    await resize(page, width);
+    const before = await at();
+    const expectStill = async (what: string) => {
+      const now = await at();
+      expect(now.length, what).toBe(before.length);
+      expect(now.filter((box, i) => box.some((n, k) => Math.abs(n - before[i][k]) > 0.5)), `${what} at ${width}`).toEqual([]);
+    };
+    for (let i = 0; i < 6; i++) {
+      await page.locator('.card').nth((i * 3 + 1) % all).click();
+      await expectStill(`card ${i}`);
+    }
+    for (const id of ['m7', 'maj7s11', '7s5s9', 'dim7']) {
+      await kind(page, id).click();
+      await expectStill(id);
+    }
   }
 });
 
@@ -312,14 +346,17 @@ for (const colorScheme of ['light', 'dark'] as const)
     for (const fret of [5, 6, 8]) await spot(page, 5, fret).click();
     await expect(page.locator('.is-open .note')).toHaveCount(3);
     await check('a song');
-    for (const [width, height] of [[320, 256], [320, 640], [480, 500], [667, 375], [820, 1180], [1024, 768], [1170, 800], [1440, 900], [2560, 1300]]) {
-      await page.setViewportSize({ width, height });
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const fits = async (width: number, height?: number) => {
+      await resize(page, width, height);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0);
       // every name and every sentence stays inside what can be pressed
-      expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.chord b, .card b, .says, .keys > *, .way, .note')].flatMap((el) => {
+      expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.chord b, .card b, .says, .dots, .keys > *, .way, .note')].flatMap((el) => {
         const [one, box] = [el, el.closest('.place, .card, .row')!].map((e) => e.getBoundingClientRect());
         return one.width && (one.left < box.left - 1 || one.right > box.right + 1 || one.top < box.top - 1 || one.bottom > box.bottom + 1 || (el.matches('.keys > *') && el.scrollWidth > el.clientWidth)) ? [`${el.className} ${el.textContent}`] : [];
-      })), `at ${width}x${height}`).toEqual([]);
-    }
+      })), `at ${width}`).toEqual([]);
+    };
+    for (const [width, height] of [[320, 256], [320, 640], [480, 500], [667, 375], [820, 1180], [1024, 768], [1170, 800], [1440, 900], [2560, 1300]]) await fits(width, height);
+    for (const fret of [1, 3, 5, 6, 8]) await spot(page, 4, fret).click();
+    await expect(page.locator('.is-open .note')).toHaveCount(8);
+    for (const width of [320, 360, 412, 768, 1081, 1100, 1170, 1280]) await fits(width);
   });

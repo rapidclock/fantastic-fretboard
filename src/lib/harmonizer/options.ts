@@ -3,14 +3,14 @@
  * surprises. A few words say how it ties in with the chords around it. Chords that hold the notes of the tune come first.
  * All of it is music theory. Nothing here counts songs.
  */
-import { chord, chordOn, symbolOf, type Chord } from '../harmony/chords';
+import { chordOn, symbolOf, type Chord } from '../harmony/chords';
 import { chordAt, keyName, keyNotes, parallelOf, type Key } from '../harmony/keys';
-import { noteAt, pitchOf } from '../harmony/notes';
+import { pitchOf } from '../harmony/notes';
 import { entriesIn, entryChord } from '../harmony/palette';
 import { kindOf } from '../harmony/songs';
-import { spelledIn } from '../harmony/suggest';
 import { targetOf } from '../harmony/why';
 import { isBlues } from './homes';
+import { nameIn } from './names';
 import { completes } from './patterns';
 
 export interface Option {
@@ -52,9 +52,12 @@ const same = (a: Chord, b: Chord | null) => !!b && !up(a, b) && a.type.id === b.
 /** A dominant 7, or a major chord that could have one. A major 7 takes the pull away. */
 const canPull = (c: Chord) => kindOf(c) === 'dominant' || (kindOf(c) === 'major' && !c.type.formula.includes('7'));
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
-const sharing = (a: Chord, b: Chord): number => {
-  const has = new Set(b.notes.map(pitchOf));
-  return a.notes.filter((n) => has.has(pitchOf(n))).length;
+/** What sounds in a chord, its bass included. */
+const soundsOf = (c: Chord) => new Set([...c.notes, ...(c.bass ? [c.bass.note] : [])].map(pitchOf));
+/** How many notes of `c` sound in the chord next to it. */
+const sharing = (c: Chord, next: Chord): number => {
+  const has = soundsOf(next);
+  return c.notes.filter((n) => has.has(pitchOf(n))).length;
 };
 const notes = (n: number) => `${NUMBERS[n]} ${n > 1 ? 'notes' : 'note'}`;
 
@@ -152,7 +155,7 @@ export function optionsFor(spot: Spot): Column[] {
   }
 
   /* home */
-  const hasFlat7 = (k: Key) => others.some((c) => c.notes.some((n) => pitchOf(n) === (pitchOf(k.tonic) + 10) % 12));
+  const hasFlat7 = (k: Key) => others.some((c) => soundsOf(c).has((pitchOf(k.tonic) + 10) % 12));
   const atHome = !!before && isClear && alike(before, home(key));
   const color = (k: Key) => (k.mode === 'minor' ? 'Dark.' : hasFlat7(k) ? 'Bluesy.' : 'Bright.');
   /** Why this one could be home: what leads to it, or that the song started there. */
@@ -181,7 +184,7 @@ export function optionsFor(spot: Spot): Column[] {
   };
   const toward: Draft[] = [];
   const aim = (c: Chord, to: Chord, rank: number) => toward.push({ chord: c, says: (c.type.id === 'maj' && pattern(c)) || pulls(to), rank });
-  if (after && rests(after)) aim(spelledIn(key, chord(noteAt(after.root, '5'), '7')), after, 0);
+  if (after && rests(after)) aim(chordOn((pitchOf(after.root) + 7) % 12, '7'), after, 0);
   if (isClear) aim(chordAt(key, '5', blues ? '7' : 'maj'), home(key), 1);
   else homes.forEach((k, i) => aim(chordAt(k, '5', '7'), home(k), 1 + i));
   const leads = entriesIn(key.mode, 'leads').filter((e) => e.type === '7');
@@ -193,7 +196,7 @@ export function optionsFor(spot: Spot): Column[] {
   if (isClear && !blues) aim(chordAt(key, '5', '7'), home(key), 20);
   if (after && rests(after)) {
     // C, C♯dim7, Dm: the bass climbs by half steps
-    const c = spelledIn(key, chordOn((pitchOf(after.root) + 11) % 12, 'dim7'));
+    const c = chordOn((pitchOf(after.root) + 11) % 12, 'dim7');
     const climbs = !!before && up(before, c) === 1;
     toward.push({ chord: c, says: climbs ? `Climbs by half steps to your ${symbolOf(after)}.` : `Pulls up to your ${symbolOf(after)}.`, rank: climbs ? 2 : 15 });
   }
@@ -224,7 +227,7 @@ export function optionsFor(spot: Spot): Column[] {
     strange.push({ chord: c, says: `A half step above ${homeName}.${on && on.rank < 3 ? ` ${on.says}` : ''}`, rank: 30 });
   }
   if (after && rests(after)) {
-    const c = spelledIn(key, chordOn((pitchOf(after.root) + 1) % 12, '7'));
+    const c = chordOn((pitchOf(after.root) + 1) % 12, '7');
     strange.push({ chord: c, says: `Falls a half step to your ${symbolOf(after)}.`, rank: 5 });
   }
   const odd = put(strange.filter(({ chord: c }) => c.notes.some((n) => !own.has(pitchOf(n)))));
@@ -246,7 +249,7 @@ export function optionsFor(spot: Spot): Column[] {
     drafts
       .map((d) => ({ ...d, held: tune.filter((p) => d.chord.notes.some((n) => pitchOf(n) === p)) }))
       .sort((a, b) => b.held.length - a.held.length || Number(/^(Completes|Continues|Starts)/.test(b.says)) - Number(/^(Completes|Continues|Starts)/.test(a.says)) || a.rank - b.rank)
-      .map(({ chord: c, says, held, isFar }) => ({ chord: c, says, held, isFar: !!isFar && !held.length }))
+      .map(({ chord: c, says, held, isFar }) => ({ chord: nameIn(key, c, after), says, held, isFar: !!isFar && !held.length }))
       .sort((a, b) => Number(a.isFar) - Number(b.isFar));
   const names: [string, string][] = isStart
     ? [['At home', 'it feels settled'], ['On the move', 'it feels open'], ['With tension', 'it wants an answer'], ['With a surprise', 'an unexpected note']]
@@ -260,17 +263,17 @@ const COLORS: [title: string, feels: string, kinds: string[]][] = [
   ['Bright', 'major chords', ['maj']],
   ['Dark', 'minor chords', ['m']],
   ['Tense', 'they want an answer', ['7', 'dim']],
-  ['Soft', 'with a note added', ['maj7', 'm7', 'add9', 'sus4', 'sus2']],
+  ['Soft', 'maj7, m7, add9 and sus', ['maj7', 'm7', 'add9', 'sus4', 'sus2']],
 ];
 const MOST = 6;
 /** Every chord that holds the notes, by how it sounds. Those made of the tune's own scale come first, once there is enough of it. */
-export function holding(tune: readonly number[], homes: readonly Key[], name: (pitch: number) => string): Column[] {
+export function holding(tune: readonly number[], homes: readonly Key[]): Column[] {
   const scales = homes.map((k) => new Set(keyNotes(k).map(pitchOf)));
   return COLORS.map(([title, feels, kinds]) => {
     const found = kinds.flatMap((id, k) =>
       Array.from({ length: 12 }, (_, p) => {
         const plain = chordOn(p, id);
-        const c = homes.length ? spelledIn(homes[0], plain) : plain;
+        const c = homes.length ? nameIn(homes[0], plain) : plain;
         const held = tune.filter((t) => c.notes.some((n) => pitchOf(n) === t));
         const places = held.map((t) => c.notes.findIndex((n) => pitchOf(n) === t));
         const fits = !scales.length || scales.some((s) => c.notes.every((n) => s.has(pitchOf(n))));
@@ -282,7 +285,7 @@ export function holding(tune: readonly number[], homes: readonly Key[], name: (p
       .sort((a, b) => b.held.length - a.held.length || Number(b.fits) - Number(a.fits) || a.rank - b.rank)
       .slice(0, MOST)
       .map(({ chord: c, held, places }) => {
-        const roles = held.map((t, i) => `${name(t)} ${i ? '' : 'is '}its ${c.type.formula[places[i]] === '1' ? 'root' : c.type.formula[places[i]]}`);
+        const roles = places.map((at, i) => `${c.notes[at]} ${i ? '' : 'is '}its ${c.type.formula[at] === '1' ? 'root' : c.type.formula[at]}`);
         return { chord: c, held, isFar: false, says: held.length > 3 ? `Holds ${NUMBERS[held.length]} of them.` : `${roles.length > 1 ? `${roles.slice(0, -1).join(', ')}, ${roles[roles.length - 1]}` : roles[0]}.` };
       });
     return { title, feels, options };

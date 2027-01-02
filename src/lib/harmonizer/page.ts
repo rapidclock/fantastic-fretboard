@@ -6,14 +6,15 @@ import { preloadAll } from '../audio';
 import { $, forBoth } from '../chord-lookup/parts';
 import { chordOn, over, spokenChord, symbolOf, type Chord } from '../harmony/chords';
 import { chordAt, keyFromHash, keyName, keyNotes, type Key } from '../harmony/keys';
-import { pitchOf, type NoteName } from '../harmony/notes';
-import { spelledIn } from '../harmony/suggest';
+import { noteAt, pitchOf, type NoteName } from '../harmony/notes';
+import { isOdd } from '../harmony/suggest';
 import { noteMarks, type Mark } from '../neck';
 import { mountNeck, type NeckContent } from '../neck-view';
 import { pitchClassAt, type PitchClass } from '../theory';
 import { to } from '../url';
 import { chordsFromHash, chordsHash, MOST_CHORDS } from './address';
 import { homesOf } from './homes';
+import { nameIn, namesIn } from './names';
 import { holding, optionsFor, type Column } from './options';
 import { chordsIn, EMPTY, isEmpty, MOST_NOTES, pitchesOf, sameChords, songFrom, songOf, written, type Place, type Song } from './song';
 import { hear, hush, pluck } from './sound';
@@ -64,28 +65,26 @@ function start(kept: Preferences): void {
   const shapeOf = (i: number) => places[i]?.way?.shape.frets ?? null;
   const pieces = (all: readonly Place[], without = -1) => all.map((p, i) => ({ chord: i === without ? null : (p.way?.chord ?? null), tune: pitchesOf(p) }));
   const withPlace = (p: Partial<Place>): Place[] => places.map((old, i) => (i === open ? { ...old, ...p } : old));
+  /** The notes of the keys, and then the 7 and 6 that a minor key can raise: G♯ and not A♭ where home is Am. */
+  const ownNotes = (): NoteName[] => [...homes.flatMap(keyNotes), ...homes.filter((k) => k.mode === 'minor').flatMap((k) => ['7', '6'].map((d) => noteAt(k.tonic, d)).filter((n) => !isOdd(n)))];
   /** The name that the song would write: B♭ and not A♯ where home is F. */
-  const nameOf = (pitch: PitchClass, c: Chord | null = null): NoteName => [...(c?.notes ?? []), ...homes.flatMap(keyNotes)].find((n) => pitchOf(n) === pitch) ?? NAMES[pitch];
-  const named = (pitch: PitchClass, type: string): Chord => (homes.length ? spelledIn(homes[0], chordOn(pitch, type)) : chordOn(pitch, type));
+  const nameOf = (pitch: PitchClass, c: Chord | null = null): NoteName => [...(c?.notes ?? []), ...ownNotes()].find((n) => pitchOf(n) === pitch) ?? NAMES[pitch];
+  const named = (pitch: PitchClass, type: string): Chord => (homes.length ? nameIn(homes[0], chordOn(pitch, type), chordOf(open + 1)) : chordOn(pitch, type));
 
   /** Shows a song. Places without anything go away, except for the one that is open. */
   function show(next: Song, isOther = true) {
     homes = homesOf(pieces(next.places));
     const stays = next.places.map((p, i) => i === next.open || !isEmpty(p));
     open = stays.slice(0, next.open).filter(Boolean).length;
-    // every chord under the name that the song would write
-    places = next.places.filter((_, i) => stays[i]).map((p) => {
-      if (!p.way || !homes.length) return p;
-      const { bass } = p.way.chord;
-      const chord = spelledIn(homes[0], plain(p.way.chord));
-      return { ...p, way: { ...p.way, chord: bass ? over(chord, pitchOf(bass.note)) : chord } };
-    });
+    const left = next.places.filter((_, i) => stays[i]);
+    const names = homes.length ? namesIn(homes[0], left.map((p) => p.way?.chord ?? null)) : [];
+    places = left.map((p, i) => (p.way && names[i] ? { ...p, way: { ...p.way, chord: names[i] } } : p));
     const here = chordOf(open);
     if (isOther) opened = here;
     if (here) root = pitchOf(here.root);
     render();
   }
-  const address = () => keepInAddress(() => (chordsIn(places).length ? chordsHash({ chords: chordsIn(places) }) : location.pathname + location.search));
+  const address = () => keepInAddress(() => (chordsIn(places).length ? chordsHash({ chords: chordsIn(places) }) : location.pathname + location.search), () => ({ ...history.state, song: written({ places, open }) }));
   /** Shows a song and keeps it for the next visit. `isOther` if it has another place open than before. */
   function go(next: Song, isOther = true) {
     show(next, isOther);
@@ -94,7 +93,8 @@ function start(kept: Preferences): void {
   }
   /** Changes the song in a way that can be undone. */
   function change(next: readonly Place[], at = open, isOther = false) {
-    past.push({ places, open });
+    // the same again is nothing to take back
+    if (written({ places: next, open: at }) !== written({ places, open })) past.push({ places, open });
     go({ places: next, open: at }, isOther);
   }
 
@@ -105,7 +105,7 @@ function start(kept: Preferences): void {
     const keys = homesOf(pieces(places, open));
     const chords = (from: number, to: number) => places.slice(from, to).flatMap((p) => (p.way ? [plain(p.way.chord)] : []));
     const others = [...chords(0, open), ...chords(open + 1, places.length)];
-    if (!others.length) return tune.length ? holding(tune, keys, (p) => nameOf(p)) : [];
+    if (!others.length) return tune.length ? holding(tune, keys) : [];
     const gap = places.findIndex((p) => !p.way);
     const lead = gap < 0 || gap >= open ? chords(0, open) : [];
     return optionsFor({ before: chordOf(open - 1), after: chordOf(open + 1), others, lead, isStart: !open, homes: keys, tune });
@@ -144,10 +144,11 @@ function start(kept: Preferences): void {
     const mine = listed(tune.map((p) => nameOf(p)));
     const [x, y, z] = [open - 1, open, open + 1].map((i) => chordOf(i)).map((c) => c && symbolOf(c));
     $('where-title').textContent = isFirst ? `Which chord holds your ${mine}?` : x && z ? `Between ${x} and ${z}, where do you want to go?` : x ? `After ${x}, where do you want to go?` : open ? 'Where do you want to go?' : `${z ? `Before ${z}, where` : 'Where'} do you want to start?`;
-    $('where-says').innerHTML = [
-      !tune.length || isFirst ? '' : tune.length > 3 ? 'Chords that hold more of your notes come first.' : `Chords that hold your ${mine} come first.`,
-      !y ? 'Press one to hear it.' : open < places.length - 1 || places.length >= MOST_CHORDS ? `Press another to swap ${y}.` : `Press another to swap ${y}, or <b>+</b> to go on.`,
-    ].filter(Boolean).join(' ');
+    const order = !tune.length || isFirst ? '' : tune.length > 3 ? 'Chords that hold more of your notes come first. ' : `Chords that hold your ${mine} come first. `;
+    const canGoOn = open === places.length - 1 && places.length < MOST_CHORDS;
+    const swap = (name: string) => `${order}Press another to swap ${name}${canGoOn ? ', or <b>+</b> to go on' : ''}.`;
+    $('where-says').innerHTML = `<span>${y ? swap(y) : `${order}Press one to hear it.`}</span>`;
+    $('where-says').dataset.room = swap('C♯maj7♯11').replace(/<.+?>/g, '');
     const isShown = (o: Column['options'][number], at: number, { options }: Column) => showsAll || at < options.filter((one) => !one.isFar).slice(0, 3).length || sameChord(o.chord, opened);
     const more = $('more');
     more.hidden = !showsAll && columns.every((c) => c.options.every((o, i) => isShown(o, i, c)));
@@ -360,22 +361,26 @@ function start(kept: Preferences): void {
 
   /* Where it starts: with what the address asks for, or else as it was last time. Nothing is kept before someone changes something */
 
+  const isSame = (a: Song, b: Song) => sameChords(chordsIn(a.places), chordsIn(b.places));
   const keepForUndo = (song: Song) => void (song.places.every(isEmpty) || past.push(song));
+  /** What was here before a reload, or before someone left and came back. An address has only the chords, and this has the tune and the shapes too. */
+  const wasHere = () => songFrom(String(history.state?.song ?? ''));
   /** An address with a key or chords that don't exist gives way to what the page shows. */
   const unread = () => void (/^#(key|chords)=/.test(location.hash) && address());
   const saved = songFrom(kept.get(LAST, '')) ?? songOf([]);
   const asked = songIn(location.hash);
-  const isSaved = !asked || sameChords(chordsIn(asked.places), chordsIn(saved.places));
-  if (!isSaved) keepForUndo(saved);
-  show(isSaved ? saved : asked);
+  const first = [wasHere(), saved].find((song) => song && (!asked || isSame(asked, song))) ?? asked!;
+  if (written(first) !== written(saved)) keepForUndo(saved);
+  show(first);
   if (!asked) unread();
   addEventListener('hashchange', () => {
     const next = songIn(location.hash);
     if (!next) return unread();
-    if (sameChords(chordsIn(next.places), chordsIn(places))) return;
+    if (isSame(next, { places, open })) return;
+    const before = wasHere();
     stop();
     keepForUndo({ places, open });
-    show(next);
+    show(before && isSame(next, before) ? before : next);
   });
   void preloadAll();
 }

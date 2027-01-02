@@ -1,24 +1,26 @@
 /** Reads what the Harmonizer says about each chord and checks it against the notes, without the code that wrote it. */
 import { expect, it } from 'vitest';
 import { homesOf } from '../../src/lib/harmonizer/homes';
+import { namesIn } from '../../src/lib/harmonizer/names';
 import { holding, optionsFor } from '../../src/lib/harmonizer/options';
-import { CHORD_TYPES, chordOn, symbolOf, type Chord } from '../../src/lib/harmony/chords';
+import { CHORD_TYPES, chordOn, over, symbolOf, type Chord } from '../../src/lib/harmony/chords';
 import type { Key } from '../../src/lib/harmony/keys';
-import { spelledIn } from '../../src/lib/harmony/suggest';
 
 const LETTER: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const SIGN: Record<string, number> = { '♭♭': -2, '♭': -1, '': 0, '♯': 1, '𝄪': 2 };
 const N = '[A-G](?:♭♭|♭|♯|𝄪)?';
 const at = (n: string) => (LETTER[n[0]] + SIGN[n.slice(1)] + 12) % 12;
 const FORM: Record<string, number> = { '1': 0, '2': 2, '♭2': 1, '♭3': 3, '3': 4, '4': 5, '♯4': 6, '♭5': 6, '5': 7, '♯5': 8, '6': 9, '♭♭7': 9, '♭7': 10, '7': 11, '♭9': 1, '9': 2, '♯9': 3, '11': 5, '♯11': 6, '13': 9 };
-interface P { root: number; notes: Set<number>; symbol: string }
+/** `notes` is all that sounds, and `own` leaves out the bass after the slash. */
+interface P { root: number; notes: Set<number>; own: Set<number>; symbol: string }
 function parse(symbol: string): P {
-  const m = new RegExp(`^(${N})(.*)$`).exec(symbol)!;
+  const m = new RegExp(`^(${N})(.*?)(?:/(${N}))?$`).exec(symbol)!;
   const t = CHORD_TYPES.find((k) => k.symbol === m[2]);
   if (!t) throw new Error(`no kind: ${symbol}`);
-  return { symbol, root: at(m[1]), notes: new Set(t.formula.map((d) => (at(m[1]) + FORM[d]) % 12)) };
+  const own = t.formula.map((d) => (at(m[1]) + FORM[d]) % 12);
+  return { symbol, root: at(m[1]), notes: new Set([...own, ...(m[3] ? [at(m[3])] : [])]), own: new Set(own) };
 }
-const has = (p: P, s: number) => p.notes.has((p.root + s) % 12);
+const has = (p: P, s: number) => p.own.has((p.root + s) % 12);
 const up = (a: number, b: number) => (b - a + 12) % 12;
 const common = (a: P, b: P) => [...a.notes].filter((n) => b.notes.has(n)).length;
 const isMajor = (p: P) => has(p, 4) && !has(p, 8), isMinor = (p: P) => has(p, 3) && !has(p, 4) && !(has(p, 6) && !has(p, 7)), isDim = (p: P) => has(p, 3) && has(p, 6) && !has(p, 7);
@@ -27,6 +29,8 @@ const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10];
 const scaleOf = (k: Key, mode = k.mode) => new Set((mode === 'major' ? MAJOR : MINOR).map((s) => (at(k.tonic) + s) % 12));
 const inside = (p: P, s: Set<number>) => [...p.notes].every((n) => s.has(n));
 const COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+/** F♯7 pulls to B, and G♭7 is the wrong name for it. Only a root like E♯ gets its easier name: F7 before A♯m. */
+const isNamedFor = (from: string, to: string) => ('CDEFGAB'.indexOf(to[0]) - 'CDEFGAB'.indexOf(from[0]) + 7) % 7 === 3 || /^([AEB]♯|F♭)/.test(to);
 /** C and C7 are the same chord here: the same root, and the same third. */
 const like = (a: P, b: P) => a.root === b.root && (has(a, 4) ? has(b, 4) : has(a, 3) && has(b, 3) && isDim(a) === isDim(b));
 
@@ -64,7 +68,7 @@ function check(line: string, x: P | null, y: P, z: P | null, others: P[], homes:
     ['same root', new RegExp(`^The same root as (your )?${C}$`), ([, your, s]) => (your ? isZ(s) && z!.root === y.root : isX(s) && x!.root === y.root)],
     ['your turned', new RegExp(`^Your ${C} turned (dark|bright)$`), ([, s, w]) => isZ(s) && z!.root === y.root && (w === 'dark' ? has(z!, 4) && has(y, 3) && !has(y, 4) : has(z!, 3) && has(y, 4))],
     ['turned', new RegExp(`^${C} turned (dark|bright)$`), ([, s, w]) => { const p = parse(s); return (isX(s) || inside(p, scaleOf(home))) && p.root === y.root && (w === 'dark' ? has(p, 4) && has(y, 3) && !has(y, 4) : has(p, 3) && !has(p, 4) && has(y, 4)); }],
-    ['pulls to your', new RegExp(`^Pulls to your ${C}$`), ([, s]) => isZ(s) && five(y, z!)],
+    ['pulls to your', new RegExp(`^Pulls to your ${C}$`), ([, s]) => isZ(s) && five(y, z!) && isNamedFor(y.symbol, s)],
     ['pulls up to your', new RegExp(`^Pulls up to your ${C}$`), ([, s]) => isZ(s) && isDim(y) && up(y.root, z!.root) === 1],
     ['climbs', new RegExp(`^Climbs by half steps to your ${C}$`), ([, s]) => isZ(s) && isDim(y) && up(y.root, z!.root) === 1 && up(x!.root, y.root) === 1],
     ['falls half', new RegExp(`^Falls a half step to your ${C}$`), ([, s]) => isZ(s) && isSeven(y) && up(y.root, z!.root) === 11],
@@ -91,7 +95,7 @@ function check(line: string, x: P | null, y: P, z: P | null, others: P[], homes:
 
 function read(made: Chord[], open: number, tune: number[]) {
   const homes = homesOf(made.map((c, i) => ({ chord: i === open ? null : c, tune: i === open ? tune : [] })));
-  const places = made.map((c, i) => (i === open ? null : spelledIn(homes[0], c)));
+  const places = namesIn(homes[0], made.map((c, i) => (i === open ? null : c)));
   const others = places.filter((c): c is Chord => !!c);
   const line = `${places.map((c) => (c ? symbolOf(c) : '?')).join(' ')} in ${homes.map((h) => h.tonic + (h.mode === 'minor' ? 'm' : '')).join('/')} with ${tune}`;
   const columns = optionsFor({ before: places[open - 1] ?? null, after: places[open + 1] ?? null, others, lead: places.slice(0, open) as Chord[], isStart: !open, homes, tune });
@@ -143,6 +147,9 @@ it('says nothing about a chord that its notes don’t bear out', () => {
           read([first, second, second], 1, tune); // in the middle
           read([first, first, second], 0, tune); // at the start
           read([first, second, third, fourth, fourth], n % 8 ? 4 : 3, tune);
+          // over another bass note, in the chord or not
+          const [under, next] = [over(first, (p + 4 + (n % 5)) % 12), over(second, (q + 2 + (n % 7)) % 12)];
+          read([under, second, next], n % 3, tune);
         }
     }
   expect([...problems]).toEqual([]);
@@ -155,7 +162,7 @@ it('says which part of a chord each note of the tune is', () => {
   for (let t = 1; t < 4096; t += 7) {
     const tune = NAMES.flatMap((_, i) => (t & (1 << i) ? [i] : []));
     if (tune.length > 6) continue;
-    for (const { options, title } of holding(tune, homesOf([{ chord: null, tune }]), (p) => NAMES[p]))
+    for (const { options, title } of holding(tune, homesOf([{ chord: null, tune }])))
       for (const { chord, held, says } of options) {
         const y = parse(symbolOf(chord));
         const isKind = { Bright: isMajor(y), Dark: isMinor(y), Tense: isSeven(y) || isDim(y), Soft: y.notes.size > 2 }[title];

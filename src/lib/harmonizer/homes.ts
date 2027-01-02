@@ -5,18 +5,23 @@
  * it there. The first chord is often home.
  */
 import type { Chord } from '../harmony/chords';
-import { keyNotes, keysOn, parallelOf, type Key, type Mode } from '../harmony/keys';
+import { keyNotes, keysOn, parallelOf, relativeOf, type Key, type Mode } from '../harmony/keys';
 import { pitchOf } from '../harmony/notes';
 import { kindOf } from '../harmony/songs';
 import { readIn } from '../harmony/why';
+import { keyLike } from './names';
 
 const IN_KEY = 1;
 const ITS_DOMINANT = 1;
+/** The home chord and the one on the 4 stay what they are with a flat 7. */
+const BLUESY = 0;
 const EXPLAINED = -0.5;
 const STRANGE = -2;
 const STARTS_HOME = 1.5;
 const ENDS_HOME = 0.5;
 const COMES_HOME = 0.5;
+/** A minor start is less sure of being home where the relative major has both its home chord and its dominant, as in vi–IV–I–V. */
+const RELATIVE = 0.5;
 /** Two chords say little: either one could be home. */
 const SECOND = 0.5;
 const STRAY_NOTE = -0.5;
@@ -31,16 +36,21 @@ const isMadeOf = (notes: readonly string[], c: Chord, more: readonly number[] = 
   const has = new Set([...notes.map(pitchOf), ...more]);
   return c.notes.every((n) => has.has(pitchOf(n)));
 };
-/** Made of the key's own notes. In a minor key the dominant and the chord on the raised 7 are too. */
+/** The 6 and the 7 of a minor key, both raised. */
+const raised = (key: Key) => [9, 11].map((up) => (pitchOf(key.tonic) + up) % 12);
+/** Made of the key's own notes. A minor key can raise its 7 in the dominant and the chord below home, and its 6 as well in the home chord. */
 function fits(key: Key, c: Chord): boolean {
-  if (isMadeOf(keyNotes(key), c)) return true;
-  return key.mode === 'minor' && [7, 11].includes(above(key, c)) && isMadeOf(keyNotes(key), c, [(pitchOf(key.tonic) + 11) % 12]);
+  const at = above(key, c);
+  const more = key.mode === 'major' ? [] : !at ? raised(key) : at === 7 || at === 11 ? raised(key).slice(1) : [];
+  return isMadeOf(keyNotes(key), c, more);
 }
-/** From the scale with the same home note, or on its way to one of the key's chords. */
+/** On the home note or the 4 of a major key, with a flat 7. */
+const isBluesy = (key: Key, c: Chord): boolean => key.mode === 'major' && kindOf(c) === 'dominant' && [0, 5].includes(above(key, c));
+/** From the scale with the same home note, another chord that keys often borrow, or on its way to one of the key's chords. */
 function isExplained(key: Key, c: Chord): boolean {
   if (isMadeOf(keyNotes(parallelOf(key)), c)) return true;
   const { entry } = readIn(key, c);
-  return entry?.group === 'leads' || (entry?.group === 'further' && entry.target === '1');
+  return entry?.group === 'leads' || entry?.group === 'borrowed' || (entry?.group === 'further' && entry.target === '1');
 }
 /** On the home note, and nothing about it speaks against being home. */
 const isHome = (key: Key, c: Chord): boolean => above(key, c) === 0 && [null, key.mode, ...(key.mode === 'major' ? ['dominant'] : [])].includes(kindOf(c));
@@ -55,22 +65,27 @@ function scored(chords: readonly Chord[]): { key: Key; score: number }[] {
   const different = chords.filter((c, i) => chords.findIndex((o) => pitchOf(o.root) === pitchOf(c.root) && o.type.id === c.type.id) === i);
   const first = chords[0];
   const last = chords[chords.length - 1];
+  /** C7 right after C is that chord with one more note, and doesn't have to lead to F. */
+  const isPassing = (c: Chord) => chords.some((o, i) => o === c && i > 0 && pitchOf(chords[i - 1].root) === pitchOf(c.root) && kindOf(chords[i - 1]) === 'major');
   return (
     MODES.flatMap((mode) =>
       // up from the first chord, so that the same chords in another key keep their order when two keys fit as well
       Array.from({ length: 12 }, (_, up) => {
         const key = keysOn((pitchOf(first.root) + up) % 12, mode)[0];
         const blues = isBlues(key, chords);
+        const has = (up: number) => chords.some((c) => above(key, c) === up && (kindOf(c) === 'major' || (up === 7 && kindOf(c) === 'dominant')));
         let score = 0;
         for (const c of different) {
-          const isDominant = kindOf(c) === 'dominant';
-          if (blues && isDominant && [0, 5].includes(above(key, c))) score += IN_KEY;
-          else if (fits(key, c)) score += IN_KEY + (isDominant && above(key, c) === 7 ? ITS_DOMINANT : 0);
+          if (isBluesy(key, c)) score += blues ? IN_KEY : BLUESY;
+          else if (fits(key, c)) score += IN_KEY + (kindOf(c) === 'dominant' && above(key, c) === 7 && !isPassing(c) ? ITS_DOMINANT : 0);
           else score += isExplained(key, c) ? EXPLAINED : STRANGE;
         }
         if (isHome(key, first)) score += STARTS_HOME;
         if (chords.length > 2 && isHome(key, last)) score += ENDS_HOME;
-        if (chords.some((c, i) => above(key, c) === 7 && ['major', 'dominant'].includes(kindOf(c) ?? '') && chords[i + 1] && isHome(key, chords[i + 1]))) score += COMES_HOME;
+        // a dominant 7 at the end leads back to the start
+        const after = (i: number) => chords[i + 1] ?? (chords.length > 2 && kindOf(last) === 'dominant' ? first : null);
+        if (chords.some((c, i) => above(key, c) === 7 && ['major', 'dominant'].includes(kindOf(c) ?? '') && after(i) && isHome(key, after(i)!))) score += COMES_HOME;
+        if (chords.length > 2 && key.mode === 'major' && isHome(relativeOf(key), first) && (has(0) || has(7))) score += RELATIVE;
         return { key, score, isFirst: isHome(key, first) };
       }),
     )
@@ -78,11 +93,8 @@ function scored(chords: readonly Chord[]): { key: Key; score: number }[] {
       .sort((a, b) => b.score - a.score || Number(b.isFirst) - Number(a.isFirst))
   );
 }
-/** How many of the chords the key can hold: all of them in a blues. */
-function held(key: Key, chords: readonly Chord[]): number {
-  const blues = isBlues(key, chords);
-  return chords.filter((c) => fits(key, c) || (blues && kindOf(c) === 'dominant' && [0, 5].includes(above(key, c)))).length;
-}
+/** How many of the chords the key can hold. */
+const held = (key: Key, chords: readonly Chord[]): number => chords.filter((c) => fits(key, c) || isBluesy(key, c)).length;
 
 /** A piece of the song: a chord, or none yet, and the notes of the tune over it. */
 export interface Piece {
@@ -91,10 +103,8 @@ export interface Piece {
 }
 /** Notes of the tune that a key doesn't have. A minor key can raise its 6 and 7. */
 function strays(key: Key, tune: readonly number[]): number {
-  const own = new Set(keyNotes(key).map(pitchOf));
-  const home = pitchOf(key.tonic);
-  if (key.mode === 'minor') own.add((home + 9) % 12).add((home + 11) % 12);
-  return tune.filter((p) => !own.has(p)).length;
+  const own = [...keyNotes(key).map(pitchOf), ...(key.mode === 'minor' ? raised(key) : [])];
+  return tune.filter((p) => !own.includes(p)).length;
 }
 
 /** The keys whose home chord the song could come to rest on, best first. Only one where that is clear, and none where the song says too little. */
@@ -110,9 +120,10 @@ export function homesOf(pieces: readonly Piece[]): Key[] {
   const all = scored(chords)
     .map(({ key, score }) => ({ key, score: score + strays(key, tune) * STRAY_NOTE + (second && isHome(key, second) ? SECOND : 0), held: held(key, chords) }))
     .sort((a, b) => b.score - a.score);
-  return all
-    .filter((k) => k.score >= all[0].score - CLOSE)
-    .slice(0, MOST)
-    .sort((a, b) => b.held - a.held || b.score - a.score)
-    .map((k) => k.key);
+  const close = all.filter((k) => k.score >= all[0].score - CLOSE);
+  // the last place is for the chord that the song ends on, if that could be home
+  const end = close.slice(MOST).find(({ key }) => isHome(key, chords[chords.length - 1]));
+  return [...close.slice(0, end ? MOST - 1 : MOST), ...(end ? [end] : [])]
+    .sort((a, b) => b.score - a.score || b.held - a.held)
+    .map((k) => keyLike(k.key, chords));
 }
