@@ -4,8 +4,10 @@ import { openLocked } from './pretend';
 /** The part of each page that stays at the bottom of a phone's screen, and what brings it up. */
 const BOTTOMS: [path: string, bottom: string, prepare?: (page: Page) => Promise<void>][] = [
   ['tools/metronome/', '.go-bar .btn'],
+  ['tools/jam-mode/', '.bar :is(.btn, .modes, .round)'],
   ['tools/fretboard-trainer/', '#actions .btn'],
   ['tools/fretboard-trainer/#rest', '#actions .btn', (page) => page.getByRole('button', { name: 'Stop', exact: true }).click()],
+  ['tools/ear-training/', '#actions .btn'],
   ['tools/guitar-fretboard/', '#say'],
   ['tools/interval-map/', '#map-says .btn', (page) => page.locator('#map-neck .nk-mark').first().click()],
   ['theory/harmonizer/', '.side :is(button, a)'],

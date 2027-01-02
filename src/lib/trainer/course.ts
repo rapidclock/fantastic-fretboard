@@ -127,7 +127,7 @@ export function compare(wanted: number, { midi, sure, alone }: Heard): 'right' |
 export const listOf = (names: readonly string[]): string =>
   names.length > 1 ? `${names.slice(0, -1).join(names.some((name) => name.includes(',')) ? '; ' : ', ')} and ${names.at(-1)}` : names.join();
 /** "an octave too low", for the right note in the wrong octave. */
-export function octavesOff(wanted: number, { midi }: Heard): string {
+export function octavesOff(wanted: number, { midi }: Pick<Heard, 'midi'>): string {
   const above = wanted - midi;
   const octaves = ['', 'an octave', 'two octaves', 'three octaves'][Math.abs(above) / 12];
   return octaves && `${octaves} too ${above > 0 ? 'low' : 'high'}`;

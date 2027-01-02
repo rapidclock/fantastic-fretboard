@@ -8,6 +8,7 @@
  * are learned by the same rules, with a memory of their own. What is called a
  * spot here is then one of their shapes, see shapes.ts.
  */
+import { freshEar, type EarProgress } from '../ear/saved';
 import { isNatural, OPEN_STRINGS, pitchClassAt } from '../theory';
 
 export type SpotId = string;
@@ -63,11 +64,12 @@ export interface Progress {
   /** Extra new spots asked for today. */
   x: { d: string; n: number } | null;
 }
-/** Everything that is saved: the notes, and in `iv` the intervals. */
+/** Everything that is saved: the notes, in `iv` the intervals, and in `ear` what Ear Training has, which is a page of its own. */
 export interface Saved extends Progress {
   v: 1;
   set: Settings;
   iv: Progress;
+  ear: EarProgress;
 }
 
 export const LOCKED = 4;
@@ -104,6 +106,7 @@ export const freshState = (): Saved => ({
   set: { per: 4, snd: 'acoustic', hand: 'r', mode: 'mix', u: 0 },
   x: null,
   iv: { rs: 0, it: {}, set: { per: 2, mode: 'mix', u: 0 }, x: null },
+  ear: freshEar(),
 });
 
 export interface World {

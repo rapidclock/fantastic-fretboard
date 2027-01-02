@@ -286,6 +286,25 @@ test('plays the chords one after another, and stops', async ({ page }) => {
   await expect(button(page, 'Play')).toBeVisible();
 });
 
+test('Jam opens the chords with a band, in the key that is on show', async ({ page }) => {
+  await open(page, '#chords=D-m7.G-7.C-maj7');
+  const jam = page.getByRole('link', { name: 'Jam with a band' });
+  const [play, link] = await Promise.all([button(page, 'Play'), jam].map(async (e) => (await e.boundingBox())!));
+  expect(link.x, 'right of Play').toBeGreaterThan(play.x + play.width);
+  expect(Math.abs(link.y - play.y)).toBeLessThan(1);
+  const numerals = page.locator('#chart .cell em');
+  await jam.click();
+  await expect(page).toHaveURL(/\/tools\/jam-mode\/$/);
+  await expect(page.locator('#chart .cell b')).toHaveText(['Dm7', 'G7', 'Cmaj7']);
+  await expect(numerals, 'in the key that it guesses').toHaveText(['ii7', 'V7', 'Imaj7']);
+  await page.goBack();
+  await expect.poll(() => mine(page)).toBe('Dm7 G7 Cmaj7');
+  await page.locator('#likely').getByRole('radio', { name: 'G major' }).click({ force: true });
+  await jam.click();
+  await expect(numerals, 'or that was picked').toHaveText(['v7', 'I7', 'IVmaj7']);
+  await expect(page.locator('#save'), 'they are not saved yet').toHaveText('Save');
+});
+
 test('works from the keyboard', async ({ page, isMobile }) => {
   test.skip(isMobile);
   await open(page, '#key=C-major');

@@ -50,6 +50,8 @@ export function pitchOf(samples: Float32Array, sampleRate: number): { hz: number
 
 export interface Listener {
   stop(): void;
+  /** Another note may ring on from now on. Only for one that was started with a root. */
+  over(root: number): void;
 }
 
 export interface Heard {
@@ -92,7 +94,7 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
   }
   const all = new Float32Array(size * every);
   const buffer = new Float32Array(size);
-  const start = () => (root ? new IntervalFollower(root) : new NoteFollower());
+  const start = (): NoteFollower | IntervalFollower => (root ? new IntervalFollower(root) : new NoteFollower());
   let follower = start();
   const timer = setInterval(() => {
     if (isSounding()) {
@@ -109,6 +111,10 @@ export async function listen(context: AudioContext, onNote: (note: Heard) => boo
       clearInterval(timer);
       source.disconnect();
       for (const track of stream.getTracks()) track.stop();
+    },
+    over(next) {
+      root = next;
+      follower = start();
     },
   };
 }

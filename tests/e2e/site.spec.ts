@@ -232,7 +232,7 @@ test('keeps every tool in the Tools menu', async ({ page }) => {
     await page.goto('tools/guitar-fretboard/');
     await expect(links).toHaveCount(0);
     await button.click();
-    await expect(links).toHaveText(['Guitar Fretboard', 'Interval Map, needs sign-in', 'Chord Lookup, needs sign-in', 'Fretboard Trainer, needs sign-in', 'Strobe Tuner, needs sign-in', 'Metronome, needs sign-in', 'All tools']);
+    await expect(links).toHaveText(['Guitar Fretboard', 'Interval Map, needs sign-in', 'Chord Lookup, needs sign-in', 'Fretboard Trainer, needs sign-in', 'Ear Training, needs sign-in', 'Jam Mode, needs sign-in', 'Strobe Tuner, needs sign-in', 'Metronome, needs sign-in', 'All tools']);
     await expect(links.first()).toHaveAttribute('aria-current', 'page');
     for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
   }

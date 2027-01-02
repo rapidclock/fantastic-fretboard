@@ -15,6 +15,7 @@ import { shapesFor } from '../harmony/shapes';
 import { spelledIn, usualOn } from '../harmony/suggest';
 import { readIn } from '../harmony/why';
 import { mark, watchTiles } from '../tiles';
+import { to } from '../url';
 import { drawLists, type Offer } from './chords-view';
 import { drawPalette, tell } from './key-view';
 import { chordsHash, keptHash, MOST_CHORDS, stateOf, type State } from './state';
@@ -182,6 +183,8 @@ function start(kept: Preferences): void {
     }
     paintAdd();
     if (!has) return;
+    // in the key that is on show, also when it was only guessed
+    $<HTMLAnchorElement>('jam').href = to('/tools/jam-mode/') + chordsHash({ chords: shown, key: now });
 
     const c = shown[at];
     /** The chord that a button gives: another kind can have another name for the root, C♯m next to D♭. */

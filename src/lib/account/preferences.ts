@@ -18,6 +18,8 @@ const SAVE_AFTER = 1500;
 const LONGEST = 4000;
 /** The database takes 10,000 characters: about 180 favorite shapes. */
 const MOST = 9000;
+/** So much of it stays free for small choices that someone hasn't made yet. */
+const LATER = 1000;
 
 export function readChoices(text: string | null): Choices {
   const choices: Choices = {};
@@ -39,12 +41,26 @@ export function mergeChoices(a: Choices, b: Choices): Choices {
   for (const [key, entry] of Object.entries(b)) if (!merged[key] || entry[1] > merged[key][1]) merged[key] = entry;
   return merged;
 }
-/** If there are too many for the database: without the oldest marks of deleted rhythms, and then without the oldest favorite shapes. */
+/**
+ * What an account misses least if there is too much: first how a jam was written before it got another time signature,
+ * and the marks of rhythms, jams and favorite shapes that are gone. Then favorite shapes, then small choices, and last
+ * what someone saved.
+ */
+function rank([key, [value]]: [string, Choices[string]]): number {
+  const isSaved = /^(metronome|jam)\.saved/.test(key);
+  const isShape = key.startsWith('shape.');
+  return key === 'jam.written' || ((isSaved || isShape) && value === '') ? 3 : isShape ? 2 : isSaved ? 0 : 1;
+}
+/** If there are too many for the database: without those that are missed least, the oldest first. */
 export function fitting(choices: Choices, most = MOST): Choices {
-  const spare = ([key, [value]]: [string, Choices[string]]) => (key.startsWith('metronome.saved.') && value === '' ? 2 : Number(key.startsWith('shape.')));
-  const kept = Object.entries(choices).sort((a, b) => spare(a) - spare(b) || b[1][1] - a[1][1]);
+  const kept = Object.entries(choices).sort((a, b) => rank(a) - rank(b) || b[1][1] - a[1][1]);
   while (writeChoices(Object.fromEntries(kept)).length > most) kept.pop();
   return Object.fromEntries(kept);
+}
+/** Whether this can be saved, and nothing that anyone would miss has to make room for it. */
+export function hasRoom(choices: Choices, key: string, value: Choice): boolean {
+  const all = Object.entries({ ...choices, [key]: [value, Date.now()] as Choices[string] });
+  return writeChoices(Object.fromEntries(all.filter((one) => rank(one) < 3))).length <= MOST - LATER;
 }
 const isSame = (a: Choices, b: Choices): boolean => {
   const mark = (c: Choices) => JSON.stringify(Object.keys(c).sort().map((k) => [k, c[k][1]]));
@@ -120,6 +136,10 @@ export class Preferences {
   /** Every choice whose key begins like this, by the rest of its key. The newest first. */
   under(prefix: string): [rest: string, value: Choice][] {
     return Object.entries(this.choices).filter(([key]) => key.startsWith(prefix)).sort(([, [, a]], [, [, b]]) => b - a).map(([key, [value]]) => [key.slice(prefix.length), value]);
+  }
+
+  hasRoom(key: string, value: Choice): boolean {
+    return hasRoom(this.choices, key, value);
   }
 
   set(key: string, value: Choice): void {

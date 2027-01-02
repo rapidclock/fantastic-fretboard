@@ -142,7 +142,7 @@ const sounds = [
   .page .big .cell.is-on { color: var(--on-accent); }
   .page .big .cell.is-on::before { background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
   .page .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 12px; }
-  .page .tempo { flex: 0 1 226px; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: var(--t-s); }
+  .page .tempo { flex: 1 1 150px; min-width: 0; max-width: 226px; display: flex; align-items: center; gap: 12px; font-size: var(--t-s); }
   .page .tempo input { flex: 1; min-width: 60px; width: 60px; height: 44px; accent-color: var(--accent-line); }
   .page .tempo output { min-width: 4.6em; }
   .page .key { margin-left: auto; font-size: var(--t-s); white-space: nowrap; }
@@ -207,8 +207,6 @@ const sounds = [
   @media (min-width: 901px) and (max-width: 1240px) {
     .page .top { top: calc(var(--t-7) * -1.2 - 12px); flex-flow: column; align-items: stretch; }
     .page .keys { grid-template-columns: auto repeat(12, minmax(0, 1fr)); }
-  }
-  @media (min-width: 901px) and (max-width: 1200px) {
     .page .controls { gap: 6px 20px; }
     .page .key { margin-left: 0; width: 100%; }
   }
@@ -238,17 +236,22 @@ const sounds = [
     .page .sounds { grid-column: 1 / -1; display: grid; }
   }
   @media (max-width: 400px) { .page select { font-size: 1rem; padding-inline: 12px 32px; background-position: right 12px center; } }
-  @media (max-width: 359px) { .page .filters { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 560px) {
     .page .sounds span { padding-inline: 6px; }
     .page .list a { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-inline: 8px 0; }
     .page .shapes { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
     .page .shapes li { padding-inline: 2px; }
-    .page .controls { gap: 6px 14px; }
-    .page .controls .btn { min-width: 104px; }
-    .page .tempo { flex: 1; }
-    .page .key { margin-left: 0; width: 100%; }
+    .page .controls { gap: 4px 12px; }
+    .page .controls .go { min-width: 104px; }
+    .page .tempo { order: 1; flex-basis: 100%; max-width: none; } /* long enough for a finger */
     .page .part { font-size: 0.875rem; font-stretch: 80%; }
     .page .big .part { font-size: 1rem; font-stretch: 82%; }
+  }
+  @media (max-width: 359px) {
+    .page .filters { grid-template-columns: minmax(0, 1fr); }
+    .page .controls { column-gap: 8px; }
+    .page .controls .btn { padding-inline: 12px; }
+    .page .controls .go { min-width: 96px; }
+    .page .key { font-size: 0.8125rem; }
   }
 </style>

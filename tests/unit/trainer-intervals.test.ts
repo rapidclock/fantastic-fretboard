@@ -220,7 +220,7 @@ describe('two devices and backups', () => {
       [state({}, {}, { set: { ...freshState().set, u: 1 } }), false, false], [state({}, {}, {}, { set }), false, false],
     ];
     for (const [s, practiced, untouched] of cases) expect([isPracticed(s), isUntouched(s)]).toEqual([practiced, untouched]);
-    expect(countMet(state({ '0-0': spot(1), '0-5': spot(1) }, { '7/1': spot(1) }))).toEqual({ spots: 2, shapes: 1 });
+    expect(countMet(state({ '0-0': spot(1), '0-5': spot(1) }, { '7/1': spot(1) }))).toEqual({ spots: 2, shapes: 1, sounds: 0 });
     expect([inWords({ spots: 1, shapes: 0 }), inWords({ spots: 0, shapes: 1 }), inWords({ spots: 12, shapes: 5 })]).toEqual(['1 spot', '1 interval shape', '12 spots and 5 interval shapes']);
   });
 

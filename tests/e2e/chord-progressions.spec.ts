@@ -344,6 +344,23 @@ test('keeps the tempo', async ({ page }) => {
   await expect(page.getByRole('slider', { name: 'Tempo' })).toHaveValue('145');
 });
 
+test('Jam opens the progression with a band, in the key and at the tempo that are chosen here', async ({ page }) => {
+  await open(page, '#I-vi-IV-V');
+  const jam = page.getByRole('link', { name: 'Jam with a band' });
+  const [play, link] = await Promise.all([button(page, 'Play'), jam].map(async (e) => (await e.boundingBox())!));
+  expect(link.x, 'right of Play').toBeGreaterThan(play.x + play.width);
+  expect(Math.abs(link.y - play.y)).toBeLessThan(1);
+  await key(page, 'A sharp or B flat');
+  await page.getByRole('slider', { name: 'Tempo' }).fill('145');
+  await jam.click();
+  await expect(page).toHaveURL(/\/tools\/jam-mode\/$/);
+  await expect(page.locator('#chart .cell b')).toHaveText(['B♭', 'Gm', 'E♭', 'F']);
+  await expect(page.locator('#chart .cell em')).toHaveText(['I', 'vi', 'IV', 'V']);
+  await expect(page.locator('#bpm')).toHaveValue('145');
+  await page.goBack();
+  await expect(cells(page)).toHaveText(['B♭', 'Gm', 'E♭', 'F']);
+});
+
 test('on a computer, the keys stay in reach and the keyboard goes on from the row', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a phone shows one at a time');
   await open(page, '#12-bar');
