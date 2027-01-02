@@ -10,8 +10,9 @@ export type Voice = 'acoustic' | 'clean' | 'crunch' | 'off';
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
-/** The last thing before the speakers. */
+/** The last thing before the speakers, and how loud it lets everything out. */
 let exit: GainNode | null = null;
+let level = 1;
 const safari = typeof navigator !== 'undefined' && /^Apple/.test(navigator.vendor ?? '');
 const files = new Map<string, Promise<ArrayBuffer | null>>();
 const clips = new Map<string, Promise<AudioBuffer | null>>();
@@ -53,6 +54,7 @@ export function wakeAudio(): AudioContext | null {
       limiter.release.value = 0.01; // opens quickly this once, and from then on lets go slowly
       limiter.release.setValueAtTime(0.25, OPEN_AT - 0.01);
       exit = context.createGain();
+      exit.gain.value = level;
       master.connect(limiter).connect(exit);
       // Firefox doesn't run the limiter in silence, so it would stay shut: a hum a hundred thousand times softer than a note opens it
       const hum = context.createConstantSource();
@@ -77,6 +79,15 @@ export function wakeAudio(): AudioContext | null {
 /** Lets something else than notes be heard, past the limiter. Only after wakeAudio(). */
 export function joinSound(node: AudioNode): void {
   if (exit) node.connect(exit);
+}
+/** Lets something be heard together with the notes, through the same limiter. Only after wakeAudio(). */
+export function joinNotes(node: AudioNode): void {
+  if (master) node.connect(master);
+}
+/** How loud a page is. The limiter makes what goes through it louder by about 3 dB, which is too much for a whole band. */
+export function setLevel(loudness: number): void {
+  level = loudness;
+  if (exit) exit.gain.value = loudness;
 }
 /** For sound that goes on by itself: until this is called with false, nothing sleeps, not even while the page is hidden. */
 export function keepAwake(on: boolean): void {
@@ -173,6 +184,8 @@ function clip(string: number, fret: number): Promise<AudioBuffer | null> {
   return p;
 }
 
+/** The recording of a spot, for something that plays it by itself. Null if it can't be loaded. */
+export const recordingAt = (string: number, fret: number): Promise<AudioBuffer | null> => clip(string, fret);
 /** Fetch a clip early, for example when the pointer reaches its dot. Resolves to whether there is one. */
 export const preload = async (string: number, fret: number): Promise<boolean> => !!(await clip(string, fret));
 

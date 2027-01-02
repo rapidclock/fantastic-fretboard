@@ -13,7 +13,7 @@ import type { Numeral } from './roman';
 
 export type Position = 'low' | 'middle' | 'high';
 /** The fret where the first finger would rather be. */
-const AROUND: Record<Position, number> = { low: 1, middle: 5, high: 9 };
+export const AROUND: Record<Position, number> = { low: 1, middle: 5, high: 9 };
 
 export interface Voicing {
   numeral: Numeral;
@@ -22,8 +22,8 @@ export interface Voicing {
   shape: Shape;
 }
 
-/** Where the hand is: the lowest fret that is held down. */
-export const handAt = (shape: Shape): number => Math.min(...shape.frets.filter((fret): fret is number => !!fret));
+/** Where the hand is: the lowest fret that is held down, or 0 if all the strings are open. */
+export const handAt = ({ frets }: Shape): number => Math.min(...(frets.some(Boolean) ? frets.filter((fret): fret is number => !!fret) : [0]));
 /** The lowest note of a shape, in half steps. */
 export const bassOf = ({ frets }: Shape): number => {
   const low = frets.findIndex((fret) => fret != null);
@@ -31,7 +31,7 @@ export const bassOf = ({ frets }: Shape): number => {
 };
 
 /** How far a shape is from what everybody plays first. */
-const oddness = ({ id }: Shape) => (/:[EAD]1$/.test(id) ? 0 : id.endsWith(':open1') ? 0.1 : 6);
+export const oddness = ({ id }: Shape) => (/:[EAD]1$/.test(id) ? 0 : id.endsWith(':open1') ? 0.1 : 6);
 
 /** Every shape of a chord that has all of its notes and the right one in the bass, each with how unusual it is. */
 function shapesOf(c: Chord): { shape: Shape; odd: number }[] {
@@ -50,7 +50,7 @@ function dislike(shape: Shape, around: number, odd: number): number {
 }
 
 /** What a change costs: the next fret is within reach, and beyond that every fret counts. */
-const move = (a: number, b: number) => Math.max(0, Math.abs(a - b) - 1);
+export const move = (a: number, b: number) => Math.max(0, Math.abs(a - b) - 1);
 /** What it costs when a bass line goes on in another octave, instead of by the nearest step. Only the end of the lowest string is worth that. */
 const jump = (a: number, b: number) => 10 * Math.round(Math.abs(b - a) / 12);
 

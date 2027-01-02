@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitting, mergeChoices, readChoices, writeChoices, type Choice } from '../../src/lib/account/preferences';
+import { fitting, hasRoom, mergeChoices, readChoices, writeChoices, type Choice } from '../../src/lib/account/preferences';
 import { toText, usual } from '../../src/lib/metronome/pattern';
 import { SavedRhythms } from '../../src/lib/metronome/saved';
 
@@ -22,13 +22,38 @@ describe('preferences', () => {
     expect(kept['shape.maj.0/0']).toBeUndefined();
     expect(fitting(kept)).toEqual(kept);
   });
+  it('give up small choices before anything that someone saved, and favorite shapes before those', () => {
+    const at = 1_800_000_000_000;
+    const all = {
+      'jam.saved.a': ['G 4/4 80 rock 1 1.5 Evening', at], 'metronome.saved.Solo': ['x'.repeat(60), at + 1],
+      'map.dots': ['both', at + 2], 'shape.maj.0': ['maj:E1', at + 3], 'jam.written': ['x'.repeat(200), at + 4], 'jam.saved.b': ['', at + 5],
+    } as Parameters<typeof writeChoices>[0];
+    const without = (...keys: string[]) => Object.fromEntries(Object.entries(all).filter(([key]) => !keys.includes(key)));
+    const order = ['jam.written', 'jam.saved.b', 'shape.maj.0', 'map.dots', 'jam.saved.a'];
+    order.forEach((_, n) => {
+      const gone = order.slice(0, n + 1);
+      expect(Object.keys(fitting(all, writeChoices(without(...gone)).length)).sort(), gone.join()).toEqual(Object.keys(without(...gone)).sort());
+    });
+  });
+  it('have room for what someone saves as long as nothing else has to go', () => {
+    const at = 1_800_000_000_000;
+    const big = (length: number) => ({ 'jam.now': ['x'.repeat(length), at] }) as Parameters<typeof writeChoices>[0];
+    expect(hasRoom(big(7000), 'jam.saved.a', 'G 4/4 80 rock 1 1.5 Evening')).toBe(true);
+    expect(hasRoom(big(7950), 'jam.saved.a', 'G 4/4 80 rock 1 1.5 Evening')).toBe(false);
+    // in the place of a longer one
+    expect(hasRoom({ ...big(7000), 'jam.saved.a': ['x'.repeat(900), at] }, 'jam.saved.a', 'x'.repeat(800))).toBe(true);
+    // what nobody would miss makes room, but never a favorite shape
+    expect(hasRoom({ ...big(7000), 'jam.written': ['x'.repeat(900), at], 'jam.saved.b': ['', at], 'shape.m.3': ['', at] }, 'jam.saved.a', 'x'.repeat(900))).toBe(true);
+    expect(hasRoom({ ...big(7000), 'shape.maj': ['x'.repeat(900), at] }, 'jam.saved.a', 'x')).toBe(false);
+  });
   it('keep the newer choice of two devices', () => {
     expect(mergeChoices({ a: ['old', 1], b: ['here', 9] }, { a: ['new', 2], b: ['there', 8], c: [true, 3] })).toEqual({ a: ['new', 2], b: ['here', 9], c: [true, 3] });
   });
 });
 
 describe('saved rhythms', () => {
-  let now = 0;
+  // a time like the real ones, because they take room, too
+  let now = 1_800_000_000_000;
   /** What one device holds, as `Preferences` keeps it. */
   function device(from: Parameters<typeof writeChoices>[0] = {}) {
     let choices = { ...from };
@@ -36,6 +61,7 @@ describe('saved rhythms', () => {
       get: <T extends Choice>(key: string, otherwise: T) => (choices[key]?.[0] as T | undefined) ?? otherwise,
       set: (key, value) => void (choices = { ...choices, [key]: [value, ++now] }),
       under: (prefix) => Object.entries(choices).filter(([key]) => key.startsWith(prefix)).sort(([, [, a]], [, [, b]]) => b - a).map(([key, [value]]) => [key.slice(prefix.length), value]),
+      hasRoom: (key, value) => hasRoom(choices, key, value),
     });
     return {
       saved,

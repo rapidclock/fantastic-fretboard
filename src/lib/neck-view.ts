@@ -16,8 +16,8 @@ interface Settings {
   onPress(string: number, fret: number): void;
   /** The pointer or the focus reached a note. */
   onReach?(string: number, fret: number): void;
-  /** The neck was drawn again, so anything added to it has to be added again. */
-  onDraw?(): void;
+  /** The neck was drawn again with these options, so anything added to it has to be added again. */
+  onDraw?(options: NeckOptions): void;
   /** How long the neck is on a phone, where it stands upright. */
   tallLength?(): number;
 }
@@ -42,7 +42,7 @@ export function mountNeck(svg: SVGSVGElement, content: Shown, { onPress, onReach
     const home = spots.find((m) => `${m.dataset.s}-${m.dataset.f}` === focus) ?? spots.find((m) => m.dataset.s === '0') ?? spots[0];
     for (const m of spots) m.setAttribute('tabindex', m === home ? '0' : '-1');
     if (had) home?.focus({ preventScroll: true });
-    onDraw?.();
+    onDraw?.(options);
   }
   function moveFocus(el: SVGElement, go: boolean) {
     svg.querySelector('[tabindex="0"]')?.setAttribute('tabindex', '-1');

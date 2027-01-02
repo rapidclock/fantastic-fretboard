@@ -29,7 +29,7 @@ export const KEYS: { home: number; label: readonly string[]; spoken: string }[] 
 
 const DOUBLE = 9;
 /** Letters that need a second look: C♭ and E♯ cost more than F♯, and a double sign costs most. */
-const cost = (name: string): number =>
+export const cost = (name: string): number =>
   name.length === 1 ? 0 : name.length > 2 || /𝄫|𝄪/.test(name) ? DOUBLE : /^(C♭|F♭|E♯|B♯)$/.test(name) ? 2 : 1;
 
 const notesIn = (progression: Progression, home: string) =>
