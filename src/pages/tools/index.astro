@@ -6,6 +6,7 @@ import '../../styles/intervals.css';
 import { noteMarks, type Mark } from '../../lib/neck';
 import { tintAt, TWELVE } from '../../lib/harmony/intervals';
 import { midiAt } from '../../lib/theory';
+import { stillStairs } from '../../lib/ear/still';
 import { stillStrobe } from '../../lib/tuner/still';
 const tools = sections.find((s) => s.id === 'tools')!;
 const asked: Mark[] = [{ string: 2, fret: 3, kind: 'hit', label: '?' }];
@@ -21,12 +22,13 @@ const views = {
   'interval-map': { marks: map },
   'chord-lookup': { marks: shape },
   'fretboard-trainer': { marks: asked, litString: 2 },
+  'ear-training': stillStairs(),
   'strobe-tuner': stillStrobe(),
   // a bar of four, on one string
   metronome: { marks: [1, 2, 3, 4].map((beat): Mark => ({ string: 2, fret: beat, kind: beat === 1 ? 'hit' : 'tone', label: String(beat) })), litString: 2 },
 };
 ---
-<Base title="Tools | Fantastic Fretboard" description="A guitar neck you can hear, a map of every interval, every common chord, a trainer for notes and intervals, a strobe tuner and a metronome. Most are in limited release.">
+<Base title="Tools | Fantastic Fretboard" description="A guitar neck you can hear, a map of every interval, every common chord, a trainer for notes and intervals, ear training, a strobe tuner and a metronome. Most are in limited release.">
   <div class="wrap page">
     <PageList section={tools} {views} />
   </div>

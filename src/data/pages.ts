@@ -43,6 +43,12 @@ export const tools: readonly SitePage[] = [
     locked: true,
   },
   {
+    slug: 'ear-training',
+    name: 'Ear Training',
+    summary: 'Know intervals, chord types, progressions and scales when you hear them, and find the notes you hear on the neck. A few at a time, and each one comes back on later days.',
+    locked: true,
+  },
+  {
     slug: 'strobe-tuner',
     name: 'Strobe Tuner',
     summary: 'Play any note and the strobe shows how sharp or flat it is. Or pick a tuning, such as Drop D, and go string by string.',

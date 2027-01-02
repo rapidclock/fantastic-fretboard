@@ -1,0 +1,82 @@
+---
+import '../../styles/intervals.css';
+import '../../styles/ear.css';
+import LockedPage from '../../layouts/LockedPage.astro';
+import Speaker from '../../components/Speaker.astro';
+import { pageOf, tools } from '../../data/pages';
+import { SKILLS } from '../../lib/ear/items';
+import { PER_DAY } from '../../lib/ear/saved';
+---
+<LockedPage page={pageOf(tools, 'ear-training')} title="Ear Training: know intervals, chords and scales by their sound | Fantastic Fretboard" description="Ear training for guitar, with recorded guitar sound. Learn to hear intervals, chord types, progressions and scales, and to play back what you hear. In limited release.">
+  <div id="practice" class="wrap resting">
+    <div class="bar">
+      <h1 id="title" tabindex="-1">Ear Training</h1>
+      <fieldset id="skills" class="modes"><legend class="sr-only">Exercise</legend>
+        {SKILLS.map(({ id, name }, i) => <label><input type="radio" name="skill" value={id} checked={!i} /><span>{name}</span></label>)}
+      </fieldset>
+    </div>
+    <fieldset id="ways" class="modes"><legend class="sr-only">Learn or practice</legend>
+      <label><input type="radio" name="way" value="learn" checked /><span>Learn</span></label>
+      <label><input type="radio" name="way" value="practice" /><span>Practice</span></label>
+    </fieldset>
+    <div class="prompt">
+      <p id="stand" hidden><Speaker /><span></span></p>
+      <h2 id="ask" tabindex="-1" aria-live="polite"></h2>
+      <p id="sub" aria-live="polite"></p>
+      <div class="side">
+        <span id="ear-on" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.2" y="2" width="5.6" height="9.6" rx="2.8" fill="currentColor"/><path d="M4.4 9.2a5.6 5.6 0 0 0 11.2 0M10 14.8V18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Microphone on</span></span>
+        <button id="stop" class="btn" type="button" hidden>Stop</button>
+      </div>
+    </div>
+    <div class="heard">
+      <button id="again" class="btn" type="button"><Speaker /><span>Hear it again</span></button>
+      <ol id="strip" aria-hidden="true" hidden></ol>
+    </div>
+    <div id="board">
+      <div id="room"><div id="stage"></div></div>
+      <div id="keys" role="group" aria-label="Answers" hidden></div>
+      <div id="facts" hidden></div>
+    </div>
+    <div id="low">
+      <p id="tip" aria-live="polite"></p>
+      <div class="foot"><div id="actions"></div>
+        <div id="choices" hidden>
+          <fieldset class="choice"><legend class="sr-only">Questions</legend><span aria-hidden="true">Questions</span><div class="modes">
+            <label><input type="radio" name="amount" value="10" checked /><span>10</span></label>
+            <label><input type="radio" name="amount" value="20" /><span>20</span></label>
+            <label><input type="radio" name="amount" value="0" /><span>No limit</span></label>
+          </div></fieldset>
+          <fieldset id="rows" class="choice"><legend class="sr-only">Chords in a row</legend><span aria-hidden="true">Chords in a row</span><div class="modes">
+            <label><input type="radio" name="row" value="2" checked /><span>2</span></label>
+            <label><input type="radio" name="row" value="3" /><span>3</span></label>
+            <label><input type="radio" name="row" value="4" /><span>4</span></label>
+          </div></fieldset>
+        </div>
+        <button id="again-low" class="btn" type="button"><Speaker /><span>Hear it again</span></button><p id="left" class="small soft"></p></div>
+    </div>
+  </div>
+  <section id="so-far" aria-labelledby="far-title">
+    <div class="wrap">
+      <div class="far-head">
+        <h2 id="far-title"></h2>
+        <ul id="legend" class="legend">
+          <li><i class="un"></i><b id="count-unmet"></b> not met yet</li>
+          <li><i class="met"></i><b id="count-met"></b> coming back</li>
+          <li><i class="lock"></i><b id="count-locked"></b> locked in</li>
+        </ul>
+        <div id="pick" role="group" aria-label="Pick"><button id="pick-all" class="btn" type="button">All</button><button id="pick-none" class="btn" type="button">None</button></div>
+      </div>
+      <div id="gallery"></div>
+      <div class="under">
+        <p id="far-say" aria-live="polite"></p>
+        <label><span id="per-what"></span><select id="per">{PER_DAY.map((n) => <option value={String(n)}>{n}</option>)}</select></label>
+      </div>
+      <p id="save-note" class="small soft" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <script>
+    import { openEarTraining } from '../../lib/ear/door';
+    openEarTraining();
+  </script>
+</LockedPage>
