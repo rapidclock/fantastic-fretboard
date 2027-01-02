@@ -144,6 +144,31 @@ describe('listening', () => {
     expect(listenTo(over(over(quiet(0.3), at(-26, voice), 0.3), silence(0.3), 0.6))).toEqual([]);
   });
 
+  it('hears a line one note after the other, while the one before rings on', () => {
+    // Ear Training's Play by ear: after each note the microphone is told which one may still be ringing
+    const lines: [number, number][][] = [
+      [[1, 3], [2, 2], [2, 5], [3, 2], [1, 5]], [[3, 4], [2, 6], [3, 7], [4, 5], [4, 8]], [[4, 5], [3, 7], [4, 8], [5, 5], [4, 6]], [[0, 5], [1, 7], [0, 8], [1, 5]],
+    ];
+    for (const line of lines) {
+      const start = (i: number) => 0.5 + i * 0.8;
+      // a string stops when it is played again
+      const until = (i: number) => line.findIndex(([string], k) => k > i && string === line[i][0]);
+      const sound = line.reduce((all, spot, i) => over(all, at(-26, note(...spot, until(i) > 0 ? start(until(i)) - start(i) : 1.6)), start(i)), quiet(0.5));
+      const heard: number[] = [];
+      let follower = new IntervalFollower(midiAt(...line[0]));
+      for (let end = 2880; end <= sound.length; end += 2880) {
+        const memory = new Float32Array(16384);
+        memory.set(sound.subarray(Math.max(0, end - 16384), end), Math.max(0, 16384 - end));
+        follower.follow(memory, RATE, ({ midi }) => {
+          heard.push(midi);
+          follower = new IntervalFollower(midi);
+          return true;
+        });
+      }
+      expect(heard, line.join(' ')).toEqual(line.map((spot) => midiAt(...spot)));
+    }
+  });
+
   describe('for an interval', () => {
     /** A question about a shape, somewhere on the neck. */
     const ask = (id: string, turn = 0) => {

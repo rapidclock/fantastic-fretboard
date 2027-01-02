@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { facts } from '../../src/lib/ear/facts';
-import { itemOf, SKILLS, skillOf } from '../../src/lib/ear/items';
+import { SKILLS, skillOf } from '../../src/lib/ear/items';
 import { Memory, type Course } from '../../src/lib/ear/memory';
 import { eachSkill, freshEar, SKILL_IDS, SOUNDS, type EarProgress, type SkillId, type Sound } from '../../src/lib/ear/saved';
-import { freshState, GAPS, LOCKED, NOTES, realWorld, type Saved, type World } from '../../src/lib/trainer/engine';
+import { freshState, GAPS, NOTES, type Saved, type World } from '../../src/lib/trainer/engine';
 import { SHAPE_ORDER } from '../../src/lib/trainer/shapes';
 import { countMet, forget, inWords, isPracticed, isSame, isUntouched, load, mergeBackup, mergeDevices, parseState, placeFor, placesOf, save, toText } from '../../src/lib/trainer/storage';
 

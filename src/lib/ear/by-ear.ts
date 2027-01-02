@@ -230,8 +230,12 @@ export class ByEar implements Drill {
     if (early) return false;
     const name = this.nameOf(note.midi % 12);
     const off = octavesOff(wanted, note);
+    // strings that ring together can sound like one much lower note: so far down it is never a mistake, and it goes on listening for what was played
+    const isFarBelow = !off && note.midi <= midiAt(...this.from) - 12;
+    if (isFarBelow && !note.alone) return false;
     this.page.say(off ? `You played ${name}. That’s the right letter, but ${off}.` : `You played ${name}. ${this.which()} is ${wanted > note.midi ? 'higher' : 'lower'}.`);
     if (off) return true;
+    if (isFarBelow) return false;
     const spot = this.all().find((spot) => midiAt(...spot) === note.midi);
     if (spot) this.miss(spot);
     else this.misses++;
