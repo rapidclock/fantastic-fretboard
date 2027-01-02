@@ -6,6 +6,7 @@ const BOTTOMS: [path: string, bottom: string, prepare?: (page: Page) => Promise<
   ['tools/metronome/', '.go-bar .btn'],
   ['tools/jam-mode/', '.bar :is(.btn, .modes, .round)'],
   ['tools/fretboard-trainer/', '#actions .btn'],
+  ['tools/ear-training/', '#actions .btn'],
   ['tools/guitar-fretboard/', '#say'],
   ['tools/interval-map/', '#map-says .btn', (page) => page.locator('#map-neck .nk-mark').first().click()],
   ['theory/scales/', '#chord-detail :is(button, a)', (page) => page.locator('#chord-lists button').first().click()],

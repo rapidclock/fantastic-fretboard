@@ -43,6 +43,12 @@ export const tools: readonly SitePage[] = [
     locked: true,
   },
   {
+    slug: 'ear-training',
+    name: 'Ear Training',
+    summary: 'Know intervals, chord types, progressions and scales when you hear them, and find the notes you hear on the neck. A few at a time, and each one comes back on later days.',
+    locked: true,
+  },
+  {
     slug: 'jam-mode',
     name: 'Jam Mode',
     summary: 'Drums, bass and guitar loop any chords in any key, and the neck shows the notes of each one and where they move next. Pick a progression or put your own together.',

@@ -7,6 +7,7 @@ import { downloadBackup } from './backup';
 import type { Board, Choice, Course, Headline, MapItem, Place, Question, Said, Side } from './course';
 import { Engine, PLAY_GOAL_MS, realWorld, type Kind, type Saved, type Settings, type SpotId } from './engine';
 import { intervals } from './intervals';
+import type { Kept, KeptOptions } from './keep';
 import { mapOfNotes, notes } from './notes';
 import { listen, type Heard, type Listener } from './pitch';
 import { drawPlank, marksOn, PLANKS } from './planks';
@@ -39,25 +40,11 @@ const GAP = 360;
 const STAY = 2300;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export interface TrainerOptions {
-  state: Saved;
-  /** Name of this account's copy in the browser. */
-  place: string;
-  /** Something changed, to be saved to the account soon. */
-  onChange(): void;
-  /** A round ended or something big changed: a good moment to save at once. */
-  onPause(): void;
-}
-export interface Trainer {
-  state(): Saved;
-  /** Takes over progress from another device. */
-  adopt(state: Saved): void;
-  /** Shows how saving to the account went. */
-  report(result: SyncResult): void;
+export interface Trainer extends Kept {
   say(note: string): void;
 }
 
-export function startTrainer({ state, place, onChange, onPause }: TrainerOptions): Trainer {
+export function startTrainer({ state, place, onChange, onPause }: KeptOptions): Trainer {
   let all = state;
   const engines: Record<Side, Engine> = { notes: new Engine(all), intervals: new Engine(all.iv, realWorld, intervals) };
   /** What is practiced. It always opens with the notes. */

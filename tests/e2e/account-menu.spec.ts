@@ -252,14 +252,14 @@ test('an account is only deleted after the exact words, and the safe way out is 
   const box = page.getByRole('dialog');
   await expect(box).toHaveAccessibleName('Delete your account?');
   await expect(button(page, 'Keep my account')).toBeFocused();
-  await expect(box).toContainText('Your trainer progress, on 2 spots');
+  await expect(box).toContainText('Your training progress, on 2 spots');
   const download = page.waitForEvent('download');
   await button(page, 'Save a backup first').click();
   const file = await (await download).path();
   await expect(box).toContainText('Saving it as');
   await page.keyboard.press('Escape');
   await button(page, 'Delete account').click();
-  await expect(box).toContainText('A file with your trainer progress, which you can restore later.');
+  await expect(box).toContainText('A file with your training progress, which you can restore later.');
   await expect(box).not.toContainText('Saving it as');
 
   await button(page, 'Continue').click();
