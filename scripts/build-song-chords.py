@@ -1,5 +1,5 @@
 """
-Counts which chords songs use, for the Harmonizer. Writes src/data/song-chords.ts.
+Counts which chords songs use, for the chords that Jam Mode suggests and the key it guesses. Writes src/data/song-chords.ts.
 
   python3 scripts/build-song-chords.py ROCK_CORPUS ROCK_LIST BILLBOARD
 

@@ -98,7 +98,7 @@ export function keyFor({ tonic, mode }: Key, chords: readonly Chord[]): Key {
 const leadsUp = ({ formula }: ChordType) => formula.includes('♭3') && formula.includes('♭5');
 /** A name that only a key with this note would give it, or notes with double signs, which dim7 chords just have. */
 const isHard = ({ root, notes, type }: Chord) => isOdd(root) || (!leadsUp(type) && notes.some((n) => /𝄪|♭♭/u.test(n)));
-/** The chord on this step, spelled in the key. One from outside that would be hard to read has the name that the Harmonizer gives it: F, and not E♯, in C♯ minor. */
+/** The chord on this step, spelled in the key. One from outside that would be hard to read has an easier name: F, and not E♯, in C♯ minor. */
 export function chordOf(key: Key, { degree, type, bass }: Slot): Chord {
   const usual = chordAt(key, degree, type);
   const c = isHard(usual) && !keyNotes(key).includes(usual.root) ? spelledIn(key, usual) : usual;

@@ -83,7 +83,7 @@ export const theory: readonly SitePage[] = [
   {
     slug: 'harmonizer',
     name: 'Harmonizer',
-    summary: 'Pick a key to get its chords, or pick chords to find what goes with them and what can take their place.',
+    summary: 'Put in the chords you know, or the notes of your tune, and see where the song can go next and how to play it.',
     locked: true,
   },
   {

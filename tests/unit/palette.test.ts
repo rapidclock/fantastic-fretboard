@@ -5,7 +5,7 @@ import { keyName, keyNotes, parallelOf, relativeOf, sharpsOf, type Key } from '.
 import { pitchOf, semitonesOf } from '../../src/lib/harmony/notes';
 import { entriesIn, entryChord, findEntry, paletteOf, type Group } from '../../src/lib/harmony/palette';
 import { MAJOR_KEYS, MINOR_KEYS } from '../../src/lib/harmony/scales';
-import { countedAs, lettersOf, SONG_COUNT, songsWith } from '../../src/lib/harmony/songs';
+import { lettersOf, SONG_COUNT, songsWith } from '../../src/lib/harmony/songs';
 import { shapesFor } from '../../src/lib/harmony/shapes';
 import { companionsOf, difference, spelledIn, swapsFor, usualOn, type Closeness } from '../../src/lib/harmony/suggest';
 import { readIn, targetOf, whyInKey } from '../../src/lib/harmony/why';
@@ -191,9 +191,8 @@ describe('what goes with some chords', () => {
     expect(by('C5 G5')).toBe('');
     expect(by('C D♭7 F♯dim7 Gaug')).toBe(''); // too few songs have all of them
   });
-  it('names the chords as they are counted', () => {
-    expect(['Cmaj7', 'Dm7', 'G13', 'Bm7♭5', 'Caug', 'F6'].map((s) => symbolOf(countedAs(c(s))))).toEqual(['C', 'Dm', 'G7', 'Bdim', 'C', 'F']);
-    for (const s of ['Cmaj7', 'Dm7', 'G13', 'Bm7♭5', 'Caug', 'F6']) expect(lettersOf(C, countedAs(c(s)))).toBe(lettersOf(C, c(s)));
+  it('counts a chord for the plainest one of its kind', () => {
+    for (const [s, plain] of [['Cmaj7', 'C'], ['Dm7', 'Dm'], ['G13', 'G7'], ['Bm7♭5', 'Bdim'], ['Caug', 'C'], ['F6', 'F']]) expect(lettersOf(C, c(s)), s).toBe(lettersOf(C, c(plain)));
   });
   it('answers one blues chord with the other', () => {
     expect(goes(C, 'C7').map((i) => symbolOf(i.chord))).toEqual(expect.arrayContaining(['F', 'F7']));

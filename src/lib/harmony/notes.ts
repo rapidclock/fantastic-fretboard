@@ -71,13 +71,16 @@ export const plainly = (note: NoteName): NoteName => (Math.abs(read(note).alter)
 const BELOW: readonly (readonly Degree[])[] = [['1'], ['♭2', '♯1'], ['2'], ['♭3', '♯2'], ['3', '♭4'], ['4'], ['♯4', '♭5'], ['5'], ['♭6', '♯5'], ['6'], ['♭7'], ['7']];
 /** The degree and name of a bass note that isn't part of the chord: the 2 of C is D, so C/D. */
 export function bassBelow(root: NoteName, pitch: PitchClass): { degree: Degree; note: NoteName } {
-  const ways = BELOW[mod(pitch - pitchOf(root), 12)].flatMap((degree) => {
+  const degrees = BELOW[mod(pitch - pitchOf(root), 12)];
+  const ways = degrees.flatMap((degree) => {
     try {
       return [{ degree, note: noteAt(root, degree) }];
     } catch {
       return []; // it would need three signs
     }
   });
+  // the 7 of F𝄪 would have three sharps, so that is F♯
+  if (!ways.length) return { degree: degrees[0], note: ROOTS[pitch][0] };
   const { degree, note } = ways.reduce((a, b) => (effort(b.note) < effort(a.note) ? b : a));
   return { degree, note: plainly(note) };
 }

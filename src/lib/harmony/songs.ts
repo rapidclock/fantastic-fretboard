@@ -4,7 +4,7 @@
  * letters in the data mean.
  */
 import { MAJOR_SONGS, MINOR_SONGS } from '../../data/song-chords';
-import { chord, type Chord } from './chords';
+import type { Chord } from './chords';
 import type { Key, Mode } from './keys';
 import { pitchOf } from './notes';
 
@@ -32,11 +32,6 @@ export function lettersOf(key: Key, c: Chord): string {
   const away = (pitchOf(c.root) - pitchOf(key.tonic) + 12) % 12;
   if (!kind) return '';
   return kind === 'major' ? letter(away, 'major') + letter(away, 'dominant') : letter(away, kind);
-}
-/** The plainest chord that counts the same: G for Gmaj7, and G7 for G13. */
-export function countedAs(c: Chord): Chord {
-  const kind = kindOf(c);
-  return kind ? chord(c.root, { major: 'maj', dominant: '7', minor: 'm', diminished: 'dim' }[kind]) : c;
 }
 const uses = (song: string, letters: string) => [...letters].some((l) => song.includes(l));
 
