@@ -8,7 +8,7 @@ import { drawBox, spokenBox } from '../chord-box';
 import { strumFrets } from '../chord-card';
 import { spokenChord, symbolOf } from '../harmony/chords';
 import { favoriteOf } from '../harmony/favorites';
-import { chordLink } from '../harmony/links';
+import { chordLink, jamLink } from '../harmony/links';
 import { rootNames, pitchOf, spoken } from '../harmony/notes';
 import { voicesOf } from '../harmony/shapes';
 import { tileHtml } from '../voice-leading/tile';
@@ -205,6 +205,9 @@ export function start(page: HTMLElement, kept: Preferences): void {
     return decades && `<p class="popular">Especially common in US hits of the <strong>${decades.replace('–', ' and ')}</strong></p>`;
   }
 
+  /** Jam Mode with what is on show, as it sounds here. */
+  const jamAddress = () => jamLink(chosen!.id, homeName(chosen!, soundsIn(chosen!)), player.bpm);
+
   /** What a progression is called: its name, or else its chords. */
   const titleOf = (progression: Progression) => progression.name ?? spansOf(progression).map(({ chord }) => plainName(chord)).join(' ');
 
@@ -222,6 +225,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
       ${stripHtml(progression, { face: faceIn(progression, home), under: inKey ? romanFace : undefined, press: say })}
       <div class="controls">
         <button class="btn go" type="button" data-do="play"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z"/><path class="stop" d="M2.5 2.5h11v11h-11z"/></svg><span>Play</span></button>
+        <a class="btn" href="${jamAddress()}" data-do="jam">Jam<span class="sr-only"> with a band</span></a>
         <div class="tempo"><input type="range" aria-label="Tempo" min="${TEMPO.least}" max="${TEMPO.most}" step="${TEMPO.step}" value="${player.bpm}" /><output>${player.bpm} bpm</output></div>
         <span class="key soft">${inKey ? keyName(progression, home) : `Plays in ${progression.mode === 'major' ? 'C major' : 'A minor'}`}</span>
       </div>
@@ -250,6 +254,7 @@ export function start(page: HTMLElement, kept: Preferences): void {
   function setTempo(bpm: number): void {
     player.bpm = bpm;
     kept.set('progressions.tempo', bpm);
+    detail.querySelector('[data-do="jam"]')?.setAttribute('href', jamAddress());
   }
 
   const voicingOf = (span: number) => {
