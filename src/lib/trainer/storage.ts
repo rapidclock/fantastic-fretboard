@@ -24,8 +24,8 @@ const whole = (v: unknown, min: number, max: number): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : null;
 const pick = <T extends string | number>(v: unknown, allowed: readonly T[], otherwise: T): T => (allowed.includes(v as T) ? (v as T) : otherwise);
 
-/** What a record holds, in the order of a list that leaves the names out. */
-const FIELDS = ['lv', 'n', 'k', 'rt', 'born', 'd', 'need', 'miss', 'due', 'u', 'kn'] as const satisfies readonly (keyof Spot)[];
+/** What a record holds, in the order of a list that leaves the names out. A new one goes to the end: a tab from before reads the rest. */
+const FIELDS = ['lv', 'n', 'k', 'rt', 'born', 'd', 'need', 'miss', 'due', 'u', 'kn', 'late'] as const satisfies readonly (keyof Spot)[];
 /** The same for a sound of Ear Training. */
 const EAR_FIELDS = ['lv', 'n', 'k', 'born', 'd', 'need', 'miss', 'due', 'u', 'kn', 'late'] as const satisfies readonly (keyof Sound)[];
 
@@ -73,7 +73,7 @@ function readSpot(v: unknown, own: boolean): Spot | null {
   const record = readRecord(v, FIELDS, own);
   if (!record) return null;
   const { raw, ...spot } = record;
-  return { ...spot, rt: whole(raw.rt, 0, 20000) ?? 0 };
+  return { ...spot, rt: whole(raw.rt, 0, 20000) ?? 0, ...(raw.late ? { late: 1 } : {}) };
 }
 function readSound(v: unknown, own: boolean): Sound | null {
   const record = readRecord(v, EAR_FIELDS, own);

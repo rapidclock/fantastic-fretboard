@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Headline, Question, Said } from '../../src/lib/trainer/course';
+import { listOf, type Headline, type Question, type Said } from '../../src/lib/trainer/course';
 import type { Kind } from '../../src/lib/trainer/engine';
 import { intervals } from '../../src/lib/trainer/intervals';
 import { mapOfNotes, notes } from '../../src/lib/trainer/notes';
@@ -149,8 +149,14 @@ describe('questions about intervals', () => {
 });
 
 describe('a list of titles', () => {
+  it('puts a semicolon between titles that have a comma', () => {
+    expect(listOf(['a'])).toBe('a');
+    expect(listOf(['a', 'b'])).toBe('a and b');
+    expect(listOf(['a', 'b', 'c'])).toBe('a, b and c');
+    expect(listOf(['a', 'b, d', 'c'])).toBe('a; b, d and c');
+  });
   it('can be read, because no title holds what stands between two of them', () => {
-    for (const course of [notes, intervals]) for (const id of course.order) expect(course.titleOf(id)).not.toContain(course.between.trim());
+    for (const course of [notes, intervals]) for (const id of course.order) expect(course.titleOf(id)).not.toContain(';');
   });
 });
 
