@@ -43,11 +43,13 @@ export function mergeChoices(a: Choices, b: Choices): Choices {
 }
 /**
  * What an account misses least if there is too much: first how a jam was written before it got another time signature,
- * and the marks of deleted rhythms and jams. Then favorite shapes, then small choices, and last what someone saved.
+ * and the marks of rhythms, jams and favorite shapes that are gone. Then favorite shapes, then small choices, and last
+ * what someone saved.
  */
 function rank([key, [value]]: [string, Choices[string]]): number {
   const isSaved = /^(metronome|jam)\.saved/.test(key);
-  return key === 'jam.written' || (isSaved && value === '') ? 3 : key.startsWith('shape.') ? 2 : isSaved ? 0 : 1;
+  const isShape = key.startsWith('shape.');
+  return key === 'jam.written' || ((isSaved || isShape) && value === '') ? 3 : isShape ? 2 : isSaved ? 0 : 1;
 }
 /** If there are too many for the database: without those that are missed least, the oldest first. */
 export function fitting(choices: Choices, most = MOST): Choices {
@@ -55,10 +57,10 @@ export function fitting(choices: Choices, most = MOST): Choices {
   while (writeChoices(Object.fromEntries(kept)).length > most) kept.pop();
   return Object.fromEntries(kept);
 }
-/** Whether this can be saved, and nothing but a few favorite shapes ever has to make room for it. */
+/** Whether this can be saved, and nothing that anyone would miss has to make room for it. */
 export function hasRoom(choices: Choices, key: string, value: Choice): boolean {
   const all = Object.entries({ ...choices, [key]: [value, Date.now()] as Choices[string] });
-  return writeChoices(Object.fromEntries(all.filter((one) => rank(one) < 2))).length <= MOST - LATER;
+  return writeChoices(Object.fromEntries(all.filter((one) => rank(one) < 3))).length <= MOST - LATER;
 }
 const isSame = (a: Choices, b: Choices): boolean => {
   const mark = (c: Choices) => JSON.stringify(Object.keys(c).sort().map((k) => [k, c[k][1]]));

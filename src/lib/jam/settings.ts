@@ -3,7 +3,8 @@ import { PROGRESSIONS } from '../../data/progressions';
 import type { Preferences } from '../account/preferences';
 import { byId } from '../progressions/related';
 import type { Position } from '../progressions/voicings';
-import { jamOf, type Around, type Jam } from './jam';
+import { jamOf, sameBars, type Around, type Jam } from './jam';
+import { fitted } from './lengths';
 import type { SavedJams } from './saved';
 import { MEMBERS, type Member } from './styles';
 import { tuneFrom, tuneText, type Tune } from './text';
@@ -50,7 +51,9 @@ function jamFrom(text: string, saved: SavedJams): Tune | null {
 export function readSettings(kept: Pick<Preferences, 'get'>, saved: SavedJams): Settings {
   const first: Tune = { jam: jamOf(byId('I-V-vi-IV') ?? PROGRESSIONS[0]), home: 'G', time: '4/4', bpm: 80, style: 'rock' };
   const now = jamFrom(kept.get('jam.now', ''), saved) ?? first;
-  const written = jamFrom(kept.get('jam.written', ''), saved)?.jam;
+  const before = jamFrom(kept.get('jam.written', ''), saved)?.jam;
+  // another tab can have kept it, with another jam
+  const written = before && originOf(before) === originOf(now.jam) && before.mode === now.jam.mode && sameBars(fitted(before, now.jam.per).bars, now.jam.bars) ? before : undefined;
   const silent = kept.get('jam.silent', '').split(' ');
   return {
     ...now,

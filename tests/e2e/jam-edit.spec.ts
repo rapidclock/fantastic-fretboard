@@ -305,6 +305,13 @@ test('a press puts one chord in, even if it is slow or slips a little', async ({
   await jam.by(0, -jam.hand.y + 20);
   await jam.drop();
   await jam.shows('G:4 D:4 Em:4 C:4 Am:4 Bm:4', 'let go anywhere else, nothing happens');
+  await jam.pick(jam.tile('IV'), REST);
+  await jam.over(1.5);
+  await jam.shows('G:4 C:4* Em:4 C:4 Am:4 Bm:4', 'it would go there');
+  await jam.home();
+  await jam.drop();
+  await page.waitForTimeout(400);
+  await jam.shows('G:4 D:4 Em:4 C:4 Am:4 Bm:4', 'brought back to where it was');
 
   await jam.pick(jam.box('1.0'), REST);
   await jam.by(6, 2);
@@ -431,7 +438,7 @@ test('a long chart stays where someone works on it, and otherwise goes along wit
   await jam.drop();
   await others(1);
   const there = await top();
-  await others(2);
+  await others(1);
   expect(await top(), 'it waits').toBe(there);
   await expect.poll(top, { message: 'and then it goes along again', timeout: 9000 }).toBeGreaterThan(there + 20);
 

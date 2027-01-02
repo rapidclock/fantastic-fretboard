@@ -206,6 +206,35 @@ describe('changing the chords', () => {
     jam.setTime('4/4');
     expect(chart(jam)).toBe('G D Em C');
   });
+  it('has the chords of before in every time signature again', () => {
+    const { s, jam, undo } = editing();
+    jam.setTime('6/8');
+    jam.setTime('4/4');
+    for (const bar of [1, 3]) {
+      jam.chosen = { bar, from: 0 };
+      jam.replace({ degree: '2', type: 'm' });
+    }
+    jam.work();
+    expect(chart(jam)).toBe('G Am Em Am');
+    for (let i = 0; i < 3; i++) undo();
+    expect([s.time, chart(jam)]).toEqual(['6/8', 'G D Em C']);
+    jam.setTime('4/4');
+    expect(chart(jam)).toBe('G D Em C');
+  });
+  it('keeps the name that someone gave it meanwhile', () => {
+    const { s, jam, undo } = editing();
+    jam.label({ own: 'k1', name: 'Evening', from: undefined });
+    jam.setTime('3/4');
+    jam.replace(D);
+    jam.label({ own: 'k1', name: 'Morning' });
+    undo();
+    expect([s.jam.name, s.written?.name]).toEqual(['Morning', 'Morning']);
+    jam.replace(D);
+    jam.label({ own: undefined, name: undefined });
+    undo();
+    undo();
+    expect([s.jam.own, s.jam.name, chart(jam)]).toEqual([undefined, undefined, 'G D Em C']);
+  });
   it('takes the time signature, the length and the key back with their own steps', () => {
     const { s, jam, undo } = editing();
     jam.setTime('12/8');
@@ -349,6 +378,23 @@ describe('what is kept for the next visit', () => {
       expect(chart(again.jam), p.id).toBe(chart(jam));
     }
   });
+  it('has nothing of a jam from another open page', () => {
+    const one = device();
+    const first = one.open();
+    first.jam.setTime('3/4');
+    one.keep(first.s, first.jam);
+    const { 'jam.written': written } = one.choices();
+    const second = one.open();
+    take(second.jam, jamOf(byId('vi-IV-I-V')));
+    one.keep(second.s, second.jam);
+    expect(one.open().s.written, 'its own').toBeDefined();
+    // the first page is a little late
+    one.take({ ...one.choices(), 'jam.written': written });
+    const { s, jam } = one.open();
+    expect([s.written, chart(jam)]).toEqual([undefined, chart(second.jam)]);
+    jam.setTime('4/4');
+    expect(chart(jam)).toBe('Em C G D');
+  });
   it('is the usual again where it can’t be read', () => {
     for (const now of ['', 'nonsense', 'p:gone G 4/4 80 rock 1 1.5', 's:gone G 4/4 80 rock 1 1.5', '- G 4/4 80 rock 1 1:3']) {
       const { s } = device({ 'jam.now': [now, 1], 'jam.role': ['drummer', 1], 'jam.each': [3, 1], 'jam.around': [5, 1] }).open();
@@ -420,24 +466,30 @@ describe('saved jams', () => {
     const now = Date.now();
     const many = <T>(length: number, make: (i: number) => T) => Array.from({ length }, (_, i) => make(i));
     const one = device({
-      'jam.written': ['p:I-V-vi-IV G 4/4 80 rock 1 1.5.6m.4', now], ...Object.fromEntries(many(300, (i) => [`shape.maj.0/${i}`, ['maj/7:3.3.2.0.1.0', now + i]])),
+      'jam.written': ['p:I-V-vi-IV G 4/4 80 rock 1 1.5.6m.4', now], ...Object.fromEntries(many(30, (i) => [`shape.maj.0/${i}`, ['maj/7:3.3.2.0.1.0', now + i]])),
       // as much as the small choices of all pages can take, and a good many rhythms
-      ...Object.fromEntries(many(30, (i) => [`some.choice-${i}`, ['the longest', now]])), ...Object.fromEntries(many(30, (i) => [`metronome.saved.Rhythm ${i}`, ['x'.repeat(45), now]])),
+      ...Object.fromEntries(many(30, (i) => [`some.choice-${i}`, ['the longest', now]])), ...Object.fromEntries(many(20, (i) => [`metronome.saved.Rhythm ${i}`, ['x'.repeat(45), now]])),
     } as Kept);
     let count = 0;
     while (one.saved.save(tune('1.5.6m.4'), `Jam ${count + 1}`)) count++;
-    expect(count).toBeGreaterThanOrEqual(35);
+    expect(count).toBeGreaterThanOrEqual(30);
     const kept = fitting(one.choices());
     expect(writeChoices(kept).length).toBeLessThanOrEqual(9000);
-    expect(Object.keys(kept).filter((key) => /^(some|metronome)/.test(key))).toHaveLength(60);
+    expect(Object.keys(kept).filter((key) => /^(some|metronome|shape)/.test(key)), 'nothing else had to go').toHaveLength(80);
     const other = device(kept);
     expect(other.names()).toHaveLength(count);
     // the next one fits once another is gone
-    other.saved.drop(other.saved.all()[3].id);
+    const gone = () => other.saved.drop(other.saved.all()[3].id);
+    gone();
     expect(other.saved.save(tune('1.5.6m.4'), 'One more')).not.toBe(null);
-    // favorite shapes and the marks of deleted ones make room, and no jam does
-    for (let n = 0; n < 200; n++) other.saved.drop(other.saved.save(tune('1.5'), 'Gone')!);
-    expect(device(fitting(other.choices())).names()).toHaveLength(count);
+    // the marks of deleted ones make room, and no jam or shape does
+    for (let n = 0; n < 200; n++) {
+      gone();
+      expect(other.saved.save(tune('1.5.6m.4'), `More ${n}`)).not.toBe(null);
+    }
+    const last = device(fitting(other.choices()));
+    expect(last.names()).toHaveLength(count);
+    expect(Object.keys(last.choices()).filter((key) => /^(some|metronome|shape)/.test(key))).toHaveLength(80);
   });
   it('are about fifty with four chords each', () => {
     const { saved } = device();

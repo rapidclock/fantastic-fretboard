@@ -10,35 +10,41 @@
  * Slow blues: short chords on the strings on top, on 2 and 4:
  * https://happybluesman.com/why-blues-rhythm-guitar-sounds-flat-how-fix-it/
  */
-import type { Chord, ChordType } from '../harmony/chords';
+import type { Chord } from '../harmony/chords';
 import { pitchOf, semitonesOf, type Degree } from '../harmony/notes';
 import { steps, type BarToPlay, type Held, type Note, type Part } from './parts';
 import type { Style } from './styles';
 
 type Grip = readonly Held[];
 
-/** What nobody leaves out of this chord. The bass has the root. */
-const tells = (type: ChordType, degree: Degree): boolean => degree !== '1' && !type.optional.includes(degree);
-/** How much a note tells about the chord: the most its 3 and its 7, or what stands for them. */
-function weight({ root, type }: Chord, midi: number): number {
-  const degree = type.formula.find((d) => (pitchOf(root) + semitonesOf(d)) % 12 === midi % 12);
-  return !degree || !tells(type, degree) ? 0 : /^[♭♯]*[23467]$/u.test(degree) ? 3 : 2;
+/** What nobody leaves out of this chord. The bass has the root, or else the note after the slash, and then the root is the guitar's. */
+const tells = ({ type, bass }: Chord, degree: Degree): boolean => (degree === '1' ? !!bass : !type.optional.includes(degree));
+const pitchIn = ({ root }: Chord, degree: Degree): number => (pitchOf(root) + semitonesOf(degree)) % 12;
+/** How much a note tells about the chord: the most its 3 and its 7, or what stands for them, and then its root. Without a 9 it is only plainer, but without its root it is another chord. */
+function weight(chord: Chord, pitch: number): number {
+  const degree = chord.type.formula.find((d) => pitchIn(chord, d) === pitch);
+  if (!degree || !tells(chord, degree)) return 0;
+  return degree === '1' ? 2.5 : /^[♭♯]*[23467]$/u.test(degree) ? 3 : 2;
 }
-/** As many of these strings as a pattern has room for: those that tell the most, and of two that tell the same the one on this side. */
-function telling(chord: Chord, strings: Grip, room: number, side: 'low' | 'high', heard: Grip = []): Grip {
+/** What the bass has, and this string. */
+const heardWith = (chord: Chord, string?: Held): number[] => [pitchOf(chord.bass?.note ?? chord.root), ...(string ? [string.midi % 12] : [])];
+/** As many of these strings as a pattern has room for: those that tell the most beside the pitches that are heard anyway, and of two that tell the same the one on this side. */
+function telling(chord: Chord, strings: Grip, room: number, side: 'low' | 'high', heard = heardWith(chord)): Grip {
   if (strings.length <= room) return strings;
   const sum = (all: Iterable<number>) => [...all].reduce((a, b) => a + b, 0);
   const worth = (some: Grip) => {
-    const notes = new Map([...heard, ...some].map(({ midi }) => [midi % 12, weight(chord, midi)]));
-    return sum(notes.values()) + (sum(some.map((n) => n.string)) / 100) * (side === 'high' ? 1 : -1);
+    const notes = new Set([...heard, ...some.map(({ midi }) => midi % 12)]);
+    return sum([...notes].map((pitch) => weight(chord, pitch))) + (sum(some.map((n) => n.string)) / 100) * (side === 'high' ? 1 : -1);
   };
   // without each of them in turn, until they fit
   return strings.map((one) => telling(chord, strings.filter((n) => n !== one), room, side, heard)).reduce((a, b) => (worth(b) > worth(a) ? b : a));
 }
 /** What the fingers play above the lowest string, which the thumb has. */
-const above = ({ chord, grip }: Part, room: number): Grip => telling(chord, grip.slice(1), room, 'high', grip.slice(0, 1));
+const above = ({ chord, grip }: Part, room: number): Grip => telling(chord, grip.slice(1), room, 'high', heardWith(chord, grip[0]));
+/** So many notes are left to tell beside the bass and the thumb. */
+const left = ({ chord, grip }: Part): number => chord.type.formula.filter((d) => tells(chord, d) && !heardWith(chord, grip[0]).includes(pitchIn(chord, d))).length;
 /** Three fingers, and one more for a chord that has so much to tell. */
-const fingers = ({ type }: Chord): number => Math.max(3, type.formula.filter((d) => tells(type, d)).length);
+const fingers = (part: Part): number => Math.max(3, left(part));
 
 /** The strings of a chord one right after the other. An upstroke begins with the highest and gets softer. */
 function strum(grip: Grip, at: number, len: number, vel: number, { up = false, gap = 0.006, most = 6 } = {}): Note[] {
@@ -103,12 +109,12 @@ const rock6: Player = (part) => {
   const { down, up } = hands(part);
   return upTo(part.beats).flatMap((b) => [...down(b, 2 / 3, b + part.at ? 0.82 : 0.95), ...up(b + 0.5, 1 / 6, 0.5), ...down(b + 2 / 3, 1 / 3, 0.66, 5)]);
 };
-/** One string after another: the lowest, then up and down the ones above it. In one beat there is time for two of them. */
+/** One string after another: the lowest, then up and down the ones above it. In one beat there is time for three. If the chord needs all of them, the lowest note is left to the bass. */
 const ballad: Player = (part) => {
   const { at, beats, chord, grip } = part;
-  const top = above(part, beats > 1 ? fingers(chord) : 2);
+  const top = above(part, beats > 1 ? fingers(part) : 2);
   const turn = Math.max(1, top.length * 2 - 2);
-  const order = [grip[0], ...upTo(5).map((i) => top[Math.min(i % turn, turn - (i % turn))])];
+  const order = beats < 2 && left(part) > 2 ? telling(chord, grip, 3, 'high') : [grip[0], ...upTo(5).map((i) => top[Math.min(i % turn, turn - (i % turn))])];
   return upTo(beats * 3).flatMap((i) => strum([order[i % 6]], at + i / 3, beats - i / 3, i % 6 === 0 ? 0.85 : i % 3 ? 0.62 : 0.72));
 };
 /** The thumb has the lowest string, the fingers the ones on top. */
@@ -120,9 +126,9 @@ const waltz: Player = (part) => {
 };
 /** The same hand. Here each time is a beat of the bar and not of the chord. */
 const bossa: Player = (part) => {
-  const { at, beats, chord, grip } = part;
+  const { at, beats, grip } = part;
   const end = at + beats;
-  const held = above(part, fingers(chord));
+  const held = above(part, fingers(part));
   const low = (b: number, len: number) => strum([grip[0]], b, Math.min(len, end - b), 0.7);
   const top = (b: number, len: number, vel: number) => strum(held, b, Math.min(len, end - b), vel, { gap: 0.0015 });
   if (beats === 2 && at % 2 === 0) return [...low(at, 1.8), ...top(at, 0.9, 0.7), ...top(at + 1, 0.9, 0.6)];

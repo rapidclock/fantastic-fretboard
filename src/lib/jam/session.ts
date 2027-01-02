@@ -184,10 +184,12 @@ export class Session {
     this.form = form;
     this.work();
   }
-  /** What the jam on the page is from now on: one that is saved, or another name. The same holds for what it was in another time signature. */
+  /** What the jam on the page is from now on: one that is saved, or another name. The same holds for what it was in another time signature, and for every step back. */
   label(about: Pick<Jam, 'from' | 'own' | 'name' | 'edited'>): void {
-    Object.assign(this.s.jam, about);
-    if (this.s.written) Object.assign(this.s.written, about);
+    for (const { jam, written } of [this.s, ...this.steps]) {
+      Object.assign(jam, about);
+      if (written) Object.assign(written, about);
+    }
   }
   /** While the chords are being changed each bar has a box of its own. */
   private put(jam: Jam): void {
@@ -300,7 +302,7 @@ export class Session {
   }
   private remember({ way, divided = false }: { way?: Way; divided?: boolean } = {}): void {
     const { jam, written, home, each, time, style, bpm } = this.s;
-    this.steps.push({ jam: structuredClone(jam), written, home, each, time, style, bpm, folds: this.folds, chosen: this.chosen, way, divided });
+    this.steps.push({ jam: structuredClone(jam), written: structuredClone(written), home, each, time, style, bpm, folds: this.folds, chosen: this.chosen, way, divided });
     if (this.steps.length > STEPS) this.steps.shift();
   }
   /** Other bars in place of these. The band goes on in the bar that it is in. */

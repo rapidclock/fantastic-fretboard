@@ -21,13 +21,15 @@ interface Does {
   lift(el: HTMLElement, x: number, y: number): Carried | null;
   /** A finger takes this one as soon as it moves in any direction, or to the side, or not before it has rested on it. */
   free(el: HTMLElement): 'any' | 'side' | null;
-  /** It was let go where it had been picked up, so this was only a slow press, or one that has slipped a little. */
+  /** It was let go where it had been picked up and never went far from there, so this was only a slow press, or one that has slipped a little. */
   press(el: HTMLElement): void;
 }
 /** So long a finger rests on a chord before it has it. */
 const HOLD = 220;
 /** So far it moves before it is on its way. */
 const STILL = { finger: 7, mouse: 4 };
+/** So far a press can slip. What has been further away was carried. */
+const SLIP = 20;
 /** So close to the upper or the lower edge of the chart it scrolls, but not when the pointer only passes by. */
 const EDGE = 30;
 const PASSING = 260;
@@ -67,6 +69,7 @@ export class Carrier {
     const { sheet, block } = this;
     let at = { x: e.clientX, y: e.clientY };
     let load: Carried | null = null;
+    let furthest = 0;
     let rolling = 0;
 
     const show = () => {
@@ -114,6 +117,7 @@ export class Carrier {
       at = { x: m.clientX, y: m.clientY };
       const [dx, dy] = [Math.abs(at.x - e.clientX), Math.abs(at.y - e.clientY)];
       const far = Math.hypot(dx, dy);
+      furthest = Math.max(furthest, far);
       if (!load) {
         if (far < (finger ? STILL.finger : STILL.mouse)) return;
         if (!free || (free === 'side' && dx <= dy)) return end(false); // it scrolls
@@ -132,11 +136,11 @@ export class Carrier {
       release(on, e.pointerId);
       const box = block.getBoundingClientRect();
       const { left, right, top, bottom } = el.getBoundingClientRect();
-      const isBack = keep && at.x >= left && at.x <= right && at.y >= top && at.y <= bottom;
+      const isPress = keep && furthest < SLIP && at.x >= left && at.x <= right && at.y >= top && at.y <= bottom;
       this.held = false;
       block.hidden = true;
       page.classList.remove('is-carrying');
-      if (!load.done(keep && this.moved, box) && isBack) this.does.press(el);
+      if (!load.done(keep && this.moved, box) && isPress) this.does.press(el);
       this.moved = true;
       this.after = setTimeout(() => (this.moved = false), AFTER);
     };

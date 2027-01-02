@@ -42,8 +42,9 @@ describe('preferences', () => {
     expect(hasRoom(big(7950), 'jam.saved.a', 'G 4/4 80 rock 1 1.5 Evening')).toBe(false);
     // in the place of a longer one
     expect(hasRoom({ ...big(7000), 'jam.saved.a': ['x'.repeat(900), at] }, 'jam.saved.a', 'x'.repeat(800))).toBe(true);
-    // shapes and the marks of deleted ones make room
-    expect(hasRoom({ ...big(7000), 'shape.maj': ['x'.repeat(900), at], 'jam.written': ['x'.repeat(900), at] }, 'jam.saved.a', 'x')).toBe(true);
+    // what nobody would miss makes room, but never a favorite shape
+    expect(hasRoom({ ...big(7000), 'jam.written': ['x'.repeat(900), at], 'jam.saved.b': ['', at], 'shape.m.3': ['', at] }, 'jam.saved.a', 'x'.repeat(850))).toBe(true);
+    expect(hasRoom({ ...big(7000), 'shape.maj': ['x'.repeat(900), at] }, 'jam.saved.a', 'x')).toBe(false);
   });
   it('keep the newer choice of two devices', () => {
     expect(mergeChoices({ a: ['old', 1], b: ['here', 9] }, { a: ['new', 2], b: ['there', 8], c: [true, 3] })).toEqual({ a: ['new', 2], b: ['here', 9], c: [true, 3] });

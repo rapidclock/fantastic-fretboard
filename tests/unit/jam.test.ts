@@ -8,6 +8,7 @@ import { jamHash } from '../../src/lib/harmony/links';
 import { pitchOf } from '../../src/lib/harmony/notes';
 import { spelledIn } from '../../src/lib/harmony/suggest';
 import { askedFor } from '../../src/lib/jam/asked';
+import { ideasFor } from '../../src/lib/jam/ideas';
 import { MOST_BARS, aroundOf, chordOf, jamOf, keyOf, piecesOf, romanFor, sameBars, sameSlot, shared, slotOf, slotsOf, tilesOf, titleOf, toneOf, type Bar, type Jam, type Slot } from '../../src/lib/jam/jam';
 import { canLast, evenLength, evenedOut, fitted, folded, movedTo, pull, stretch, toldApart, unfolded } from '../../src/lib/jam/lengths';
 import { carry, goalAt, nextGoal, preview, type Goal, type Load } from '../../src/lib/jam/move';
@@ -110,6 +111,30 @@ describe('the chords of a jam', () => {
     const began = performance.now();
     expect(shapesForLoop(loop, 'low').size).toBe(128);
     expect(performance.now() - began, 'in milliseconds').toBeLessThan(2000);
+  });
+});
+
+describe('what the Harmonizer would put there', () => {
+  it('has the name that it gets in the chart, so that its reason is about the same notes', () => {
+    const wrong: string[] = [];
+    for (let home = 0; home < 12; home++)
+      for (const mode of ['major', 'minor'] as const) {
+        const key = keyOf({ mode, bars: [] }, home);
+        for (let pitch = 0; pitch < 12; pitch++)
+          for (const type of ['maj', 'm', '7', 'maj7', 'm7', 'dim', 'm7b5', 'sus4']) {
+            const inChart = (o: Chord) => chordOf(key, slotOf(key, o));
+            const c = inChart(chordOn(pitch, type));
+            for (const { chord } of [...ideasFor(key, c, [c]), ...ideasFor(key, null, [c])]) if (symbolOf(inChart(chord)) !== symbolOf(chord)) wrong.push(`${keyName(key)}: ${symbolOf(chord)} for ${symbolOf(c)}`);
+          }
+      }
+    expect(wrong).toEqual([]);
+  });
+  it('is there for the chords that people use, and nothing without any', () => {
+    const G = { tonic: 'G', mode: 'major' } as const;
+    const names = (chosen: string | null, all: readonly string[]) => ideasFor(G, chosen === null ? null : chordOn(pitchOf(chosen), 'maj'), all.map((root) => chordOn(pitchOf(root), 'maj'))).map(({ chord }) => symbolOf(chord));
+    expect(names('G', ['G']).slice(0, 2)).toEqual(['Bm', 'Em']);
+    expect(names(null, ['G']).slice(0, 2).sort()).toEqual(['C', 'D']);
+    expect(names(null, [])).toEqual([]);
   });
 });
 

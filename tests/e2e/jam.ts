@@ -9,8 +9,9 @@ type Side = 'start' | 'end';
 type Point = { x: number; y: number };
 
 export class Jam {
-  /** Where the mouse or the finger is. */
+  /** Where the mouse or the finger is, and where it went down. */
   private at: Point = { x: 0, y: 0 };
+  private began: Point = { x: 0, y: 0 };
   uid = '';
   email = '';
 
@@ -96,7 +97,7 @@ export class Jam {
     await this.finger!.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ ...this.at, id: 1 }] });
   }
   private async press(at: Point, rest = 0): Promise<void> {
-    this.at = at;
+    this.at = this.began = at;
     if (this.finger) {
       await this.touch('touchStart');
       await this.page.waitForTimeout(rest);
@@ -142,6 +143,10 @@ export class Jam {
   async over(place: number): Promise<void> {
     const box = (await this.page.locator('#chart .one:not(.trial)').nth(Math.floor(place)).boundingBox())!;
     await this.go(box.x + box.width * (place % 1), box.y + box.height / 2);
+  }
+  /** Back to where it began. */
+  async home(): Promise<void> {
+    await this.go(this.began.x, this.began.y);
   }
   async drop(): Promise<void> {
     if (this.finger) await this.touch('touchEnd');

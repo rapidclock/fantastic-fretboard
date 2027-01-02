@@ -2,10 +2,11 @@
 import { chord, spokenChord, symbolOf, type Chord } from '../harmony/chords';
 import { keyName, keyNotes } from '../harmony/keys';
 import { pitchOf, spoken } from '../harmony/notes';
-import { companionsOf, swapsFor, usualOn } from '../harmony/suggest';
+import { usualOn } from '../harmony/suggest';
 import { nameHtml } from './chart';
 import { $, redraw } from './dom';
-import { chordOf, romanFor, slotOf, toneOf } from './jam';
+import { ideasFor, named } from './ideas';
+import { romanFor, slotOf, toneOf } from './jam';
 import type { JamPage } from './page';
 import type { Session } from './session';
 
@@ -19,8 +20,6 @@ function builderHtml(jam: Session): { html: string; offers: Chord[] } {
   const { key } = jam;
   const t = jam.tiles[jam.tileAt(jam.chosen)];
   const offers: Chord[] = [];
-  /** As it will be called in the chart. */
-  const named = (c: Chord) => chordOf(key, slotOf(key, c));
   /** `where` is the part of the page that it is in, because one chord can be in all of them. */
   const put = (c: Chord, where: string) => `data-put="${offers.push(c) - 1}" data-key="${where} ${symbolOf(c)}"`;
   const chosen = t?.chord && { root: t.chord.root, type: t.chord.type, notes: t.chord.notes };
@@ -32,13 +31,13 @@ function builderHtml(jam: Session): { html: string; offers: Chord[] } {
   };
   const steps = keyNotes(key).map(pitchOf);
   const others = Array.from({ length: 12 }, (_, i) => (pitchOf(key.tonic) + i) % 12).filter((pitch) => !steps.includes(pitch));
-  const chords = (pitches: readonly number[]) => pitches.map((pitch) => tile(named(usualOn(key, pitch)))).join('');
+  const chords = (pitches: readonly number[]) => pitches.map((pitch) => tile(named(key, usualOn(key, pitch)))).join('');
   const rest = `<button type="button" class="tile rest" data-rest data-key="rest" aria-pressed="${!!t && !t.chord}"><b>Rest</b></button>`;
   let html = `<div class="offer"><h2>Chords of ${keyName(key)}</h2><div class="tiles">${chords(steps)}</div><div class="tiles few"><span>Others</span>${chords(others)}${rest}</div>`;
   if (chosen) {
     const kinds = KINDS.flatMap((id) => {
       try {
-        return [named(chord(chosen.root, id))];
+        return [named(key, chord(chosen.root, id))];
       } catch {
         return []; // it would need a note with three signs
       }
@@ -47,10 +46,10 @@ function builderHtml(jam: Session): { html: string; offers: Chord[] } {
     html += `<h2 class="sr-only">Kinds of ${chosen.root}</h2><div class="kinds">${kinds.map((kind) => `<button type="button" ${put(kind, 'kind')} aria-pressed="${isSame(chosen, kind)}"><span class="sr-only">${spokenChord(kind)}</span><span aria-hidden="true">${symbolOf(kind)}</span></button>`).join('')}</div>`;
   }
   html += '</div>';
-  const ideas = chosen ? swapsFor(key, chosen).filter((swap) => swap.closeness !== 'color') : jam.isEmpty ? [] : companionsOf(key, jam.chords).ideas;
+  const ideas = ideasFor(key, chosen || null, jam.chords);
   const title = chosen ? `In place of ${symbolOf(chosen)}` : 'Goes with them';
   html += ideas.length
-    ? `<div class="ideas"><h2>${title}</h2><ul>${ideas.slice(0, IDEAS).map(({ chord, why }) => ({ c: named(chord), why })).map(({ c, why }) => `<li><button type="button" class="${look(c)}" ${put(c, 'idea')}><b>${symbolOf(c)}</b></button><p>${why}</p></li>`).join('')}</ul></div>`
+    ? `<div class="ideas"><h2>${title}</h2><ul>${ideas.slice(0, IDEAS).map(({ chord: c, why }) => `<li><button type="button" class="${look(c)}" ${put(c, 'idea')}><b>${symbolOf(c)}</b></button><p>${why}</p></li>`).join('')}</ul></div>`
     : `<div class="ideas">${jam.isEmpty ? '<p class="hint">Pick the first chord.</p>' : ''}</div>`;
   return { html, offers };
 }

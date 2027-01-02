@@ -162,7 +162,7 @@ describe('what the band plays', () => {
       expect(guitar.filter((n) => n.at === 1).length).toBeGreaterThan(2);
     }
   });
-  it('has everything in the guitar that tells a chord from others', () => {
+  it('has everything that tells a chord from others: its bass note in the bass, and the rest in the guitar', () => {
     const roots = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
     const key = { tonic: 'C', mode: 'major' } as const;
     const wrong: string[] = [];
@@ -170,17 +170,20 @@ describe('what the band plays', () => {
       const { beats } = timeOf(time);
       CHORD_TYPES.forEach((type, t) => roots.forEach((root, r) => {
         const plain = chord(root, type);
-        for (const low of [0, ...type.formula.map(semitonesOf)]) {
-          const c = over(plain, (pitchOf(root) + low) % 12);
+        const pitch = (half: number) => (pitchOf(root) + half) % 12;
+        // over each of its own notes, and over two that it mostly doesn't have
+        for (const low of new Set([0, 2, 10, ...type.formula.map((d) => semitonesOf(d) % 12)])) {
+          const c = over(plain, pitch(low));
           // the time it lasts comes around with the roots
           const len = 1 + ((r + t + s) % beats);
           const tile = { slot: { degree: '1' as const, type: type.id }, chord: c, bar: 0, from: 0, len, at: 0, beats: len };
           const song = songFor([tile, ...(len < beats ? [{ slot: null, chord: null, bar: 0, from: len, len: beats - len, at: len, beats: beats - len }] : [])], 1, style, key);
-          const heard = new Set(play(style, { parts: song.bars[0], count: 0, fill: false, crash: false }, newHand()).flatMap((n) => (n.who === 'guitar' ? n.midi! % 12 : [])));
-          // three notes of a ballad have room for the 3 and the 7, and nothing else
-          const isShort = len === 1 && style.startsWith('ballad');
-          const needed = type.formula.filter((d) => d !== '1' && !type.optional.includes(d) && (!isShort || /^[♭♯]*[23467]$/.test(d)));
-          for (const d of needed) if (!heard.has((pitchOf(root) + semitonesOf(d)) % 12)) wrong.push(`${style}: no ${d} in ${len} beats of ${symbolOf(c)}`);
+          const notes = play(style, { parts: song.bars[0], count: 0, fill: false, crash: false }, newHand());
+          const heard = new Set(notes.flatMap((n) => (n.who === 'guitar' || (n.who === 'bass' && n.midi! % 12 === pitch(low)) ? n.midi! % 12 : [])));
+          const needed = type.formula.filter((d) => d === '1' || !type.optional.includes(d));
+          // four strings don't have room for everything that the biggest chords have to tell, nor three in a short ballad. Even then the root, the 3 and the 7 are there
+          const fits = needed.filter((d) => pitch(semitonesOf(d)) !== pitch(low)).length <= (len === 1 && style.startsWith('ballad') ? 3 : 4);
+          for (const d of needed) if (!heard.has(pitch(semitonesOf(d))) && (fits || /^(1|[♭♯]*[23467])$/u.test(d))) wrong.push(`${style}: no ${d} in ${len} beats of ${symbolOf(c)}`);
         }
       }));
     }

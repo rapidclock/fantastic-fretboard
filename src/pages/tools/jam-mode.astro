@@ -191,6 +191,7 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
 
     /* Carrying a chord: see src/lib/jam/carrier.ts. A line shows where it goes in between two bars, and its new place within a bar looks as it will be. */
     &.is-editing .one .cell { cursor: grab; } &.is-editing .chart.is-held, &.is-editing .chart:is(.is-held, .has-edge) .cell { cursor: ew-resize; }
+    &.is-editing :is(.sheet, .builder) { touch-action: pan-y pinch-zoom; } /* or a finger that swipes to the side can go back a page */
     &.is-editing .chart .cell { touch-action: pan-y; } &.is-editing .chart.is-whole .cell { touch-action: none; }
     .carried { position: fixed; z-index: 20; top: 0; left: 0; display: grid; place-items: center; min-width: 74px; height: 50px; margin: -25px 0 0; padding: 0 16px; transform: translateX(-50%); border-radius: 8px; color: var(--ink); background: var(--raised); box-shadow: 0 0 0 3px var(--accent-line), 0 12px 28px #00000059; font: 600 var(--t-0) / 1 var(--text); white-space: nowrap; pointer-events: none; animation: jam-lift var(--glide); }
     .carried b { font: 800 1.4rem / 1 var(--display); } .carried small { font-size: 0.62em; font-weight: 700; margin-left: 1px; }
@@ -335,7 +336,7 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
       &.is-editing .sheet { height: 9.4375rem; align-items: start; }
       &.is-editing .chart { --add: 38px; margin-left: 10px; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)) 34px; grid-auto-rows: 2.8125rem; } .plus:not(.first) { width: 34px; }
       &.is-editing .chart .cell { --size: 1.1875rem; --em: 0.75rem; gap: 2px; padding: 2px 4px 8px; }
-      .kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .kinds { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
       .builder { gap: 12px; } .offer > h2:first-child { display: none; } .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile { min-height: 50px; } .tile:not(.rest) b { font-size: 1.1875rem; } .tile em { font-size: 0.8125rem; } .few { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; } .few > span { display: none; } .few .tile { min-height: 44px; }
     }
     html:has(#list:not([hidden])) { overflow: hidden; }
@@ -362,7 +363,7 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
       .view .modes span { min-height: 38px; padding-inline: 7px; font-size: 0.875rem; } .tools .btn { min-height: 46px; padding-inline: 10px; }
       :is(.cell, .tile, .kinds button, .nk-press) { scroll-margin-bottom: calc(66px + var(--lift)); } /* clear of the bar when the Tab key gets there */
       .pop { max-height: calc(100dvh - 76px); overflow-y: auto; } .list { position: fixed; inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; }
-      .builder { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0 20px; } .offer > h2:first-child { display: none; } .tile { min-height: 46px; } .kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .builder { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0 20px; } .offer > h2:first-child { display: none; } .tile { min-height: 46px; } .kinds { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
     }
     html:has(#list:not([hidden])) { overflow: hidden; }
   }
