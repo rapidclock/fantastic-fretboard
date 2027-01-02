@@ -124,7 +124,7 @@ export function compare(wanted: number, { midi, sure, alone }: Heard): 'right' |
   return !sure || (!alone && UNDERTONES.includes(above)) ? 'unsure' : 'wrong';
 }
 /** "an octave too low", for the right note in the wrong octave. */
-export function octavesOff(wanted: number, { midi }: Heard): string {
+export function octavesOff(wanted: number, { midi }: Pick<Heard, 'midi'>): string {
   const above = wanted - midi;
   const octaves = ['', 'an octave', 'two octaves', 'three octaves'][Math.abs(above) / 12];
   return octaves && `${octaves} too ${above > 0 ? 'low' : 'high'}`;

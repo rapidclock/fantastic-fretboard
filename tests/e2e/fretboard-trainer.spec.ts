@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { decide, live, loudness, pick, pretend, pretendMicrophone, type Pretend } from './microphone';
 import { holdClock, openTrainer, practiceFrom, saved } from './pretend';
 
 const OPEN: Record<string, number> = { 'low E': 4, A: 9, D: 2, G: 7, B: 11, 'high E': 4 };
@@ -275,105 +276,17 @@ test('makes no sound before the first press, and none left over after it', async
 });
 
 test.describe('with a microphone', () => {
-  interface Pretend {
-    tracks: MediaStreamTrack[];
-    /** Answers the browser's question. */
-    decide: () => void;
-    /** A note, and maybe another one that rings on under it. */
-    sound: (hz: number, under?: number) => void;
-    lasted: () => number;
-    /** For each note the page played, whether a microphone was on. */
-    played: boolean[];
-    /** How loud the page's speakers are, from 0 to 1. */
-    loudness: () => number;
-  }
   /** A pretend microphone that is silent until pick(), hears the page's own speakers, and waits to be allowed. */
   const microphone = async (page: Page, answer: 'allow' | 'refuse' | 'busy', snd = 'off', second = '2027-01-09') => {
-    await page.addInitScript((answer) => {
-      const w = window as unknown as Pretend;
-      let busy = answer === 'busy'; // only the first time
-      w.tracks = [];
-      w.played = [];
-      const start = AudioBufferSourceNode.prototype.start;
-      AudioBufferSourceNode.prototype.start = function (...a: Parameters<typeof start>) {
-        w.played.push(w.tracks.some((t) => t.readyState === 'live'));
-        return start.apply(this, a);
-      };
-      // what the page plays reaches the microphone too, a fifth of a second late, as from a Bluetooth speaker
-      let room: MediaStreamAudioDestinationNode;
-      const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
-      AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
-        if (to instanceof AudioDestinationNode) {
-          const { context } = this;
-          const late = context.createDelay();
-          const meter = context.createAnalyser();
-          const wave = new Float32Array((meter.fftSize = 4096));
-          late.delayTime.value = 0.2;
-          room = (context as AudioContext).createMediaStreamDestination();
-          connect.call(this, late);
-          connect.call(late, room);
-          connect.call(this, meter);
-          w.loudness = () => {
-            meter.getFloatTimeDomainData(wave);
-            return wave.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
-          };
-        }
-        return connect.call(this, to);
-      } as typeof AudioNode.prototype.connect;
-      navigator.mediaDevices.getUserMedia = () =>
-        new Promise((yes, no) => {
-          w.decide = () => {
-            if (answer === 'refuse') return no(new DOMException('no', 'NotAllowedError'));
-            if (busy) return (busy = false), no(new DOMException('in use', 'NotReadableError'));
-            const context = new AudioContext();
-            const out = context.createMediaStreamDestination();
-            const string = (quiet: number) => {
-              const tone = context.createOscillator();
-              const volume = context.createGain();
-              tone.type = 'sawtooth';
-              volume.gain.value = quiet;
-              connect.call(tone, volume);
-              connect.call(volume, out);
-              tone.start();
-              return (hz: number) => {
-                tone.frequency.value = hz || 440;
-                volume.gain.value = hz ? 0.02 : quiet;
-              };
-            };
-            const [one, other] = [string(1e-5), string(0)]; // a real microphone is never quite silent
-            connect.call(context.createMediaStreamSource(room.stream), out);
-            w.sound = (hz, under = 0) => {
-              one(hz);
-              other(under);
-              const since = context.currentTime;
-              w.lasted = () => context.currentTime - since;
-            };
-            w.tracks.push(...out.stream.getTracks());
-            yes(out.stream);
-          };
-        });
-    }, answer);
+    await pretendMicrophone(page, answer);
     const spot = { lv: 1, n: 3, k: 3, rt: 2000, born: '2027-01-04', d: '2027-01-03', need: 0, miss: 0, due: '2027-01-04', u: 1 };
     await practiceFrom(page, uid, { v: 1, rs: 0, it: { '1-3': spot, '1-5': { ...spot, due: second }, '1-7': { ...spot, due: '2027-01-09' }, '1-0': { ...spot, due: '2027-01-09' } }, set: { per: 4, snd, hand: 'r', mode: 'play', u: 1 }, x: null });
     await page.getByRole('button', { name: 'Start today' }).click();
     await expect(page.locator('#ask')).toHaveText(second < '2027-01-05' ? /^Play [CD] on the A string$/ : 'Play C on the A string');
   };
-  const pretend = <T,>(page: Page, fn: (w: Pretend) => T) => page.evaluate(`(${fn})(window)`) as Promise<T>;
-  const live = (page: Page) => pretend(page, (w) => w.tracks.map((t) => t.readyState));
-  const decide = (page: Page) => pretend(page, (w) => w.decide());
   const listening = (page: Page) => page.locator('#ear-on');
   const use = (page: Page) => page.getByRole('button', { name: 'Use microphone' });
-  /** Picks a string after a moment of silence. The page's clock stands still, but its sound doesn't. */
-  const pick = async (page: Page, hz: number) => {
-    for (const now of [0, hz]) {
-      await page.evaluate((hz) => (window as unknown as Pretend).sound(hz), now);
-      // by the sound's own clock, because a busy machine falls behind
-      await expect.poll(() => pretend(page, (w) => w.lasted())).toBeGreaterThan(0.25);
-      await page.clock.runFor(420);
-    }
-  };
   const C = 130.813; // A string, fret 3
-  const loudness = (page: Page) => pretend(page, (w) => w.loudness());
   /** Does something that should sound a note, in silence, and waits for it to come out of the speakers. */
   const hears = async (page: Page, act: () => Promise<void>) => {
     await expect.poll(() => loudness(page), { timeout: 15_000 }).toBeLessThan(0.005);

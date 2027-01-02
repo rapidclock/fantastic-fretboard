@@ -418,7 +418,7 @@ test('the settings count both', async ({ page }) => {
   await open(page, progress({ '7/1': shape() }, { it: { '0-0': spot(), '0-5': spot() } }));
   await page.goto('settings/');
   await button(page, 'Delete account').click();
-  await expect(page.getByRole('dialog')).toContainText('Your trainer progress, on 2 spots and 1 interval shape');
+  await expect(page.getByRole('dialog')).toContainText('Your training progress, on 2 spots and 1 interval shape');
 });
 
 test('shows all of the first shape on a phone on its side, and keeps the switch in its row', async ({ page, isMobile }) => {

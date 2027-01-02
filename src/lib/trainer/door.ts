@@ -1,10 +1,10 @@
 /** Opens the trainer for someone approved, with their progress, and keeps it saved. */
 import { openGate, type Opener } from '../account/gate';
-import { codeOf, type Account } from '../account/firebase';
+import type { Account } from '../account/firebase';
 import type { Saved } from './engine';
+import { keepSaved } from './keep';
 import { exchangeProgress } from './online';
-import { forget, forgetBeforeAccounts, inWords, isPracticed, load, loadBeforeAccounts, mergeBackup, placeFor, rememberMicrophone } from './storage';
-import { Sync } from './sync';
+import { forgetBeforeAccounts, inWords, isPracticed, load, loadBeforeAccounts, mergeBackup, placeFor } from './storage';
 
 interface Found {
   state: Saved;
@@ -18,39 +18,13 @@ interface Found {
 
 async function opener(account: Account, { state, brought = 0, took = false, reached }: Found): Promise<Opener> {
   const { startTrainer } = await import('./app');
-  const place = placeFor(account.uid);
   return () => {
-    const sync = new Sync({
-      exchange: () => exchangeProgress(account, trainer.state),
-      adopt: (merged) => trainer.adopt(merged),
-      report: (result) => trainer.report(result),
-      isRefusal: (e) => codeOf(e) === 'permission-denied',
-    });
-    // the first screen counts as a pause, before there is anything to save
-    let ready = false;
-    const trainer = startTrainer({ state, place, onChange: () => sync.changed(), onPause: () => ready && void sync.flush() });
-    ready = true;
-    if (!reached) {
-      trainer.report('unreachable');
-      sync.changed();
-    }
+    const { page: trainer, inside } = keepSaved(account, { state, reached }, startTrainer);
     if (took) forgetBeforeAccounts(); // all of it is in this account's copy now
     if (brought && reached) {
-      trainer.say(`The progress that was already in this browser is now in your account: ${inWords({ spots: brought, shapes: 0 })}.`);
+      trainer.say(`The progress that was already in this browser is now in your account: ${inWords({ spots: brought })}.`);
     }
-
-    document.addEventListener('visibilitychange', () => (document.hidden ? void sync.flush() : sync.refresh()));
-    addEventListener('online', () => void sync.flush());
-
-    return {
-      async leave() {
-        rememberMicrophone(place, false);
-        const saved = await sync.flush();
-        await sync.stop();
-        if (saved) forget(place);
-      },
-      stop: () => sync.stop(),
-    };
+    return inside;
   };
 }
 
