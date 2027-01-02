@@ -8,7 +8,6 @@ const BOTTOMS: [path: string, bottom: string, prepare?: (page: Page) => Promise<
   ['tools/fretboard-trainer/', '#actions .btn'],
   ['tools/guitar-fretboard/', '#say'],
   ['tools/interval-map/', '#map-says .btn', (page) => page.locator('#map-neck .nk-mark').first().click()],
-  ['theory/harmonizer/', '.side :is(button, a)'],
   ['theory/scales/', '#chord-detail :is(button, a)', (page) => page.locator('#chord-lists button').first().click()],
 ];
 /** How far the words or buttons are from the bottom of the screen. */

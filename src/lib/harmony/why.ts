@@ -146,7 +146,7 @@ export function whyInKey(key: Key, e: Entry): string {
       return borrowed(key, e, c);
     case 'further': {
       if (e.type === 'aug') return `${c.root} with its 5 raised to ${c.notes[2]}, which rises on to ${noteAt(tonic, '3')}.`;
-      if (e.type === 'maj') return `The Neapolitan chord, a half step above home. In classical music it usually has ${c.notes[1]} in the bass and moves on to ${symbolOf(step(key, '5', 'maj'))}. In songs it mostly falls straight home.`;
+      if (e.type === 'maj') return `The Neapolitan chord, a half step above home. In classical music it usually has ${c.notes[1]} in the bass and moves on to ${symbolOf(step(key, '5', 'maj'))}. It can also fall straight home.`;
       const to = targetOf(key, e)!;
       const usual = chord(noteAt(to.root, '5'), '7');
       return `Takes the place of ${symbolOf(usual)}: both have ${tritone(usual, c)}. Falls a half step to ${symbolOf(to)}.`;

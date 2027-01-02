@@ -6,7 +6,6 @@ import { guessKeys } from '../../src/lib/harmony/guess-key';
 import { keyFromHash, keyHash, keyName, keyNotes, keysOn, parallelOf, relativeOf, sharpsOf, type Key } from '../../src/lib/harmony/keys';
 import { pitchOf } from '../../src/lib/harmony/notes';
 import { entryChord } from '../../src/lib/harmony/palette';
-import { chordsHash, keptHash, stateOf } from '../../src/lib/harmonizer/state';
 import { chordFromHash } from '../../src/lib/harmony/links';
 
 // Written out by hand, so that the code is checked against something it didn't compute.
@@ -42,22 +41,6 @@ describe('keys', () => {
   it('comes back from an address', () => {
     for (const k of ALL) expect(keyFromHash(keyHash(k))).toEqual(k);
     for (const bad of ['', '#key=H-major', '#key=C', '#key=Gs-major', '#key=C-dorian', '#key=C-major&x']) expect(keyFromHash(bad), bad).toBeNull();
-  });
-
-  it('keeps the chords too, on show or not', () => {
-    for (const hash of ['#chords=', '#chords=A-m.F-maj.Bb-7', '#chords=C-maj7.G-7&key=C-major', '#chords=Fss-dim7.Gs-m&key=Gs-minor']) {
-      const s = stateOf(hash)!;
-      expect(s.view).toBe('chords');
-      expect(chordsHash(s.picked!)).toBe(hash);
-    }
-    for (const hash of ['#key=Fs-minor', '#key=C-major&chords=A-m.F-maj', '#key=C-major&chords=A-m.F-maj&key=A-minor']) {
-      const s = stateOf(hash)!;
-      expect(s.view).toBe('key');
-      expect(keptHash(s.key!, s.picked ?? { chords: [], key: null })).toBe(hash);
-    }
-    for (const bad of ['', '#', '#chords=C', '#chords=C-nope', '#chords=C-maj-G', '#chord=C-maj', '#chords=C-maj&key', '#chords=<b>', '#key=C-major&chords=X', '#key=H-major&chords=C-maj', '#key=C-major&nope']) expect(stateOf(bad), bad).toBeNull();
-    expect(stateOf('#chords=C-maj&key=Hb-major')).toEqual({ view: 'chords', key: null, picked: { chords: read('C'), key: null } });
-    expect(stateOf(`#chords=${Array(20).fill('C-maj').join('.')}`)!.picked!.chords).toHaveLength(8);
   });
 });
 

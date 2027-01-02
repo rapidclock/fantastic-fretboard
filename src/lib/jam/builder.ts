@@ -1,4 +1,4 @@
-/** Changing the chords: what the key offers, other kinds of the chosen chord, and what the Harmonizer would put there. */
+/** Changing the chords: what the key offers, other kinds of the chosen chord, and what could go there. */
 import { chord, spokenChord, symbolOf, type Chord } from '../harmony/chords';
 import { keyName, keyNotes } from '../harmony/keys';
 import { pitchOf, spoken } from '../harmony/notes';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROGRESSIONS } from '../../src/data/progressions';
-import { chordsHash } from '../../src/lib/harmonizer/state';
-import { CHORD_TYPES, chordOn, symbolOf, type Chord } from '../../src/lib/harmony/chords';
+import { chordsHash, MOST_CHORDS } from '../../src/lib/harmonizer/address';
+import { CHORD_TYPES, chordOn, over, symbolOf, type Chord } from '../../src/lib/harmony/chords';
 import { guessKeys } from '../../src/lib/harmony/guess-key';
 import { keyName, keysOn } from '../../src/lib/harmony/keys';
 import { jamHash } from '../../src/lib/harmony/links';
@@ -114,7 +114,7 @@ describe('the chords of a jam', () => {
   });
 });
 
-describe('what the Harmonizer would put there', () => {
+describe('what could go there', () => {
   it('has the name that it gets in the chart, so that its reason is about the same notes', () => {
     const wrong: string[] = [];
     for (let home = 0; home < 12; home++)
@@ -498,16 +498,17 @@ describe('what an address asks for', () => {
     expect(askedFor('#progression=I-V-vi-IV&key=G&bpm=300')?.bpm).toBe(TEMPO.most);
     expect(askedFor('#progression=I-V-vi-IV&key=G&bpm=20')?.bpm).toBe(TEMPO.least);
   });
-  it('is what someone has put together on the Harmonizer page, with the same chords in the same key', () => {
+  it('is what someone has put together on the Harmonizer page, with the same chords over the same bass in the same key', () => {
+    expect(MOST_CHORDS).toBe(MOST_BARS);
     const { upTo } = dice(3);
     for (let n = 0; n < 4000; n++) {
       const keys = keysOn(upTo(12), upTo(2) ? 'major' : 'minor');
       const key = keys[upTo(keys.length)];
-      const chords = Array.from({ length: 1 + upTo(8) }, () => spelledIn(key, chordOn(upTo(12), CHORD_TYPES[upTo(CHORD_TYPES.length)])));
+      const chords = Array.from({ length: n ? 1 + upTo(8) : MOST_CHORDS }, () => over(spelledIn(key, chordOn(upTo(12), CHORD_TYPES[upTo(CHORD_TYPES.length)])), upTo(12)));
       const { jam: one, home, bpm } = askedFor(chordsHash({ chords, key }))!;
       const here = tilesOf({ tonic: home, mode: one.mode }, one);
       expect([home, one.mode, bpm]).toEqual([key.tonic, key.mode, undefined]);
-      const sound = (c: Chord) => `${pitchOf(c.root)} ${c.type.id}`;
+      const sound = (c: Chord) => `${pitchOf(c.root)} ${c.type.id} ${pitchOf(c.bass?.note ?? c.root)}`;
       expect(here.map((t) => `${sound(t.chord!)} ${t.beats}`), chordsHash({ chords, key })).toEqual(chords.map((c) => `${sound(c)} 4`));
     }
     const [first] = guessKeys([chordOn(9, 'm'), chordOn(5, 'maj')]);

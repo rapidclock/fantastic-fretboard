@@ -110,7 +110,7 @@ function start(kept: Preferences): void {
     $('parallel').textContent = keyName(parallelOf(shown));
     const harmonize = $<HTMLAnchorElement>('harmonize');
     harmonize.href = to('/theory/harmonizer/') + keyHash(shown);
-    harmonize.textContent = `All chords in ${keyName(shown)}`;
+    harmonize.textContent = `Start a song in ${keyName(shown)}`;
 
     const chords = chordsOn(shown);
     const at = placeOn();

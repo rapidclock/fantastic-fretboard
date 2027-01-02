@@ -1,89 +1,59 @@
 ---
 import LockedPage from '../../layouts/LockedPage.astro';
-import ChordPanel from '../../components/ChordPanel.astro';
 import { pageOf, theory } from '../../data/pages';
-import { keyName, keysOn } from '../../lib/harmony/keys';
+import { CHORD_TYPES, type Family } from '../../lib/harmony/chords';
 import { buttonNames, spoken } from '../../lib/harmony/notes';
-import { SONG_COUNT } from '../../lib/harmony/songs';
 
 const roots = Array.from({ length: 12 }, (_, pitch) => buttonNames(pitch));
-const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.flatMap((_, pitch) => keysOn(pitch, mode)) }));
+/** In rows of twelve, like the roots above them. Small families share a row. */
+const families: [Family, string][] = [['major', 'Major'], ['minor', 'Minor'], ['dominant', 'Dominant'], ['suspended', 'Suspended and power'], ['altered', 'Altered dominant'], ['diminished', 'Diminished'], ['augmented', 'Augmented']];
 ---
-<LockedPage page={pageOf(theory, 'harmonizer')} title="Harmonizer: every chord in a key, and what goes with your chords | Fantastic Fretboard" description="Pick a key and get all its chords, from the main ones to borrowed chords and substitutes, each with guitar shapes. Or pick your chords and find what goes with them, and why. In limited release.">
-  <div class="wrap bar">
-    <h1>Harmonizer</h1>
-    <fieldset id="view" class="modes">
-      <legend class="sr-only">Start from</legend>
-      <label><input type="radio" name="view" value="key" checked /><span>Pick a key</span></label>
-      <label><input type="radio" name="view" value="chords" /><span>Pick chords<b id="count" aria-hidden="true" hidden></b></span></label>
-    </fieldset>
-  </div>
-  <p id="said" class="sr-only" role="status"></p>
-
-  <div id="stage" class="wrap stage">
-    <div id="by-key">
-      <div class="pick">
-        <fieldset id="roots" class="roots">
-          <legend class="sr-only">Home note</legend>
-          {roots.map((names, pitch) => <label><input type="radio" name="root" value={pitch} checked={pitch === 0} aria-label={names.map(spoken).join(' or ')} /><span>{names.map((n) => <b>{n}</b>)}</span></label>)}
-        </fieldset>
-        <fieldset id="mode" class="modes">
-          <legend class="sr-only">Major or minor</legend>
-          <label><input type="radio" name="mode" value="major" checked /><span>Major</span></label>
-          <label><input type="radio" name="mode" value="minor" /><span>Minor</span></label>
-        </fieldset>
-      </div>
-      <p class="sr-only" aria-live="polite">Chords in <span id="key-name"></span></p>
-      <button id="respell" type="button" class="link" hidden></button>
-      <div id="palette"></div>
-    </div>
-
-    <div id="by-chords" hidden>
-      <div id="ask"><h2>Which chords do you have?</h2><button id="undo-first" type="button" class="btn" hidden>Undo</button></div>
-      <div class="line">
-        <ol id="mine" aria-label="My chords" hidden></ol>
-        <div id="mine-doing" class="doing" hidden>
-          <button id="play" type="button" class="btn go"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span id="play-says">Play</span></button>
-          <a id="jam" class="btn">Jam<span class="sr-only"> with a band</span></a>
-          <button id="undo" type="button" class="btn">Undo</button>
-          <button id="clear" type="button" class="btn">Clear</button>
-        </div>
-      </div>
-      <div class="ways">
-        <div role="group" aria-labelledby="add-one">
-          <p id="add-one">Add a chord</p>
-          <div id="more-roots" class="roots">
-          {roots.map((names, pitch) => <button type="button" data-pitch={pitch}><span class="any"><span class="sr-only">Add {names.map(spoken).join(' or ')}</span>{names.map((n) => <b aria-hidden="true">{n}</b>)}</span><span class="own"></span></button>)}
-          </div>
-        </div>
-        <div id="kinds" role="group" aria-labelledby="kinds-of" hidden>
-          <p id="kinds-of"></p>
-          <div class="kinds"><div id="kind-buttons"></div><select id="kind-rest" aria-label="More kinds of chord"></select></div>
-        </div>
-        <div id="keys" role="group" aria-labelledby="keys-of" hidden>
-          <div class="head"><p id="keys-of">Key</p><button id="guess" type="button" class="link" hidden>Guess it</button></div>
-          <div class="kinds">
-            <div id="likely" role="radiogroup" aria-labelledby="keys-of"></div>
-            <select id="key-rest" aria-label="Another key">
-              <option value="">Other</option>
-              {every.map(({ mode, keys }) => <optgroup label={mode === 'major' ? 'Major' : 'Minor'}>{keys.map((k) => <option value={`${k.tonic} ${k.mode}`}>{keyName(k)}</option>)}</optgroup>)}
-            </select>
-          </div>
-        </div>
-      </div>
-      <div id="ideas" data-list="goes" hidden>
-        <fieldset id="list" class="modes">
-          <legend class="sr-only">Suggestions</legend>
-          <label><input type="radio" name="list" value="goes" checked /><span>Goes with them</span></label>
-          <label><input type="radio" name="list" value="swaps" /><span id="swaps-tab"></span></label>
-        </fieldset>
-        <div class="column is-goes"><h2>Goes with them</h2><p id="counted" class="soft"></p><div id="goes"></div></div>
-        <div class="column is-swaps"><h2 id="swaps-title"></h2><div id="swaps"></div></div>
+<LockedPage page={pageOf(theory, 'harmonizer')} title="Harmonizer: find the chords for your song on guitar | Fantastic Fretboard" description="Put in the chords you know, or the notes of your tune, and see where the song can go: home, onward, toward tension or to a surprise. Every chord says why it fits, with guitar voicings and inversions. In limited release.">
+  <div id="harmonizer" class="wrap">
+    <div class="top">
+      <h1>Harmonizer</h1>
+      <p id="home" class="home" role="status"></p>
+      <div class="doing">
+        <button id="undo" type="button" class="quiet" data-id="undo">Undo</button>
+        <button id="clear" type="button" class="quiet" data-id="clear">Start over</button>
+        <button id="play" type="button" class="btn go"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="play" d="M3 1.5v13l11-6.5z" /><path class="stop" d="M2.5 2.5h11v11h-11z" /></svg><span id="play-says">Play</span></button>
+        <a id="jam" class="btn">Jam<span class="sr-only"> with a band</span></a>
       </div>
     </div>
+    <p id="said" class="sr-only" role="status"></p>
 
-    <div class="side"><ChordPanel id="chord"><button id="add" type="button" class="btn go">Add</button></ChordPanel></div>
-    <p class="source soft">How common a chord is was counted in {SONG_COUNT} songs, all moved to the same home note: the <a href="https://rockcorpus.midside.com">Rolling Stone corpus</a> by Trevor de Clercq and David Temperley (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and the <a href="https://ddmal.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/">McGill Billboard</a> annotations by John Ashley Burgoyne, Jonathan Wild and Ichiro Fujinaga (CC0). Fmaj7 and F7 count for F too, and F9 counts for F7. The Rolling Stone corpus doesn’t always write the 7 of a dominant chord, so the figures for those are rather low. All diminished chords on a note count as one. Sus chords aren’t counted.</p>
+    <div id="sheet" role="group" aria-label="Your tune and your chords"></div>
+    <div id="options" class="options">
+      <section id="tune" class="row is-neck" aria-labelledby="tune-title">
+        <div class="side"><button id="neck-off" type="button" class="press" data-id="neck-off" aria-controls="neck-box"></button><h2 id="tune-title"></h2><p id="tune-says"></p></div>
+        <div id="neck-box"><svg id="neck" class="neck" role="group" aria-label="Guitar neck"></svg></div>
+      </section>
+      <section id="where" class="row is-where" aria-labelledby="where-title">
+        <div class="side"><h2 id="where-title"></h2><p id="where-says"></p><button id="more" type="button" class="quiet" data-id="more" aria-controls="columns" aria-expanded="false"></button></div>
+        <div id="columns" class="columns"></div>
+      </section>
+      <section id="any" class="row is-any" aria-labelledby="any-title">
+        <div class="side"><h2 id="any-title"></h2><p id="any-says"></p></div>
+        <h3 id="root-name">Root</h3>
+        <div id="roots" class="keys" role="group" aria-labelledby="root-name">
+          {roots.map((names, pitch) => <button type="button" data-id={`root-${pitch}`} data-root={pitch}><span class="sr-only">{names.map(spoken).join(' or ')}</span><span class={names.length > 1 ? 'names has-two' : 'names'} aria-hidden="true">{names.map((n) => <b>{n}</b>)}</span></button>)}
+        </div>
+        <div id="kinds">
+          {families.map(([family, name]) => (
+            <div class={`kin is-${family}`} role="group" aria-labelledby={`kin-${family}`}>
+              <h3 id={`kin-${family}`}>{name}</h3>
+              <div class="keys">{CHORD_TYPES.filter((t) => t.family === family).map((t) => <button type="button" data-id={`kind-${t.id}`} data-kind={t.id}></button>)}</div>
+            </div>
+          ))}
+        </div>
+        <h3 id="bass-name">Bass note</h3>
+        <div id="basses" class="keys" role="group" aria-labelledby="bass-name"></div>
+      </section>
+      <section id="play-it" class="row is-ways" aria-labelledby="ways-title">
+        <div class="side"><h2 id="ways-title"></h2><p>Voicings and inversions, low to high on the neck.</p></div>
+        <div id="ways" class="ways"></div>
+      </section>
+    </div>
   </div>
 
   <script>
@@ -92,146 +62,230 @@ const every = (['major', 'minor'] as const).map((mode) => ({ mode, keys: roots.f
   </script>
 </LockedPage>
 
-<style>
-  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; padding-top: clamp(4px, 1.2vw, 18px); }
-  h1 { font-size: var(--t-7); }
-  fieldset:where(:not(.modes)) { border: 0; margin: 0; padding: 0; min-width: 0; }
-  .bar .modes span { grid-auto-flow: column; gap: 8px; }
-  #count { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); font-size: 0.8125rem; font-weight: 750; }
-  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); gap: 0 clamp(28px, 3.6vw, 72px); align-items: start; padding-top: clamp(14px, 1.8vw, 28px); }
-  .side { grid-column: 2; grid-row: 1; position: sticky; top: 18px; }
-  .side #add { flex: 1 0 100%; }
-  .source { grid-column: 1; margin-top: 34px; font-size: var(--t-s); }
-  /* nothing is counted before the first chord */
-  .stage[data-view='chords']:has(#mine[hidden]) .source { display: none; }
-  .link { justify-self: start; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; }
-  .link:hover { text-decoration-thickness: 2px; }
-
-  /* the twelve roots */
-  .pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 18px; }
-  .roots { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
-  .roots label, .roots button { position: relative; }
-  .roots input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
-  .roots input + span, .roots button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 0; border: 0; border-radius: 7px; background: var(--page-2); color: inherit; font: inherit; line-height: 1.15; cursor: pointer; }
-  .roots .any { display: grid; justify-items: center; } .roots .is-own .any { display: none; }
-  .roots b { font-weight: 750; font-size: var(--t-3); } .roots b + b, .roots b:has(+ b) { font-size: 0.9375rem; }
-  @media (hover: hover) { .roots input:hover + span, .roots button:not([aria-disabled='true']):hover { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); } }
-  .roots input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
-  @media (forced-colors: active) { .roots input + span, .roots button { border: 1px solid CanvasText; } .roots input:checked + span { outline: 3px solid Highlight; } }
-  .roots input:focus-visible + span, .roots button:focus-visible { outline: 3px solid var(--accent-line); outline-offset: 2px; }
-  .roots button[aria-disabled='true'] { opacity: 0.5; cursor: default; }
-  /* a long name gets smaller letters: a letter is about 0.6 of its size wide */
-  .roots { container-type: inline-size; --in-row: 12; }
-  .roots .own :global(b) { font-size: clamp(0.78rem, (100cqi / var(--in-row) - 10px) / var(--long) / 0.6, var(--t-3)); font-weight: 750; }
-
-  /* every chord of the key, a column for each step */
-  #by-key { display: grid; }
-  /* beside the first heading, so that the chords stay where they are */
-  #by-key .link { grid-area: 2 / 1; z-index: 1; place-self: start end; margin-top: 20px; min-height: 26px; }
-  #palette { grid-area: 2 / 1; display: grid; gap: 20px; margin-top: 22px; }
-  #palette :global(h2) { margin-bottom: 7px; font: 600 var(--t-0) / 1.3 var(--text); letter-spacing: 0; }
-  #palette :global(section:first-child .tile) { min-height: 74px; } #palette :global(section:first-child .tile) { --most: 1.5rem; }
-  #palette :global(.tile:not(:has(i))) { min-height: 46px; }
-  #palette { --columns: 7; --room: 26px; --most: var(--t-3); }
-  #palette :global(.steps) { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 6px; }
-  /* a long name gets smaller letters where its tile is narrow: a name is about half as many letters wide as it has, and one more */
-  #palette :global(.tile b) { font-size: clamp(0.78rem, (100cqi / var(--columns) - var(--room)) / (0.5 * var(--long) + 1), var(--most)); white-space: nowrap; } #palette :global(wbr) { display: none; }
-  #palette :global(.step) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; }
-
-  /* my chords */
-  #by-chords { display: grid; gap: 18px; }
-  #ask { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; min-height: 64px; } #ask h2 { font-size: var(--t-12); }
-  .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
-  .line:not(:has(> :not([hidden]))) { display: none; }
-  #mine { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  #mine :global(li) { display: flex; min-height: 64px; border-radius: 9px; background: var(--page-2); }
-  #mine :global(li.is-at) { background: var(--ink); color: var(--page); }
-  #mine :global(li.is-playing) { box-shadow: 0 0 0 3px var(--accent-line); }
-  #mine :global(button) { position: relative; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 9px; }
-  #mine :global(.chip) { padding: 0 4px 0 18px; font: 800 1.625rem / 1 var(--display); white-space: nowrap; }
-  #mine :global(.off) { display: grid; place-items: center; width: 40px; opacity: 0.75; } #mine :global(.off:hover) { opacity: 1; }
-  .doing { display: flex; gap: 8px; }
-  .ways { display: grid; gap: 16px; }
-  .ways p { margin-bottom: 6px; font-weight: 600; line-height: 1.3; }
-  .head { display: flex; gap: 12px; } #guess { min-height: 24px; margin-bottom: 6px; line-height: 1.3; }
-  .kinds, #kind-buttons, #likely { position: relative; display: flex; flex-wrap: wrap; gap: 5px; }
-  .kinds :global(button), .kinds select, #likely :global(span) { display: grid; place-items: center; min-height: 44px; min-width: 52px; padding: 4px 13px; border: 0; border-radius: 7px; background-color: var(--page-2); color: inherit; font: 600 var(--t-0) / 1.2 var(--text); cursor: pointer; white-space: nowrap; }
-  .kinds select { padding-right: 38px; }
-  @media (hover: hover) { .kinds :global(button:hover), .kinds select:hover, #likely :global(input:hover + span) { background-color: var(--raised); box-shadow: inset 0 0 0 1.5px var(--strong-line); } }
-  .kinds :global([aria-pressed='true']), .kinds select:global(.is-on), #likely :global(input:checked + span) { background-color: var(--ink); color: var(--page); box-shadow: none; }
-  .kinds select:global(.is-on) { background-image: var(--arrow-on-ink); }
-  @media (forced-colors: active) { .kinds select, .kinds select:global(.is-on) { padding-right: 13px; background-image: none; } }
-  /* a neighbor doesn't cover the outline */
-  .roots button:focus-visible, .kinds :global(:focus-visible) { z-index: 1; }
-  #likely :global(label) { position: relative; } #likely :global(input) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
-  #likely :global(input:focus-visible + span) { outline: 3px solid var(--accent-line); outline-offset: 2px; }
-
-  /* what fits them */
-  #ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px clamp(24px, 3vw, 52px); align-items: start; margin-top: 16px; }
-  #list { display: none; }
-  .column h2 { font-size: var(--t-7); } .column > p { margin-top: 6px; font-size: var(--t-s); line-height: 1.4; }
-  #ideas :global(h3) { margin: 20px 0 8px; font: 600 var(--t-0) / 1.3 var(--text); }
-  #ideas :global(ul) { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  #ideas :global(li) { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; }
-  #ideas :global(li .tile b) { font-size: min(var(--t-3), 84px / (0.5 * var(--long) + 1)); white-space: nowrap; }
-  #ideas :global(li p) { font-size: var(--t-s); line-height: 1.4; text-wrap: wrap; }
-  #ideas :global(.act) { min-height: 44px; padding: 6px 13px; }
-
-  @media (max-width: 1080px) {
-    #ideas { grid-template-columns: minmax(0, 1fr); }
-    #list { display: grid; grid-auto-columns: minmax(0, 1fr); } #list span { padding-inline: 6px; white-space: normal; text-align: center; line-height: 1.15; }
-    #ideas[data-list='goes'] .is-swaps, #ideas[data-list='swaps'] .is-goes { display: none; }
-    .column h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  }
-  /* too narrow for seven columns: the chords of a row follow each other instead */
-  #by-key, #by-chords { container-type: inline-size; }
-  @container (max-width: 660px) {
-    .pick { grid-template-columns: minmax(0, 1fr); } .pick .modes { grid-auto-columns: 1fr; }
-    .roots { grid-template-columns: repeat(6, minmax(0, 1fr)); --in-row: 6; }
-    #palette { --columns: 4; --room: 21px; } #palette :global(.step) { display: contents; }
-    #palette :global(section:first-child .tile) { min-height: 64px; } #palette :global(section:first-child .tile) { --most: var(--t-3); }
-    #palette :global(.tile) { padding-inline: 8px; } #palette :global(.tile i) { font-size: 0.875rem; }
-    .doing { width: 100%; } .doing .btn { flex: 1; padding-inline: 8px; }
-    #ideas :global(li) { grid-template-columns: 96px minmax(0, 1fr) auto; gap: 4px 11px; } #ideas :global(li .tile b) { font-size: min(var(--t-3), 76px / (0.5 * var(--long) + 1)); }
-  }
-  @container (max-width: 335px) { #palette :global(wbr) { display: inline; } }
-  @container (max-width: 320px) { .doing { gap: 6px; } .doing #play { min-width: 80px; } }
-  @media (max-height: 640px) { .side { max-height: calc(100dvh - 20px); top: 10px; overflow-y: auto; padding: 8px; margin: -8px; } }
-  @media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
-    .stage { grid-template-columns: minmax(0, 1fr) 310px; gap: 0 22px; }
-  }
-  /* upright phones and tablets: the chord stays in reach at the bottom */
-  @media (max-width: 860px) and (min-height: 501px), (max-width: 600px) {
-    .stage { grid-template-columns: minmax(0, 1fr); }
-    /* kinds and keys in one line that moves under a finger, up to the edge of the screen */
-    .kinds { flex-wrap: nowrap; margin: -8px calc(-1 * var(--gutter)) -8px -8px; padding: 8px var(--gutter) 8px 8px; overflow-x: auto; scrollbar-width: none; } .kinds > * { flex: none; } .kinds > div { flex-wrap: nowrap; }
-    .side { grid-column: 1; grid-row: 2; z-index: 3; top: auto; bottom: 0; max-height: none; margin: 18px calc(-1 * var(--gutter)) 0; padding: 12px var(--gutter) max(12px, var(--lift)); background: var(--raised); border-top: 1.5px solid var(--strong-line); }
-    .side:has(> [hidden]) { display: none; }
-  }
-  /* a small window: it would cover too much */
-  @media (max-width: 600px) and (max-height: 500px) { .side { position: static; } }
-  /* the chord in little room */
-  @media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
-    .side :global(.cp-in) { grid-template-columns: 146px minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 8px 16px; }
-    .side :global(.cp-in > *) { grid-column: 2; } .side :global(.cp-in > .cp-card) { grid-area: 1 / 1 / 4 / 2; align-self: start; }
-    .side :global(.cp-in > .cp-text) { grid-row: 2; } .side :global(.cp-in > .cp-doing) { grid-row: 3; }
-    .side :global(.cp-notes), .side :global(.cp-all), .side :global(.long) { display: none; }
-    .side :global(.cp-name) { font-size: min(1.625rem, (100cqi - 162px) / (0.52 * var(--long) + 1.1)); } .side :global(.cp-words) { font-size: var(--t-s); line-height: 1.3; }
-    .side :global(.cp-text) { min-height: 5.6em; font-size: var(--t-s); line-height: 1.35; } .side :global(.cp-more) { font-size: 0.875rem; }
-    .side :global(.chord-card) { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px 0; }
-    .side :global(.cc-box) { grid-area: 1 / 1 / 2 / 4; max-width: 142px; }
-    .side :global(.cc-step) { grid-row: 2; width: 44px; min-height: 40px; }
-    .side :global(.cc-place) { grid-area: 2 / 2 / 3 / 3; max-width: none; min-height: 0; font-size: 0; } .side :global(.cc-count) { margin: 0; font-size: 0.8125rem; }
-    .side :global(.cp-doing .btn), .side #add { flex: 1; max-width: 200px; min-height: 44px; padding-inline: 8px; } .side :global(.cp-doing .cp-favorite) { flex: none; width: 46px; margin-top: 0; } .side :global(.cp-doing::after) { display: none; }
-    /* pressing a chord or its shape plays it too */
-    .stage[data-view='key'] :global(.cp-strum) { display: none; }
-  }
-  @media (max-width: 560px) {
-    .bar .modes { display: grid; width: 100%; grid-auto-columns: 1fr; }
-    #ask h2 { font-size: var(--t-7); }
-  }
-</style>
 <style is:global>
-  /* what has the focus shouldn't end up behind the chord at the bottom */
-  @media (max-width: 860px) and (min-height: 501px) { :is(#by-key, #by-chords) :is(button, input, select) { scroll-margin-bottom: calc(260px + var(--lift)); } }
+  #harmonizer {
+    /* the words in front of each row, and the height of a card */
+    --side: 226px; --card: 67px;
+    /* what is pressed keeps its place by itself: see inPlace() in src/lib/harmonizer/page.ts */
+    overflow-anchor: none;
+    padding-block: 18px 28px;
+
+    h1 { font-size: var(--t-7); }
+    .top { display: flex; align-items: center; gap: 12px 26px; margin-bottom: 14px; }
+    .home { flex: 1 1 auto; min-height: 1.6em; font-size: var(--t-3); color: var(--soft); }
+    .home b { color: var(--ink); font-weight: 700; }
+    .doing { display: flex; align-items: center; gap: 10px; }
+    #play { margin-left: 10px; }
+    #jam[aria-disabled] { opacity: 0.55; cursor: default; pointer-events: none; }
+    .quiet { min-height: 32px; padding: 6px 4px; border: 0; background: none; font: 600 var(--t-s) / 1.2 var(--text); color: var(--soft); cursor: pointer; text-decoration: underline; text-decoration-color: var(--strong-line); text-underline-offset: 4px; white-space: nowrap; }
+    .quiet:hover { color: var(--ink); text-decoration-color: currentColor; }
+    .quiet:disabled { opacity: 0.55; cursor: default; text-decoration: none; }
+
+    .row { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); }
+    .side { padding: 0 20px 0 26px; }
+    .side h2 { font-size: 1.36rem; line-height: 1.15; }
+    .side p { margin-top: 8px; font-size: var(--t-s); line-height: 1.35; color: var(--soft); }
+    .side p b { color: var(--ink); }
+
+    /* ---- the song ---- */
+    .sheet { display: grid; grid-template-columns: var(--side) repeat(4, minmax(0, 1fr)); grid-template-rows: 64px 130px; background: var(--raised); }
+    .sheet.is-small { grid-template-columns: var(--side) repeat(8, minmax(0, 1fr)); }
+    .sheet:first-child { border-radius: 14px 14px 0 0; }
+    .sheet + .sheet { border-top: 2px solid var(--line); }
+    .sheet .side { display: flex; align-items: center; }
+    .sheet .is-chords { border-top: 2px solid var(--line); }
+    .place { position: relative; display: flex; align-items: center; min-width: 0; border-left: 2px solid var(--line); }
+    .place.is-tune { padding: 0 12px 0 20px; }
+    .place[data-open] { cursor: pointer; }
+    .place.is-chord { border-top: 2px solid var(--line); }
+    .place.is-none { border-left-width: 0; }
+    .chord { display: flex; align-items: center; gap: 16px; width: 100%; height: 100%; min-width: 0; padding: 8px 12px 8px 20px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+    .chord .box { flex: none; width: 92px; }
+    .chord b { font: 800 56px / 1 var(--display); font-stretch: 105%; letter-spacing: -0.02em; white-space: nowrap; }
+    .chord b[data-size='2'] { font-size: 48px; } .chord b[data-size='3'] { font-size: 36px; } .chord b[data-size='4'] { font-size: 28px; } .chord b[data-size='5'] { font-size: 21px; } .chord b[data-size='6'] { font-size: 19px; }
+    .chord b[data-size='6'] { white-space: normal; }
+    .place:not(.is-open) .chord:hover b { color: var(--accent-line); }
+    .what { display: grid; place-items: center; width: 84px; height: 84px; margin: auto; border: 3px dashed var(--accent-line); border-radius: 12px; color: var(--accent-line); font: 800 34px / 1 var(--display); }
+    .is-free { justify-content: center; }
+    .next { display: grid; place-items: center; width: 78px; height: 78px; padding: 0; border: 2px dashed var(--strong-line); border-radius: 12px; background: none; color: var(--soft); font: 500 34px / 1 var(--text); cursor: pointer; }
+    .next:hover { color: var(--ink); border-color: var(--ink); }
+    .next.is-ready { border-color: var(--accent-line); color: var(--accent-line); }
+    .next.is-ready:hover { background: var(--accent); border: 2px solid light-dark(var(--accent-edge), var(--accent)); color: var(--on-accent); }
+
+    .notes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; }
+    .note { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: var(--raised); font: 750 18px / 1 var(--text); }
+    .notes.has-many { gap: 2px 4px; }
+    .notes.has-many .note { width: 29px; height: 29px; font-size: 14px; }
+    .is-small .place.is-tune { padding: 0 2px 0 6px; }
+    .is-small .notes { gap: 2px 3px; }
+    .is-small .note { width: 29px; height: 29px; font-size: 14px; }
+    .is-small .notes.has-many .note { width: 26px; height: 26px; font-size: 12.5px; }
+    .is-open .note { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); cursor: pointer; }
+    .is-open .note:hover { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+    /* from five places on, the name goes over the shape */
+    .is-small .chord { flex-direction: column; justify-content: center; gap: 6px; padding: 8px 4px; }
+    .is-small .chord .box { order: 2; width: 84px; }
+    .is-small .chord b { font-size: 32px; text-align: center; } .is-small .chord b[data-size='2'] { font-size: 29px; } .is-small .chord b[data-size='3'] { font-size: 24px; } .is-small .chord b[data-size='4'] { font-size: 19px; } .is-small .chord b[data-size='5'] { font-size: 15px; } .is-small .chord b[data-size='6'] { font-size: 13px; }
+
+    /* the open place and what can be done with it are one shape */
+    .place.is-open { z-index: 2; margin-right: -2px; border: 0 solid var(--accent-line); border-width: 0 3px; }
+    .place.is-tune.is-open { z-index: 3; border-top-width: 3px; border-radius: 12px 12px 0 0; }
+    .place.is-chord.is-open { padding-top: 2px; box-shadow: inset 0 2px var(--line); }
+    .place.is-chord.is-open:not(.is-closed)::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 5px; background: var(--raised); }
+    .place.is-closed { border-bottom: 3px solid var(--accent-line); border-radius: 0 0 12px 12px; }
+    /* what sounds right now */
+    .place.is-playing { background: var(--accent); }
+    .is-playing > .chord { --ink: var(--on-accent); --soft: var(--on-accent); } .place.is-playing .chord b, .off.is-playing { color: var(--on-accent); }
+
+    .off { position: absolute; top: calc(100% + 9px); right: 7px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--soft); cursor: pointer; }
+    .off:hover, .off.is-playing:hover { background: var(--page-2); color: var(--ink); }
+    .is-small .off { top: calc(100% - 1px); right: -2px; width: 26px; height: 26px; }
+    /* the + between two chords shows where the pointer is, and around the open one where there is no pointer */
+    .gap { position: absolute; z-index: 3; left: -16px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 30px; height: 30px; padding: 0 0 2px; border: 2px solid var(--strong-line); border-radius: 50%; background: var(--raised); color: var(--ink); font: 600 20px / 1 var(--text); opacity: 0; cursor: pointer; }
+    .is-left > .gap { left: 4px; }
+    .gap:focus-visible { opacity: 1; }
+    .is-chord:hover > .gap, .is-chord:hover + .is-chord > .gap { opacity: 1; }
+    .gap:hover { background: var(--accent); border-color: light-dark(var(--accent-edge), var(--accent)); color: var(--on-accent); }
+    @media (hover: none) {
+      .gap:not(:focus-visible) { pointer-events: none; }
+      .is-open > .gap, .is-open + .is-chord > .gap { opacity: 1; pointer-events: auto; }
+    }
+
+    /* ---- what can be done with the open place ---- */
+    .options { display: flex; flex-direction: column; padding: 0 20px 0 0; border: 3px solid var(--accent-line); border-radius: 0 0 14px 14px; background: var(--raised); }
+    .options .side { padding-left: 23px; }
+    .options > section { position: relative; padding-block: 16px 14px; }
+    .options > section:not([hidden]) ~ section::before { content: ''; position: absolute; left: 23px; right: 0; top: 0; border-top: 2px solid var(--line); }
+    .options > .is-neck { align-items: start; padding-block: 12px; }
+    .is-neck h2 { margin-top: 11px; }
+    #neck-box { min-width: 0; padding-top: 4px; }
+    .press { display: block; min-height: 34px; padding: 6px 12px; border: 1.5px solid var(--strong-line); border-radius: 8px; background: none; color: var(--ink); font: 600 14px / 1.2 var(--text); white-space: nowrap; cursor: pointer; }
+    .press:hover { border-color: var(--ink); }
+    .side .quiet { margin: 6px 0 0 -4px; }
+    /* a sharp or a flat shows once the pointer is there */
+    .nk-mark.is-sharp { opacity: 0; }
+    .nk-mark.is-sharp.is-near { opacity: 1; }
+
+    .columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; }
+    /* three cards always have their place, so that what is below stays where it is */
+    .column { min-height: calc(56px + 3 * (var(--card) + 6px)); }
+    .column h3 { font-size: 1.18rem; }
+    .column > p { margin: 1px 0 9px; font-size: var(--t-s); color: var(--soft); }
+    .card { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--card); margin-bottom: 6px; padding: 7px 9px 7px 14px; border: 0; border-radius: 9px; background: var(--page); color: var(--ink); text-align: left; cursor: pointer; }
+    .card b { flex: none; min-width: 58px; font: 800 26px / 1 var(--display); letter-spacing: -0.02em; white-space: nowrap; }
+    .card b[data-size='3'] { font-size: 22px; } .card b:is([data-size='4'], [data-size='5'], [data-size='6']) { font-size: 17px; }
+    .card .says { flex: 1; font: 400 14px / 1.25 var(--text); color: var(--soft); text-wrap: balance; }
+    .card:hover { box-shadow: 0 0 0 2px var(--strong-line); }
+    .card[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--accent-line); }
+    .card[aria-pressed='true'] .says { color: var(--ink); }
+    .card.is-out b { color: var(--soft); }
+    .dots { display: flex; flex: none; gap: 3px; }
+    .dots u { display: grid; place-items: center; width: 25px; height: 25px; border: 1.5px solid light-dark(var(--accent-edge), var(--accent)); border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 750 13px / 1 var(--text); text-decoration: none; }
+    .dots u.is-out { border-color: var(--line); background: none; color: var(--soft); }
+    .columns.has-many { .card { flex-wrap: wrap; } .says { flex: 1 1 100px; } .dots { flex: 1 0 100%; } }
+
+    .is-any { align-items: center; row-gap: 5px; }
+    .is-any .side { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 4px; }
+    .is-any .side p { margin: 0; }
+    .is-any h3 { padding: 0 14px 0 23px; font: 500 var(--t-s) / 1.15 var(--text); letter-spacing: 0; color: var(--soft); }
+    .is-any > h3 { font-weight: 700; color: var(--ink); }
+    .is-any > h3.is-off { color: var(--soft); }
+    .keys { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
+    .keys button { display: grid; place-items: center; height: 35px; padding: 0 2px; border: 0; border-radius: 6px; background: var(--page-2); color: var(--ink); font: 600 14.5px / 1 var(--text); white-space: nowrap; cursor: pointer; }
+    /* long names get smaller letters */
+    .keys [data-size='4'] { font-size: min(14.5px, 1.25vw); letter-spacing: -0.01em; } .keys [data-size='5'] { font-size: clamp(11px, 1.52vw - 5.7px, 14px); letter-spacing: -0.03em; } .keys [data-size='6'] { font-size: clamp(11px, 1.47vw - 5.5px, 14px); letter-spacing: -0.03em; }
+    :is(#roots, #basses) button { height: 40px; font-size: 16px; }
+    .names { display: flex; gap: 7px; } .names b { font-weight: inherit; } .names.has-two { font-size: 15px; }
+    #basses { margin-top: 5px; } #bass-name { padding-top: 5px; }
+    #basses .is-other:not([aria-pressed='true']) { color: var(--soft); font-weight: 500; }
+    .keys button:disabled { opacity: 0.4; cursor: default; }
+    .keys button:not(:disabled):hover { box-shadow: 0 0 0 2px var(--strong-line); }
+    .keys button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge); }
+    /* each family in a row, its name in front. Small ones share: four kinds, a name as wide as two, and up to six more */
+    #kinds { grid-column: 1 / -1; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); row-gap: 3px; }
+    .kin { display: contents; }
+    .kin h3 { grid-column: 1; align-self: center; }
+    .kin .keys { grid-column: 2; }
+    .is-dominant > * { grid-row: 3; } .is-altered > * { grid-row: 4; } .is-diminished > * { grid-row: 5; }
+    .is-suspended, .is-augmented { grid-column: 2; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin-left: calc((100% + 3px) / 3); }
+    .is-suspended { grid-row: 3; } .is-augmented { grid-row: 5; }
+    :is(.is-suspended, .is-augmented) h3 { grid-column: 1 / 3; padding: 0 8px 0 0; text-align: right; }
+    :is(.is-suspended, .is-augmented) .keys { display: contents; }
+    /* the first chord of all */
+    .is-first #roots button { height: 54px; font-size: 19px; }
+
+    .ways { display: grid; grid-template-columns: repeat(var(--turns, 3), minmax(0, 1fr)); gap: 12px; }
+    .ways h3 { margin-bottom: 8px; font-size: 1.18rem; }
+    .ways h3 span { margin-left: 5px; font: 400 var(--t-s) / 1.2 var(--text); letter-spacing: 0; color: var(--soft); }
+    /* four kinds of ways leave less room: what each one is goes on a line of its own */
+    .ways:is([data-turns='4'], [data-turns='5']) h3 span { display: block; min-height: 2.4em; margin: 3px 0 0; }
+    .boxes { display: grid; grid-template-columns: repeat(var(--each, 3), 1fr); gap: 6px; align-items: start; }
+    .way { position: relative; padding: 5px 4px 3px; border: 0; border-radius: 9px; background: none; color: var(--ink); cursor: pointer; }
+    .way .box { display: block; width: 100%; max-width: 104px; margin-inline: auto; }
+    .way:hover { box-shadow: 0 0 0 2px var(--strong-line); }
+    .way[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--accent-line); background: var(--page); }
+    .way em { display: block; margin: 3px 0 4px; font: 600 13.5px / 1.15 var(--text); color: var(--accent-line); text-align: center; text-wrap: balance; }
+
+    @media (forced-colors: active) {
+      :is(.card, .way, .keys button) { border: 1px solid ButtonBorder; }
+      :is(.card, .way, .keys button, .chord)[aria-pressed='true'] { outline: 3px solid Highlight; outline-offset: -3px; }
+      .place.is-playing { outline: 4px dashed Highlight; outline-offset: -6px; }
+    }
+
+    /* ---- less room ---- */
+    @media (max-width: 1400px) {
+      /* the name goes over the shape here, also with a few chords */
+      .chord { flex-direction: column; justify-content: center; gap: 6px; padding: 8px 4px; } .chord .box { order: 2; width: 84px; }
+      .chord b { font-size: 32px; text-align: center; } .chord b:is([data-size='2'], [data-size='3']) { font-size: 29px; } .chord b:is([data-size='4'], [data-size='5']) { font-size: 19px; } .chord b[data-size='6'] { font-size: 17px; }
+      .is-small .chord b[data-size='2'] { font-size: 26px; } .is-small .chord b[data-size='3'] { font-size: 21px; } .is-small .chord b[data-size='4'] { font-size: 15px; } .is-small .chord b[data-size='5'] { font-size: 12.5px; } .is-small .chord b[data-size='6'] { font-size: 11.5px; }
+    }
+    @media (max-width: 1240px) {
+      --side: 178px; --card: 82px;
+      .side, .options .side { padding-inline: 20px 14px; } .is-any h3 { padding-left: 20px; } .options > section:not([hidden]) ~ section::before { left: 20px; } .side h2 { font-size: 1.18rem; }
+      .is-small .place.is-tune { padding: 0 1px; } .is-small .notes { justify-content: center; width: 100%; gap: 2px; } .is-small .note { width: 26px; height: 26px; font-size: 12.5px; }
+      .is-small .notes.has-many { gap: 1px; } .is-small .notes.has-many .note { width: 24px; height: 24px; font-size: 11.5px; }
+      .card { flex-wrap: wrap; align-content: center; gap: 5px 8px; } .card b { flex: 1 0 auto; } .card .says { flex: 1 0 100%; order: 3; }
+      .columns.has-many .dots { flex: none; }
+    }
+    @media (max-width: 1080px) {
+      --side: 0px; --card: 94px;
+      .sheet { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(76px, auto) 130px; } .sheet.is-small { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+      .sheet .side { display: none; } .sheet > :nth-child(2):not(.is-open), .is-left:not(.is-open) { border-left-width: 0; }
+      /* no room beside a long name: on the corner of the open place */
+      .off, .is-small .off { top: -16px; right: -14px; width: 26px; height: 26px; border: 2px solid var(--accent-line); background: var(--raised); } .off, .off.is-playing { color: var(--ink); } .sheet .place.is-tune { padding-top: 10px; }
+      .row { grid-template-columns: minmax(0, 1fr); gap: 10px; } .options { padding: 0 14px; } .options .side { padding: 0; }
+      .options > section:not([hidden]) ~ section::before { left: 0; }
+      .ways h3 span { display: block; min-height: 2.4em; margin: 3px 0 0; }
+      .side p { margin-top: 3px; }
+      .top { flex-wrap: wrap; } .home { order: 3; flex-basis: 100%; padding: 0; }
+      .doing { margin-left: auto; }
+      .card .says { font-size: 13px; }
+      /* the families one below the other, each name over its kinds */
+      .is-any { row-gap: 4px; } .is-any h3, :is(.is-suspended, .is-augmented) h3 { margin: 6px 0 0; padding: 0; text-align: left; } #basses { margin: 0; }
+      #kinds, .kin, .is-suspended, .is-augmented { display: block; margin: 0; } .kin h3 { margin: 9px 0 4px; }
+      .kin .keys, :is(.is-suspended, .is-augmented) .keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; } .kin button { height: 38px; }
+      .keys [data-size='4'] { font-size: 14.5px; } .keys [data-size='5'] { font-size: 13.5px; } .keys [data-size='6'] { font-size: 13px; }
+      .way { padding-inline: 0; } .way em { font-size: 11.5px; letter-spacing: -0.01em; }
+    }
+    @media (max-width: 700px) {
+      .doing { flex: 1 0 100%; flex-wrap: wrap; gap: 8px; } .doing .btn { min-width: 0; padding-inline: 14px; } #play { min-width: 92px; margin-left: auto; }
+      .sheet, .sheet.is-small { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(54px, auto) 118px; }
+      .chord, .is-small .chord { gap: 5px; padding: 6px 2px; } .chord .box, .is-small .chord .box { width: 74px; }
+      .sheet .chord b { font-size: 26px; } .sheet .chord b[data-size='2'] { font-size: 23px; } .sheet .chord b[data-size='3'] { font-size: 19px; } .sheet .chord b[data-size='4'] { font-size: 15px; } .sheet .chord b[data-size='5'] { font-size: min(13px, 3.6vw); } .sheet .chord b[data-size='6'] { font-size: min(12px, 3.15vw); }
+      .what, .next { width: 62px; height: 62px; }
+      .sheet .place.is-tune { padding: 10px 3px 2px; } .sheet .notes { justify-content: center; width: 100%; gap: 2px; } .sheet .notes .note { width: 24px; height: 24px; font-size: 12px; }
+      .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #roots, #basses { grid-template-columns: repeat(6, minmax(0, 1fr)); } .kin .keys, :is(.is-suspended, .is-augmented) .keys { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .keys [data-size='4'] { font-size: min(14.5px, 4vw); } .keys [data-size='5'] { font-size: min(13.5px, 3.4vw); } .keys [data-size='6'] { font-size: min(13px, 3.3vw); }
+      .names.has-two { gap: 1vw; font-size: min(15px, 3.7vw); }
+      .gap, .is-left > .gap { left: -16px; width: 28px; height: 28px; } .way em { font-size: 13px; }
+      .ways { grid-template-columns: minmax(0, 1fr); } .ways h3 span, .ways:is([data-turns='4'], [data-turns='5']) h3 span { display: inline; min-height: 0; margin: 0 0 0 5px; }
+    }
+    @media (max-width: 359px) { .doing { gap: 6px; } .doing .quiet { padding-inline: 2px; font-size: 13px; } .doing .btn { padding-inline: 11px; } #play { min-width: 0; } }
+    @media (min-width: 1081px) {
+      .is-where .side { position: relative; }
+      #more { position: absolute; top: calc(20px + 3 * (var(--card) + 6px)); margin: 0 0 0 -4px; }
+    }
+  }
 </style>

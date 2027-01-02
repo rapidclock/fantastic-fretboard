@@ -1,5 +1,5 @@
 /** What the address asks for, when another page of the site sends someone here to play something. */
-import { stateOf } from '../harmonizer/state';
+import { chordsFromHash } from '../harmonizer/address';
 import { guessKeys } from '../harmony/guess-key';
 import { jamFromHash } from '../harmony/links';
 import { pitchOf, type NoteName } from '../harmony/notes';
@@ -23,8 +23,9 @@ export function askedFor(hash: string): Asked | null {
     const jam = jamOf(progression);
     return { jam, home: keyOf(jam, pitchOf(one.home)).tonic, bpm: Math.min(TEMPO.most, Math.max(TEMPO.least, one.bpm)) };
   }
-  const { chords = [], key = null } = stateOf(hash)?.picked ?? {};
-  if (!chords.length) return null;
+  const asked = chordsFromHash(hash);
+  if (!asked) return null;
+  const { chords, key } = asked;
   const at = key ?? keyFor(guessKeys(chords)[0], chords);
   return { jam: { mode: at.mode, per: 4, bars: chords.map((c) => fill(slotOf(at, c), 4)) }, home: at.tonic };
 }
