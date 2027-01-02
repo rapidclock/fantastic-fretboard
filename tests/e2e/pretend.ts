@@ -105,22 +105,22 @@ export async function openLocked(page: Page, path: string, email = newEmail()): 
 }
 export const openTrainer = (page: Page, email?: string) => openLocked(page, 'tools/fretboard-trainer/', email);
 
-/** Where the browser keeps the notes, and where the intervals. */
-const PLACES = ['fantastic-fretboard.trainer.', 'fantastic-fretboard.intervals.'];
+/** Where the browser keeps the notes, the intervals, and Ear Training. */
+const PLACES = ['fantastic-fretboard.trainer.', 'fantastic-fretboard.intervals.', 'fantastic-fretboard.ear.'];
 /** The copy in the browser. */
 export const saved = (page: Page) =>
   page.evaluate((places) => {
-    const [notes, intervals] = places.map((p) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith(p)) ?? '') ?? 'null'));
-    return notes && { ...notes, iv: intervals?.iv };
+    const [notes, intervals, sounds] = places.map((p) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith(p)) ?? '') ?? 'null'));
+    return notes && { ...notes, iv: intervals?.iv, ear: sounds?.ear };
   }, PLACES);
 
-/** Puts this progress in the account, in place of what was there, and opens the trainer with it. */
-export async function practiceFrom(page: Page, uid: string, state: unknown): Promise<void> {
+/** Puts this progress in the account, in place of what was there, and opens the trainer with it, or another page. */
+export async function practiceFrom(page: Page, uid: string, state: unknown, path = 'tools/fretboard-trainer/'): Promise<void> {
   await page.goto('about:blank'); // the page may still be saving
   await setOnlineProgress(uid, state);
   await page.goto('tools/');
   await page.evaluate((places) => Object.keys(localStorage).filter((k) => places.some((p) => k.startsWith(p))).forEach((k) => localStorage.removeItem(k)), PLACES);
-  await page.goto('tools/fretboard-trainer/');
+  await page.goto(path);
   await inside(page).waitFor();
 }
 

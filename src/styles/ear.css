@@ -144,6 +144,7 @@ html.waiting .block { opacity: 0.42; }
 .key { --one: calc((100cqw - (var(--cols) - 1) * 8px) / var(--cols)); position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: var(--key); padding: 4px 3px; border: 1.5px solid var(--strong-line); border-radius: 9px; background: var(--raised); color: var(--ink); font: inherit; line-height: 1.1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: opacity 0.18s; }
 .key b { font: 800 min(var(--name), calc(var(--one) * var(--big))) / 1.05 var(--display); }
 .key small { font: 600 min(var(--t-s), calc(var(--one) * var(--little))) / 1.1 var(--text); opacity: 0.85; }
+.key.i1 small, .chord-name.i1 i { opacity: 1; } /* or they are too faint on the red */
 /* how it sounds, while there are only a few */
 .key em { font: 500 var(--t-s) / 1.15 var(--text); color: var(--soft); } #keys:is([data-size='l'], [data-size='xl']) em { display: none; }
 .key.iv { background: var(--c); color: var(--on-c); border: 0; } .key.iv.alt { background: var(--s); color: var(--on-s); }

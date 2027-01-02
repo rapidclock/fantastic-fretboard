@@ -75,8 +75,8 @@ export class List {
     tile.type = 'button';
     tile.className = 'tile';
     tile.dataset.id = item.id;
-    tile.dataset.name = item.name;
     const small = note ?? (skill.id === 'play' ? item.small : '');
+    tile.dataset.name = [item.label, small].filter(Boolean).join(', ');
     tile.innerHTML = `<span class="name"><b>${item.label}</b>${small ? `<small>${small}</small>` : ''}</span>${box ?? (dots ? `<span class="dots">${'<i></i>'.repeat(dots)}</span>` : '')}`;
     if (scale) {
       const steps = document.createElement('div');
