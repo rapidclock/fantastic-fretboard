@@ -336,10 +336,11 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
       &.is-editing .sheet { height: 9.4375rem; align-items: start; }
       &.is-editing .chart { --add: 38px; margin-left: 10px; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)) 34px; grid-auto-rows: 2.8125rem; } .plus:not(.first) { width: 34px; }
       &.is-editing .chart .cell { --size: 1.1875rem; --em: 0.75rem; gap: 2px; padding: 2px 4px 8px; }
-      .kinds { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+      .kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
       .builder { gap: 12px; } .offer > h2:first-child { display: none; } .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile { min-height: 50px; } .tile:not(.rest) b { font-size: 1.1875rem; } .tile em { font-size: 0.8125rem; } .few { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; } .few > span { display: none; } .few .tile { min-height: 44px; }
     }
     html:has(#list:not([hidden])) { overflow: hidden; }
+    html:has(#jam.is-editing) { overscroll-behavior-x: none; } /* and where the row of kinds ends, a swipe along it doesn't go back a page. A rule on the row itself would undo this in Chrome */
   }
   @media (max-width: 23.75em) { #jam { #title { font-size: 0.9375rem; } .top { gap: 7px; } .doing { gap: 6px; } .top .btn { padding-inline: 11px; } #start { flex-basis: 56px; padding-inline: 4px; } #start svg { display: none; } #start[aria-busy] { font-size: 0.875rem; padding-inline: 2px; } .tempo { grid-template-columns: 34px auto 34px; } .view { gap: 5px; } .view .modes span { padding-inline: 5px; font-size: 0.875rem; } } }
   @media (max-width: 21.25em) { #jam { .top, .doing { gap: 5px; } .top .btn { padding-inline: 7px; font-size: 0.9375rem; } #kind { font-size: 0.6875rem; } #start { font-size: 0.875rem; padding-inline: 3px; } .tempo { grid-template-columns: 26px auto 26px; } .music { gap: 5px; } .music .two { padding-inline: 7px; font-size: 0.875rem; background-position: right 5px top 13px; } .view { gap: 4px; } .view .modes span { padding-inline: 3px; font-size: 0.8125rem; } .pop { padding-inline: 14px; } .pop .modes span { padding-inline: 7px; font-size: 0.875rem; } .tools .btn { padding-inline: 5px; font-size: 0.9375rem; } } }
@@ -363,9 +364,10 @@ const places = [['low', 'Low'], ['middle', 'Middle'], ['high', 'High'], ['whole'
       .view .modes span { min-height: 38px; padding-inline: 7px; font-size: 0.875rem; } .tools .btn { min-height: 46px; padding-inline: 10px; }
       :is(.cell, .tile, .kinds button, .nk-press) { scroll-margin-bottom: calc(66px + var(--lift)); } /* clear of the bar when the Tab key gets there */
       .pop { max-height: calc(100dvh - 76px); overflow-y: auto; } .list { position: fixed; inset: 0; width: auto; max-height: none; border: 0; border-radius: 0; }
-      .builder { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0 20px; } .offer > h2:first-child { display: none; } .tile { min-height: 46px; } .kinds { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+      .builder { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0 20px; } .offer > h2:first-child { display: none; } .tile { min-height: 46px; } .kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     }
     html:has(#list:not([hidden])) { overflow: hidden; }
+    html:has(#jam.is-editing) { overscroll-behavior-x: none; }
   }
   @media (max-height: 500px) and (min-width: 501px) and (max-width: 48.6875em) { #jam { --gutter: 14px; .bar, :is(.music, .view, .tools) { gap: 5px; } #start { min-width: 62px; } .tempo { grid-template-columns: 28px auto 28px; } .tempo input { min-width: 34px; } .view .modes span { padding-inline: 4px; } .bar .two { padding-right: 19px; padding-left: 8px; background-position: right 6px center; } .bar .round { width: 40px; } .tools .btn { padding-inline: 8px; } } }
   @media (max-height: 500px) and (min-width: 501px) and (max-width: 41.25em) { #jam { --gutter: 9px; h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .top { gap: 10px; } .bar, :is(.music, .view, .tools) { gap: 4px; } #start { min-width: 50px; padding-inline: 3px; font-size: 0.875rem; } .tempo { grid-template-columns: 23px auto 23px; } .tempo input { min-width: 31px; font-size: 1.0625rem; } .bar .two { padding-inline: 6px; background-image: none; font-size: 0.875rem; } .view .modes span { padding-inline: 2.5px; font-size: 0.8125rem; } .bar .round { width: 34px; } .tools .btn { padding-inline: 5px; } } }

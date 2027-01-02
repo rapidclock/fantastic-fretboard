@@ -26,23 +26,33 @@ function weight(chord: Chord, pitch: number): number {
   if (!degree || !tells(chord, degree)) return 0;
   return degree === '1' ? 2.5 : /^[♭♯]*[23467]$/u.test(degree) ? 3 : 2;
 }
-/** What the bass has, and this string. */
-const heardWith = (chord: Chord, string?: Held): number[] => [pitchOf(chord.bass?.note ?? chord.root), ...(string ? [string.midi % 12] : [])];
-/** As many of these strings as a pattern has room for: those that tell the most beside the pitches that are heard anyway, and of two that tell the same the one on this side. */
-function telling(chord: Chord, strings: Grip, room: number, side: 'low' | 'high', heard = heardWith(chord)): Grip {
+const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+const pitchesOf = (strings: Grip): number[] => strings.map(({ midi }) => midi % 12);
+const inBass = ({ root, bass }: Chord): number => pitchOf(bass?.note ?? root);
+/**
+ * As many of these strings as a pattern has room for, beside those that the thumb has. They tell
+ * the most together with the bass. Of two ways that tell the same it is the one where the guitar
+ * says more of it by itself, for small speakers and for those who leave out the bass, and then
+ * the one on this side.
+ */
+function telling(chord: Chord, strings: Grip, room: number, side: 'low' | 'high', thumb: Grip = []): Grip {
   if (strings.length <= room) return strings;
-  const sum = (all: Iterable<number>) => [...all].reduce((a, b) => a + b, 0);
+  const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
+  const told = (pitches: readonly number[]) => sum([...new Set(pitches)].map((pitch) => weight(chord, pitch)));
   const worth = (some: Grip) => {
-    const notes = new Set([...heard, ...some.map(({ midi }) => midi % 12)]);
-    return sum([...notes].map((pitch) => weight(chord, pitch))) + (sum(some.map((n) => n.string)) / 100) * (side === 'high' ? 1 : -1);
+    const own = pitchesOf([...thumb, ...some]);
+    return told([inBass(chord), ...own]) + told(own) / 10 + (sum(some.map((n) => n.string)) / 100) * (side === 'high' ? 1 : -1);
   };
-  // without each of them in turn, until they fit
-  return strings.map((one) => telling(chord, strings.filter((n) => n !== one), room, side, heard)).reduce((a, b) => (worth(b) > worth(a) ? b : a));
+  const ways = upTo(2 ** strings.length).map((n) => strings.filter((_, i) => n & (1 << i))).filter((some) => some.length === room);
+  return ways.reduce((a, b) => (worth(b) > worth(a) ? b : a));
 }
 /** What the fingers play above the lowest string, which the thumb has. */
-const above = ({ chord, grip }: Part, room: number): Grip => telling(chord, grip.slice(1), room, 'high', heardWith(chord, grip[0]));
+const above = ({ chord, grip }: Part, room: number): Grip => telling(chord, grip.slice(1), room, 'high', grip.slice(0, 1));
 /** So many notes are left to tell beside the bass and the thumb. */
-const left = ({ chord, grip }: Part): number => chord.type.formula.filter((d) => tells(chord, d) && !heardWith(chord, grip[0]).includes(pitchIn(chord, d))).length;
+function left({ chord, grip }: Part): number {
+  const heard = [inBass(chord), ...pitchesOf(grip.slice(0, 1))];
+  return chord.type.formula.filter((d) => tells(chord, d) && !heard.includes(pitchIn(chord, d))).length;
+}
 /** Three fingers, and one more for a chord that has so much to tell. */
 const fingers = (part: Part): number => Math.max(3, left(part));
 
@@ -61,7 +71,6 @@ function other(chord: Chord, grip: Grip): Held {
   return grip.find((n) => n.string < 3 && n.midi === root.midi + fifth) ?? root;
 }
 
-const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 /** What is played while a chord lasts. Downstrokes and upstrokes are counted from its first beat. */
 type Player = (part: Part) => Note[];
 const hands = ({ at, grip }: Part) => ({

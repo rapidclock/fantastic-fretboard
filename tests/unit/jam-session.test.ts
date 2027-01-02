@@ -466,7 +466,7 @@ describe('saved jams', () => {
     const now = Date.now();
     const many = <T>(length: number, make: (i: number) => T) => Array.from({ length }, (_, i) => make(i));
     const one = device({
-      'jam.written': ['p:I-V-vi-IV G 4/4 80 rock 1 1.5.6m.4', now], ...Object.fromEntries(many(30, (i) => [`shape.maj.0/${i}`, ['maj/7:3.3.2.0.1.0', now + i]])),
+      'jam.written': ['p:I-V-vi-IV G 4/4 80 rock 1 1.5.6m.4', now], ...Object.fromEntries(many(45, (i) => [`shape.maj.0/${i}`, ['maj/7:3.3.2.0.1.0', now + i]])),
       // as much as the small choices of all pages can take, and a good many rhythms
       ...Object.fromEntries(many(30, (i) => [`some.choice-${i}`, ['the longest', now]])), ...Object.fromEntries(many(20, (i) => [`metronome.saved.Rhythm ${i}`, ['x'.repeat(45), now]])),
     } as Kept);
@@ -475,7 +475,7 @@ describe('saved jams', () => {
     expect(count).toBeGreaterThanOrEqual(30);
     const kept = fitting(one.choices());
     expect(writeChoices(kept).length).toBeLessThanOrEqual(9000);
-    expect(Object.keys(kept).filter((key) => /^(some|metronome|shape)/.test(key)), 'nothing else had to go').toHaveLength(80);
+    expect(Object.keys(kept).filter((key) => /^(some|metronome|shape)/.test(key)), 'nothing else had to go').toHaveLength(95);
     const other = device(kept);
     expect(other.names()).toHaveLength(count);
     // the next one fits once another is gone
@@ -489,7 +489,7 @@ describe('saved jams', () => {
     }
     const last = device(fitting(other.choices()));
     expect(last.names()).toHaveLength(count);
-    expect(Object.keys(last.choices()).filter((key) => /^(some|metronome|shape)/.test(key))).toHaveLength(80);
+    expect(Object.keys(last.choices()).filter((key) => /^(some|metronome|shape)/.test(key))).toHaveLength(95);
   });
   it('are about fifty with four chords each', () => {
     const { saved } = device();

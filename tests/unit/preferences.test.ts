@@ -43,7 +43,7 @@ describe('preferences', () => {
     // in the place of a longer one
     expect(hasRoom({ ...big(7000), 'jam.saved.a': ['x'.repeat(900), at] }, 'jam.saved.a', 'x'.repeat(800))).toBe(true);
     // what nobody would miss makes room, but never a favorite shape
-    expect(hasRoom({ ...big(7000), 'jam.written': ['x'.repeat(900), at], 'jam.saved.b': ['', at], 'shape.m.3': ['', at] }, 'jam.saved.a', 'x'.repeat(850))).toBe(true);
+    expect(hasRoom({ ...big(7000), 'jam.written': ['x'.repeat(900), at], 'jam.saved.b': ['', at], 'shape.m.3': ['', at] }, 'jam.saved.a', 'x'.repeat(900))).toBe(true);
     expect(hasRoom({ ...big(7000), 'shape.maj': ['x'.repeat(900), at] }, 'jam.saved.a', 'x')).toBe(false);
   });
   it('keep the newer choice of two devices', () => {

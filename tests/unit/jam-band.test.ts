@@ -184,6 +184,9 @@ describe('what the band plays', () => {
           // four strings don't have room for everything that the biggest chords have to tell, nor three in a short ballad. Even then the root, the 3 and the 7 are there
           const fits = needed.filter((d) => pitch(semitonesOf(d)) !== pitch(low)).length <= (len === 1 && style.startsWith('ballad') ? 3 : 4);
           for (const d of needed) if (!heard.has(pitch(semitonesOf(d))) && (fits || /^(1|[♭♯]*[23467])$/u.test(d))) wrong.push(`${style}: no ${d} in ${len} beats of ${symbolOf(c)}`);
+          // someone can leave out the bass, and small speakers do. What everybody plays is still major or minor then
+          const alone = new Set(notes.flatMap((n) => (n.who === 'guitar' ? n.midi! % 12 : [])));
+          if (['maj', 'm', '7', 'maj7', 'm7'].includes(type.id)) for (const d of type.formula) if (/[37]$/.test(d) && !alone.has(pitch(semitonesOf(d)))) wrong.push(`${style}: no ${d} in the guitar in ${len} beats of ${symbolOf(c)}`);
         }
       }));
     }
