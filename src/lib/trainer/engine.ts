@@ -248,7 +248,7 @@ export class Engine {
     const again = open.filter((id) => this.wait(id) <= this.turn && id !== this.last);
     if (only.length < 5) {
       const least = Math.min(...only.map(count));
-      return this.few(only, (id) => (again.includes(id) ? 3 : 1) / (1 + count(id) - least));
+      return this.few(only, (id) => (again.includes(id) ? 3 : open.includes(id) && only.length > 2 ? 0 : 1) / (1 + count(id) - least));
     }
     if (again.length) return this.any(again);
     const rest = only.filter((id) => !this.trail.slice(-3).includes(id));
@@ -262,7 +262,7 @@ export class Engine {
     const inARow = other < 0 ? before.length : other;
     const weights = list.map((id) => (id !== this.last || list.length < 2 ? 1 : inARow >= (list.length > 2 ? 2 : 3) ? 0 : 0.5) * weight(id));
     let at = this.world.random() * weights.reduce((a, b) => a + b, 0);
-    return list.find((_, i) => (at -= weights[i]) < 0) ?? list[0];
+    return list.find((_, i) => (at -= weights[i]) < 0) ?? this.any(list.filter((id) => id !== this.last)); // all of them were missed just now
   }
 
   pick(): Next {
@@ -398,8 +398,9 @@ export class Engine {
     if (!this.newLeft()) this.state.x = { d: this.today, n: this.newToday() }; // a day's worth on top, however many there were
     this.lesson = [];
   }
+  /** How many that is once today's are met. */
   lessonSize(): number {
-    return this.newLeft() || Math.min(this.state.set.per, this.unmetCount());
+    return Math.min(this.state.set.per, this.unmetCount());
   }
 
   erase(): void {

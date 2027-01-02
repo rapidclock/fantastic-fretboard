@@ -306,6 +306,19 @@ describe('a round of Practice', () => {
     }
   });
 
+  it('asks at least two others before a missed one also when only three or four were picked', () => {
+    const all = learned();
+    for (const size of [3, 4]) {
+      // one that is always missed, among others that are right
+      const { asked } = round(0, all.slice(0, size), (id) => id !== all[0], 300);
+      const at = asked.flatMap((id, i) => (id === all[0] ? [i] : []));
+      expect(at.length, `${size} picked`).toBeGreaterThan(40);
+      for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1], `${size} picked`).toBeGreaterThan(2);
+      // and with everything missed it still goes on
+      expect(new Set(round(0, all.slice(0, size), () => false, 60).asked).size).toBe(size);
+    }
+  });
+
   it('counts a right answer for what is due today, and lets nothing go faster beyond that', () => {
     const [id] = learned();
     t.wait(1);

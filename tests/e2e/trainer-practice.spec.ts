@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { openTrainer, practiceFrom, saved } from './pretend';
+import { openTrainer, practiceFrom, saved, setOnlineProgress } from './pretend';
 
 const TODAY = '2027-01-04';
 const OPEN: Record<string, number> = { 'low E': 4, A: 9, D: 2, G: 7, B: 11, 'high E': 4 };
@@ -164,6 +164,14 @@ test('picks with the keyboard, and stays where it was', async ({ page, isMobile 
   await page.keyboard.press('ArrowRight');
   expect(await label()).toMatch(/fret 2, not learned yet$/);
   await expect(page.locator('#map [tabindex="0"]')).toHaveCount(1);
+
+  // the switch goes away with the round that Enter starts, and the neck takes over
+  await page.getByRole('radio', { name: 'Practice', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#board .nk-press[data-f="0"]')).toBeFocused();
+  await page.getByRole('radio', { name: 'Find it', exact: true }).focus();
+  await page.evaluate(() => document.querySelector<HTMLElement>('#stop')!.click());
+  await expect(button(page, 'Start')).toBeFocused();
 });
 
 test('is silent while picking', async ({ page }) => {
@@ -221,6 +229,54 @@ test('after a day is done, practice comes first, and what is learned then joins 
   await page.clock.runFor(600);
   await choose(page, 'Practice');
   await expect(ask(page)).toHaveText('Practice 4 spots');
+});
+
+test('a new start takes back what was picked, and ends a round that is going on another device', async ({ page }) => {
+  const uid = await open(page);
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(String(e)));
+  await choose(page, 'Practice');
+  await button(page, 'None').click();
+  await box(page, 'A string').check({ force: true });
+  await button(page, 'Start').click();
+  const id = await find(page);
+  // elsewhere they started over, and have learned one of these and another one since
+  await expect(ask(page)).toContainText('Find');
+  const now = (await ask(page).textContent())!;
+  const [, note] = /^Find (.+) on the/.exec(now)!;
+  const current = `1-${(PC[note] - OPEN.A + 12) % 12}`;
+  expect(current).not.toBe(id);
+  const u = new Date('2027-01-05T00:00:00').getTime();
+  await setOnlineProgress(uid, { ...progress([]), rs: u, it: { [current]: { ...metToday, u: u + 1 }, '0-0': { ...metToday, u: u + 2 } } });
+  await page.clock.runFor(61_000);
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(ask(page)).toHaveText('Practice 2 spots', { timeout: 15_000 });
+  await expect(sub(page)).toHaveText('All you’ve learned so far, nothing new.');
+
+  await button(page, 'None').click();
+  await button(page, 'Start over').click();
+  await button(page, 'Yes, erase my note progress').click();
+  await expect(ask(page)).toHaveText('New spot: E on the low E string');
+  await button(page, 'Got it, test me').click();
+  await page.clock.runFor(600);
+  await button(page, 'Stop').click();
+  await page.clock.runFor(600);
+  await choose(page, 'Practice');
+  await expect(ask(page)).toHaveText('Practice 1 spot');
+  expect(problems).toEqual([]);
+});
+
+test('a result that was left open overnight gives way to the new day', async ({ page }) => {
+  await open(page);
+  await choose(page, 'Practice');
+  await button(page, 'Start').click();
+  await find(page, () => false);
+  await button(page, 'Stop').click();
+  await expect(sub(page)).toHaveText(/ It comes back in Learn tomorrow\.$/);
+  await page.clock.setSystemTime(new Date('2027-01-05T08:00:00'));
+  await page.clock.runFor(31_000);
+  await expect(ask(page)).toHaveText('Practice 21 spots');
 });
 
 test('a box takes one interval everywhere, or a whole part of the map', async ({ page }) => {

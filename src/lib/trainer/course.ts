@@ -123,6 +123,9 @@ export function compare(wanted: number, { midi, sure, alone }: Heard): 'right' |
   // the right note over a string that still rings can sound like one much lower note
   return !sure || (!alone && UNDERTONES.includes(above)) ? 'unsure' : 'wrong';
 }
+/** "C on the A string, D on the A string and E on the D string". Some names have a comma of their own, and then a semicolon stands between them. */
+export const listOf = (names: readonly string[]): string =>
+  names.length > 1 ? `${names.slice(0, -1).join(names.some((name) => name.includes(',')) ? '; ' : ', ')} and ${names.at(-1)}` : names.join();
 /** "an octave too low", for the right note in the wrong octave. */
 export function octavesOff(wanted: number, { midi }: Heard): string {
   const above = wanted - midi;

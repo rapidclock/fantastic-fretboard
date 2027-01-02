@@ -4,7 +4,7 @@
  * courses, and each has an engine with a memory of its own.
  */
 import { downloadBackup } from './backup';
-import type { Board, Choice, Course, Headline, Known, MapItem, Place, Question, Said, Side } from './course';
+import { listOf, type Board, type Choice, type Course, type Headline, type Known, type MapItem, type Place, type Question, type Said, type Side } from './course';
 import { Engine, PLAY_GOAL_MS, realWorld, type Kind, type Run, type Saved, type Settings, type SpotId } from './engine';
 import { intervals } from './intervals';
 import { mapOfNotes, notes } from './notes';
@@ -28,8 +28,6 @@ type Way = 'learn' | 'practice';
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-/** "a, b and c" */
-const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(names.some((name) => name.includes(',')) ? '; ' : ', ')} and ${names.at(-1)}` : names.join());
 /** "Jan 30", for a day written as 2027-01-30. */
 const dayName = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 /** What the map says about one that was met, missed and so on. */
@@ -328,16 +326,17 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   let lost: DOMStringMap | null = null;
   function noteFocus() {
     const on = document.activeElement as HTMLElement | null;
-    if (on && ($('low').contains(on) || boardSvg.contains(on))) lost = { ...on.dataset };
+    if (on && ['low', 'board', 'ways', 'modes'].some((id) => $(id).contains(on))) lost = { ...on.dataset };
   }
   function giveFocus() {
-    const free = !document.activeElement || document.activeElement === document.body;
+    const on = document.activeElement;
+    const free = !on || on === document.body || !on.getClientRects().length; // what was put away can keep it for a moment
     if (lost && free) {
       const find = (q: string) => practice.querySelector<HTMLElement>(q);
       const next =
         view === 'question' && kind === 'find' ? find(`.nk-press[data-f="${lost.f ?? 0}"]`)
         : view === 'question' && kind === 'name' ? (find(`#answers [data-key="${lost.key}"]`) ?? find('#answers button'))
-        : ((view === 'intro' && lost.s ? find(`.nk-press[data-s="${lost.s}"][data-f="${lost.f}"]`) : null) ?? find('#actions .go') ?? find('#actions button'));
+        : ((view === 'intro' && lost.s ? find(`.nk-press[data-s="${lost.s}"][data-f="${lost.f}"]`) : null) ?? find('#actions .go:enabled') ?? find('#actions button:enabled') ?? find('#ways :checked'));
       if (next?.matches('.nk-press')) {
         find('.nk-press[tabindex="0"]')?.setAttribute('tabindex', '-1');
         next.setAttribute('tabindex', '0');
@@ -628,11 +627,12 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   }
   /** What was missed in a round, and when Learn asks for it. */
   function wentWrong(miss: readonly SpotId[]): string {
+    miss = miss.filter((id) => engine.state.it[id]); // one can be gone after a new start on another device
     if (!miss.length) return 'Nothing missed.';
     const names = miss.slice(0, 3).map(course.titleOf);
     const days = new Set(miss.map((id) => engine.back(id)));
     const when = days.size > 1 ? '' : days.has(engine.today) ? ' today' : days.has(engine.world.day(1)) ? ' tomorrow' : '';
-    return `Missed: ${list([...names, ...(miss.length > 3 ? [`${miss.length - 3} more`] : [])])}. ${miss.length > 1 ? 'They come' : 'It comes'} back in Learn${when}.`;
+    return `Missed: ${listOf([...names, ...(miss.length > 3 ? [`${miss.length - 3} more`] : [])])}. ${miss.length > 1 ? 'They come' : 'It comes'} back in Learn${when}.`;
   }
   function pickOnly(only: readonly SpotId[]) {
     if (only.length === engine.met().length) delete picked[side];
@@ -1115,6 +1115,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   reset.addEventListener('click', () => askReset(sure.hidden !== false));
   sure.addEventListener('click', () => {
     engine.erase();
+    delete picked[side];
     way = 'learn';
     paused = false;
     hush();
@@ -1160,7 +1161,7 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
 
   // a page left open overnight moves on to the new day
   const checkDay = () => {
-    if (engine.world.day() !== engine.today && ['done', 'start'].includes(view)) {
+    if (engine.world.day() !== engine.today && ['done', 'start', 'end'].includes(view)) {
       paused = false;
       home();
       paint();
@@ -1178,6 +1179,9 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
   addEventListener('focus', checkDay);
   setInterval(checkDay, 30_000);
   function use(state: Saved) {
+    // what was picked before a new start means nothing after it
+    if (state.rs !== all.rs) delete picked.notes;
+    if (state.iv.rs !== all.iv.rs) delete picked.intervals;
     all = state;
     engines.notes.state = all;
     engines.intervals.state = all.iv;
@@ -1199,7 +1203,8 @@ export function startTrainer({ state, place, onChange, onPause }: TrainerOptions
       paused = false;
       fields();
     }
-    const outOfDate = view === 'intro' ? known : ['question', 'self', 'right', 'miss'].includes(view) ? !known : view === 'start' || view === 'done' || erased;
+    const gone = !known || engine.run?.only.some((id) => !engine.state.it[id]);
+    const outOfDate = view === 'intro' ? known : ['question', 'self', 'right', 'miss'].includes(view) ? gone : view === 'start' || view === 'done' || erased;
     if (outOfDate) home();
     else status();
   }
